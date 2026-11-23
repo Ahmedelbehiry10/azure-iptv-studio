@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.build-tools/
+*.log
+.env
+public/vendor/hls.min.js
+.DS_Store

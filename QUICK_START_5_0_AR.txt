@@ -1,0 +1,9 @@
+NOVA IPTV Studio 5.0 - Cinema Pro
+
+1) فك الضغط
+2) ثبت Node.js 22 LTS
+3) شغل RUN_NOVA_WINDOWS.bat
+4) لبناء EXE شغل BUILD_WINDOWS.bat
+5) افتح فيلمًا واختر قائمة التشغيل ☷ أو الإعدادات ⚙
+
+ملاحظة: الملف مصدر المشروع وليس EXE جاهزًا.

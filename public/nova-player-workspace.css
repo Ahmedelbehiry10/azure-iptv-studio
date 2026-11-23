@@ -1,0 +1,67 @@
+/* NOVA 5.1 — Single-surface desktop cinema workspace. Keeps the DOM controls fully operational. */
+#playerModal, #playerModal:fullscreen{position:fixed!important;inset:0!important;display:flex;align-items:stretch;justify-content:stretch;padding:0!important;margin:0!important;background:#03070e!important;backdrop-filter:none!important;overflow:hidden!important;direction:rtl}
+#playerModal.hidden{display:none!important}
+#playerModal .player-dialog,#playerModal:fullscreen .player-dialog,#playerModal .player-dialog:fullscreen{position:relative!important;display:flex!important;flex-direction:column!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;min-height:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important;background:#070b14!important}
+#playerModal .player-head{height:56px;min-height:56px;flex:0 0 56px;padding:0 16px;border-bottom:1px solid #26334b;background:#0e1524;z-index:5}
+#playerModal .now-playing{min-width:0}#playerModal .now-playing>div{min-width:0}#playerModal #nowPlaying{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(57vw,870px);font-size:14px}
+#playerModal .player-head-actions{flex:none}
+#playerModal .nova-player-layout{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(295px,344px);min-height:0;min-width:0;height:0;direction:ltr;overflow:hidden}
+#playerModal .nova-player-main{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;direction:rtl;background:#03060c;position:relative}
+#playerModal .video-wrap,#playerModal.nova-theater-active .video-wrap,#playerModal:fullscreen .video-wrap{flex:1 1 auto;aspect-ratio:auto!important;min-height:0!important;max-height:none!important;height:auto!important;width:100%!important;position:relative;display:flex!important;align-items:center;justify-content:center;background:#000;overflow:hidden}
+#playerModal .video-wrap #video{position:absolute;inset:0;display:block;width:100%!important;height:100%!important;min-width:0;min-height:0;max-width:100%!important;max-height:100%!important;object-fit:contain;object-position:center center;direction:ltr;transform:none!important;margin:0!important;padding:0!important;background:#000}
+#playerModal .video-wrap .player-placeholder{inset:0;z-index:2}
+#playerModal .cinema-transport{flex:none;width:100%;max-width:100%;min-width:0;overflow:hidden;box-sizing:border-box;background:#101827;padding:9px 14px 10px;border-top:1px solid #283349;border-bottom:0}
+#playerModal .cinema-transport-actions{flex-wrap:nowrap;gap:8px;min-width:0;justify-content:space-between}
+#playerModal .cinema-action-group{flex-wrap:nowrap;min-width:0;gap:2px}
+#playerModal .cinema-secondary-group{justify-content:flex-end}
+#playerModal .cinema-icon{height:36px;min-width:31px;padding:0 5px;font-size:13px}
+#playerModal .cinema-play{width:42px;height:38px;flex:none}
+#playerModal #cinemaVolume{width:72px;min-width:45px;max-width:7vw}
+#playerModal .cinema-transport-hint{display:none}
+#playerModal .cinema-timeline{direction:ltr}
+#playerModal .nova-player-sidebar{direction:rtl;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;background:#0e1727;border-left:1px solid #2b3750}
+#playerModal .nova-player-sidehead{flex:none;min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 15px 10px;border-bottom:1px solid #25324a}
+#playerModal .nova-player-sidehead strong{font-size:16px;display:block}
+#playerModal .side-eyebrow{font-size:10px;color:#a98dff;letter-spacing:2px;font-weight:800;direction:ltr;display:block}
+#playerModal #novaSidebarCollapse{border:1px solid #354561;background:#1d2840;color:#dce5fc;border-radius:8px;min-width:30px;height:30px;cursor:pointer}
+#playerModal .nova-player-side-tabs{flex:none;display:grid;grid-template-columns:1fr 1fr;padding:9px;gap:6px;border-bottom:1px solid #28364b}
+#playerModal .nova-player-side-tabs button{background:#182439;border:1px solid #2e3b54;border-radius:9px;padding:10px 4px;color:#bbc9e5;cursor:pointer;font-size:12px;font-weight:700}
+#playerModal .nova-player-side-tabs button.active{background:#40346f;border-color:#826bd5;color:#fff}
+#playerModal #cinemaQueue,#playerModal #cinemaAdvanced{flex:1 1 auto;min-height:0;max-height:none!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden;background:transparent!important;border:0!important;border-radius:0!important;scrollbar-width:thin;overscroll-behavior:contain}
+#playerModal #cinemaQueue{padding:14px 12px 18px!important}
+#playerModal #cinemaAdvanced{padding:14px 12px 20px!important}
+#playerModal .cinema-queue-list{grid-template-columns:minmax(0,1fr)!important;gap:8px}
+#playerModal .cinema-queue-row{min-width:0}
+#playerModal .cinema-queue-heading{padding:0 4px}
+#playerModal .cinema-queue-footer{flex-wrap:wrap;gap:8px}
+#playerModal .cinema-options-heading{padding:0 4px 12px;display:block}
+#playerModal .cinema-options-heading span{display:block;margin-top:5px;line-height:1.5}
+#playerModal #cinemaAdvanced .player-foot{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 0!important}
+#playerModal #cinemaAdvanced .play-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#playerModal #cinemaAdvanced .player-select,#playerModal #cinemaAdvanced select{max-width:100%;min-width:0}
+#playerModal #cinemaAdvanced .play-actions>*{width:100%;min-width:0;justify-content:center;box-sizing:border-box}
+#playerModal #cinemaAdvanced .player-studio-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 0}
+#playerModal #cinemaAdvanced .player-studio-controls>*{min-width:0;margin:0}
+#playerModal #cinemaAdvanced .nova-playback-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0}
+#playerModal #cinemaAdvanced .nova-playback-tools>*{width:100%;min-width:0;box-sizing:border-box}
+#playerModal #cinemaAdvanced .nova-playback-tools label{display:flex;flex-direction:column;gap:6px}
+#playerModal #cinemaAdvanced .nova-mpv-controls{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#playerModal #cinemaAdvanced .nova-mpv-controls>*{max-width:100%;min-width:0;box-sizing:border-box}
+#playerModal #cinemaAdvanced .nova-playback-sources{max-width:100%;overflow-wrap:anywhere}
+#playerModal #cinemaAdvanced .player-hint{padding:12px 0 0;font-size:11px;line-height:1.8}
+#playerModal.nova-sidebar-collapsed .nova-player-layout{grid-template-columns:minmax(0,1fr) 0px}
+#playerModal.nova-sidebar-collapsed .nova-player-sidebar{visibility:hidden;pointer-events:none;border:0}
+#playerModal #cinemaQueueToggle[aria-expanded="true"],#playerModal #cinemaSettingsToggle[aria-expanded="true"]{color:#fff;background:#473780}
+#playerModal.nova-native-active:not(.nova-embedded-active) .video-wrap{min-height:0;opacity:1}
+#playerModal.nova-embedded-active .video-wrap{max-height:none!important;min-height:0!important}
+#playerModal.nova-embedded-active .video-wrap #video{visibility:hidden!important}
+#playerModal.nova-theater-active .player-dialog{height:100%!important;width:100%!important;border-radius:0!important}
+#playerModal .cinema-queue-row.current{border-color:#ad91ff}
+@media(max-width:1100px){#playerModal .nova-player-layout{grid-template-columns:minmax(0,1fr) minmax(260px,300px)}#playerModal .cinema-secondary-group #cinemaVolume{display:none}#playerModal .cinema-transport-actions{gap:3px}#playerModal .cinema-icon{min-width:29px;font-size:12px}}
+@media(max-width:760px){#playerModal .nova-player-layout{grid-template-columns:minmax(0,1fr)}#playerModal .nova-player-sidebar{position:absolute;z-index:8;top:56px;right:0;bottom:0;width:min(340px,90vw);box-shadow:-18px 0 55px #000b;border-left:1px solid #34415c}#playerModal.nova-sidebar-collapsed .nova-player-sidebar{transform:translateX(110%)}#playerModal .cinema-transport-actions{flex-wrap:wrap;justify-content:center}#playerModal .cinema-transport{padding:7px 6px}#playerModal .cinema-secondary-group{justify-content:center}#playerModal #nowPlaying{max-width:50vw}}
+@media(max-height:540px){#playerModal .player-head{min-height:43px;height:43px;flex-basis:43px}#playerModal .nova-player-sidehead{min-height:45px;padding:8px 12px}#playerModal .cinema-transport{padding:5px 9px}#playerModal .cinema-transport-actions{padding-top:1px}}
+
+#playerModal .nova-fullscreen-header{width:auto;min-width:94px;padding:0 10px;display:flex;align-items:center;justify-content:center;gap:7px;color:#d9e3ff;border:1px solid #354560;border-radius:9px;height:36px}
+#playerModal .nova-fullscreen-header svg{width:16px;height:16px;flex:none}
+#playerModal #novaFullscreenLabel{font-size:11px;white-space:nowrap}
+@media(max-width:600px){#playerModal #novaFullscreenLabel{display:none}#playerModal .nova-fullscreen-header{min-width:36px;width:36px;padding:0}}

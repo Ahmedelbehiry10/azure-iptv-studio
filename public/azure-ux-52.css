@@ -1,0 +1,103 @@
+
+/* Azure UX 5.2 overrides */
+:root{
+  --azure-glass-dark:linear-gradient(180deg,rgba(6,12,24,.58),rgba(6,12,24,.36));
+  --azure-glass-light:linear-gradient(180deg,rgba(255,255,255,.45),rgba(255,255,255,.22));
+  --azure-glass-border:rgba(255,255,255,.15);
+  --azure-shadow:0 18px 50px rgba(0,0,0,.22);
+}
+:root[data-theme="midnight"]{color-scheme:dark;--bg:#07101f;--side:#091224;--panel:#0d182c;--panel2:#15243f;--text:#ecf3ff;--muted:#9eb0ca;--line:rgba(178,194,222,.12)}
+:root[data-theme="graphite"]{color-scheme:dark;--bg:#0b0d10;--side:#0f1117;--panel:#151a21;--panel2:#1b2330;--text:#f5f7fb;--muted:#a9b3c4;--line:rgba(255,255,255,.11)}
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--side:#ffffff;--panel:#ffffff;--panel2:#eef3fb;--text:#16253e;--muted:#667792;--line:rgba(24,39,65,.1)}
+:root[data-theme="midnight"] .brand-emblem,:root[data-theme="graphite"] .brand-emblem{background:linear-gradient(145deg,#111d34,#060b14)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:0 14px 32px rgba(0,0,0,.35)}
+:root[data-theme="midnight"] .brand-emblem img,:root[data-theme="graphite"] .brand-emblem img{filter:drop-shadow(0 10px 20px rgba(0,0,0,.35));}
+#playerModal .player-head,
+#playerModal .cinema-transport,
+#playerModal .nova-player-sidebar,
+#playerModal .cinema-screen-badge span,
+#playerModal .cinema-seek-hint{
+  backdrop-filter:blur(18px) saturate(140%);
+}
+#playerModal .player-head{background:rgba(4,10,21,.32)!important;border-bottom-color:rgba(255,255,255,.08)!important}
+#playerModal .cinema-transport{background:rgba(6,14,26,.30)!important;border-top-color:rgba(255,255,255,.08)!important}
+#playerModal .nova-player-sidebar{background:rgba(6,12,24,.26)!important;border-left-color:rgba(255,255,255,.09)!important}
+#playerModal .cinema-transport-actions{justify-content:center!important;gap:14px!important}
+#playerModal .cinema-action-group{justify-content:center!important;flex:1 1 0}
+#playerModal .cinema-secondary-group{justify-content:center!important}
+#playerModal .cinema-icon,#playerModal .cinema-play,#playerModal #cinemaSpeed{backdrop-filter:blur(14px)}
+#playerModal .cinema-icon{background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.08);border-radius:14px;min-width:42px;height:40px}
+#playerModal .cinema-icon:hover,#playerModal .cinema-icon.is-active{background:rgba(255,255,255,.12)!important}
+#playerModal .cinema-play{width:58px;height:48px;border-radius:16px;background:linear-gradient(135deg,#f14154,#6a4df6)!important;border:1px solid rgba(255,255,255,.25)!important;box-shadow:0 12px 28px rgba(111,74,255,.28)!important}
+#playerModal .cinema-secondary-group input[type="range"],#playerModal .cinema-secondary-group select{background:rgba(255,255,255,.08)!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:12px;color:inherit}
+#playerModal .cinema-timeline{padding:4px 0 2px}
+#playerModal .cinema-time,#playerModal .cinema-live{backdrop-filter:blur(12px)}
+#playerModal .cinema-time{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:999px;padding:6px 8px;min-width:64px;width:auto;color:#f0f6ff}
+#playerModal .cinema-seek-container{direction:ltr!important}
+#playerModal #cinemaSeek{background:linear-gradient(to right,#ff5a67 0%,#ff5a67 var(--played,0%),rgba(255,255,255,.18) var(--played,0%),rgba(255,255,255,.18) 100%)!important}
+#playerModal .cinema-buffer-track{background:rgba(255,255,255,.28)!important}
+#playerModal .nova-player-side-tabs button.active{background:linear-gradient(135deg,#ff4858,#7059ff)!important;border-color:rgba(255,255,255,.18)!important}
+#playerModal .cinema-queue-row{background:rgba(255,255,255,.04)!important;border-color:rgba(255,255,255,.08)!important}
+#playerModal .cinema-queue-row.current{background:rgba(255,90,103,.12)!important;border-color:rgba(255,90,103,.35)!important}
+.catalog-shell{display:grid;grid-template-columns:minmax(245px,286px) minmax(0,1fr);gap:18px;align-items:start}
+.catalog-sidebar{position:sticky;top:86px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px;box-shadow:var(--azure-shadow)}
+.catalog-sidebar h3{margin:0 0 4px;font-size:22px}
+.catalog-sidebar p{margin:0 0 14px;color:var(--muted);font-size:13px}
+.catalog-search{display:flex;align-items:center;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:14px}
+.catalog-search input{flex:1;border:0;background:transparent;color:var(--text);outline:0;font:inherit}
+.catalog-side-actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.catalog-side-actions .btn{flex:1 1 0}
+.catalog-pills{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 260px);overflow:auto;padding-inline-end:4px}
+.catalog-pills .pill{width:100%;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--panel2);border:1px solid transparent;color:var(--text);text-align:inherit}
+.catalog-pills .pill.active{background:linear-gradient(135deg,rgba(255,75,89,.18),rgba(112,89,255,.18));border-color:rgba(255,75,89,.28);color:var(--text)}
+.catalog-content{min-width:0}
+.catalog-shell .section-heading{margin-top:0}
+.filters{display:none!important}
+.nova-dashboard-top h1{font-size:clamp(28px,4vw,42px)}
+.nova-dashboard-top h1 .nova-little-star{color:#ff6172}
+.nova-home-date strong{font-size:18px}
+.nova-featured{min-height:290px}
+.nova-tool-cards{display:none!important}
+.cinema-related-seasons{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.cinema-related-season{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
+.cinema-related-season.active{background:linear-gradient(135deg,rgba(255,75,89,.18),rgba(112,89,255,.18));border-color:rgba(255,75,89,.32)}
+.cinema-episode-resume{margin-top:5px;color:var(--muted);font-size:12px}
+.cinema-resume-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,75,89,.14);color:var(--text);border:1px solid rgba(255,75,89,.24);padding:6px 10px;border-radius:999px;font-size:12px;margin-inline-start:8px}
+@media (max-width:1080px){.catalog-shell{grid-template-columns:1fr}.catalog-sidebar{position:static}.catalog-pills{max-height:none}}
+
+/* Azure 5.2.2: unmistakable release/locale controls and real overlays */
+.azure-build-stamp{display:block;margin-top:11px;padding:7px 10px;border-radius:9px;background:linear-gradient(115deg,#a71928,#db293c);color:#fff!important;font-weight:800;font-size:10px;letter-spacing:.6px;text-align:center;direction:ltr;box-shadow:0 5px 16px #cb172722}
+.azure-build-mismatch{background:#d58306!important;color:#10151e!important}
+.azure-top-version{display:inline-flex;align-items:center;justify-content:center;min-width:54px;height:29px;padding:0 8px;border-radius:10px;font-size:11px;font-weight:900;color:#fff;background:#c62635;letter-spacing:.35px;direction:ltr;box-shadow:0 5px 17px #af1b393b}
+.azure-language-quick{display:flex;align-items:center}
+.azure-language-quick select{min-width:100px;max-width:114px;height:36px;padding:0 7px;border:1px solid var(--studio-border);border-radius:11px;background:var(--panel2);color:var(--text);font-size:12px;cursor:pointer}
+:root[data-theme="midnight"] .app-shell,:root[data-theme="graphite"] .app-shell{color:var(--text)!important}
+:root[data-theme="light"] .app-shell{color:var(--text)!important}
+:root[data-theme="light"] .sidebar,:root[data-theme="light"] .topbar{background:#fff!important;color:#15233c!important}
+:root[data-theme="light"] .nav-item{color:#334561!important}
+:root[data-theme="light"] .nav-item.active{background:#ffe9ec!important;color:#861827!important}
+:root[data-theme="light"] .nova-dashboard-top h1,:root[data-theme="light"] .section-heading h2{color:#1b2940!important}
+:root[data-theme="light"] .nova-glance-card,:root[data-theme="light"] .catalog-sidebar,:root[data-theme="light"] .studio-section,:root[data-theme="light"] .nova-dl-row{color:#182842!important;background:#fff!important;border-color:#e0e5ed!important}
+:root[data-theme="light"] .catalog-sidebar p,:root[data-theme="light"] .nova-glance-card small{color:#526783!important}
+:root[data-theme="light"] .catalog-pills .pill{background:#eff3f9!important;color:#293950!important}
+:root[data-theme="light"] .catalog-pills .pill.active{background:#ffe2e7!important;color:#922335!important}
+:root[data-theme="midnight"] .sidebar,:root[data-theme="midnight"] .topbar{background:#091426!important}
+:root[data-theme="graphite"] .sidebar,:root[data-theme="graphite"] .topbar{background:#14171d!important}
+#playerModal .nova-player-main{position:relative!important}
+#playerModal .cinema-transport{position:absolute!important;bottom:0;left:0;right:0;z-index:7;padding:20px 22px 16px!important;box-sizing:border-box;background:linear-gradient(0deg,rgba(3,7,16,.92) 0%,rgba(3,7,16,.65) 55%,transparent 100%)!important;border:0!important;overflow:visible!important;pointer-events:auto}
+#playerModal .player-head{background:linear-gradient(180deg,rgba(5,11,25,.85),rgba(5,11,25,.54))!important}
+#playerModal .cinema-transport-actions{display:grid!important;grid-template-rows:auto auto!important;grid-template-columns:minmax(0,1fr)!important;row-gap:9px!important;justify-items:center!important;direction:ltr!important}
+#playerModal .cinema-action-group:not(.cinema-secondary-group){grid-row:1;justify-content:center!important;flex:0 0 auto!important;gap:6px!important;direction:ltr!important}
+#playerModal .cinema-secondary-group{grid-row:2;width:100%;max-width:100%;justify-content:center!important;flex-wrap:wrap!important;gap:5px!important;overflow:visible}
+#playerModal .cinema-icon{border-radius:12px!important;min-width:35px!important;height:36px!important;padding:0 7px!important;background:rgba(255,255,255,.055)!important;border:1px solid rgba(255,255,255,.08)!important;color:#edf2ff!important}
+#playerModal .cinema-play{width:52px!important;height:45px!important;border-radius:13px!important;background:linear-gradient(135deg,#c31c34,#fd4759)!important;color:#fff!important}
+#playerModal .nova-player-sidebar{background:rgba(7,14,28,.72)!important;backdrop-filter:blur(24px) saturate(130%);color:#eff5ff!important}
+#playerModal .nova-player-side-tabs button:not(.active){color:#d6e0f5!important;background:rgba(255,255,255,.055)!important}
+#playerModal .nova-player-side-tabs button.active{background:rgba(216,38,55,.43)!important;color:#fff!important;border-color:rgba(255,255,255,.17)!important}
+#playerModal .cinema-queue-row{background:rgba(255,255,255,.06)!important;color:#fff!important}
+#playerModal .video-wrap{flex:1 1 auto!important;height:100%!important}
+#playerModal .cinema-timeline{direction:ltr!important}
+#playerModal .cinema-seek-container{direction:ltr!important}
+#playerModal #cinemaSeek{direction:ltr!important;writing-mode:horizontal-tb!important}
+#playerModal #cinemaSeek::-webkit-slider-thumb{background:#fff!important;border:3px solid #db2540!important}
+@media(max-width:1200px){.azure-top-version{display:none}.azure-language-quick select{max-width:94px;min-width:88px}}
+@media(max-height:620px){#playerModal .cinema-transport{padding:8px 12px!important}#playerModal .cinema-transport-actions{row-gap:2px!important}#playerModal .cinema-icon{height:30px!important}#playerModal .cinema-play{height:35px!important}}

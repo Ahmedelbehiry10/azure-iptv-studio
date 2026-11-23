@@ -1,0 +1,31 @@
+Binary and player sources for Azure IPTV Studio 5.7.0, Windows x64
+
+ArtPlayer 5.4.1, MIT
+https://github.com/zhw2590582/ArtPlayer
+https://www.npmjs.com/package/artplayer/v/5.4.1
+The JS distribution, Arabic locale and stylesheet are in public/vendor.
+
+hls.js 1.5.20, Apache 2.0
+https://github.com/video-dev/hls.js/releases/tag/v1.5.20
+
+yt-dlp 2026.10.26 (yt-dlp.exe)
+https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26
+Windows executable SHA-256 f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d
+See yt-dlp-LICENSE.txt and yt-dlp-THIRD_PARTY_LICENSES.txt.
+
+FFmpeg and ffprobe N-128970-g11337618b2, Windows x64 shared GPL
+https://github.com/yt-dlp/FFmpeg-Builds/actions/runs/43975406936
+https://github.com/FFmpeg/FFmpeg/commit/11337618b2
+Build artifact 14282057780, SHA-256 7199f9f41c603ac91a0affa909f6f9369bf45516ce5cb770e2a11adf762c960f
+The seven FFmpeg DLLs stay next to ffmpeg.exe and ffprobe.exe. See LICENSE.txt.
+
+mpv v0.42.0-dev-gd11ffba25, Windows x64
+https://github.com/mpv-player/mpv/actions/runs/44760162632
+https://github.com/mpv-player/mpv/commit/d11ffba25
+Build artifact 14645620374, SHA-256 1cfc2af67c2cfbfda0d8ca1d0d1ff16b03649cea3c1b2cfb3961c70ef55b3445
+See mpv/LICENSE.GPL.
+
+Electron 37.10.3, Windows x64, retained from the source project
+https://github.com/electron/electron/releases/tag/v37.10.3
+Upstream runtime archive SHA-256 af69b8a4326432a8bf655eb23f808dcff02bcb2555cac9667e72e943f53542e4
+See LICENSE and LICENSES.chromium.html next to the application executable.

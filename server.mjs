@@ -1,0 +1,1050 @@
+import {browseWorks,clearUnified} from './desktop/unified-catalog.mjs';
+import {parseDownloadPlaylist,mediaEntry,mediaUrl} from './desktop/playlist-import.mjs';
+import {rename} from 'node:fs/promises';
+import http from 'node:http';
+import { readFile, writeFile, mkdir, chmod } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { resolve, join, extname, dirname, relative, isAbsolute, sep } from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
+import { spawn } from 'node:child_process';
+import { normalizeXtreamItems, flattenEpisodes, isDirectDownloadExtension, episodeFilename, safeFilename } from './public/shared/nova-core.js';
+import { playlistText } from './public/shared/playlist-export.js';
+import { createCatalogIndex } from './desktop/catalog-index.mjs';
+import { searchCatalog } from './public/shared/nova-search.js';
+import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
+import { createRatingsService } from './desktop/ratings.mjs';
+import watchProgressModule from './desktop/watch-progress.cjs';
+const { WatchProgressStore } = watchProgressModule;
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const PUBLIC = join(__dirname, 'public');
+const PREFERRED_PORT = Number(process.env.PORT || 4173);
+let PORT = PREFERRED_PORT; // updated after an available port is selected
+const HOST = '127.0.0.1'; // never expose credentials or the stream proxy on the public internet
+const DATA_DIR = process.env.NOVA_DATA_DIR || join(os.homedir(), '.nova-iptv');
+const PROFILES_FILE = join(DATA_DIR, 'profiles.enc.json');
+const KEY_FILE = join(DATA_DIR, 'local.key');
+const RATINGS_FILE = join(DATA_DIR, 'ratings.enc.json');
+let watchProgress = new WatchProgressStore(join(DATA_DIR,'watch-progress-v1.json'));
+export function useWatchProgressStore(store){
+  if(!store.load()){
+    const previous=watchProgress.load();if(previous)store.save(previous);
+  }
+  watchProgress=store;
+}
+const ratings = createRatingsService({tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''});
+const MAX_BODY = 512 * 1024;
+const cache = new Map();
+const providerInflight = new Map();
+const catalogInflight = new Map();
+let catalogIndex = null;
+const MAX_PROVIDER_CACHE_BYTES = 64 * 1024 * 1024;
+function putProviderCache(cacheKey,value,ttl,size){
+  cache.delete(cacheKey);
+  // Huge Xtream responses are indexed on disk instead of being retained for
+  // several minutes in the Node process. Evict oldest entries by total size.
+  if(size>12*1024*1024)return;
+  cache.set(cacheKey,{value,expires:Date.now()+ttl,bytes:size});
+  let total=0;
+  for(const entry of cache.values())total+=entry.bytes||0;
+  while(cache.size>100||total>MAX_PROVIDER_CACHE_BYTES){
+    const oldest=cache.keys().next().value;
+    if(oldest===undefined)break;
+    total-=cache.get(oldest)?.bytes||0;
+    cache.delete(oldest);
+  }
+}
+const IMPORT_FILE = join(DATA_DIR,'studio-downloads.enc.json');
+let importedMedia = {};
+let importWrites = Promise.resolve();
+let profileWrites = Promise.resolve();
+let profiles = [];
+let key;
+const sessionToken = crypto.randomBytes(28).toString('hex');
+const providerDnsCache = new Map();
+const downloadGrants = new Map();
+const GRANT_TTL_MS = 12 * 60 * 60_000; // keep NOVA running while downloading
+const BATCH_GRANT_TTL_MS = 12 * 60 * 60_000;
+const EXTERNAL_PLAY_TTL_MS = 24 * 60 * 60_000;
+const externalPlayGrants = new Map();
+
+function makeId() { return crypto.randomUUID(); }
+function normalizeUrl(raw, m3u = false) {
+  const url = new URL(String(raw || '').trim());
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+    throw new Error('استخدم رابط HTTP أو HTTPS صالحًا بدون بيانات داخل عنوان الموقع');
+  }
+  if (!m3u) return url.origin + (url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, ''));
+  return url.href;
+}
+function encrypt(value) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]);
+  return JSON.stringify({ version: 1, iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: ciphertext.toString('base64') });
+}
+function decrypt(data) {
+  const o = JSON.parse(data);
+  const dec = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(o.iv, 'base64'));
+  dec.setAuthTag(Buffer.from(o.tag, 'base64'));
+  return JSON.parse(Buffer.concat([dec.update(Buffer.from(o.data, 'base64')), dec.final()]).toString('utf8'));
+}
+async function initStore() {
+  await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
+  await chmod(DATA_DIR, 0o700).catch(() => {});
+  if (!existsSync(KEY_FILE)) await writeFile(KEY_FILE, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
+  key = await readFile(KEY_FILE);
+  if (key.length !== 32) throw new Error('مفتاح التشفير المحلي غير صالح');
+  if (existsSync(IMPORT_FILE)) importedMedia=decrypt(await readFile(IMPORT_FILE,'utf8'));
+  if (existsSync(PROFILES_FILE)) profiles = decrypt(await readFile(PROFILES_FILE, 'utf8'));
+  if (existsSync(RATINGS_FILE)) {try {ratings.setKeys(decrypt(await readFile(RATINGS_FILE,'utf8')))}catch{/* missing or invalid secure config */}}
+}
+function writePrivate(file,content){
+  const tmp=file+'.tmp';
+  return writeFile(tmp,content,{mode:0o600}).then(()=>rename(tmp,file));
+}
+function saveProfiles() {
+  const contents=encrypt(profiles);
+  profileWrites=profileWrites.catch(()=>{}).then(()=>writePrivate(PROFILES_FILE,contents));
+  return profileWrites;
+}
+function downloadProvider(profileId,itemId){
+  if(profileId!=='imported')return findProfile(profileId);
+  const item=importedMedia[itemId];
+  if(!item)throw new Error('رابط التنزيل المحفوظ غير متاح.');
+  return {id:'imported',kind:'import',url:item.origin||item.url,referer:item.referer,media:item};
+}
+async function importDownloadList(body){
+  const url=body.url?mediaUrl(String(body.url).trim()):'';
+  const ref=body.referer?mediaUrl(String(body.referer).trim()):'';
+  let text=typeof body.text==='string'?body.text:'';
+  let base=url, entries;
+  const originProfile={url:url||'https://playlist.invalid/'};
+  if(!text && url){
+    if(/\.(mp4|webm|mkv|avi|m4v|mov|ts)$/i.test(new URL(url).pathname))entries=[mediaEntry(url,body.name,'',ref)];
+    else{
+      const {response,url:actual}=await safeFetch(originProfile,url,{headers:{Referer:ref||new URL(url).origin+'/'},timeout:25000});
+      if(!response.ok){await response.body?.cancel();throw new Error('تعذر فتح القائمة HTTP '+response.status);}
+      base=actual;
+      if(/^(video|audio)\/(?!.*mpegurl)/i.test(response.headers.get('content-type')||'')){
+        await response.body?.cancel();entries=[mediaEntry(url,body.name,'',ref)];
+      }else{
+        const chunks=[];let size=0;
+        for await (const chunk of Readable.fromWeb(response.body)){
+          size+=chunk.length;if(size>8*1024*1024)throw new Error('ملف القائمة أكبر من 8 ميغابايت.');
+          chunks.push(chunk);
+        }
+        text=Buffer.concat(chunks).toString('utf8');
+      }
+    }
+  }
+  entries??=parseDownloadPlaylist(text,base,ref);
+  if(body.name&&entries.length===1)entries[0].title=String(body.name).slice(0,180);
+  const ids=new Set(),links=[];let skipped=0;
+  // Keep read-only entries private to the local backend. Disk stores encrypted URLs.
+  const additions={};
+  for(const entry of entries){
+    if(entry.live){skipped++;continue;}
+    const hls=['m3u8','m3u'].includes(entry.ext);
+    if(!hls&&!isDirectDownloadExtension(entry.ext)){skipped++;continue;}
+    const id=crypto.createHash('sha256').update(entry.url+'\n'+entry.referer).digest('hex').slice(0,20);
+    if(ids.has(id)){skipped++;continue;}ids.add(id);
+    const known=profiles.find(profile=>new URL(profile.url).hostname===new URL(entry.url).hostname);
+    const item={...entry,origin:url||known?.url||originProfile.url};
+    additions[id]=item;
+    const provider={id:'imported',kind:'import'};
+    const name=safeFilename(entry.title.replace(/\.(?:m3u8?|mp4|mkv|avi|mov|ts|webm|m4v)$/i,''))+(hls?'.mp4':'.'+entry.ext);
+    links.push({name,format:hls?'hls':'direct',url:hls?grantExternalPlayback(provider,'movie',id,entry.ext):grantDownload(provider,'movie',id,entry.ext,name)});
+  }
+  if(!links.length)throw new Error('لا توجد ملفات فيديو حسب الطلب قابلة للتنزيل في القائمة.');
+  if(Object.keys({...importedMedia,...additions}).length>30000)throw new Error('وصل أرشيف روابط التحميل إلى الحد الأقصى.');
+  importWrites=importWrites.catch(()=>{}).then(async()=>{
+    const updated={...importedMedia,...additions};
+    await writePrivate(IMPORT_FILE,encrypt(updated));importedMedia=updated;
+  });
+  await importWrites;
+  return {links,skipped};
+}
+function publicProfile(p) { return { id: p.id, name: p.name, kind: p.kind, host: (() => { try { return new URL(p.url).host; } catch { return ''; } })() }; }
+function json(res, value, status = 200) {
+  const body = JSON.stringify(value);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+  res.end(body);
+}
+function fail(res, message, status = 400) { json(res, { error: message }, status); }
+async function readJson(req, maxBody=MAX_BODY) {
+  const chunks=[];let size=0;
+  for await (const chunk of req) {
+    size+=chunk.length;
+    if(size>maxBody)throw new Error('حجم الطلب أكبر من المسموح');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
+}
+function findProfile(id) {
+  const p = profiles.find(x => x.id === id);
+  if (!p) throw new Error('الاشتراك غير موجود');
+  return p;
+}
+function validType(type) { return ['live', 'movie', 'series'].includes(type); }
+function vId(id) {
+  const text = String(id || '');
+  if (!/^\d{1,12}$/.test(text)) throw new Error('معرّف المحتوى غير صالح');
+  return text;
+}
+function makeXtreamUrl(p, action, extras = {}) {
+  const q = new URLSearchParams({ username: p.username, password: p.password, action, ...extras });
+  return `${p.url}/player_api.php?${q}`;
+}
+function isPrivateIpv4(host) {
+  if (!/^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
+  const parts = host.split('.').map(Number);
+  if (parts.some(x => x > 255)) return true;
+  return parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || parts[0] >= 224 ||
+    (parts[0] === 169 && parts[1] === 254) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 192 && parts[1] === 168) || (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) ||
+    (parts[0] === 192 && parts[1] === 0) || (parts[0] === 198 && parts[1] >= 18 && parts[1] <= 19);
+}
+function isPrivateIpv6(host) {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  return h === '::' || h === '::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe8') || h.startsWith('fe9') || h.startsWith('fea') || h.startsWith('feb') || h.startsWith('::ffff:127.') || h.startsWith('::ffff:10.') || h.startsWith('::ffff:192.168.');
+}
+async function allowedExternalUrl(p, candidate) {
+  const u = new URL(candidate);
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) throw new Error('رابط المصدر غير مسموح');
+  // The user explicitly configured their provider; LAN providers are allowed only at this host.
+  if (u.hostname === new URL(p.url).hostname) return u.href;
+  if (['localhost', 'localhost.localdomain'].includes(u.hostname) || u.hostname.endsWith('.localhost') || isPrivateIpv4(u.hostname) || isPrivateIpv6(u.hostname)) throw new Error('رابط وسيط داخلي غير مسموح');
+  const cached = providerDnsCache.get(u.hostname);
+  if (!cached || cached < Date.now()) {
+    const addresses = await dns.lookup(u.hostname, { all: true });
+    if (!addresses.length || addresses.some(x => isPrivateIpv4(x.address) || isPrivateIpv6(x.address))) throw new Error('رابط وسيط غير آمن');
+    providerDnsCache.set(u.hostname, Date.now() + 10 * 60_000);
+  }
+  return u.href;
+}
+async function boundedUtf8(response,limit){
+  const chunks=[];let size=0;
+  for await(const chunk of Readable.fromWeb(response.body)){
+    size+=chunk.length;if(size>limit)throw Error('الملف المطلوب أكبر من الحد المسموح');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks,size).toString('utf8');
+}
+async function mediaProvider(p,id){
+  if(p.kind!=='m3u'||!id)return p;
+  const entry=(await getM3u(p)).find(row=>row.id===id);
+  return entry?.referer?{...p,referer:entry.referer,itemId:id}:p;
+}
+async function safeFetch(p, url, { headers, timeout = 30000, signal } = {}) {
+  let target = url;
+  for (let i = 0; i < 6; i++) {
+    await allowedExternalUrl(p, target);
+    const response = await fetch(target, { headers: { 'User-Agent': 'Azure-IPTV/1.0', ...headers }, redirect: 'manual', signal: signal || AbortSignal.timeout(timeout) });
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get('location');
+      if (!location) throw new Error('إعادة توجيه غير مكتملة');
+      target = new URL(location, target).href;
+      await response.body?.cancel().catch(() => {});
+      continue;
+    }
+    return { response, url: target };
+  }
+  throw new Error('عدد كبير من عمليات إعادة التوجيه');
+}
+async function providerJson(p, action, extras = {}) {
+  const cacheKey = `${p.id}:api:${action}:${JSON.stringify(extras)}`;
+  const hit=cache.get(cacheKey);
+  if(hit && hit.expires>Date.now()) return hit.value;
+  if(providerInflight.has(cacheKey)) return providerInflight.get(cacheKey);
+  // Coalesce concurrent requests for the same server/action. Retry only temporary
+  // upstream failures; authentication failures and invalid JSON are not retried.
+  const pending=(async()=>{
+    let lastError;
+    for(let attempt=0;attempt<3;attempt++){
+      try {
+        const {response}=await safeFetch(p,makeXtreamUrl(p,action,extras),{timeout:action.includes('epg')?12000:30000});
+        if(!response.ok){
+          const err=new Error(`مزود الخدمة أعاد HTTP ${response.status}`);
+          err.retryable=[429,502,503,504].includes(response.status);
+          await response.body?.cancel().catch(()=>{});
+          throw err;
+        }
+        const length=Number(response.headers.get('content-length')||0);
+        if(length>25_000_000) {await response.body?.cancel().catch(()=>{});throw new Error('رد مزود الخدمة أكبر من المسموح');}
+        const data=await boundedUtf8(response,25000000);
+        let parsed;
+        try{parsed=JSON.parse(data);}catch{throw new Error('رد غير صالح من مزود الخدمة؛ راجع الاشتراك والرابط');}
+        if(parsed?.user_info?.auth===0)throw new Error('بيانات الاشتراك غير صحيحة');
+        putProviderCache(cacheKey,parsed,(action.includes('epg')?2:5)*60_000,Buffer.byteLength(data,'utf8'));
+        return parsed;
+      }catch(err){
+        lastError=err;
+        if(!err.retryable||attempt===2)break;
+        await new Promise(r=>setTimeout(r,200*(attempt+1)));
+      }
+    }
+    throw lastError;
+  })();
+  providerInflight.set(cacheKey,pending);
+  try{return await pending;}finally{providerInflight.delete(cacheKey);}
+}
+
+function publicEpgListings(result) {
+  const rows=Array.isArray(result?.epg_listings) ? result.epg_listings : [];
+  const fields=['title','description','start','end','stop','start_timestamp','end_timestamp','stop_timestamp'];
+  return rows.slice(0,6).map(row=>{
+    const output={};
+    if(!row || typeof row!=='object') return output;
+    for(const field of fields) {
+      if(row[field]!==undefined && row[field]!==null) output[field]=String(row[field]).slice(0,field==='description'?2000:500);
+    }
+    return output;
+  });
+}
+function m3uItems(text) {
+  if (!text.includes('#EXTM3U')) throw new Error('رابط M3U لم يُرجع قائمة صالحة');
+  const lines = text.replace(/\r/g, '').split('\n');
+  const out = [];
+  let meta = null;
+  let grouping = '';
+  for (let i = 0; i < lines.length && out.length < 50000; i++) {
+    const line = lines[i].trim();
+    if (line.startsWith('#EXTINF:')) {
+      const at = {};
+      for (const m of line.matchAll(/([\w-]+)="([^"]*)"/g)) at[m[1]] = m[2];
+      const comma = line.match(/^(?:[^\x22,]|\x22[^\x22]*\x22)*,/)?.[0].length-1;
+      meta = { name: !Number.isFinite(comma) ? 'Unnamed' : line.slice(comma + 1).trim(), attributes: at };
+    } else if(meta && /^#EXTVLCOPT:http-referrer=/i.test(line)){
+      try{meta.referer=mediaUrl(line.slice(line.indexOf('=')+1).trim());}catch{}
+    } else if (line.startsWith('#EXTGRP:')) {
+      grouping = line.substring(8).trim();
+    } else if (line && !line.startsWith('#') && meta) {
+      let valid = false;
+      try { valid = ['http:', 'https:'].includes(new URL(line).protocol); } catch {}
+      if (valid) {
+        const category = meta.attributes['group-title'] || grouping || 'General';
+        const t = /\/series\//i.test(line) || /\bS\d{1,2}E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b|الموسم\s*\d+.*الحلقة\s*\d+/i.test(meta.name) ? 'series' : /\/(movie|vod)\//i.test(line) || /\.(mp4|mkv|avi|mov)(\?|$)/i.test(line) ? 'movie' : 'live';
+        out.push({ id: crypto.createHash('sha256').update(line).digest('hex').slice(0, 20), name: meta.name || 'Untitled', category, logo: meta.attributes['tvg-logo'] || '', url: line, ...(meta.referer?{referer:meta.referer}:{}), type: t, epgId: meta.attributes['tvg-id'] || '' });
+      }
+      meta = null;
+      grouping = '';
+    }
+  }
+  return out;
+}
+async function getM3u(p) {
+  const key = `${p.id}:m3u`;
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.value;
+  const { response } = await safeFetch(p, p.url, { timeout: 45000 });
+  if (!response.ok) throw new Error(`فشل تحميل قائمة M3U: HTTP ${response.status}`);
+  const len = Number(response.headers.get('content-length') || 0);
+  if (len > 30_000_000) throw new Error('ملف M3U أكبر من 30MB');
+  const text=await boundedUtf8(response,30000000);
+  const value = m3uItems(text);
+  putProviderCache(key,value,5*60_000,Buffer.byteLength(text,'utf8'));
+  return value;
+}
+const normalizedItems = normalizeXtreamItems;
+async function categoriesFor(p, type) {
+  if (p.kind === 'm3u') {
+    const list = await getM3u(p);
+    return [...new Set(list.filter(x => x.type === type).map(x => x.category))].map(x => ({ id: x, name: x }));
+  }
+  const action = { live: 'get_live_categories', movie: 'get_vod_categories', series: 'get_series_categories' }[type];
+  const categories = await providerJson(p, action);
+  return Array.isArray(categories) ? categories.map(x => ({ id: String(x.category_id), name: String(x.category_name) })) : [];
+}
+async function catalogFor(p, type, category) {
+  if (p.kind === 'm3u') {
+    const list = await getM3u(p);
+    return list.filter(x => x.type === type && (!category || x.category === category)).map(x => { const ext = new URL(x.url).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1] || (type === 'live' ? 'm3u8' : 'mp4'); return { ...x, categoryId: x.category, extension: ext }; });
+  }
+  const action = { live: 'get_live_streams', movie: 'get_vod_streams', series: 'get_series' }[type];
+  const extras = category ? { category_id: category } : {};
+  let items = normalizedItems(await providerJson(p, action, extras), type);
+  if (category && items.length === 0) {
+    // Some Xtream servers ignore category-filtered requests but return everything unfiltered.
+    try { items = normalizedItems(await providerJson(p,action),type).filter(x=>String(x.categoryId)===String(category)); } catch {}
+  }
+  if (!category && items.length === 0) {
+    // Some Xtream providers only return streams with category_id.
+    const categories = (await categoriesFor(p, type)).slice(0, 100);
+    const merged = new Map();
+    for (let i = 0; i < categories.length && merged.size < 50000; i += 5) {
+      const batch = await Promise.allSettled(categories.slice(i, i + 5).map(c => providerJson(p, action, { category_id: c.id })));
+      for (const result of batch) {
+        if (result.status === 'fulfilled') {
+          for (const item of normalizedItems(result.value, type)) merged.set(item.id, item);
+        }
+      }
+    }
+    items = [...merged.values()].slice(0, 50000);
+  }
+  return items;
+}
+// Desktop's indexed paging path is opt-in and restricted to sanitized Xtream metadata.
+// Traditional /api/catalog and all M3U/playlist paths remain available unchanged.
+async function indexedCatalogPage(p,type,params){
+  if(!catalogIndex||p.kind!=='xtream')return null;
+  const snapshot=catalogIndex.snapshot(p.id,type);
+  const force=params.get('refresh')==='1';
+  const current=!!snapshot && Date.now()-snapshot.at<10*60_000;
+  let stale=false;
+  if(!current||force){
+    const key=`${p.id}:${type}`;
+    if(!catalogInflight.has(key)){
+      const pending=(async()=>{
+        if(force){
+          const actions={live:'get_live_streams',movie:'get_vod_streams',series:'get_series'};
+          for(const storedKey of cache.keys())if(storedKey.startsWith(`${p.id}:api:${actions[type]}:`))cache.delete(storedKey);
+        }
+        const items=await catalogFor(p,type);
+        return catalogIndex.replace(p.id,type,items);
+      })();
+      catalogInflight.set(key,pending);
+      void pending.finally(()=>catalogInflight.delete(key)).catch(()=>{});
+    }
+    try{await catalogInflight.get(key);}
+    catch(error){
+      const previous=catalogIndex.snapshot(p.id,type);
+      if(!previous||Date.now()-previous.at>7*86400000)throw error;
+      stale=true;
+    }
+  }
+  return {...catalogIndex.page(p.id,type,{
+    category:params.get('category')||'', query:params.get('q')||'',
+    sort:params.get('sort')||'default',limit:params.get('limit')||60,
+    offset:params.get('offset')||0
+  }),stale,indexed:true};
+}
+// NOVA 4.8: search across selected subscriptions. Only whitelisted media
+// metadata leaves the server; M3U URLs and Xtream credentials are excluded.
+async function unifiedLibrarySearch(params) {
+  const query=String(params.get('q')||'').trim().slice(0,90);
+  if (query.length<2) throw new Error('اكتب حرفين على الأقل للبحث الموحد');
+  const selectedType=params.get('type')||'all';
+  if (!['all','live','movie','series'].includes(selectedType)) throw new Error('نوع البحث غير صحيح');
+  const requested=params.get('profiles');
+  const selected=requested ? new Set(requested.split(',').filter(Boolean).slice(0,20)) : null;
+  const providers=profiles.filter(p=>!selected||selected.has(p.id));
+  const types=selectedType==='all'?['movie','series','live']:[selectedType];
+  const limit=Math.min(30,Math.max(1,Number(params.get('limit'))||12));
+  const work=providers.flatMap(p=>types.map(type=>({p,type})));
+  const results=[];const sources=new Array(work.length);
+  let cursor=0;
+  const workers=Array.from({length:Math.min(3,work.length)},async()=>{
+    while(cursor<work.length){
+      const idx=cursor++,{p,type}=work[idx];
+      try{
+        let items,total,stale=false;
+        if (p.kind==='xtream' && catalogIndex) {
+          // Read the existing SQLite snapshot immediately; otherwise build
+          // the index once through the same provider path as normal browsing.
+          const snapshot=catalogIndex.snapshot(p.id,type);
+          const page=(snapshot && Date.now()-snapshot.at < 7*86400000)
+            ? catalogIndex.page(p.id,type,{query,limit,offset:0})
+            : await indexedCatalogPage(p,type,new URLSearchParams({q:query,limit:String(limit)}));
+          items=page.items;total=page.total;
+          stale=Boolean(snapshot && Date.now()-snapshot.at>10*60_000);
+        } else {
+          const all=await catalogFor(p,type,'');
+          const matching=searchCatalog(all,query,limit+1);
+          items=matching.slice(0,limit);
+          total=matching.length;
+        }
+        const visible=items.map(x=>sanitizeUnifiedItem(x,p,type)).filter(Boolean);
+        sources[idx]={profile:p.id,name:p.name,type,found:visible.length,
+          hasMore:total===null?true:total>visible.length,stale};
+        results.push(...visible);
+      } catch {
+        sources[idx]={profile:p.id,name:p.name,type,found:0,error:'تعذر جلب نتائج المصدر'};
+      }
+    }
+  });
+  await Promise.all(workers);
+  // Bounded response; never return a full provider catalog to the renderer.
+  return {query,results:results.slice(0,600),sources:sources.filter(Boolean),
+    limited:results.length>600||sources.some(s=>s?.hasMore)};
+}
+
+function makeStreamUrl(p, type, id, ext) {
+  vId(id);
+  const e = String(ext || (type === 'live' ? 'm3u8' : 'mp4')).toLowerCase();
+  if (!/^[a-z0-9]{2,5}$/.test(e)) throw new Error('امتداد غير صالح');
+  const path = type === 'movie' ? 'movie' : type === 'series' ? 'series' : 'live';
+  return `${p.url}/${path}/${encodeURIComponent(p.username)}/${encodeURIComponent(p.password)}/${id}.${e}`;
+}
+function proxiedUrl(profileId, remote) { return `/api/proxy?profile=${encodeURIComponent(profileId)}&u=${encodeURIComponent(remote)}`; }
+function rewriteM3u(text, sourceUrl, p, externalToken = null) {
+  const extensions = new Set(['m3u8','ts','m4s','mp4','aac','mp3','vtt','webvtt','key','bin','cmfv','cmfa']);
+  const proxy = (remote, fallback='ts') => {
+    if (!externalToken) return proxiedUrl(p.id, remote)+(p.itemId?'&item='+encodeURIComponent(p.itemId):'');
+    // HLS may use opaque URLs like /chunk?location=local. Give FFmpeg a
+    // recognizable suffix without changing the provider URL or its parameters.
+    const pathname = new URL(remote).pathname;
+    const suffix = /\.([a-z0-9]{2,7})$/i.exec(pathname)?.[1]?.toLowerCase();
+    const extension = extensions.has(suffix) ? suffix : fallback;
+    return `/api/external-proxy/${externalToken}/segment.${extension}?u=${encodeURIComponent(remote)}`;
+  };
+  let variantLine = false;
+  return text.replace(/\r/g, '').split('\n').map(line => {
+    if (line.startsWith('#')) {
+      if (/^#EXT-X-STREAM-INF:/i.test(line)) variantLine = true;
+      const fallback = /^#EXT-X-KEY:/i.test(line) ? 'key' : /^#EXT-X-MAP:/i.test(line) ? 'mp4' :
+        /^#EXT-X-(?:MEDIA|I-FRAME-STREAM-INF):/i.test(line) ? 'm3u8' : 'ts';
+      return line.replace(/URI="([^"]+)"/g, (_match, source) => {
+        try { return `URI="${proxy(new URL(source, sourceUrl).href, fallback)}"`; }
+        catch { return _match; }
+      });
+    }
+    if (!line.trim()) return line;
+    const fallback = variantLine ? 'm3u8' : 'ts';
+    variantLine = false;
+    try { return proxy(new URL(line.trim(), sourceUrl).href, fallback); }
+    catch { return line; }
+  }).join('\n');
+}
+async function streamToClient(req, res, p, remote, download = false, downloadName = '', externalToken = null) {
+  const aborter = new AbortController();
+  const onClose = () => aborter.abort();
+  res.on('close', onClose);
+  try {
+    const headers = {Referer:p.referer||new URL(p.url).origin+'/', 'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AzureStudio/5.6'};
+    if (req.headers.range) headers.Range = String(req.headers.range);
+    const { response, url } = await safeFetch(p, remote, { headers, signal: aborter.signal });
+    if (!response.ok && response.status !== 206) { res.writeHead(response.status); res.end(`Provider returned HTTP ${response.status}`); return; }
+    const type = response.headers.get('content-type') || '';
+    const isManifest = /(?:mpegurl|x-mpegURL)/i.test(type) || /\.m3u8(?:\?|$)/i.test(url);
+    if (isManifest) {
+      if (download) { await response.body?.cancel().catch(() => {}); return fail(res, 'هذا المصدر HLS وليس ملف فيديو مباشرًا. التحميل الخارجي يدعم ملفات MP4/MKV/TS المباشرة فقط.', 415); }
+      const manifest=await boundedUtf8(response,4000000);
+      if(externalToken&&getExternalGrant(externalToken)?.vodOnly && !/^#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF|ENDLIST|PLAYLIST-TYPE:VOD)/im.test(manifest))return fail(res,'هذا بث مستمر بدون نهاية معلنة.',422);
+      res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': `http://${HOST}:${PORT}` });
+      res.end(rewriteM3u(manifest, url, p, externalToken));
+    } else {
+      const out = { 'Content-Type': type || 'application/octet-stream', ...(download ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFilename(downloadName || ('nova-video.' + (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'mp4'))))}` } : {}), 'Cache-Control': 'no-store', 'Accept-Ranges': response.headers.get('accept-ranges') || 'bytes', 'X-Content-Type-Options': 'nosniff' };
+      for (const k of ['content-range', 'content-length']) if (response.headers.has(k)) out[k] = response.headers.get(k);
+      res.writeHead(response.status, out);
+      if (response.body) await new Promise((ok, no) => { const s = Readable.fromWeb(response.body); s.on('error', no); res.on('error', no); res.on('close', ok); s.on('end', ok); s.pipe(res); });
+      else res.end();
+    }
+  } finally { res.removeListener('close', onClose); }
+}
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp':'image/webp', '.ttf':'font/ttf', '.ico': 'image/x-icon' };
+async function serveStatic(pathname, res) {
+  const filepath = resolve(PUBLIC, '.' + (pathname === '/' ? '/index.html' : pathname));
+  // Cross-platform path containment: Windows uses backslashes, unlike URL paths.
+  const insidePublic = relative(PUBLIC, filepath);
+  if (!insidePublic || insidePublic === '..' || insidePublic.startsWith('..' + sep) || isAbsolute(insidePublic)) {
+    return fail(res, 'Forbidden', 403);
+  }
+  try {
+    let content = await readFile(filepath);
+    const bundledHls = existsSync(join(PUBLIC, 'vendor', 'hls.min.js'));
+    if (pathname === '/' && bundledHls) {
+      content = Buffer.from(content.toString('utf8').replace('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js', '/vendor/hls.min.js'));
+    }
+    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https:; img-src 'self' http: https: data:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, 'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/` });
+    res.end(content);
+  } catch { fail(res, 'Not found', 404); }
+}
+function authenticated(req) {
+  return String(req.headers.cookie || '').split(/;\s*/).some(c => c === `nova_sid=${sessionToken}`);
+}
+function checkSameOrigin(req) {
+  const origin = req.headers.origin;
+  return !origin || origin === `http://${HOST}:${PORT}`;
+}
+function grantExternalPlayback(p, type, id, ext) {
+  if (!validType(type)) throw new Error('نوع المحتوى غير مدعوم');
+  if (p.kind === 'xtream') vId(id);
+  if (p.kind === 'm3u' && !/^[a-f0-9]{20}$/.test(String(id))) throw new Error('معرّف M3U غير صالح');
+  const extension = String(ext || (type === 'live' ? 'm3u8' : 'mp4')).toLowerCase();
+  if (!/^[a-z0-9]{2,5}$/.test(extension)) throw new Error('امتداد المصدر غير صالح');
+  // A narrowly-scoped, local-only grant: never expose the general application cookie to MPV.
+  for (const [token, g] of externalPlayGrants) if (g.expires < Date.now()) externalPlayGrants.delete(token);
+  if (externalPlayGrants.size >= 20000) externalPlayGrants.delete(externalPlayGrants.keys().next().value);
+  const token = crypto.randomBytes(24).toString('hex');
+  externalPlayGrants.set(token, { profileId: p.id, type, id: String(id), ext: extension, expires: Date.now() + EXTERNAL_PLAY_TTL_MS });
+  return `http://${HOST}:${PORT}/api/external/${token}`;
+}
+function getExternalGrant(token) {
+  const grant = externalPlayGrants.get(token);
+  if (!grant || grant.expires <= Date.now()) {
+    externalPlayGrants.delete(token);
+    return null;
+  }
+  return grant;
+}
+function grantDownload(p, type, id, ext, filename, ttl = GRANT_TTL_MS) {
+  if (!['movie', 'series'].includes(type)) throw new Error('التحميل متاح للأفلام والحلقات فقط');
+  if (!isDirectDownloadExtension(ext)) throw new Error('التحميل الخارجي المباشر متاح لصيغ MP4/MKV/TS وما شابهها؛ بث HLS يحتاج أداة تجميع مستقلة');
+  if (p.kind === 'xtream') vId(id);
+  const token = crypto.randomBytes(24).toString('hex');
+  if (downloadGrants.size > 12000) {
+    for (const [k, v] of downloadGrants) if (v.expires < Date.now()) downloadGrants.delete(k);
+    if (downloadGrants.size > 12000) downloadGrants.delete(downloadGrants.keys().next().value);
+  }
+  downloadGrants.set(token, { profileId: p.id, type, id: String(id), ext, filename: safeFilename(filename || `nova-${type}-${id}.${ext}`), expires: Date.now() + ttl });
+  return `http://${HOST}:${PORT}/api/download/${token}`;
+}
+// The desktop download queue persists only verified media identifiers, never bearer URLs.
+// On a new app session we mint a fresh short-lived URL for each resuming task.
+function describeDownloadGrant(address, format = 'direct') {
+  const u = new URL(address);
+  const prefix = format === 'hls' ? '/api/external/' : '/api/download/';
+  if (u.origin !== `http://${HOST}:${PORT}` || !u.pathname.startsWith(prefix) || u.search || u.hash) throw new Error('رابط التنزيل غير صالح');
+  const token = u.pathname.slice(prefix.length);
+  if (!/^[a-f0-9]{48}$/.test(token)) throw new Error('رمز غير صالح');
+  const grant = format === 'hls' ? getExternalGrant(token) : downloadGrants.get(token);
+  if (!grant || grant.expires <= Date.now()) throw new Error('انتهت صلاحية رابط التنزيل');
+  return { profileId: grant.profileId, type: grant.type, id: grant.id, ext: grant.ext, format };
+}
+async function renewDownloadSource(source) {
+  if (!source || !['direct','hls'].includes(source.format) || !['movie','series'].includes(source.type)) throw new Error('بيانات استكمال غير صالحة');
+  const p = downloadProvider(source.profileId,source.id);
+  const id = String(source.id || '');
+  const ext = String(source.ext || '').toLowerCase();
+  if (!/^[a-z0-9]{2,5}$/.test(ext)) throw new Error('امتداد الملف غير صالح');
+  // Validate both the media identifier and the current provider before creating a grant.
+  if (p.kind === 'xtream') vId(id);
+  else if (!/^[a-f0-9]{20}$/.test(id)) throw new Error('معرّف M3U غير صالح');
+  if (p.kind === 'm3u') await resolveItemRemote(p, source.type, id, ext);
+  if (source.format === 'hls') return grantExternalPlayback(p, source.type, id, ext);
+  if (!isDirectDownloadExtension(ext)) throw new Error('صيغة غير مدعومة للاستكمال');
+  return grantDownload(p, source.type, id, ext, `nova-resumed.${ext}`);
+}
+async function resolveItemRemote(p, type, id, ext) {
+  if(p.kind==='import')return allowedExternalUrl(p,p.media.url);
+  if (p.kind === 'xtream') return makeStreamUrl(p, type, id, ext);
+  const list = await getM3u(p);
+  const item = list.find(x => x.id === id && x.type === type);
+  if (!item) throw new Error('العنصر غير موجود بالقائمة');
+  return item.url;
+}
+async function probeCatalogSource(body){
+  const p=findProfile(body.profile),type=String(body.type||'');
+  if(!validType(type))throw Error('نوع المصدر غير صالح');
+  let id=String(body.id||''),ext=String(body.ext||'').toLowerCase();
+  if(p.kind==='xtream')vId(id);
+  if(type==='series'&&p.kind==='xtream'){
+    const info=await providerJson(p,'get_series_info',{series_id:id});
+    const matches=flattenEpisodes(info.episodes).filter(ep=>String(ep.season)===String(body.season)&&Number(ep.episode_num)===Number(body.episode));
+    if(matches.length!==1)return {ok:false};
+    id=vId(matches[0].id);ext=matches[0].container_extension||'mp4';
+  }
+  if(!/^[a-z0-9]{2,5}$/.test(ext))throw Error('امتداد غير صالح');
+  const remote=await resolveItemRemote(p,type,id,ext);
+  const start=performance.now();
+  const {response,url}=await safeFetch(p,remote,{headers:{Range:'bytes=0-65535',Referer:new URL(p.url).origin+'/'},timeout:5000});
+  try{
+    if(!response.ok||!response.body)return {ok:false};
+    const reader=response.body.getReader();
+    try{
+      const first=await reader.read();if(!first.value?.length)return {ok:false};
+      const ms=Math.max(1,Math.round(performance.now()-start));
+      let height=0;
+      if(/mpegurl/i.test(response.headers.get('content-type')||'')||/\.m3u8?(?:\?|$)/i.test(url)){
+        let n=first.value.length;const chunks=[Buffer.from(first.value.subarray(0,65536))];
+        while(n<65536){const row=await reader.read();if(row.done)break;chunks.push(Buffer.from(row.value.subarray(0,65536-n)));n+=row.value.length;}
+        for(const m of Buffer.concat(chunks).toString('utf8').matchAll(/RESOLUTION=\d+x(\d+)/gi))height=Math.max(height,Number(m[1]));
+      }
+      return {ok:true,ms,height};
+    }finally{await reader.cancel().catch(()=>{});}
+  }catch{return {ok:false};}
+}
+async function route(req, res) {
+  const reqUrl = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+  const path = reqUrl.pathname;
+  if (!['localhost', HOST].includes(String(req.headers.host || '').split(':')[0])) return fail(res, 'Invalid Host header', 403);
+  if (!path.startsWith('/api/')) return serveStatic(path, res);
+  // MPV can only access the specifically granted media and its HLS resources.
+  if (req.method === 'GET' && /^\/api\/external\/[a-f0-9]{48}(?:\/stream\.m3u8)?$/.test(path)) {
+    const token = path.split('/')[3];
+    const grant = getExternalGrant(token);
+    if (!grant) return fail(res, 'رابط التشغيل الخارجي منتهي أو غير صالح', 410);
+    if(path.endsWith('/stream.m3u8'))grant.vodOnly=true;
+    const p=await mediaProvider(downloadProvider(grant.profileId,grant.id),grant.id);
+    return streamToClient(req, res, p, await resolveItemRemote(p, grant.type, grant.id, grant.ext), false, '', token);
+  }
+  if (req.method === 'GET' && /^\/api\/external-proxy\/[a-f0-9]{48}(?:\/segment\.(?:m3u8|ts|m4s|mp4|aac|mp3|vtt|webvtt|key|bin|cmfv|cmfa))?$/.test(path)) {
+    const token = path.split('/')[3];
+    const grant = getExternalGrant(token);
+    if (!grant) return fail(res, 'رابط التشغيل الخارجي منتهي أو غير صالح', 410);
+    const remote = reqUrl.searchParams.get('u');
+    if (!remote || remote.length > 8000) throw new Error('رابط جزء البث غير صالح');
+    return streamToClient(req,res,await mediaProvider(downloadProvider(grant.profileId,grant.id),grant.id),remote,false,'',token);
+  }
+  if (req.method === 'GET' && /^\/api\/download\/[a-f0-9]{48}$/.test(path)) {
+    // Brief, unguessable, bearer link for the local download manager or an external player which has no NOVA cookie.
+    const token = path.split('/')[3];
+    const g = downloadGrants.get(token);
+    if (!g || g.expires < Date.now()) { downloadGrants.delete(token); return fail(res, 'انتهت صلاحية رابط التحميل؛ أنشئ رابطًا جديدًا من NOVA', 410); }
+    const p=await mediaProvider(downloadProvider(g.profileId,g.id),g.id);
+    return streamToClient(req, res, p, await resolveItemRemote(p, g.type, g.id, g.ext), true, g.filename);
+  }
+  if (!authenticated(req) || !checkSameOrigin(req)) return fail(res, 'Unauthorized local request', 403);
+  if(req.method==='POST'&&path==='/api/download-import')return json(res,await importDownloadList(await readJson(req,8*1024*1024+20000)));
+  if (req.method === 'GET' && path === '/api/watch-progress') return json(res,watchProgress.load());
+  if (req.method === 'POST' && path === '/api/watch-progress') {
+    if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return fail(res,'JSON required',415);
+    const body=await readJson(req);
+    if(body?.patch===true)watchProgress.patch(body.changes);else watchProgress.save(body);
+    return json(res,{ok:true});
+  }
+  if (req.method === 'GET' && path === '/api/epg') return fail(res, 'تم تعطيل دليل البرامج في Azure', 410);
+  if (req.method === 'GET' && path === '/api/ratings/config') return json(res, ratings.getKeys());
+  if (req.method === 'POST' && path === '/api/ratings/config') {
+    const body=await readJson(req);
+    if((body.tmdbKey&&String(body.tmdbKey).length>500)||(body.omdbKey&&String(body.omdbKey).length>200))throw new Error('مفتاح API غير صالح');
+    const tmdbKey=String(body.tmdbKey||'').trim();
+    const omdbKey=String(body.omdbKey||'').trim();
+    const status=ratings.setKeys({tmdbKey,omdbKey});
+    await writeFile(RATINGS_FILE,encrypt({tmdbKey,omdbKey}),{mode:0o600});
+    return json(res,status);
+  }
+  if (req.method === 'GET' && path === '/api/ratings') {
+    const title=reqUrl.searchParams.get('title')||'';
+    const type=reqUrl.searchParams.get('type')||'movie';
+    const year=reqUrl.searchParams.get('year')||'';
+    if(!['movie','series'].includes(type)||title.length<2||title.length>150)throw new Error('طلب التقييم غير صالح');
+    return json(res,await ratings.lookup({title,year,type}));
+  }
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.7.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if(req.method==='POST' && path==='/api/catalog/index/clear'){
+    const body=await readJson(req);
+    const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
+    for(const id of ids){
+      catalogIndex?.forget(id);clearUnified(id);
+      for(const cacheKey of cache.keys())if(cacheKey.startsWith(id+':'))cache.delete(cacheKey);
+    }
+    return json(res,{ok:true,clearedProfiles:ids.length,indexed:Boolean(catalogIndex)});
+  }
+
+  if(req.method==='POST'&&path==='/api/library/probe')return json(res,await probeCatalogSource(await readJson(req)));
+  if(req.method==='GET'&&path==='/api/library/works')return json(res,await browseWorks(profiles,reqUrl.searchParams,catalogFor));
+  if (req.method === 'GET' && path === '/api/library/search') return json(res, await unifiedLibrarySearch(reqUrl.searchParams));
+  if (req.method === 'GET' && path === '/api/profiles') return json(res, profiles.map(publicProfile));
+  if (req.method === 'POST' && path === '/api/profiles') {
+    if (profiles.length >= 20) throw new Error('الحد الأقصى 20 اشتراكًا');
+    const body = await readJson(req);
+    const kind = String(body.kind || 'xtream');
+    if (!['xtream', 'm3u'].includes(kind)) throw new Error('نوع الاشتراك غير مدعوم');
+    const name = String(body.name || '').trim().slice(0, 60);
+    if (!name) throw new Error('اكتب اسمًا للاشتراك');
+    const url = normalizeUrl(body.url, kind === 'm3u');
+    const username = kind === 'xtream' ? String(body.username || '').trim() : '';
+    const password = kind === 'xtream' ? String(body.password || '') : '';
+    if (kind === 'xtream' && (!username || !password)) throw new Error('أدخل اسم المستخدم وكلمة المرور');
+    const p = { id: makeId(), name, kind, url, username, password };
+    // Connection check is separate: some providers block automatic validation but work for streams.
+    profiles.push(p);
+    await saveProfiles();
+    return json(res, publicProfile(p), 201);
+  }
+  if (req.method==='PUT' && /^\/api\/profiles\/[^/]+$/.test(path)) {
+    const old=findProfile(path.split('/')[3]);
+    const body=await readJson(req);
+    if(body.kind && body.kind!==old.kind) throw new Error('نوع الاشتراك لا يمكن تغييره أثناء التعديل');
+    const name=String(body.name??old.name).trim().slice(0,60);
+    if(!name) throw new Error('اكتب اسم الاشتراك');
+    const next={...old,name,url:body.url?normalizeUrl(body.url,old.kind==='m3u'):old.url,
+      username:old.kind==='xtream'?(String(body.username||'').trim()||old.username):'',
+      password:old.kind==='xtream'?(String(body.password||'')||old.password):''};
+    profiles=profiles.map(x=>x.id===old.id?next:x);
+    await saveProfiles();
+    catalogIndex?.forget(old.id);clearUnified(old.id);
+    for(const k of cache.keys())if(k.startsWith(old.id+':'))cache.delete(k);
+    return json(res,publicProfile(next));
+  }
+  if (req.method === 'DELETE' && path.startsWith('/api/profiles/')) {
+    const id = path.split('/')[3];
+    const before = profiles.length;
+    profiles = profiles.filter(x => x.id !== id);
+    if (before === profiles.length) return fail(res, 'Not found', 404);
+    await saveProfiles(); cache.clear();
+    catalogIndex?.forget(id);clearUnified(id);
+    return json(res, { ok: true });
+  }
+  if (req.method === 'GET' && path === '/api/categories') {
+    const p = findProfile(reqUrl.searchParams.get('profile'));
+    const type = reqUrl.searchParams.get('type');
+    if (!validType(type)) throw new Error('القسم غير صالح');
+    return json(res, await categoriesFor(p, type));
+  }
+  if(req.method==='GET' && path==='/api/catalog/page'){
+    const p=findProfile(reqUrl.searchParams.get('profile'));
+    const type=reqUrl.searchParams.get('type');
+    if(!validType(type))throw new Error('القسم غير صالح');
+    const page=await indexedCatalogPage(p,type,reqUrl.searchParams);
+    if(!page)return json(res,{indexed:false});
+    return json(res,page);
+  }
+  if (req.method === 'GET' && path === '/api/catalog') {
+    const p = findProfile(reqUrl.searchParams.get('profile'));
+    const type = reqUrl.searchParams.get('type');
+    if (!validType(type)) throw new Error('القسم غير صالح');
+    const category = reqUrl.searchParams.get('category') || '';
+    return json(res, await catalogFor(p, type, category));
+  }
+  if (req.method === 'GET' && path === '/api/info') {
+    const p = findProfile(reqUrl.searchParams.get('profile'));
+    const type = reqUrl.searchParams.get('type');
+    if (!['movie', 'series'].includes(type)) throw new Error('المعلومات غير مدعومة لهذا القسم');
+    if (p.kind === 'm3u') return json(res, { info: {}, episodes: {} });
+    const id = vId(reqUrl.searchParams.get('id'));
+    return json(res, await providerJson(p, type === 'movie' ? 'get_vod_info' : 'get_series_info', type === 'movie' ? { vod_id: id } : { series_id: id }));
+  }
+  if (req.method === 'GET' && path === '/api/epg') {
+    const p = findProfile(reqUrl.searchParams.get('profile'));
+    if (p.kind === 'm3u') return json(res, { epg_listings: [] });
+    return json(res, { epg_listings:publicEpgListings(await providerJson(p, 'get_short_epg', { stream_id: vId(reqUrl.searchParams.get('id')), limit: '6' })) });
+  }
+  if (req.method === 'POST' && path === '/api/epg/batch') {
+    const body = await readJson(req);
+    const p = findProfile(body.profile);
+    if (p.kind !== 'xtream') return json(res, { supported: false, channels: [] });
+    const input = body.ids;
+    if (!Array.isArray(input) || input.length < 1 || input.length > 30) throw new Error('عدد القنوات في طلب EPG يجب أن يكون بين 1 و30');
+    const ids = [...new Set(input.map(vId))];
+    if (body.refresh === true) {
+      for (const id of ids) cache.delete(`${p.id}:api:get_short_epg:${JSON.stringify({ stream_id:id,limit:'6' })}`);
+    }
+    const channels = new Array(ids.length);
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(4,ids.length) }, async () => {
+      while (cursor < ids.length) {
+        const i = cursor++;
+        try {
+          const result = await providerJson(p, 'get_short_epg', { stream_id: ids[i], limit: '6' });
+          channels[i] = { id: ids[i], listings: publicEpgListings(result) };
+        } catch {
+          channels[i] = { id: ids[i], listings: [], unavailable: true };
+        }
+      }
+    });
+    await Promise.all(workers);
+    return json(res, { supported: true, channels });
+  }
+  if (req.method === 'POST' && path === '/api/playlist-export') {
+    const body = await readJson(req);
+    const p = findProfile(body.profile);
+    const type = String(body.type || 'movie');
+    if (!validType(type)) throw new Error('نوع القائمة غير معروف');
+    const format = body.format === 'txt' ? 'txt' : 'm3u';
+    const category = String(body.category || '').slice(0,150);
+    const query = String(body.query || '').trim().toLowerCase().slice(0,150);
+    const maxEntries = Math.min(3000, Math.max(1, Math.floor(Number(body.limit || 500))));
+    let catalog = await catalogFor(p,type,category);
+    if (query) catalog = catalog.filter(x => x.name.toLowerCase().includes(query));
+    if (Array.isArray(body.ids)) {
+      // Ordered selection mode: preserve the caller's order and never fall back to the whole catalog.
+      const idIndex = new Map(catalog.map(item => [String(item.id), item]));
+      catalog = [...new Set(body.ids.slice(0,3000).map(String))]
+        .map(id => idIndex.get(id)).filter(Boolean);
+    }
+    if (!catalog.length) throw new Error('لا يوجد محتوى مطابق للاختيار');
+    const entries = [];
+    const errors = [];
+    if (type === 'series' && p.kind === 'xtream') {
+      // The exported playlist contains individual episodes, not non-playable series IDs.
+      const shows = catalog.slice(0,Math.min(3000,Math.max(1,Number(body.maxShows||20))));
+      for (let start=0;start<shows.length && entries.length<maxEntries;start+=4) {
+        const batch = await Promise.allSettled(shows.slice(start,start+4).map(show => providerJson(p,'get_series_info',{series_id:vId(show.id)})));
+        for (let j=0;j<batch.length && entries.length<maxEntries;j++) {
+          const show = shows[start+j]; const result=batch[j];
+          if (result.status!=='fulfilled') { errors.push(show.name); continue; }
+          for (const ep of flattenEpisodes(result.value.episodes||{}).sort((a,b) => Number(a.season)-Number(b.season) || Number(a.episode_num||a.episode||0)-Number(b.episode_num||b.episode||0))) {
+            if (body.season && String(ep.season)!==String(body.season)) continue;
+            const ext=String(ep.container_extension||'mp4').toLowerCase();
+            if (!/^[a-z0-9]{2,5}$/.test(ext)) continue;
+            if (entries.length>=maxEntries) break;
+            entries.push({parentId:String(show.id),episodeId:String(ep.id),season:String(ep.season),name:episodeFilename(show.name,ep).replace(/\.[^.]+$/,''),group:`${show.name} / Season ${ep.season}`,url:makeStreamUrl(p,'series',ep.id,ext),logo:show.logo});
+          }
+        }
+      }
+    } else {
+      for (const item of catalog.slice(0,maxEntries)) {
+        const url = p.kind === 'm3u' ? (await resolveItemRemote(p,type,item.id,item.extension)) : makeStreamUrl(p,type,item.id,item.extension);
+        entries.push({ parentId:String(item.id),name:item.name,group:String(item.category||item.categoryId||type),logo:item.logo, tvgId:item.epgId,url });
+      }
+    }
+    if (!entries.length) throw new Error('لم يتم العثور على روابط تشغيل قابلة للتصدير');
+    return json(res, { text:playlistText(entries,format),
+      // Only ordered exports need structured entries for interleaving across sources.
+      ...(body.includeEntries === true ? {entries} : {}),
+      count:entries.length,errors:errors.slice(0,15),truncated:entries.length>=maxEntries,credentialsIncluded:p.kind==='xtream',format });
+  }
+  if (req.method === 'POST' && path === '/api/external-link') {
+    const body = await readJson(req);
+    const p = findProfile(body.profile);
+    const type = String(body.type || '');
+    const id = String(body.id || '');
+    const ext = String(body.ext || '');
+    // Verify the M3U entry exists before issuing a playback grant.
+    if (p.kind === 'm3u') await resolveItemRemote(p, type, id, ext);
+    return json(res, { url: grantExternalPlayback(p, type, id, ext), expiresSeconds: EXTERNAL_PLAY_TTL_MS / 1000 });
+  }
+  if (req.method === 'POST' && path === '/api/download-link') {
+    const body = await readJson(req);
+    const p = findProfile(body.profile);
+    const type = String(body.type || '');
+    const id = String(body.id || '');
+    let ext = String(body.ext || '').toLowerCase();
+    if (!['movie','series'].includes(type)) throw new Error('لا يمكن تحميل القنوات المباشرة كملف');
+    if (p.kind === 'm3u') {
+      const list = await getM3u(p);
+      const item = list.find(x => x.id === id && x.type === type);
+      if (!item) throw new Error('العنصر غير موجود بالقائمة');
+      ext = new URL(item.url).pathname.match(/\.([a-z0-9]{2,5})$/i)?.[1]?.toLowerCase() || ext;
+    }
+    if (!/^[a-z0-9]{2,5}$/.test(ext)) throw new Error('صيغة الفيديو غير معروفة؛ افحص معلومات المصدر');
+    // Probe headers; some Xtream servers advertise mp4 but redirect to a HLS manifest.
+    // Do not download the media here: cancel the tiny probe immediately.
+    let mode = ['m3u8','m3u'].includes(ext) ? 'hls' : 'direct';
+    try {
+      const remote = await resolveItemRemote(p,type,id,ext);
+      const {response,url} = await safeFetch(p,remote,{headers:{Range:'bytes=0-0'},timeout:8500});
+      const contentType = String(response.headers.get('content-type') || '');
+      if (/mpegurl/i.test(contentType) || /\.m3u8(?:\?|$)/i.test(url)) mode='hls';
+      await response.body?.cancel().catch(()=>{});
+    } catch { /* Provider may forbid small range probes; actual download will report any failure. */ }
+    if (mode === 'hls') return json(res,{mode:'hls',format:'hls',url:grantExternalPlayback(p,type,id,ext),name:safeFilename(body.name || 'NOVA-video')+'.mp4',expiresSeconds:EXTERNAL_PLAY_TTL_MS/1000});
+    if (!isDirectDownloadExtension(ext)) throw new Error('هذا الملف ليس صيغة مباشرة معروفة؛ استخدم مشغل MPV أو تحقق من امتداد المصدر');
+    return json(res,{mode:'direct',format:'direct',url:grantDownload(p,type,id,ext,`${safeFilename(body.name || 'NOVA-video')}.${ext}`),name:`${safeFilename(body.name || 'NOVA-video')}.${ext}`,expiresSeconds:GRANT_TTL_MS/1000});
+  }
+  if (req.method === 'POST' && path === '/api/download-batch') {
+    const body = await readJson(req);
+    const p = findProfile(body.profile);
+    if (p.kind !== 'xtream') throw new Error('تحميل المواسم يتطلب اشتراك Xtream يحتوي على معلومات الحلقات');
+    const seriesId = vId(body.seriesId);
+    const info = await providerJson(p, 'get_series_info', { series_id: seriesId });
+    const all = flattenEpisodes(info.episodes || {});
+    const picked = all.filter(ep => !body.season || String(body.season) === String(ep.season));
+    if (!picked.length) throw new Error('لا توجد حلقات متاحة');
+    if (picked.length > 3000) throw new Error('الدفعة أكبر من 3000 حلقة. اختر موسمًا محددًا.');
+    const name = safeFilename(body.name || 'Series');
+    const links = picked.map(ep => {
+      const ext = String(ep.container_extension || 'mp4').toLowerCase();
+      const filename = episodeFilename(name, ep);
+      if (['m3u8','m3u'].includes(ext)) return {name:filename.replace(/\.[^.]+$/i,'.mp4'),url:grantExternalPlayback(p,'series',ep.id,ext),format:'hls'};
+      if (!isDirectDownloadExtension(ext)) return null;
+      return { name: filename, url: grantDownload(p,'series',ep.id,ext,filename,BATCH_GRANT_TTL_MS),format:'direct' };
+    }).filter(Boolean);
+    if (!links.length) throw new Error('الحلقات المتاحة ليست بصيغ يمكن تنزيلها');
+    return json(res, { links, skipped: picked.length - links.length, expiresSeconds: BATCH_GRANT_TTL_MS / 1000 });
+  }
+  if (req.method === 'GET' && (path === '/api/play' || path === '/api/proxy')) {
+    const p = findProfile(reqUrl.searchParams.get('profile'));
+    if (path === '/api/proxy') {
+      const u = reqUrl.searchParams.get('u');
+      if (!u || u.length > 8000) throw new Error('رابط تشغيل غير صالح');
+      return await streamToClient(req,res,await mediaProvider(p,reqUrl.searchParams.get('item')),u);
+    }
+    const type = reqUrl.searchParams.get('type');
+    if (!validType(type)) throw new Error('نوع المحتوى غير مدعوم');
+    const id = reqUrl.searchParams.get('id');
+    const target = await resolveItemRemote(p, type, id, reqUrl.searchParams.get('ext')); 
+    return await streamToClient(req,res,await mediaProvider(p,id),target, reqUrl.searchParams.get('download') === '1');
+  }
+  return fail(res, 'Route not found', 404);
+}
+await initStore();
+try{catalogIndex=await createCatalogIndex(DATA_DIR);}catch(err){console.warn('NOVA indexed catalogs unavailable:',err.message);}
+const server = http.createServer(async (req, res) => {
+  try { await route(req, res); }
+  catch (error) {
+    if (error?.name === 'AbortError' || String(error?.message).includes('aborted')) return;
+    const reason = error?.message || 'حدث خطأ غير متوقع';
+    if (!res.headersSent) fail(res, reason, 400);
+    else if (!res.writableEnded) res.destroy();
+  }
+});
+async function listenOn(port) {
+  return await new Promise((resolveListen, rejectListen) => {
+    const onError = (err) => { server.removeListener('listening', onListening); rejectListen(err); };
+    const onListening = () => { server.removeListener('error', onError); resolveListen(); };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, HOST);
+  });
+}
+async function startServer() {
+  if (!Number.isInteger(PREFERRED_PORT) || PREFERRED_PORT < 1 || PREFERRED_PORT > 65535) {
+    throw new Error('Invalid PORT: choose a number from 1 to 65535');
+  }
+  let connected = false;
+  // Try the preferred port, then up to twenty neighboring ones (if available).
+  for (let offset = 0; offset <= 20 && PREFERRED_PORT + offset <= 65535; offset++) {
+    const candidate = PREFERRED_PORT + offset;
+    try {
+      await listenOn(candidate);
+      connected = true;
+      break;
+    } catch (error) {
+      if (error?.code !== 'EADDRINUSE') throw error;
+      console.log(`Port ${candidate} is occupied, trying another port...`);
+    }
+  }
+  // The OS chooses a free port if every nearby port is taken.
+  if (!connected) await listenOn(0);
+  PORT = server.address().port;
+  const address = `http://${HOST}:${PORT}`;
+  console.log(`Azure IPTV Studio started at ${address}`);
+  console.log(`OPEN PLAYER: ${address}`);
+  if (process.platform === 'win32' && process.env.NOVA_OPEN_BROWSER === '1') {
+    // Only enabled by START_WINDOWS.bat; tests and service mode won't open a browser.
+    const browser = spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${address}"`], {
+      detached: true, stdio: 'ignore', windowsHide: true
+    });
+    browser.on('error', err => console.warn('Could not launch browser:', err.message));
+    browser.unref();
+  }
+  // The SQLite handle must be released before temporary profile directories can
+  // be removed on Windows. POSIX may allow unlinking an open database, masking
+  // leaked handles in tests. This close method is also used by Electron shutdown.
+  let closing = null;
+  const close = () => {
+    if (closing) return closing;
+    closing = (async () => {
+      try {
+        await new Promise((resolveClose, rejectClose) => {
+          server.close(err => err && err.code !== 'ERR_SERVER_NOT_RUNNING' ? rejectClose(err) : resolveClose());
+        });
+      } finally {
+        const activeIndex = catalogIndex;
+        catalogIndex = null;
+        activeIndex?.close();
+        cache.clear();clearUnified();
+        providerInflight.clear();
+        catalogInflight.clear();
+        providerDnsCache.clear();
+        downloadGrants.clear();
+        externalPlayGrants.clear();
+      }
+    })();
+    return closing;
+  };
+  return {url: address, port: PORT, close};
+}
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const running = await startServer();
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    running.close().then(() => { process.exitCode = 0; }, error => {
+      console.error('NOVA shutdown error:', error.message);
+      process.exitCode = 1;
+    });
+  };
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+export { startServer, m3uItems, rewriteM3u, normalizeUrl, normalizedItems, describeDownloadGrant, renewDownloadSource };

@@ -1,0 +1,23 @@
+/* NOVA 4.3 Live EPG Guide — scannable, accessible, right-to-left layout. */
+.nova-guide-heading{align-items:center;gap:20px;flex-wrap:wrap}.nova-guide-heading p{max-width:670px;line-height:1.8}
+.nova-guide-notice{border:1px solid var(--studio-border);border-radius:14px;padding:18px 20px;color:var(--studio-muted);background:var(--studio-elevated);font-size:13px;line-height:1.8;margin:17px 0}
+.nova-guide-toolbar{display:flex;gap:15px;align-items:center;flex-wrap:wrap;margin:23px 0 14px}
+.nova-guide-search{display:flex;gap:10px;align-items:center;background:var(--studio-surface);border:1px solid var(--studio-border);border-radius:13px;min-width:235px;max-width:570px;flex:1;padding:11px 15px}
+.nova-guide-search svg{width:18px;height:18px;color:var(--studio-muted)}
+.nova-guide-search input{background:transparent;border:0;outline:none;color:var(--studio-ink);flex:1;font:inherit;min-width:0}
+.nova-guide-only{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--studio-ink);cursor:pointer}.nova-guide-only input{accent-color:var(--studio-accent-strong)}
+#novaGuideCount{margin-inline-start:auto;font-size:12px;color:var(--studio-muted)}
+.nova-guide-list{display:grid;gap:9px}.nova-guide-row{display:grid;grid-template-columns:minmax(175px,1.1fr) minmax(200px,1.4fr) minmax(150px,1fr) auto;align-items:center;gap:18px;border:1px solid var(--studio-border);border-radius:16px;padding:15px 18px;background:var(--studio-surface);transition:border-color .2s,transform .2s}
+.nova-guide-row:hover{border-color:var(--studio-accent);transform:translateY(-1px)}
+.nova-guide-channel{display:flex;align-items:center;gap:12px;min-width:0}
+.nova-guide-channel img,.nova-guide-logo{width:53px;height:53px;object-fit:contain;border-radius:10px;background:var(--studio-elevated);padding:8px;flex:none}
+.nova-guide-logo{display:grid;place-items:center;color:var(--studio-accent)}.nova-guide-logo svg{width:27px;height:27px}
+.nova-guide-channel>div,.nova-guide-program,.nova-guide-next{display:flex;flex-direction:column;gap:7px;min-width:0}
+.nova-guide-channel strong,.nova-guide-program strong,.nova-guide-next strong{color:var(--studio-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.nova-guide-channel small,.nova-guide-program small,.nova-guide-next small{color:var(--studio-muted);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nova-guide-kicker{font-size:10px;letter-spacing:.04em;color:var(--studio-accent);font-weight:800}
+.nova-guide-next{border-inline-start:1px solid var(--studio-border);padding-inline-start:17px}
+.nova-guide-play{white-space:nowrap;justify-content:center}.nova-guide-play svg{width:15px;height:15px}
+.nova-guide-footer{text-align:center;padding:20px}.nova-guide-footer .btn{min-width:230px}
+@media(max-width:1200px){.nova-guide-row{grid-template-columns:1fr 1.2fr auto}.nova-guide-next{display:none}}
+@media(max-width:760px){.nova-guide-row{grid-template-columns:1fr auto;gap:10px}.nova-guide-channel{grid-column:1/-1}.nova-guide-program{grid-column:1}.nova-guide-row .btn{grid-column:2}.nova-guide-toolbar{gap:12px}.nova-guide-search{max-width:none;width:100%;flex-basis:100%}#novaGuideCount{margin:0}.nova-guide-play{padding:10px}.nova-guide-heading .btn{width:100%}}

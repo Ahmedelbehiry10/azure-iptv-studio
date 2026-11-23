@@ -1,0 +1,13 @@
+/* NOVA 4.9: native/web playback source switching panel */
+.nova-playback-sources{border-top:1px solid rgba(148,163,184,.18);padding:12px 18px;background:rgba(8,12,25,.9);color:#e2e8f0;direction:rtl}
+.nova-source-header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.nova-source-header>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.nova-source-header strong{font-size:14px}
+.nova-source-auto{font-size:12px;display:flex;gap:6px;align-items:center;cursor:pointer;color:#cbd5e1}
+.nova-source-hint{font-size:11px;line-height:1.6;margin:7px 0;color:#94a3b8}
+.nova-source-chips{display:flex;flex-wrap:wrap;gap:8px;max-height:105px;overflow:auto}
+.nova-source-chip{border-radius:999px;padding:7px 12px;background:#263047;border:1px solid #46536d;color:#e2e8f0;cursor:pointer;font:inherit;font-size:12px}
+.nova-source-chip:hover{border-color:#a78bfa;background:#3e345f}
+.nova-source-chip.selected{border-color:#9d8aff;background:#44356d;color:white;cursor:default}
+.nova-source-chip:disabled{opacity:.8}
+@media(max-width:640px){.nova-source-header{align-items:flex-start}.nova-source-header>div{width:100%}.nova-source-chips{max-height:135px}}

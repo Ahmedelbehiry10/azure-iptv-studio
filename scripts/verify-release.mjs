@@ -1,0 +1,23 @@
+import { access, stat } from 'node:fs/promises';
+import { join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const files = [
+  'public/shared/library-presentation.js',
+  'public/cinema-library.css',
+  'public/assets/cinema-auditorium.webp',
+  'public/assets/fonts/NotoSansArabic-Regular.ttf',
+  'public/assets/fonts/NotoSansArabic-Bold.ttf',
+  'public/assets/fonts/LICENSE-Noto.txt',
+  'public/shared/player-queue.js','public/watch-workspace.css','public/vendor/artplayer.js','public/vendor/artplayer.css','public/shared/artplayer-host.js','desktop/studio-download.cjs','desktop/playlist-import.mjs','tools/mpv/mpv.exe','tools/yt-dlp.exe','tools/ffmpeg.exe','tools/ffprobe.exe','public/index.html','public/azure-player-55.css','public/cinema-pro.css','public/shared/cinema-pro.js','public/styles.css','public/studio.css','public/nova4.css','public/app.js','public/shared/nova-core.js','public/shared/nova-settings.js','public/shared/playlist-export.js','desktop/download-manager.cjs','desktop/playlist-save.cjs','public/shared/quick-playlist.js','public/shared/nova-search.js','public/shared/nova-epg.js','public/shared/nova-diagnostics.js','public/guide.css','public/unified.css','public/shared/unified-library.js','desktop/catalog-index.mjs','public/shared/catalog-cache.js','public/shared/playlist-projects.js','desktop/ffmpeg.cjs','public/vendor/hls.min.js','desktop/main.cjs','desktop/mpv-controller.cjs','desktop/native-embed.cjs','desktop/preload.cjs','desktop/assets/azure.ico','public/assets/azure-a-icon.png','branding/Azure_A_master.png','public/assets/azure-favicon.png','public/azure-brand.css','public/azure-ux-52.css','scripts/verify-packaged-azure.cjs','server.mjs'];
+let missing = false;
+for (const name of files) {
+  try { const st = await stat(join(root,name)); if (!st.isFile() || st.size < 10) throw Error('empty'); }
+  catch { console.error(`REQUIRED BUILD FILE MISSING: ${name}`); missing = true; }
+}
+if (missing) {
+  console.error('Run npm install to install dependencies and bundle hls.js, then rebuild.');
+  process.exitCode = 1;
+} else {
+  console.log('Azure IPTV Studio release assets verified (including offline hls.js and the new single-control player).');
+}

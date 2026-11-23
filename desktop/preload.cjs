@@ -1,0 +1,28 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
+  getBuildInfo: () => ipcRenderer.invoke('azure:buildInfo'),
+  readWatchProgress: () => ipcRenderer.invoke('azure:watchProgressRead'),
+  saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
+  patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
+  savePlaylist: payload => ipcRenderer.invoke('nova:playlistSave',payload),
+  startMediaDownload: media => ipcRenderer.invoke('nova:downloadStart',media),
+  startBatchDownload: data => ipcRenderer.invoke('nova:downloadBatch',data),
+  downloadsList: () => ipcRenderer.invoke('nova:downloadsList'),
+  downloadAction: (id,action) => ipcRenderer.invoke('nova:downloadAction',id,action),
+  downloadsSettings: concurrent => ipcRenderer.invoke('nova:downloadsSettings',concurrent),
+  downloadsClear: () => ipcRenderer.invoke('nova:downloadsClear'),
+  downloadsBulk: action => ipcRenderer.invoke('nova:downloadsBulk',action),
+  showDownload: path => ipcRenderer.invoke('nova:showDownload',path),
+  onDownloadUpdate: cb => { if (typeof cb !== 'function') return; ipcRenderer.on('nova:downloadUpdate', (_e,data)=>cb(data)); },
+  mpvStatus: () => ipcRenderer.invoke('nova:mpvStatus'),
+  openMpv: (url,options) => ipcRenderer.invoke('nova:openMpv', url,options),
+  mpvViewport: rect => ipcRenderer.invoke('nova:mpvViewport',rect),
+  controlMpv: (action,value,playbackId) => ipcRenderer.invoke('nova:mpvControl',action,value,playbackId),
+  stopMpv: playbackId => ipcRenderer.invoke('nova:mpvStop',playbackId),
+  onMpvUpdate: cb => { if(typeof cb==='function')ipcRenderer.on('nova:mpvUpdate',(_e,state)=>cb(state)); },
+  onMpvIssue: cb => { if(typeof cb==='function')ipcRenderer.on('nova:mpvIssue',(_e,reason)=>cb(reason)); },
+  chooseSubtitle: playbackId => ipcRenderer.invoke('nova:chooseSubtitle',playbackId),
+  setAlwaysOnTop: (value) => ipcRenderer.invoke('nova:alwaysOnTop', value),
+  windowFullscreen: (value) => ipcRenderer.invoke('nova:windowFullscreen',value),
+  onFullscreenChange: cb => {if(typeof cb==='function')ipcRenderer.on('nova:fullscreenChange',(_e,value)=>cb(value));}
+}));
