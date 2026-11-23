@@ -1,0 +1,30 @@
+import { _electron as electron } from 'playwright-core';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import {mkdtemp,mkdir,rm} from 'node:fs/promises';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createOfflineLibrary} from '../desktop/offline-library.mjs';
+
+const temp=await mkdtemp(path.join(os.tmpdir(),'azure-window-'));
+let desktop;
+try{
+ const data=path.join(temp,'data');await mkdir(data);
+ const video=path.join(temp,'smoke.mp4');
+ execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-f','lavfi','-i','color=c=navy:s=120x90:r=10','-t','12','-c:v','libx264','-threads','1',video]);
+ const library=createOfflineLibrary(data);await library.addFiles([video]);
+ desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
+ const page=await desktop.firstWindow();await page.waitForLoadState();
+ const errors=[];page.on('pageerror',err=>errors.push(err.message));
+ await page.locator('#sidebar [data-view=unified]').click();
+ await page.locator('[data-mode=offline]').click();await page.locator('[data-action=offline-play]').click();
+ await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
+ const state=()=>page.evaluate(()=>({title:document.querySelector('#watchTitle').textContent,src:document.querySelector('#video').currentSrc,open:!document.querySelector('#playerModal').classList.contains('hidden'),time:document.querySelector('#video').currentTime}));
+ const first=await state();
+ await page.locator('.art-control-azure-pip button').evaluate(el=>el.click());
+ await page.waitForSelector('body.mini-playback');assert.ok(await page.locator('#restoreMini').isVisible());
+ await page.locator('#restoreMini').click();await page.waitForFunction(()=>!document.body.classList.contains('mini-playback'));
+ const after=await state();assert.equal(after.src,first.src);assert.equal(after.title,first.title);assert.ok(after.open&&after.time>=first.time);
+ await page.locator('#watchBack').evaluate(el=>el.click());assert.equal(await page.locator('#playerModal').isVisible(),false);
+ assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
+}finally{await desktop?.close();await rm(temp,{recursive:true,force:true,maxRetries:4,retryDelay:250});}

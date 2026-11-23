@@ -23,7 +23,7 @@ export function mountArtPlayer(video, actions, language) {
     art = new Artplayer({
       container, proxy: () => video, url:'', lang:language || 'ar', i18n:{ar},
       theme:'#ed3556', volume:video.volume, playbackRate:false,
-      fullscreen:false, fullscreenWeb:false, pip:true, setting:false,
+      fullscreen:false, fullscreenWeb:false, pip:false, setting:false,
       hotkey:false, autoSize:false, autoPlayback:false, mutex:false, playsInline:true,
       screenshot:false, lock:false, miniProgressBar:true,
       moreVideoAttr:{preload:'metadata',playsInline:true},
@@ -35,6 +35,7 @@ export function mountArtPlayer(video, actions, language) {
         control('captions','الصوت والترجمة','captions',actions.captions),
         control('quality','جودة الصورة','',actions.quality,'الجودة'),
         control('sources','إعدادات المشغّل','sliders',actions.sources),
+        control('pip','صورة مصغرة','expand',actions.pip),
         control('fullscreen','ملء الشاشة','expand4',actions.fullscreen)
       ]
     });

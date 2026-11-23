@@ -1,0 +1,83 @@
+import {readFile,writeFile,rename} from 'node:fs/promises';
+import {cleanTitle,titleYear} from '../public/shared/media-identity.js';
+import {seasonParts} from '../public/shared/series-seasons.js';
+
+const strip=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim().slice(0,1600);
+const yearOf=value=>String(value||'').match(/(?:19|20)\d{2}/)?.[0]||'';
+function pick(rows,title,year){
+  const name=cleanTitle(title);
+  const matches=rows.filter(r=>cleanTitle(r.name)===name&&(!year||yearOf(r.year)===year));
+  return matches.length===1?matches[0]:null;
+}
+export function publicMetadata({fetchImpl=fetch,file}={}){
+  const cache=new Map(),inflight=new Map();let writes=Promise.resolve();
+  const loaded=file?readFile(file,'utf8').then(raw=>{for(const [k,v] of JSON.parse(raw))cache.set(k,v);}).catch(()=>{}):Promise.resolve();
+  async function get(url){
+    for(let attempt=0;attempt<2;attempt++){
+      let r;
+      try{r=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json','User-Agent':'Azure-IPTV-Studio/5.8'}});}
+      catch(error){if(attempt===0)continue;throw error;}
+      if(!r.ok){await r.body?.cancel().catch(()=>{});if(attempt===0&&[502,503,504].includes(r.status))continue;throw Error('Metadata HTTP '+r.status);}
+      return r.json();
+    }
+  }
+  async function cinema(title,year,type){
+    const path=type==='series'?'series':'movie';
+    const base='https://v3-cinemeta.strem.io';
+    const list=await get(base+'/catalog/'+path+'/top/search='+encodeURIComponent(title)+'.json');
+    const hit=pick((list.metas||[]).map(x=>({...x,year:x.year||x.releaseInfo})),title,year);
+    if(!hit||!/^tt\d+$/.test(hit.id))return null;
+    return cinemaById(hit.id,path);
+  }
+  async function cinemaById(id,type){
+    const {meta}=await get('https://v3-cinemeta.strem.io/meta/'+type+'/'+id+'.json');
+    if(!meta||meta.id!==id)return null;
+    const score=Number(meta.imdbRating);
+    return {plot:strip(meta.description),credit:'Cinemeta',url:'https://www.imdb.com/title/'+id+'/',sources:score>0&&score<=10?[{name:'IMDb · Cinemeta',rating:score}]:[]};
+  }
+  async function arabic(title,year,type){
+    const query=new URLSearchParams({action:'wbsearchentities',search:title,language:'ar',format:'json',limit:'5'});
+    const results=await get('https://www.wikidata.org/w/api.php?'+query);
+    const ids=(results.search||[]).filter(x=>/^Q[0-9]+$/.test(x.id)&&cleanTitle(x.match?.text||x.label)===cleanTitle(title)).map(x=>x.id).slice(0,3);
+    const docs=await Promise.allSettled(ids.map(id=>get('https://www.wikidata.org/wiki/Special:EntityData/'+id+'.json').then(r=>r.entities?.[id])));
+    const claim=(entity,prop)=>(entity.claims?.[prop]||[]).map(c=>c.mainsnak?.datavalue?.value).filter(Boolean);
+    const types=type==='movie'?['Q11424','Q24869','Q506240','Q130232']:['Q5398426','Q1259759','Q15416'];
+    const candidates=docs.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value).filter(ent=>
+      [ent.labels?.ar?.value,...(ent.aliases?.ar||[]).map(x=>x.value)].some(name=>name&&cleanTitle(name)===cleanTitle(title))&&
+      claim(ent,'P31').some(v=>types.includes(v.id))&&(!year||claim(ent,'P577').some(v=>yearOf(v.time)===year)));
+    if(candidates.length!==1)return null;
+    const ent=candidates[0],id=claim(ent,'P345').find(v=>/^tt[0-9]+$/.test(v));
+    const article=ent.sitelinks?.arwiki?.title;
+    const [cin,summary]=await Promise.allSettled([id?cinemaById(id,type):null,article?get('https://ar.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(article.replaceAll(' ','_'))):null]);
+    const c=cin.value||{},wiki=summary.value;
+    const intro=wiki&&wiki.type!=='disambiguation'?strip(wiki.extract):'';
+    return {sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
+  }
+  async function television(title,year){
+    const rows=await get('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
+    const hit=pick(rows.map(({show})=>({...show,year:show.premiered})),title,year);
+    if(!hit)return null;const score=Number(hit.rating?.average);
+    return {plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
+  }
+  async function lookup({title,year,type,lang='ar'}){
+    await loaded;
+    const y=yearOf(year)||titleYear({name:title});
+    let name=String(title).replace(/\s*[(\[](?:19|20)\d{2}[)\]]/g,'').replace(/(?:\s*[|·]\s*|\s+)(?:4k|uhd|fhd|hd|sd|1080p|720p|2160p)\b.*$/i,'').trim();
+    if(type==='series')name=seasonParts(name).name;
+    if(name.length<2)return {};
+    const key=JSON.stringify([type,cleanTitle(name),y,lang]),old=cache.get(key);
+    if(old&&Date.now()-old.at<7*86400000)return old.value;
+    if(inflight.has(key))return inflight.get(key);
+    const task=(async()=>{
+      const replies=await Promise.allSettled([...(/[\u0600-\u06ff]/.test(name)?[arabic(name,y,type)]:[]),cinema(name,y,type),...(type==='series'?[television(name,y)]:[])]);
+      const values=replies.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value);
+      const described=values.find(x=>x.plot);
+      const data={plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
+      if(!data.plot&&!data.sources.length)return old?.value||{};
+      cache.set(key,{at:Date.now(),value:data});if(cache.size>1500)cache.delete(cache.keys().next().value);
+      if(file){writes=writes.catch(()=>{}).then(async()=>{await writeFile(file+'.tmp',JSON.stringify([...cache]),{mode:0o600});await rename(file+'.tmp',file);});await writes.catch(()=>{});}
+      return data;
+    })();inflight.set(key,task);try{return await task;}finally{inflight.delete(key);}
+  }
+  return {lookup};
+}

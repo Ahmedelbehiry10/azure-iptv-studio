@@ -52,7 +52,7 @@ export function createQueueView(box, renderRow) {
         list=items;query=filter;selected=currentId;
         indices=[];
         for(let i=0;i<list.length;i++)if(!query || list[i].label.toLocaleLowerCase().includes(query))indices.push(i);
-        const position = filter ? 0 : indices.findIndex(index => list[index].id === selected);
+        const position = filter ? 0 : indices.findIndex(index => (list[index].queueKey??list[index].id) === selected);
         box.scrollTop=0;
         draw(true); // establish the scroll extent before positioning at the current item
         box.scrollTop=Math.max(0,position-2)*ROW_HEIGHT;

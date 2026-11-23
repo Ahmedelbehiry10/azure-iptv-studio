@@ -5,7 +5,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   images: true, animations: true, showBadges: true, homeRecent: true,
   showHero: true, showCategories: true, favoriteFirst: false, posterShape: 'portrait',
   sort: 'default', pageSize: 60, catalogCacheMinutes: 5,
-  autoplay: true, autoNext: false, resume: true, volume: 85,
+  autoplay: true, autoNext: true, resume: true, volume: 85,
   speed: 1, seekStep: 10, playerEngine: 'auto', mpvEmbed: true, buffer: 'balanced', hlsQuality: 'auto', lowLatency: false,
   stats: false, subtitleSize: 100, confirmDelete: true,
   playerFit: 'contain', pauseOnBlur: false, playerTips: true, alwaysOnTop: false

@@ -5,8 +5,11 @@ const read = f => readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
 test('Azure 5.4: primary navigation is horizontal, with all user sections retained',()=>{
  const html=read('public/index.html'),css=read('public/azure-layout-54.css');
- for(const view of ['home','live','movie','series','unified','favorites','recent','downloads','playlist','settings'])
+ for(const view of ['home','live','movie','series','unified','favorites','downloads','playlist','settings'])
   assert.match(html,new RegExp('data-view="'+view+'"'));
+ assert.match(html,/id="mediaNavToggle"/);
+ assert.match(html,/id="manageBtn"/);
+ assert.doesNotMatch(html,/id="moreNavToggle"/);
  assert.match(css,/\.sidebar \.nav \{[^}]*flex-direction:row/s);
  assert.match(html,/By Ahmed EL-Behiry/);
  assert.doesNotMatch(html,/Interface language/);
@@ -40,9 +43,9 @@ test('Azure 5.5: a single custom control bar replaces Media Chrome duplicate con
 });
 
 test('Azure 5.5 portable output and displayed version match the source',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'5.7.0');
- assert.match(read('BUILD_WINDOWS.bat'),/AZURE_5\.7\.0_PORTABLE/);
+ assert.equal(JSON.parse(read('package.json')).version,'5.8.0');
+ assert.match(read('BUILD_WINDOWS.bat'),/AZURE_5\.8\.0_PORTABLE/);
  assert.match(read('scripts/verify-packaged-azure.cjs'),/azure-layout-54\.css/);
- assert.match(read('public/app.js'),/const AZURE_UI_RELEASE = '5\.7\.0'/);
- assert.match(read('server.mjs'),/5\.7\.0-windows/);
+ assert.match(read('public/app.js'),/const AZURE_UI_RELEASE = '5\.8\.0'/);
+ assert.match(read('server.mjs'),/5\.8\.0-windows/);
 });

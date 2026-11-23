@@ -1,27 +1,36 @@
-name: Build Azure IPTV Studio Windows EXE
+name: Azure IPTV Studio for Windows
 on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: read
 jobs:
-  windows-exe:
+  windows:
     runs-on: windows-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - name: Install dependencies and bundle HLS
+        with:
+          node-version: '22'
+      - name: Install build dependencies
         run: npm install --no-audit --no-fund
-      - name: Verify local offline playback files
-        run: npm run verify:release
-      - name: Run integration and Windows helper tests
-        run: npm test
-      - name: Build Windows installer EXE
-        run: npm run build:win
-      - name: Build portable Windows EXE
-        run: npm run build:win:portable
+      - name: Restore and verify the pinned media binaries
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/restore-media-tools.ps1
+      - run: npm run verify:release
+      - run: npm test
+      - name: Build Windows x64
+        run: npm run build:win:dir
+      - name: Install UI test driver
+        run: npm install --no-save --ignore-scripts playwright-core@1.55.0
+      - name: Test the packaged player
+        run: node scripts/smoke-windows.mjs "dist/win-unpacked/Azure IPTV Studio.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: Azure-IPTV-Studio-Windows-EXE
-          path: dist/*.exe
+          name: Azure-IPTV-Studio-Windows-x64
+          path: dist/win-unpacked
           if-no-files-found: error

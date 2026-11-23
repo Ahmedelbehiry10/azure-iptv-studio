@@ -36,7 +36,9 @@ test('MPV binary can be located and launched without shell expansion', async () 
     await writeFile(exe, 'stub');
     assert.equal(await isExecutable(exe), true);
     assert.equal(await discoverMpv(exe, { PATH: '' }), exe);
-    assert.equal(await discoverMpv(path.join(folder, 'other.exe'), { PATH: '' }), null);
+    const fallback=await discoverMpv(path.join(folder,'other.exe'),{PATH:''});
+    if(process.platform==='win32'&&fallback){assert.equal(path.basename(fallback),'mpv.exe');assert.equal(await isExecutable(fallback),true);}
+    else assert.equal(fallback,null);
     let call;
     const fakeSpawn = (binary, args, options) => {
       call = { binary, args, options };

@@ -3,6 +3,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
+  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','public/shared/series-seasons.js','public/library-workspace.css',
   'public/shared/library-presentation.js',
   'public/cinema-library.css',
   'public/assets/cinema-auditorium.webp',

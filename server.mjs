@@ -1,3 +1,6 @@
+import {episodeSearch} from './desktop/episode-search.mjs';
+import {publicMetadata} from './desktop/public-metadata.mjs';
+import {createOfflineLibrary} from './desktop/offline-library.mjs';
 import {browseWorks,clearUnified} from './desktop/unified-catalog.mjs';
 import {parseDownloadPlaylist,mediaEntry,mediaUrl} from './desktop/playlist-import.mjs';
 import {rename} from 'node:fs/promises';
@@ -26,8 +29,13 @@ const PREFERRED_PORT = Number(process.env.PORT || 4173);
 let PORT = PREFERRED_PORT; // updated after an available port is selected
 const HOST = '127.0.0.1'; // never expose credentials or the stream proxy on the public internet
 const DATA_DIR = process.env.NOVA_DATA_DIR || join(os.homedir(), '.nova-iptv');
+const episodeIndex=episodeSearch(join(DATA_DIR,'episode-index-v1.json'));
+export const offlineLibrary = createOfflineLibrary(DATA_DIR);
 const PROFILES_FILE = join(DATA_DIR, 'profiles.enc.json');
 const KEY_FILE = join(DATA_DIR, 'local.key');
+let metadataFetch=(...args)=>fetch(...args);
+export function useMetadataFetch(fn){metadataFetch=fn;}
+const enrichment=publicMetadata({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
 const RATINGS_FILE = join(DATA_DIR, 'ratings.enc.json');
 let watchProgress = new WatchProgressStore(join(DATA_DIR,'watch-progress-v1.json'));
 export function useWatchProgressStore(store){
@@ -514,10 +522,12 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
   const aborter = new AbortController();
   const onClose = () => aborter.abort();
   res.on('close', onClose);
+  const headerTimer=setTimeout(()=>aborter.abort(),20000);headerTimer.unref?.();
   try {
     const headers = {Referer:p.referer||new URL(p.url).origin+'/', 'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AzureStudio/5.6'};
     if (req.headers.range) headers.Range = String(req.headers.range);
     const { response, url } = await safeFetch(p, remote, { headers, signal: aborter.signal });
+    clearTimeout(headerTimer);
     if (!response.ok && response.status !== 206) { res.writeHead(response.status); res.end(`Provider returned HTTP ${response.status}`); return; }
     const type = response.headers.get('content-type') || '';
     const isManifest = /(?:mpegurl|x-mpegURL)/i.test(type) || /\.m3u8(?:\?|$)/i.test(url);
@@ -534,7 +544,7 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
       if (response.body) await new Promise((ok, no) => { const s = Readable.fromWeb(response.body); s.on('error', no); res.on('error', no); res.on('close', ok); s.on('end', ok); s.pipe(res); });
       else res.end();
     }
-  } finally { res.removeListener('close', onClose); }
+  } finally { clearTimeout(headerTimer);res.removeListener('close', onClose); }
 }
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp':'image/webp', '.ttf':'font/ttf', '.ico': 'image/x-icon' };
 async function serveStatic(pathname, res) {
@@ -669,6 +679,7 @@ async function route(req, res) {
     const token = path.split('/')[3];
     const grant = getExternalGrant(token);
     if (!grant) return fail(res, 'رابط التشغيل الخارجي منتهي أو غير صالح', 410);
+    if(grant.profileId==='offline')return offlineLibrary.stream(grant.id,req,res);
     if(path.endsWith('/stream.m3u8'))grant.vodOnly=true;
     const p=await mediaProvider(downloadProvider(grant.profileId,grant.id),grant.id);
     return streamToClient(req, res, p, await resolveItemRemote(p, grant.type, grant.id, grant.ext), false, '', token);
@@ -690,6 +701,8 @@ async function route(req, res) {
     return streamToClient(req, res, p, await resolveItemRemote(p, g.type, g.id, g.ext), true, g.filename);
   }
   if (!authenticated(req) || !checkSameOrigin(req)) return fail(res, 'Unauthorized local request', 403);
+  if(req.method==='GET'&&path==='/api/offline')return json(res,await offlineLibrary.list());
+  if((req.method==='GET'||req.method==='HEAD')&&/^\/api\/offline\/[a-f0-9]{32}$/.test(path))return offlineLibrary.stream(path.split('/').pop(),req,res);
   if(req.method==='POST'&&path==='/api/download-import')return json(res,await importDownloadList(await readJson(req,8*1024*1024+20000)));
   if (req.method === 'GET' && path === '/api/watch-progress') return json(res,watchProgress.load());
   if (req.method === 'POST' && path === '/api/watch-progress') {
@@ -714,9 +727,12 @@ async function route(req, res) {
     const type=reqUrl.searchParams.get('type')||'movie';
     const year=reqUrl.searchParams.get('year')||'';
     if(!['movie','series'].includes(type)||title.length<2||title.length>150)throw new Error('طلب التقييم غير صالح');
-    return json(res,await ratings.lookup({title,year,type}));
+    const lang=String(reqUrl.searchParams.get('lang')||'ar').slice(0,2);
+    const [configured,publicData]=await Promise.all([ratings.lookup({title,year,type,lang}),enrichment.lookup({title,year,type,lang})]);
+    const sources=[...configured.sources];for(const row of publicData.sources||[])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
+    return json(res,{...configured,...publicData,plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating||null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.7.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.8.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -760,6 +776,7 @@ async function route(req, res) {
     profiles=profiles.map(x=>x.id===old.id?next:x);
     await saveProfiles();
     catalogIndex?.forget(old.id);clearUnified(old.id);
+    await episodeIndex.remove(old.id);
     for(const k of cache.keys())if(k.startsWith(old.id+':'))cache.delete(k);
     return json(res,publicProfile(next));
   }
@@ -768,6 +785,7 @@ async function route(req, res) {
     const before = profiles.length;
     profiles = profiles.filter(x => x.id !== id);
     if (before === profiles.length) return fail(res, 'Not found', 404);
+    await episodeIndex.remove(id);
     await saveProfiles(); cache.clear();
     catalogIndex?.forget(id);clearUnified(id);
     return json(res, { ok: true });
@@ -793,13 +811,20 @@ async function route(req, res) {
     const category = reqUrl.searchParams.get('category') || '';
     return json(res, await catalogFor(p, type, category));
   }
+  if(path==='/api/episode-search'&&req.method==='GET')return json(res,await episodeIndex.query(String(reqUrl.searchParams.get('q')||'').slice(0,150),profiles));
+  if(path==='/api/episode-index'&&req.method==='POST'){
+    episodeIndex.start([...profiles],catalogFor,providerJson,p=>profiles.includes(p));return json(res,episodeIndex.status());
+  }
+  if(path==='/api/episode-index'&&req.method==='GET')return json(res,episodeIndex.status());
   if (req.method === 'GET' && path === '/api/info') {
     const p = findProfile(reqUrl.searchParams.get('profile'));
     const type = reqUrl.searchParams.get('type');
     if (!['movie', 'series'].includes(type)) throw new Error('المعلومات غير مدعومة لهذا القسم');
     if (p.kind === 'm3u') return json(res, { info: {}, episodes: {} });
     const id = vId(reqUrl.searchParams.get('id'));
-    return json(res, await providerJson(p, type === 'movie' ? 'get_vod_info' : 'get_series_info', type === 'movie' ? { vod_id: id } : { series_id: id }));
+    const result=await providerJson(p,type==='movie'?'get_vod_info':'get_series_info',type==='movie'?{vod_id:id}:{series_id:id});
+    if(type==='series'){const name=String(result.info?.name||reqUrl.searchParams.get('title')||'').slice(0,350);if(name)await episodeIndex.put(p.id,id,name,result.episodes);}
+    return json(res,result);
   }
   if (req.method === 'GET' && path === '/api/epg') {
     const p = findProfile(reqUrl.searchParams.get('profile'));
@@ -883,10 +908,11 @@ async function route(req, res) {
   }
   if (req.method === 'POST' && path === '/api/external-link') {
     const body = await readJson(req);
-    const p = findProfile(body.profile);
+    const p = body.profile==='offline'?{id:'offline',kind:'offline'}:findProfile(body.profile);
     const type = String(body.type || '');
     const id = String(body.id || '');
     const ext = String(body.ext || '');
+    if(p.kind==='offline'&&!(await offlineLibrary.list()).some(row=>row.id===id))throw Error('ملف غير معروف');
     // Verify the M3U entry exists before issuing a playback grant.
     if (p.kind === 'm3u') await resolveItemRemote(p, type, id, ext);
     return json(res, { url: grantExternalPlayback(p, type, id, ext), expiresSeconds: EXTERNAL_PLAY_TTL_MS / 1000 });

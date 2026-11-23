@@ -1,9 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AZURE_EXE=%~dp0dist\AZURE_5.7.0_PORTABLE\Azure IPTV Studio.exe"
+set "AZURE_EXE=%~dp0dist\AZURE_5.8.0_PORTABLE\Azure IPTV Studio.exe"
 if not exist "%AZURE_EXE%" (
- echo [ERROR] Version 5.7.0 not built. Run BUILD_AZURE_PORTABLE_ONLY.bat first.
+ echo [ERROR] Version 5.8.0 not built. Run BUILD_AZURE_PORTABLE_ONLY.bat first.
  pause
  exit /b 1
 )

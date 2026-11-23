@@ -1,3 +1,5 @@
+import {seasonParts,groupSeasonCards} from './shared/series-seasons.js';
+import {normalizeSearchText} from './shared/nova-search.js';
 import {workIdentity,cleanTitle,familyKey,titleYear,advertisedHeight} from './shared/media-identity.js';
 import {resumeRecord,homeSelection,categoryWindow,matchEpisode,nextUpState} from './shared/library-presentation.js';
 import {mountArtPlayer} from './shared/artplayer-host.js';
@@ -16,9 +18,9 @@ import { nowAndNext, epgClock } from './shared/nova-epg.js';
 import {createQueueView} from './shared/player-queue.js';
 import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/nova-diagnostics.js';
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
-import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,nextQueueIndex,normalizedBookmarks} from './shared/cinema-pro.js';
+import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.7.0';
+const AZURE_UI_RELEASE = '5.8.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles, and the trusted Electron MPV fallback continue to work.
@@ -36,6 +38,10 @@ try {
     localStorage.setItem('azure.identity.migrated.v1', '1');
   }
 } catch { /* Storage may be disabled in temporary/private sessions. */ }
+if (!loadLocal('azure.queue.autoplay.v58',false)) {
+  azureSavedSettings.autoNext=true;
+  saveLocal('nova.studio.settings',azureSavedSettings);saveLocal('azure.queue.autoplay.v58',true);
+}
 if (azureSavedSettings.theme === 'graphite') azureSavedSettings.theme = 'midnight';
 const settings = normalizeSettings(azureSavedSettings);
 const app = {
@@ -43,7 +49,7 @@ const app = {
   view: 'home', category: '', search: '', limit: 72, items: [], categories: [],
   catalogCache: new Map(), inflight: new Map(), homeLists: {}, requestNo: 0, hls: null, subtitleBlob: null, sleepTimer: null,
   currentPlayback: null, currentDetail: null, currentInfo: null, relatedSeries: [], activeSeason: '', playerQueue: [], cinemaTab: 'queue', nativeActive: false, nativeState: null, nativeSwitchPending: false,
-  playbackSources: [], playbackSourceLookupPending: false, playbackSourceFailed: new Set(), playbackAutoFallback: loadLocal('nova.player.autoFallback', false), sourceFailurePending: false,
+  playbackSources: [], playbackSourceLookupPending: false, playbackSourceFailed: new Set(), playbackAutoFallback: loadLocal('nova.player.autoFallback', true), sourceFailurePending: false,
   indexedPage: null, indexedRequestNo: 0,
   favorites: loadLocal('nova.favorites', {}), recent: loadLocal('nova.recent', []), progress: loadLocal('nova.progress', {}), progressMeta: loadLocal('nova.progressMeta', {}), seriesProgress: loadLocal('azure.seriesProgress.v1',{}), currentRatings: null
 };
@@ -117,28 +123,12 @@ const typeLabel = type => ({ live:t('typeLive'), movie:t('typeMovie'), series:t(
 function dayGreeting(){ return new Date().getHours() < 12 ? t('goodMorning') : t('goodEvening'); }
 function formatResume(position,duration){ const pct = duration>0 ? Math.round(position/duration*100) : 0; return `${prettyTime(position)} / ${prettyTime(duration)}${pct?` · ${pct}%`:''}`; }
 function syncCatalogSidebarSearch(){ const field = document.querySelector('#catalogSidebarSearch'); if(field && document.activeElement !== field) field.value = app.search || ''; }
-function guessSeasonNumber(value=''){
-  const text = String(value||'');
-  let m = text.match(/(?:season|s)\s*(\d{1,3})/i) || text.match(/الموسم\s*(\d{1,3})/i) || text.match(/stagione\s*(\d{1,3})/i) || text.match(/temporada\s*(\d{1,3})/i) || text.match(/saison\s*(\d{1,3})/i);
-  return m ? Number(m[1]) : 0;
-}
-function seriesTitleKey(name=''){
-  return String(name||'').toLowerCase()
-    .replace(/\b(?:season|stagione|temporada|saison)\s*\d+\b/gi,' ')
-    .replace(/\bs\s*\d+\b/gi,' ')
-    .replace(/الموسم\s*\d+/g,' ')
-    .replace(/[\[\](){}]/g,' ')
-    .replace(/[^\p{L}\p{N}]+/gu,' ')
-    .trim();
-}
+function guessSeasonNumber(name){return seasonParts(name).number??0;}
+function seriesTitleKey(name){return cleanTitle(seasonParts(name).name);}
 async function findRelatedSeriesVariants(item){
-  try {
-    const all = await getCatalog('series','',app.activeProfile);
-    const key = seriesTitleKey(item?.name);
-    if (!key) return [];
-    return all.filter(row => seriesTitleKey(row.name) === key)
-      .sort((a,b)=>(guessSeasonNumber(a.name) || Number(a.year)||0) - (guessSeasonNumber(b.name) || Number(b.year)||0));
-  } catch { return []; }
+  const all=await getCatalog('series','',app.activeProfile).catch(()=>[]);
+  const family=groupSeasonCards(all).find(card=>card.seasonVariants?.some(row=>String(row.id)===String(item.id)));
+  return family?.seasonVariants||item.seasonVariants||[];
 }
 function relatedSeasonsMarkup(items,currentId){
   const rows = (items||[]).filter(Boolean);
@@ -150,21 +140,20 @@ function applyLanguageChrome(){
   document.documentElement.lang = settings.language;
   document.documentElement.dir = dir;
   document.body?.setAttribute('dir', dir);
-  const search = $('#searchInput'); if(search) search.placeholder = t('search');
+  const search = $('#searchInput'); if(search) search.placeholder = label('ابحث في التطبيق');
   const addBtn = $('#addBtn span'); if(addBtn) addBtn.textContent = t('addSubscription');
-  const manageBtn = $('#manageBtn span'); if(manageBtn) manageBtn.textContent = t('manageSubscriptions');
+  const manageBtn = $('#manageBtn span'); if(manageBtn) manageBtn.textContent = label('الاشتراكات');
   const choose = $('#profileSelect option[value=""]'); if(choose) choose.textContent = t('chooseSubscription');
   const sideCaption = document.querySelector('.side-caption'); if(sideCaption) sideCaption.textContent = t('browse');
   const ready = document.querySelector('.connection-status'); if(ready) ready.innerHTML = '<span class="green-dot"></span> ' + t('ready');
   const labels = {home:'navHome',live:'navLive',unified:'navUnified',movie:'navMovie',series:'navSeries',favorites:'navFavorites',recent:'navRecent',downloads:'navDownloads',playlist:'navPlaylist',settings:'navSettings'};
-  document.querySelectorAll('.nav-item[data-view]').forEach(node=>{ const span=node.querySelector('span:last-child'); const key=labels[node.dataset.view]; if(span && key) span.textContent=t(key);});
-  const lang = $('#azureLanguageQuick'); if(lang) lang.value = settings.language;
+  document.querySelectorAll('.nav-item[data-view]').forEach(node=>{ const span=node.querySelector('span:last-child'); const key=labels[node.dataset.view]; if(span && key) span.textContent=node.dataset.view==='downloads'?label('التنزيلات'):t(key);});
   document.title = `Azure IPTV Studio ${AZURE_UI_RELEASE} — By Ahmed EL-Behiry`;
   translateInterface(document.body,settings.language);
 }
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
 const e = v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
-function loadLocal(key, backup) { try { return JSON.parse(localStorage.getItem(key)) || backup; } catch { return backup; } }
+function loadLocal(key, backup) { try { return JSON.parse(localStorage.getItem(key)) ?? backup; } catch { return backup; } }
 function saveLocal(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 // Windows-native history is stored outside localhost localStorage: port changes
 // and Chromium cache resets must not erase movie and episode resume points.
@@ -350,14 +339,14 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
   return promise;
 }
 async function getCategories(type, profileId = app.activeProfile) { return request(makeUrl('/api/categories', { profile: profileId, type })); }
-function updateMoreNav(){
-  const panel=$('#moreNavPanel'),toggle=$('#moreNavToggle');
+function updateMediaNav(){
+  const panel=$('#mediaNavPanel'),toggle=$('#mediaNavToggle');
   toggle.classList.toggle('in-section',!!panel.querySelector('[data-view="'+CSS.escape(app.view)+'"]'));
   toggle.setAttribute('aria-expanded',String(panel.matches(':popover-open')));
 }
-$('#moreNavPanel').addEventListener('toggle',updateMoreNav);
-$('#moreNavToggle').addEventListener('click',()=>{
-  const r=$('#moreNavToggle').getBoundingClientRect(),panel=$('#moreNavPanel');
+$('#mediaNavPanel').addEventListener('toggle',updateMediaNav);
+$('#mediaNavToggle').addEventListener('click',()=>{
+  const r=$('#mediaNavToggle').getBoundingClientRect(),panel=$('#mediaNavPanel');
   const width=panel.getBoundingClientRect().width||236;
   panel.style.top=Math.round(r.bottom+6)+'px';panel.style.left=Math.max(8,Math.min(innerWidth-width-8,r.right-width))+'px';
 });
@@ -366,14 +355,15 @@ async function setView(view) {
   const valid = ['home', 'live', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'unified'].includes(view);
   if (!valid) return;
   clearTimeout(searchDelay);shelfObserver?.disconnect();
+  app.search='';$('#searchInput').value='';hideGlobalResults();
   if(app.view==='downloads' || view==='downloads'){
-    app.search='';$('#searchInput').value=view==='downloads'?downloadQuery:'';
+    app.search='';$('#searchInput').value='';
   }
   if(['playlist','settings'].includes(view)){$('#searchInput').value='';app.search='';}
-  if($('#moreNavPanel').matches(':popover-open'))$('#moreNavPanel').hidePopover();
+  if($('#mediaNavPanel').matches(':popover-open'))$('#mediaNavPanel').hidePopover();
   app.view = view;
-  updateMoreNav();
-  $('#searchInput').placeholder=view==='downloads'?'ابحث في التنزيلات':t('search');
+  updateMediaNav();
+  $('#searchInput').placeholder=label('ابحث في التطبيق');
   // Avoid retaining the scroll position of a previous long catalog or playlist.
   window.scrollTo?.(0, 0);
   app.category = '';categoryLimit=60;
@@ -385,6 +375,7 @@ async function setView(view) {
   if (view === 'settings') { renderSettings(); return; }
   if (view === 'downloads') { await refreshDownloads(); return; }
   if (view === 'playlist') { renderPlaylistStudio(); return; }
+  if (view === 'unified' && libraryMode==='offline')return openOffline();
   if (view === 'unified') { if(!unified.selectedProfiles.size)app.profiles.forEach(p=>unified.selectedProfiles.add(p.id));return searchUnifiedLibrary(); }
   if (!profile()) { renderNoProfile(); return; }
   if (view === 'home') return loadHome();
@@ -395,21 +386,21 @@ function unifiedScopeRows() {
   return app.profiles.map(p=>`<label class="nova-unified-source"><input type="checkbox" data-unified-profile="${e(p.id)}" ${unified.selectedProfiles.has(p.id)?'checked':''}><span>${e(p.name)}</span><small>${e(p.kind.toUpperCase())}</small></label>`).join('');
 }
 function renderUnifiedLibrary() {
-  if(app.view!=='unified')return;
+  if(app.view!=='unified'||libraryMode==='offline')return;
   const q=app.search.trim();
   const groups=unified.groups;
   const errors=unified.sources.filter(s=>s.error);
   const showing=groups.length;
-  $('#mainView').innerHTML=`<div class="nova-unified-hero"><span class="eyebrow">AZURE / ALL SOURCES</span><h1>المكتبة الموحدة</h1><p>دوّر في كل اشتراكاتك مرة واحدة. النتائج المتشابهة بتتجمع وتقدر تختار المصدر قبل التشغيل.</p><div class="nova-unified-stats"><span>${unified.rawTotal||0} نتيجة من المصادر</span><span>${unified.total||0} عنوان في المكتبة</span><span>${app.profiles.length} اشتراك</span></div></div>
+  $('#mainView').innerHTML=`${libraryTabs()}<div class="nova-unified-hero"><span class="eyebrow">AZURE / ALL SOURCES</span><h1>المكتبة الموحدة</h1><p>دوّر في كل اشتراكاتك مرة واحدة. النتائج المتشابهة بتتجمع وتقدر تختار المصدر قبل التشغيل.</p><div class="nova-unified-stats"><span>${unified.rawTotal||0} نتيجة من المصادر</span><span>${unified.total||0} عنوان في المكتبة</span><span>${app.profiles.length} اشتراك</span></div></div>
   <section class="nova-unified-panel"><div class="nova-unified-top"><h2>خيارات البحث</h2><button class="btn btn-secondary" data-action="unified-search">${icon('search')} بحث الآن</button></div>
-  <div class="nova-unified-options"><label>نوع المحتوى<select class="studio-select" id="unifiedType"><option value="all" ${unified.type==='all'?'selected':''}>الكل</option><option value="movie" ${unified.type==='movie'?'selected':''}>أفلام</option><option value="series" ${unified.type==='series'?'selected':''}>مسلسلات</option><option value="live" ${unified.type==='live'?'selected':''}>قنوات</option></select></label>
+  <div class="nova-unified-options"><label>البحث في المكتبة<input type="search" class="studio-select" id="unifiedQuery" value="${e(app.search)}"></label><label>نوع المحتوى<select class="studio-select" id="unifiedType"><option value="all" ${unified.type==='all'?'selected':''}>الكل</option><option value="movie" ${unified.type==='movie'?'selected':''}>أفلام</option><option value="series" ${unified.type==='series'?'selected':''}>مسلسلات</option><option value="live" ${unified.type==='live'?'selected':''}>قنوات</option></select></label>
   <label class="nova-unified-check"><input id="unifiedCollapse" type="checkbox" ${unified.collapse?'checked':''}> تجميع العناوين المتشابهة</label></div>
   <div class="nova-unified-sources">${unifiedScopeRows()}</div></section>
   <div class="nova-unified-message" role="status">${unified.loading?'جار البحث في الاشتراكات المختارة…':unified.groups.length?'عرض '+showing+' من '+unified.total+' عنوانًا':'مافيش نتائج مطابقة حتى الآن.'}</div>
   ${errors.length?`<div class="nova-unified-errors">بعض المصادر ما ردّتش: ${errors.map(x=>e(x.name+' ('+TYPE_NAMES[x.type]+')')).join('، ')}. النتائج الأخرى متاحة.</div>`:''}
   <div class="nova-unified-grid">${groups.map((group,idx)=>{
     const art=settings.images?safeImage(group.logo):'';
-    return `<article class="nova-unified-card"><div class="nova-unified-poster">${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p><div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
+    return `<article class="nova-unified-card"><div class="nova-unified-poster">${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p><div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
   }).join('')}</div>
   ${unified.next!=null&&!unified.loading?`<button class="btn btn-secondary load-more" data-action="unified-more">عرض المزيد (${unified.total-showing})</button>`:''}`;
 }
@@ -625,7 +616,7 @@ function renderHome() {
   app.featured=selection.feature;
   const collections=types.map(type=>{
     const items=(app.homeLists[type]||[]).filter(item=>!selection.exclude.has(type+':'+item.id)).slice(0,14);
-    return homeShelf(typeLabel(type),items.map(item=>card(item,type)).join(''),type);
+    return homeShelf(typeLabel(type),(type==='series'?groupSeasonCards(items):items).map(item=>card(item,type)).join(''),type);
   }).join('');
   const history=settings.homeRecent?homeShelf(t('navRecent'),selection.history.slice(0,8).map(x=>card(x.item,x.type)).join(''),'recent'):'';
   const resume=homeShelf(t('continueWatching'),selection.continuing.slice(0,12).map(resumeTile).join(''),'recent',true);
@@ -651,7 +642,7 @@ async function loadCatalog(type, category = '', {refresh=false} = {}) {
   const source=profile();
   // The server handles search/sort/page offsets for Xtream; we do not transfer
   // 50,000 catalog rows to the renderer for every single browsing view.
-  if(source?.kind==='xtream'){
+  if(source?.kind==='xtream' && type!=='series'){
     const [page,categories]=await Promise.allSettled([
       loadIndexedPage(type,category,{refresh,requestNumber:no}),getCategories(type)
     ]);
@@ -668,7 +659,7 @@ async function loadCatalog(type, category = '', {refresh=false} = {}) {
   }
   const [items,categories]=await Promise.allSettled([getCatalog(type,category,app.activeProfile,{forceRefresh:refresh}),getCategories(type)]);
   if(no!==app.requestNo)return;
-  app.items=items.status==='fulfilled'?items.value:[];
+  app.items=items.status==='fulfilled'?(type==='series'?groupSeasonCards(items.value):items.value):[];
   app.categories=categories.status==='fulfilled'?categories.value:[];
   renderCatalog();
   if(items.status==='rejected')toast(items.reason.message,true);
@@ -754,14 +745,18 @@ async function showDetails(item, type) {
   const detail=app.currentDetail = { item, type, family:[], episodeQuery:'', episodeLimit:40, returnTo:wasOpen?app.currentDetail?.returnTo:document.activeElement };
   app.currentInfo = null;
   app.currentRatings = null;
-  app.relatedSeries = [];
+  app.relatedSeries = item.seasonVariants||[];
   app.activeSeason = '';
   $('#detailsModal').classList.remove('hidden');syncWindowFocus();
   document.body.classList.add('no-scroll');
   renderDetails();if(!wasOpen)$('#closeDetails').focus({preventScroll:true});
   if (type !== 'movie' && type !== 'series') return;
+  request(makeUrl('/api/ratings',{title:item.name,type,year:item.year||'',lang:settings.language})).then(external=>{
+    if(app.currentDetail===detail){app.currentRatings=external;renderDetails();}
+  }).catch(()=>{});
+  if(type==='series')findRelatedSeriesVariants(item).then(rows=>{if(app.currentDetail===detail&&rows.length){app.relatedSeries=rows;renderDetails();}}).catch(()=>{});
   try {
-    const info = await request(makeUrl('/api/info', { profile: app.activeProfile, type, id: item.id }));
+    const info = await request(makeUrl('/api/info', { profile: app.activeProfile, type, id: item.id,title:item.name }));
     if (app.currentDetail!==detail) return;
     app.currentInfo = info;
     if(!item.genre&&info?.info?.genre)item.genre=String(info.info.genre).slice(0,160);
@@ -785,24 +780,12 @@ async function showDetails(item, type) {
     app.activeSeason = seasons.includes(String(savedSeason)) ? String(savedSeason) : (seasons[0] || '');
     renderDetails();
     const family=familyKey({name:item.name,type});
-    if(family){
+    if(family&&type==='movie'){
       request(makeUrl('/api/library/works',{family,type,limit:96})).then(data=>{
         if(app.currentDetail!==detail)return;
         detail.family=(data.groups||[]).flatMap(g=>g.sources).filter(row=>cleanTitle(row.name)!==cleanTitle(item.name));
         if(detail.family.length)renderDetails();
       }).catch(()=>{});
-    }
-    if(type==='series'){
-      const original=app.currentDetail;
-      const related=await findRelatedSeriesVariants(item);
-      if(app.currentDetail===original){app.relatedSeries=related;renderDetails();}
-    }
-    {
-      const original=app.currentDetail;
-      try{
-        const external=await request(makeUrl('/api/ratings',{title:item.name,type,year:item.year||info?.info?.releasedate||''}));
-        if(app.currentDetail===original){app.currentRatings=external;renderDetails();}
-      }catch{/* external metadata optional; do not interrupt viewing */}
     }
   } catch (err) { toast(`تعذر تحميل معلومات المحتوى: ${err.message}`, true); }
 }
@@ -816,9 +799,9 @@ function detailButtons(item,type,canDownload=true) {
    <button type="button" class="btn btn-primary" data-action="${isShow&&resume?'resume-series':'play-detail'}" data-resume="${resume}">${icon('play')} ${e(primary)}</button>
    ${canDownload?`<button type="button" class="btn btn-secondary" data-action="download-detail">${icon('download')} ${e(label('تنزيل الفيديو'))}</button>`:''}
    <button type="button" class="btn btn-ghost" data-action="favorite-detail" aria-pressed="${fav}">${icon('heart')} ${e(label(fav?'في المفضلة':'أضف للمفضلة'))}</button>
-   <details class="detail-extras"><summary>${icon('list')}${e(label('خيارات إضافية'))}</summary><div>
-   <button class="btn btn-ghost" data-action="quick-playlist-all">${icon('list')} ${type==='movie'?'بلايليست الفيلم (M3U)':'بلايليست المسلسل (M3U)'}</button>
-   ${isShow?`<button class="btn btn-ghost" data-action="download-all">${icon('download')} تنزيل المسلسل</button>`:''}</div></details></div>`;
+   <button type="button" class="btn btn-secondary playlist-icon" data-action="detail-to-list" title="${e(label('أضف إلى بلايليست'))}" aria-label="${e(label('أضف إلى بلايليست'))}">${icon('list')}</button>
+   <button type="button" class="btn btn-ghost" data-action="quick-playlist-all">${icon('download')} M3U</button>
+   ${isShow?`<button class="btn btn-ghost" data-action="download-all">${icon('download')} تنزيل المسلسل</button>`:''}</div>`;
 }
 function episodeMarkup(ep,i,selectedSeason) {
   const progress=app.progressMeta[watchKey(app.activeProfile,'series',ep.id)]; const visual=progressVisual(progress); const labelText=ep.title||`الحلقة ${i+1}`; const progressText=visual.complete?'تمت المشاهدة':`${visual.percent}%`; return `<div class="episode nova-episode ${visual.complete?'episode-complete':''}"><div class="episode-number">${String(ep.episode_num||i+1).padStart(2,'0')}</div><div class="episode-label"><strong dir="auto">${e(labelText)}</strong><small>الموسم ${e(selectedSeason)} • الحلقة ${e(ep.episode_num||i+1)} ${ep.container_extension?`• ${e(ep.container_extension).toUpperCase()}`:''}</small>${visual.visible?`<div class="episode-progress-row" title="${e(progressText)}"><div class="episode-watch-progress ${visual.complete?'complete':''}" role="progressbar" aria-label="${e(progressText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${visual.percent}"><progress class="azure-watch" value="${visual.percent}" max="100" aria-hidden="true"></progress></div><span class="episode-progress-text">${e(progressText)}</span></div>`:''}${visual.visible&&!visual.complete?`<div class="cinema-episode-resume"><span class="cinema-resume-badge">استكمال ${e(formatResume(progress.position,progress.duration))}</span></div>`:''}</div><div class="episode-buttons"><button class="icon-btn" aria-label="${e(label('تشغيل الآن')+' · '+labelText)}" title="تشغيل" data-action="episode" data-id="${e(ep.id)}" data-ext="${e(ep.container_extension||'mp4')}">${icon('play')}</button><button class="icon-btn" aria-label="${e(label('تنزيل الحلقة')+' · '+labelText)}" title="تنزيل الحلقة" data-action="download-episode" data-id="${e(ep.id)}" data-ext="${e(ep.container_extension||'mp4')}" data-name="${e(ep.title||'حلقة')}">${icon('download')}</button></div></div>`;
@@ -846,7 +829,7 @@ function renderDetails() {
   if (!selected) return;
   const {item,type}=selected, data=app.currentInfo||{}, meta=data.info||{}, movie=data.movie_data||{};
   const cover=settings.images&&safeImage(meta.movie_image||meta.cover_big||meta.cover||item.logo);
-  const plot=String(meta.plot||meta.description||item.plot||'').slice(0,1200);
+  const plot=String(meta.plot||meta.description||item.plot||app.currentRatings?.plot||'').slice(0,1200);
   const title=String(item.name||'');
   const year=meta.releaseDate||meta.release_date||movie.releaseDate||item.year||'';
   const genre=meta.genre||meta.category||'';
@@ -865,9 +848,9 @@ function renderDetails() {
     <div class="nova-cinema-poster">${cover?`<img src="${e(cover)}" alt="" referrerpolicy="no-referrer">`:icon(type==='movie'?'film':'series')}</div>
     <div class="nova-cinema-copy"><div class="cinema-kicker">${type==='movie'?'فيلم':'مسلسل'} <span>•</span> ${e(profile()?.name||'')}</div>
     <h2 dir="auto">${e(title)}</h2><div class="cinema-stats">${stats.map(([v,label])=>`<span title="${label}">${e(String(v))}</span>`).join('')}</div>
-    ${plot?`<p class="cinema-description" dir="auto">${e(plot)}</p>`:''}${rated?.sources?.length?`<div class="azure-external-ratings"><strong>★ متوسط التقييمات الخارجية ${e(rated.average)}/10</strong><div>${rated.sources.map(x=>`<span>${e(x.name)}: ${e(x.rating)}/10</span>`).join('')}</div><small>المتوسط الحسابي للتقييمات بعد توحيد مقياسها؛ المصادر مستقلة ولا تُرجّح الأصوات.</small></div>`:''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}
+    ${plot?`<p class="cinema-description" dir="auto">${e(plot)}</p>`:''}${!meta.plot&&!meta.description&&!item.plot&&rated?.credit?`<small class="metadata-credit">${e(label('مصدر النبذة'))} · ${rated.url?`<a class="metadata-link" href="${e(rated.url)}" target="_blank" rel="noopener noreferrer">${e(rated.credit)}</a>`:e(rated.credit)}</small>`:''}${rated?.sources?.length?`<div class="azure-external-ratings"><div>${rated.sources.map(x=>`<span>★ ${e(x.name)} · <b dir="ltr">${e(x.display||String(x.rating)+'/10')}</b></span>`).join('')}</div></div>`:''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}
     </div></div></div><div class="nova-cinema-body" ${type==='movie'&&!metaList.length?'hidden':''}><div class="cinema-section-heading"><div><h3>${type==='movie'?'تفاصيل الفيلم':'المواسم والحلقات'}</h3></div></div>
-    ${type==='series' ? `${seasons.length?`<div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
+    ${type==='series' ? `${relatedSeasonsMarkup(app.relatedSeries,item.id)}${seasons.length?`<div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
   if(selected.family?.length){
     const el=document.createElement('section');el.className='azure-work-family';
     el.innerHTML='<h3>'+(type==='movie'?'أجزاء الفيلم':'مواسم من اشتراكاتك')+'</h3>'+selected.family.map((row,i)=>'<button class="btn btn-secondary" data-action="family-source" data-work="'+i+'">'+e(row.name)+' · '+e(row.profileName)+'</button>').join('');
@@ -991,7 +974,7 @@ function renderDownloads() {
   const content=document.createElement('template');
   content.innerHTML=`<div class="nova-download-heading"><div><span class="eyebrow">AZURE TRANSFER CENTER • WINDOWS</span><h1>مركز <span class="gradient-text">التنزيلات</span></h1><p>التحميلات غير المكتملة محفوظة على الجهاز. يمكن استكمال الملفات المباشرة عند دعم الخادم لـ Range، وتستكمل تنزيلات HLS من الأجزاء المحفوظة.</p></div><span class="nova-download-mark">${icon('download')}</span></div>
   <div class="playlist-actions"><button class="btn btn-primary" data-action="studio-import-open">تنزيل قائمة من ملف أو رابط</button></div><div class="nova-dl-metrics"><div><small>جارٍ التحميل</small><strong>${running.length}</strong><span>عملية نشطة</span></div><div><small>بالانتظار / متوقف</small><strong>${waiting.length}</strong><span>في الطابور</span></div><div><small>مكتمل</small><strong>${finished.length}</strong><span>ملف محفوظ</span></div><div><small>السرعة الإجمالية</small><strong>${niceSize(running.reduce((n,t)=>n+(t.speed||0),0))}/s</strong><span>اللحظية التقريبية</span></div></div>
-  <div class="nova-dl-toolbar"><div class="nova-dl-tabs">${[['all','الكل'],['active','الجارية'],['completed','المكتملة'],['error','الفاشلة']].map(([key,label])=>`<button type="button" class="${downloadFilter===key?'active':''}" data-action="download-filter" data-filter="${key}">${label}${key==='error'&&failed.length?` <b>${failed.length}</b>`:''}</button>`).join('')}</div><div class="nova-dl-options"><label>التزامن <select id="downloadConcurrency" aria-label="عدد التحميلات المتزامنة">${[1,2,3,4,5].map(n=>`<option value="${n}" ${downloadConcurrent===n?'selected':''}>${n}</option>`).join('')}</select></label><label>حد السرعة لكل ملف<select id="downloadSpeed" aria-label="حد سرعة تنزيل الفيديو"><option value="0" ${downloadSpeed===0?'selected':''}>غير محدود</option>${[256,512,1024,2048,5120,10240].map(n=>`<option value="${n}" ${downloadSpeed===n?'selected':''}>${n<1024?n+' KB/s':n/1024+' MB/s'}</option>`).join('')}</select></label><label>محاولات تلقائية<select id="downloadRetries" aria-label="إعادة محاولة التنزيل الفاشل">${[0,1,2,3].map(n=>`<option value="${n}" ${downloadRetries===n?'selected':''}>${n}</option>`).join('')}</select></label><button class="btn btn-ghost" data-action="download-bulk" data-mode="pause">إيقاف الكل</button><button class="btn btn-ghost" data-action="download-bulk" data-mode="resume">استكمال الكل</button><button class="btn btn-ghost" data-action="download-clear">مسح المكتمل</button><button class="btn btn-ghost" data-action="download-refresh">${icon('refresh')} تحديث</button></div></div>
+  <label class="offline-filter">البحث في التنزيلات<input type="search" value="${e(downloadQuery)}" id="downloadFilterText"></label><div class="nova-dl-toolbar"><div class="nova-dl-tabs">${[['all','الكل'],['active','الجارية'],['completed','المكتملة'],['error','الفاشلة']].map(([key,label])=>`<button type="button" class="${downloadFilter===key?'active':''}" data-action="download-filter" data-filter="${key}">${label}${key==='error'&&failed.length?` <b>${failed.length}</b>`:''}</button>`).join('')}</div><div class="nova-dl-options"><label>التزامن <select id="downloadConcurrency" aria-label="عدد التحميلات المتزامنة">${[1,2,3,4,5].map(n=>`<option value="${n}" ${downloadConcurrent===n?'selected':''}>${n}</option>`).join('')}</select></label><label>حد السرعة لكل ملف<select id="downloadSpeed" aria-label="حد سرعة تنزيل الفيديو"><option value="0" ${downloadSpeed===0?'selected':''}>غير محدود</option>${[256,512,1024,2048,5120,10240].map(n=>`<option value="${n}" ${downloadSpeed===n?'selected':''}>${n<1024?n+' KB/s':n/1024+' MB/s'}</option>`).join('')}</select></label><label>محاولات تلقائية<select id="downloadRetries" aria-label="إعادة محاولة التنزيل الفاشل">${[0,1,2,3].map(n=>`<option value="${n}" ${downloadRetries===n?'selected':''}>${n}</option>`).join('')}</select></label><button class="btn btn-ghost" data-action="download-bulk" data-mode="pause">إيقاف الكل</button><button class="btn btn-ghost" data-action="download-bulk" data-mode="resume">استكمال الكل</button><button class="btn btn-ghost" data-action="download-clear">مسح المكتمل</button><button class="btn btn-ghost" data-action="download-refresh">${icon('refresh')} تحديث</button></div></div>
   ${viewed.length?`<div class="nova-download-list">${viewed.map(t=>{
     const p=t.total?Math.min(100,Math.round(t.received/t.total*100)):(t.fragmentPercent||0);
     const speed=t.speed||0,remaining=t.total&&speed>0?(t.total-t.received)/speed:0;
@@ -1047,7 +1030,7 @@ function renderPlaylistStudio() {
     <p id="novaProjectStatus" class="nova-project-status" aria-live="polite">حفظ المشروع لا يصدر M3U؛ استخدم زر «حفظ البلايليست» للتصدير النهائي.</p>
   </section>
   <section class="playlist-queue-panel" aria-labelledby="playlistOrderHeading"><div class="playlist-queue-header"><div><span class="playlist-step-tag">الخطوة الثانية</span><h2 id="playlistOrderHeading">2. رتب البلايليست قبل التصدير</h2><p>اسحب أي سطر أو استخدم الأسهم. اضغط القلم لتعديل اسم العنصر أو مجموعته قبل التصدير. ترتيبك وتعديلاتك محفوظان بالمشاريع.</p></div><strong class="playlist-queue-count" id="extractQueueCount">0 عناصر</strong></div>
-  <div class="playlist-order-toolbar"><label>ترتيب سريع<select class="studio-select" id="extractSort"><option value="manual">ترتيب يدوي (الحالي)</option><option value="picked">حسب وقت الاختيار</option><option value="name">الاسم أ ← ي</option><option value="name-desc">الاسم ي ← أ</option><option value="type">حسب نوع المحتوى</option><option value="source">حسب الاشتراك</option></select></label><button class="btn btn-ghost" data-action="extract-reset-order">استعادة ترتيب الاختيار</button><button class="btn btn-ghost" data-action="extract-dedupe">إزالة التكرارات بالاسم</button><button class="btn btn-ghost" data-action="extract-clear-all">تفريغ القائمة</button></div>
+  <div class="playlist-order-toolbar"><button class="btn btn-primary" type="button" data-action="studio-play" ${extractQueue.length?'':'disabled'}>${icon('play')} ${e(label('تشغيل البلايليست'))}</button><label>ترتيب سريع<select class="studio-select" id="extractSort"><option value="manual">ترتيب يدوي (الحالي)</option><option value="picked">حسب وقت الاختيار</option><option value="name">الاسم أ ← ي</option><option value="name-desc">الاسم ي ← أ</option><option value="type">حسب نوع المحتوى</option><option value="source">حسب الاشتراك</option></select></label><button class="btn btn-ghost" data-action="extract-reset-order">استعادة ترتيب الاختيار</button><button class="btn btn-ghost" data-action="extract-dedupe">إزالة التكرارات بالاسم</button><button class="btn btn-ghost" data-action="extract-clear-all">تفريغ القائمة</button></div>
   <div id="extractQueueRows" class="playlist-queue-list" aria-live="polite"></div><div id="playlistEpisodeEditor" class="nova-episode-editor hidden" aria-live="polite"></div><div class="playlist-queue-note" id="extractQueueNote">لو لم تختر أي عنصر، يمكنك تصدير نتائج البحث العادية، بترتيب السيرفر.</div></section>
   <p class="playlist-warning">تنبيه خصوصية: ملفات Xtream قد تتضمن بيانات الاشتراك في روابط البث. لا تشاركها بدون تصريح. تُحفظ قائمة الترتيب على جهازك بمعرّفات العناصر وأسمائها فقط، بدون روابط البث.</p><div id="playlistStatus" class="playlist-status" aria-live="polite"></div></section>`;
   renderExtractQueue();
@@ -1059,6 +1042,7 @@ function renderExtractQueue() {
   const list = $('#extractQueueRows'), counter = $('#extractQueueCount'), note = $('#extractQueueNote');
   if (!list || !counter) return;
   counter.textContent = `${extractQueue.length} عنصر`;
+  const playButton=$('[data-action="studio-play"]');if(playButton)playButton.disabled=!extractQueue.length;
   const names = {live:'قناة',movie:'فيلم',series:'مسلسل'};
   list.innerHTML = extractQueue.length ? extractQueue.map((item,idx)=>`<div class="playlist-queue-row" draggable="${extractEditKey===item.key?'false':'true'}" tabindex="0" data-queue-key="${e(item.key)}" aria-label="${e(item.name)}، ترتيب ${idx+1}">
     <span class="playlist-grab" title="اسحب لإعادة الترتيب" aria-hidden="true">⠿</span><span class="playlist-position">${idx+1}</span>
@@ -1337,7 +1321,7 @@ function updateQuickControls(){
   if(!artPlayer)return;
   document.querySelectorAll('.art-control-azure-back button,.art-control-azure-forward button').forEach(btn=>btn.disabled=!cinemaSeekable());
   const next=document.querySelector('.art-control-azure-next button'),quality=document.querySelector('.art-control-azure-quality button');
-  if(next)next.disabled=queueCursor()<0 || queueCursor()>=app.playerQueue.length-1;
+  if(next)next.disabled=!nextQueueRow();
   if(quality){
     const hls=app.hls,level=hls?.levels?.[hls.currentLevel],height=level?.height||$('#video').videoHeight;
     const mode=label(hls?.autoLevelEnabled?'تلقائي':'الجودة');
@@ -1365,9 +1349,9 @@ $('#playerModal').addEventListener('keydown',event=>{
 $('#watchBack').addEventListener('click',closePlayer);
 $('#nativeQueueQuick').addEventListener('click',()=>showNovaSidebar('queue'));
 $('#noticeRetry').addEventListener('click',()=>{
-  const p=app.currentPlayback;if(p)play(p.item,p.type,p.id,p.ext,{resumeAt:cinemaPosition(),episodeEntries:p.episodeEntries,queue:app.playerQueue});
+  const p=app.currentPlayback;if(p)play(p.item,p.type,p.id,p.ext,{resumeAt:cinemaPosition(),episodeEntries:p.episodeEntries,queue:app.playerQueue,queueKey:p.queueKey,profile:p.profile});
 });
-$('#moreNavPanel').addEventListener('click',ev=>{if(ev.target.closest('#manageBtn')&&$('#moreNavPanel').matches(':popover-open'))$('#moreNavPanel').hidePopover();});
+$('#mediaNavPanel').addEventListener('click',ev=>{if(ev.target.closest('#manageBtn')&&$('#mediaNavPanel').matches(':popover-open'))$('#mediaNavPanel').hidePopover();});
 $('#noticeSources').addEventListener('click',()=>cinemaOpenAdvancedAt('#novaPlaybackSources'));
 
 async function play(item, type, id = item.id, ext = item.extension, options = {}) {
@@ -1383,10 +1367,11 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   const episodeIndex = episodeEntries.findIndex(ep => String(ep.id) === String(id));
   const nextEpisode = episodeIndex >= 0 ? episodeEntries[episodeIndex + 1] : null;
   const playingEpisode=episodeEntries.find(ep=>String(ep.id)===String(id));
-  const selected = { startedAt:performance.now(), stallCount:0, stallMs:0, playbackId:requestId, item, type, profile:app.activeProfile, id: String(id), ext: ext || (type === 'live' ? 'm3u8' : 'mp4'), nextEpisode, episodeEntries, playingEpisode, resumeAt: Number(options.resumeAt)||0, explicitResume:!!options.explicitResume, resumeApplied:false, playbackReady:false, nativeResumeApplied:false };
+  const selected = { startedAt:performance.now(), stallCount:0, stallMs:0, playbackId:requestId, item, type, profile:options.profile||(item.offline?'offline':app.activeProfile), id: String(id), ext: ext || (type === 'live' ? 'm3u8' : 'mp4'), nextEpisode, episodeEntries, playingEpisode, resumeAt: Number(options.resumeAt)||0, explicitResume:!!options.explicitResume, resumeApplied:false, playbackReady:false, nativeResumeApplied:false };
+  selected.explicitQueue=Array.isArray(options.queue);
   selected.sharedKey=await sharedWatchKey(item,type,playingEpisode);
-  if(requestId!==playbackRequest||selected.profile!==app.activeProfile)return;
-  const originalSource={profile:app.activeProfile,profileName:profile()?.name||app.activeProfile,id:String(item.id),type,name:item.name,year:item.year||'',extension:selected.ext,logo:item.logo||''};
+  if(requestId!==playbackRequest||(selected.profile!=='offline'&&selected.profile!==app.activeProfile))return;
+  const originalSource={profile:selected.profile,profileName:profile()?.name||app.activeProfile,id:String(item.id),type,name:item.name,year:item.year||'',extension:selected.ext,logo:item.logo||''};
   if(!app.playbackSources.some(row=>sourceKey(row)===sourceKey(originalSource))) {
     app.playbackSources=matchingSources([],originalSource);app.playbackSourceFailed=new Set();
   }
@@ -1396,7 +1381,9 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   queueView.reset();
   $('#azureQueueSearch').value='';
   app.currentPlayback = selected;
-  app.playerQueue = Array.isArray(options.queue) && options.queue.length ? options.queue : queueFromCatalog(type,item,id,episodeEntries,(app.view===type ? app.items : (app.homeLists[type]||[])));
+  if(!Array.isArray(options.queue)||!options.queueKey){queueEdited=false;nextDetached=null;}
+  app.playerQueue=assignQueue(Array.isArray(options.queue)?options.queue:queueFromCatalog(type,item,id,episodeEntries,(app.view===type?app.items:(app.homeLists[type]||[]))).map(row=>({...row,profile:selected.profile,episodeEntries})));
+  selected.queueKey=options.queueKey||app.playerQueue.find(row=>String(row.id)===String(id)&&row.profile===selected.profile&&row.type===type)?.queueKey;
   app.cinemaTab='queue';
   $('#cinemaQueue').classList.remove('hidden'); $('#cinemaAdvanced').classList.add('hidden');
   setAzureDrawer(azureSidebarPinned,'queue');
@@ -1419,7 +1406,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
     try {
       artPlayer = mountArtPlayer(video, {
         next: () => playCinemaQueueOffset(1), queue: () => showNovaSidebar('queue', true),
-        sources: () => {playerSection='playback';showNovaSidebar('advanced',true);}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen,
+        sources: () => {playerSection='playback';showNovaSidebar('advanced',true);}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen, pip:togglePip,
         captions: () => cinemaOpenAdvancedAt('#novaCaptionSelect'), quality: () => cinemaOpenAdvancedAt('#qualitySelect')
       }, settings.language);
       artLanguage=settings.language;
@@ -1438,7 +1425,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#mpvBtn').classList.toggle('hidden', !window.novaDesktop);
   $('#playerEngineSelect').value = window.novaDesktop ? settings.playerEngine : 'web';
   $('#playerEngineSelect').disabled = !window.novaDesktop;
-  const url = playUrl(type, id, selected.ext);
+  const url=selected.profile==='offline'?'/api/offline/'+encodeURIComponent(id):playUrl(type,id,selected.ext);
   $('#playerModal').classList.remove('hidden','cinema-playing');syncWindowFocus();
   $('#novaSidebarQueue').classList.add('active');$('#novaSidebarSettings').classList.remove('active');
   document.body.classList.add('no-scroll');
@@ -1463,7 +1450,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#prevChannelBtn').classList.toggle('hidden', type !== 'live');
   $('#nextChannelBtn').classList.toggle('hidden', type !== 'live');
   const dl = $('#downloadBtn');
-  if (type === 'live') dl.classList.add('hidden');
+  if (type === 'live'||selected.profile==='offline') dl.classList.add('hidden');
   else { dl.classList.toggle('hidden', !isDirectDownloadExtension(selected.ext) && !/^m3u8?$/i.test(selected.ext)); dl.href = '#'; }
   $('#playerLoading').classList.remove('hidden');
   $('#playerLoading').querySelector('p').textContent = 'جاري تهيئة المشغل…';
@@ -1475,7 +1462,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#speedSelect').value = String(settings.speed);
   $('#volumeSlider').value = String(settings.volume);
   $('#volumeText').textContent = settings.volume + '%';
-  remember(type, item);
+  if(selected.profile!=='offline')remember(type,item);
   // A previous MPV session must end before the next video starts.
   if (window.novaDesktop?.stopMpv) {
     try { await window.novaDesktop.stopMpv(); } catch {}
@@ -1530,21 +1517,25 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
       $('#playerLoading').classList.add('hidden');
       const isNetwork=data.type===Hls.ErrorTypes.NETWORK_ERROR;
       const attempt=isNetwork?++networkRetries:++mediaRetries;
-      const delay=retryDelay(attempt,isNetwork?'network':'media');
+      const status=Number(data.response?.code||data.networkDetails?.status)||0;
+      const delay=[401,403,404,410].includes(status)?null:retryDelay(attempt,isNetwork?'network':'media');
       if(delay!==null) {
         $('#playerState').textContent = isNetwork?`انقطاع في الاتصال — المحاولة ${attempt}/3`:'جاري إصلاح ترميز الفيديو…';
         showPlaybackNotice($('#playerState').textContent,isNetwork);
         setTimeout(()=>{
           if(app.hls!==hls || app.currentPlayback!==selected)return;
           recordPlayerIssue('recovery',isNetwork?'network':'media');
-          if(isNetwork)hls.startLoad();else hls.recoverMediaError();
+          if(isNetwork){
+            if(/^manifest/i.test(data.details||''))hls.loadSource(url);
+            hls.startLoad(type==='live'?-1:(video.currentTime||selected.resumeAt||0));
+          }else hls.recoverMediaError();
         },delay);
       } else {
         hls.destroy();app.hls=null;
         if(!isNetwork && canFallbackToNative({preference:settings.playerEngine,desktop:!!window.novaDesktop,reason:'media-fatal'})) {
           $('#playerState').textContent='تعذر فك الترميز — تجربة MPV…';
           startNativePlayback(selected).then(ok=>{if(!ok)handlePlaybackSourceFailure(selected);});
-        } else handlePlaybackSourceFailure(selected);
+        } else handlePlaybackSourceFailure(selected,status?('HTTP '+status+' · '+label(status===403||status===401?'المصدر رفض الوصول':status===404||status===410?'الفيديو غير موجود':'تعذّر تحميل البث')):label('تعذّر تحميل البث'));
       }
     });
   } else {
@@ -1579,7 +1570,7 @@ function transportIcon(id,symbol,text){
   button.innerHTML=icon(symbol);button.setAttribute('aria-label',label(text));button.title=label(text);
 }
 function nextQueueRow(){
-  const index=queueCursor();return index<0?null:app.playerQueue[index+1];
+  const index=queueCursor();return index<0?app.playerQueue.find(row=>row.queueKey===nextDetached):app.playerQueue[index+1];
 }
 function updateNextUp(){
   const panel=$('#watchNextUp'),p=app.currentPlayback;
@@ -1621,7 +1612,7 @@ function updateCinemaUI(){
   $('#cinemaSpeed').value=String(native?(Number(app.nativeState?.speed)||1):v.playbackRate||1);
   const qi=queueCursor();
   $('#cinemaPrev').disabled=qi<=0;
-  $('#cinemaNext').disabled=qi<0||qi===app.playerQueue.length-1;
+  $('#cinemaNext').disabled=!nextQueueRow();
   for(const id of ['cinemaBack30','cinemaBack10','cinemaNext10','cinemaNext30'])$('#'+id).disabled=!seekable;
 }
 function toggleCinemaPlay(){
@@ -1639,12 +1630,11 @@ function seekCinemaTo(target){
 }
 function playCinemaQueueIndex(i){
   const row=app.playerQueue[i];if(!row)return false;
-  const preserved=app.playerQueue;
-  play(row.item,row.type,row.id,row.ext,{queue:preserved,episodeEntries:app.currentPlayback?.episodeEntries});return true;
+  playRow(row,app.playerQueue).catch(err=>toast(err.message,true));return true;
 }
 function playCinemaQueueOffset(step){
   if(!cinemaOpen())return false;
-  const idx=nextQueueIndex(app.playerQueue,app.currentPlayback.id,step);
+  const current=queueCursor(),idx=current<0?(step===1?app.playerQueue.findIndex(r=>r.queueKey===nextDetached):-1):current+step;
   return idx<0?false:playCinemaQueueIndex(idx);
 }
 function cinemaBookmarkKey(){const p=app.currentPlayback;return `${app.activeProfile}:${p.type}:${p.id}`;}
@@ -1660,16 +1650,16 @@ function saveCinemaBookmark(){
 }
 let cursorList, cursorId, cursorIndex=-1;
 function queueCursor(){
-  const id=app.currentPlayback?.id;
+  const id=app.currentPlayback?.queueKey??app.currentPlayback?.id;
   if(cursorList!==app.playerQueue || id!==cursorId){
-    cursorList=app.playerQueue;cursorId=id;cursorIndex=cursorList.findIndex(row=>row.id===id);
+    cursorList=app.playerQueue;cursorId=id;cursorIndex=cursorList.findIndex(row=>(row.queueKey??row.id)===id);
   }
   return cursorIndex;
 }
 function queueRow(row,index,query,length,current){
-  const active=row.id===current;
+  const active=(row.queueKey??row.id)===current;
   const detail=row.type==='series'&&row.season?'الموسم '+row.season+' · الحلقة '+row.episode:row.type==='live'?'قناة مباشرة':row.type==='series'?'حلقة':'فيلم';
-  return `<div class="cinema-queue-row ${active?'current':''}"><button type="button" class="cinema-queue-item" data-cinema-play="${index}" ${active?'aria-current="true"':''}><span class="cinema-queue-number">${active?'▶':index+1}</span><span><strong dir="auto">${e(row.label)}</strong><small>${e(detail)}</small></span></button><button class="cinema-queue-move" data-cinema-move="${index}" data-direction="-1" ${index===0||query?'disabled':''} aria-label="تحريك لأعلى">↑</button><button class="cinema-queue-move" data-cinema-move="${index}" data-direction="1" ${index===length-1||query?'disabled':''} aria-label="تحريك لأسفل">↓</button></div>`;
+  return `<div class="cinema-queue-row ${active?'current':''}"><button type="button" class="cinema-queue-item" data-cinema-play="${index}" ${active?'aria-current="true"':''}><span class="cinema-queue-number">${active?'▶':index+1}</span><span><strong dir="auto">${e(row.label)}</strong><small>${e(detail)}</small></span></button><button class="cinema-queue-move" data-cinema-move="${index}" data-direction="-1" ${index===0||query?'disabled':''} aria-label="تحريك لأعلى">↑</button><button class="cinema-queue-move" data-cinema-move="${index}" data-direction="1" ${index===length-1||query?'disabled':''} aria-label="تحريك لأسفل">↓</button><button type="button" class="cinema-queue-move" data-cinema-remove="${index}" aria-label="${e(label('حذف من القائمة'))}">×</button></div>`;
 }
 const queueView=createQueueView($('#cinemaQueueList'),queueRow);
 function renderCinemaQueue(){
@@ -1677,7 +1667,7 @@ function renderCinemaQueue(){
   const query=($('#azureQueueSearch')?.value||'').trim().toLocaleLowerCase();
   const box=$('#cinemaQueueList');if(!box||!app.currentPlayback)return;
   const marks=app.cinemaTab==='marks';
-  $('#addWatchMark').hidden=!marks;$('#addWatchMark').disabled=!cinemaSeekable();
+  $('#queueTools').hidden=marks;$('#addWatchMark').hidden=!marks;$('#addWatchMark').disabled=!cinemaSeekable();
   $('#azureQueueSearch').closest('label').hidden=marks;
   document.querySelectorAll('[data-cinema-tab]').forEach(b=>b.classList.toggle('active',b.dataset.cinemaTab===app.cinemaTab));
   if(marks){
@@ -1685,10 +1675,10 @@ function renderCinemaQueue(){
     const rows=cinemaBookmarks();
     box.innerHTML=rows.length?rows.map((r,i)=>`<div class="cinema-queue-row"><button class="cinema-queue-item" data-mark-go="${i}"><span class="cinema-queue-number">●</span><span><strong>${e(r.label)}</strong><small dir="ltr">${prettyTime(r.position)}</small></span></button><button class="cinema-queue-move" data-mark-delete="${i}" title="حذف العلامة">✕</button></div>`).join(''):'<p class="text-muted">لا توجد علامات محفوظة لهذا الفيديو.</p>';
   }else {
-    queueView.show(app.playerQueue,query,app.currentPlayback.id);
+    queueView.show(app.playerQueue,query,app.currentPlayback.queueKey??app.currentPlayback.id);
   }
   $('#cinemaQueueCount').textContent=marks?`${cinemaBookmarks().length} علامة`:`${app.playerQueue.length} عنصر`;
-  updateCinemaUI();
+  updateCinemaUI();updateQuickControls();
 }
 // Azure 5.5: the playlist is a non-obscuring hover drawer. Only its pin persists.
 let azureSidebarPinned=loadLocal('azure.player.sidebarPinned.v1',false)===true;
@@ -2010,6 +2000,7 @@ function saveCurrentPlaybackProgress(){
   return true;
 }
 function closePlayer() {
+  if(miniMode){miniState(false);window.novaDesktop?.miniPlayer?.(false).catch(()=>{});}
   ++playbackRequest;
   const video = $('#video');
   saveCurrentPlaybackProgress();
@@ -2062,7 +2053,7 @@ function syncWindowFocus(){
 }
 function openProfiles(){
   const focus=document.activeElement;
-  profileReturnTo=focus?.closest('#moreNavPanel')?$('#moreNavToggle'):focus;
+  profileReturnTo=focus?.closest('#mediaNavPanel')?$('#mediaNavToggle'):focus;
   profileFormMode();renderProfiles();$('#profileModal').classList.remove('hidden');syncWindowFocus();document.body.classList.add('no-scroll');
   $('#profileName').focus({preventScroll:true});
 }
@@ -2121,23 +2112,13 @@ async function deleteProfile(id) {
     toast('تم حذف الاشتراك');
   } catch (err) { toast(err.message, true); }
 }
-function refreshSearch() {
-  app.search = $('#searchInput').value.trim();
-  syncCatalogSidebarSearch();
-  app.limit = settings.pageSize;
-  if(app.view==='downloads'){downloadQuery=app.search;app.search='';renderDownloads();return;}
-  if(app.view==='unified')return searchUnifiedLibrary();
-  if(['home','playlist','settings'].includes(app.view) && app.search)return setView('unified');
-  if(app.view==='home')return renderHome();
-  if(['favorites','recent'].includes(app.view))return showCollection();
-  if(['movie','series','live'].includes(app.view)){
-    if(profile()?.kind==='xtream')return loadCatalog(app.view,app.category);
-    renderCatalog();
-  }
-}
 let searchDelay;
-$('#searchInput').addEventListener('input', () => { clearTimeout(searchDelay); searchDelay = setTimeout(refreshSearch, 300); });
-document.addEventListener('input', ev => { if (ev.target?.id === 'catalogSidebarSearch') { const value = ev.target.value || ''; $('#searchInput').value = value; clearTimeout(searchDelay); searchDelay = setTimeout(refreshSearch, 220); } });
+$('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchDelay=setTimeout(showGlobalResults,140);});
+document.addEventListener('input',ev=>{
+  if(ev.target.id==='catalogSidebarSearch'){app.search=ev.target.value.trim();clearTimeout(searchDelay);searchDelay=setTimeout(()=>loadCatalog(app.view,app.category),180);}
+  if(ev.target.id==='unifiedQuery'){app.search=ev.target.value;clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{await searchUnifiedLibrary();$('#unifiedQuery')?.focus();},250);}
+  if(ev.target.id==='downloadFilterText'){downloadQuery=ev.target.value;renderDownloads();$('#downloadFilterText')?.focus();}
+});
 $('#profileSelect').addEventListener('change', ev => {
   app.activeProfile = ev.target.value;
   localStorage.setItem('nova.activeProfile', app.activeProfile);
@@ -2179,7 +2160,7 @@ async function measureSources(selected,policy='fast',switchNow=false){
   return best||null;
 }
 function renderPlaybackSources(message=''){
-  const host=$('#novaPlaybackSources');if(!host)return;
+  const host=$('#novaPlaybackSources');if(!host)return;host.hidden=app.currentPlayback?.profile==='offline';if(host.hidden)return;
   const selected=activePlaybackSource(),rows=app.playbackSources;
   host.innerHTML=`<div class="nova-source-header"><strong>مصادر تشغيل بديلة</strong><div><button type="button" class="btn btn-ghost" data-action="source-refresh" ${app.playbackSourceLookupPending?'disabled':''}>${app.playbackSourceLookupPending?'جار الفحص…':'بحث عن المصادر'}</button><button type="button" class="btn btn-ghost" data-action="source-measure" data-policy="fast">اختيار أسرع استجابة</button><button type="button" class="btn btn-ghost" data-action="source-measure" data-policy="quality">اختيار أعلى دقة</button><label class="nova-source-auto"><input type="checkbox" data-action="source-auto" ${app.playbackAutoFallback?'checked':''}> التحويل التلقائي للمصادر المؤكدة</label></div></div>
   <p class="nova-source-hint">${e(message||'بدّل المصدر من داخل المشغل. المصادر غير المؤكدة تحتاج اختيارك يدويًا؛ لا نخلط أرقام حلقات المسلسلات بين الاشتراكات.')}</p>
@@ -2223,7 +2204,7 @@ async function choosePlaybackSource(index,{automatic=false}={}){
     }catch(err){toast('تعذر التحقق من الحلقة لدى المصدر البديل: '+err.message,true);return false;}
   }
   if(app.currentPlayback!==current)return false;
-  const resumeAt=current.type==='live'?0:cinemaPosition();
+  const resumeAt=current.type==='live'?0:cinemaPosition()||current.resumeAt||0;
   // Change provider only after a successful episode mapping.
   app.playbackSourceFailed.add(activePlaybackSource());
   saveCurrentPlaybackProgress();
@@ -2232,13 +2213,13 @@ async function choosePlaybackSource(index,{automatic=false}={}){
   $('#profileSelect').value=source.profile;
   const item={id:source.id,name:source.name,year:source.year,logo:source.logo,extension:source.extension};
   const candidates=app.playbackSources;
-  await play(item,source.type,mediaId,mediaExt,{resumeAt,episodeEntries:newEpisodes});
+  const updatedQueue=app.playerQueue.map(row=>row.queueKey===current.queueKey?{...row,item,id:String(mediaId),ext:mediaExt,profile:source.profile,episodeEntries:newEpisodes||[]}:row);
+  await play(item,source.type,mediaId,mediaExt,{resumeAt,episodeEntries:newEpisodes,profile:source.profile,queue:updatedQueue,queueKey:current.queueKey});
   if(app.currentPlayback?.item.id===source.id){
     app.playbackSources=candidates;
     if(newEpisodes?.length){
       app.currentPlayback.episodeEntries=newEpisodes;
       app.currentPlayback.playingEpisode=newEpisodes.find(ep=>String(ep.id)===String(mediaId));
-      app.playerQueue=queueFromCatalog('series',item,mediaId,newEpisodes,[]);
       renderCinemaQueue();
       const ix=newEpisodes.findIndex(x=>String(x.id)===String(mediaId));
       app.currentPlayback.nextEpisode=newEpisodes[ix+1]||null;
@@ -2248,8 +2229,9 @@ async function choosePlaybackSource(index,{automatic=false}={}){
   }
   return true;
 }
-async function handlePlaybackSourceFailure(selected){
-  if(selected===app.currentPlayback)showPlaybackNotice('تعذر الاتصال بمصدر التشغيل',true);
+async function handlePlaybackSourceFailure(selected,detail=''){
+  if(selected===app.currentPlayback)showPlaybackNotice(detail||(selected?.profile==='offline'?'تعذرت قراءة الملف المحلي':'المصدر لم يُكمل طلب التشغيل'),true);
+  if(selected?.profile==='offline')return;
   if(!selected||app.currentPlayback!==selected)return;
   $('#playerState').textContent='فشل تشغيل المصدر الحالي';
   if(!app.playbackAutoFallback||app.sourceFailurePending){renderPlaybackSources('جرّب مصدرًا آخر أو اختر «بحث عن المصادر».');return;}
@@ -2284,7 +2266,7 @@ async function startNativePlayback(selected = app.currentPlayback) {
   try {
     const grant=await request('/api/external-link',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({profile:app.activeProfile,type:selected.type,id:selected.id,ext:selected.ext})
+      body:JSON.stringify({profile:selected.profile,type:selected.type,id:selected.id,ext:selected.ext})
     });
     if(app.currentPlayback!==selected)return false;
     const rect=$('.video-wrap').getBoundingClientRect();
@@ -2364,6 +2346,7 @@ window.novaDesktop?.onMpvUpdate?.(state=>{
   const selected=app.currentPlayback;
   if(!selected || !state || state.playbackId!==selected.playbackId)return;
   if(state.ended){
+    if(selected.type==='live'){if(!state.active)leaveNative();handlePlaybackSourceFailure(selected,label('انقطع نقل الفيديو'));return;}
     if(state.active)app.nativeState=state;
     finishPlayback(selected,app.nativeState?.duration);
     if(!state.active && app.currentPlayback===selected){leaveNative();$('#playerLoading').classList.add('hidden');}
@@ -2372,8 +2355,8 @@ window.novaDesktop?.onMpvUpdate?.(state=>{
   if(!state.active){
     if(app.nativeActive){
       leaveNative();
-      if(state.reason==='closed' && !state.failed){closePlayer();return;}
-      if(state.failed || state.reason==='disconnected')showPlaybackNotice('توقف محرك الفيديو',true);
+      if(state.reason==='closed' && !state.failed){showPlaybackNotice(label('أُغلقت نافذة الفيديو'),true);return;}
+      if(state.failed || state.reason==='disconnected')handlePlaybackSourceFailure(selected,label('توقف محرك الفيديو'));
     }
     return;
   }
@@ -2522,7 +2505,7 @@ $('#video').addEventListener('progress',updatePlayerHealth);
 $('#video').addEventListener('timeupdate',updatePlayerHealth);
 $('#video').addEventListener('playing', () => {
   if(app.nativeActive || !app.currentPlayback)return;
-  playbackStarted(app.currentPlayback);
+  playbackStarted(app.currentPlayback);app.currentPlayback.wasPlaying=true;
   $('#playerLoading').classList.add('hidden');$('#playerState').textContent='يعمل الآن';
   clearPlaybackNotice();updatePlayerHealth();updateQuickControls();
 });
@@ -2534,21 +2517,31 @@ $('#video').addEventListener('waiting', () => {
 });
 $('#video').addEventListener('error', () => {
   if($('#playerModal').classList.contains('hidden')||app.nativeActive||app.nativeSwitchPending||!app.currentPlayback)return;
-  const code=$('#video').error?.code||0;
+  const v=$('#video'),p=app.currentPlayback,code=v.error?.code||0;
+  if(!code||code===1||!v.currentSrc||app.hls)return;
+  if(code===2){
+    const delay=retryDelay(p.webRetries=(p.webRetries||0)+1,'network');
+    if(delay!==null){p.resumeAt=v.currentTime||p.resumeAt;p.resumeApplied=false;
+      const wasPlaying=!v.paused||p.wasPlaying;
+      showPlaybackNotice(label('إعادة الاتصال')+' '+p.webRetries+'/3',false);
+      setTimeout(()=>{if(app.currentPlayback!==p||app.nativeActive)return;v.load();if(wasPlaying)v.play().catch(()=>{});},delay);return;}
+  }
   recordPlayerIssue('video',`code${code}`);
   showPlaybackNotice('تعذر تشغيل هذا المصدر',true);
   $('#playerLoading').classList.add('hidden');
   $('#playerState').textContent='تعذر التشغيل: جرّب محركًا آخر أو صيغة MP4/HLS';
   if((code===3||code===4)&&canFallbackToNative({preference:settings.playerEngine,desktop:!!window.novaDesktop,reason:'unsupported'})){
     $('#playerState').textContent='صيغة غير مدعومة — محاولة MPV…';
-    startNativePlayback(app.currentPlayback).then(ok=>{if(!ok)handlePlaybackSourceFailure(app.currentPlayback);});
-  } else handlePlaybackSourceFailure(app.currentPlayback);
+    startNativePlayback(p).then(ok=>{if(!ok)handlePlaybackSourceFailure(p,label('صيغة الفيديو غير مدعومة'));});
+  } else handlePlaybackSourceFailure(p,label(code===2?'انقطع نقل الفيديو':code===3?'تعذّر فك ترميز الفيديو':'صيغة الفيديو غير مدعومة'));
 });
 $('#profileModal').addEventListener('click', ev => { if (ev.target === $('#profileModal')) closeProfiles(); });
 $('#detailsModal').addEventListener('click', ev => { if (ev.target === $('#detailsModal')) closeDetails(); });
-$('#playerModal').addEventListener('click', ev => { if (ev.target === $('#playerModal')) closePlayer(); });
+
 document.addEventListener('keydown', ev => {
+  if(ev.defaultPrevented||$('#libraryPicker').open)return;
   if (ev.key === 'Escape') {
+    if(miniMode||document.pictureInPictureElement){ev.preventDefault();togglePip();return;}if(performance.now()<pipReturnGuard)return;
     if (!$('#playerModal').classList.contains('hidden')) {
       if(!$('#cinemaQueue').classList.contains('hidden')||!$('#cinemaAdvanced').classList.contains('hidden')){closeWatchDrawer();return;}
       if(novaFullscreenActive||document.fullscreenElement){exitCinemaFullscreen().catch(()=>{});return;}
@@ -2663,7 +2656,7 @@ document.addEventListener('click', async ev => {
   const node = ev.target.closest('[data-action]');
   if (node) {
     const { action, id, type } = node.dataset;
-    if(node.closest('#moreNavPanel'))$('#moreNavPanel').hidePopover();
+    if(node.closest('#mediaNavPanel'))$('#mediaNavPanel').hidePopover();
     if (action === 'guide-play') {const item=guideChannels.find(x=>String(x.id)===node.dataset.channelId);if(item)return play(item,'live',item.id,item.extension);return;}
     if (action === 'guide-more') {guideLimit+=24;renderGuideRows();await fetchGuideVisible();return;}
     if (action === 'guide-refresh') {guideResults.clear();renderGuideRows();await fetchGuideVisible(app.requestNo,{refresh:true});return;}
@@ -2837,7 +2830,7 @@ function applySettings() {
   if (window.novaDesktop?.setAlwaysOnTop) window.novaDesktop.setAlwaysOnTop(settings.alwaysOnTop).catch(() => {});
   document.documentElement.style.setProperty('--subtitle-scale', settings.subtitleSize + '%');
   applyLanguageChrome();
-  $('#themeQuick').title=label('تغيير المظهر');
+
 }
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sparkles', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
@@ -2863,8 +2856,8 @@ const SETTINGS_GROUPS = [
   { title: 'الفيديو والتشغيل', icon: 'play', description: 'خيارات حقيقية للتحكم في المشاهدة ومخزون الفيديو.', fields: [
     ['autoplay','بدء تشغيل الفيديو تلقائيًا','toggle',''],
     ['playerEngine','محرك الفيديو المفضل','select',[['auto','تلقائي — MPV للصيغ الصعبة'],['web','HTML5 / HLS داخل Azure'],['native','MPV لنظام Windows']]],
-    ['mpvEmbed','دمج صورة MPV داخل نافذة Azure (تجريبي)','toggle','يستخدم نافذة HWND أصلية ويعيد فتح MPV خارجيًا عند فشل الدمج؛ التحكم من أزرار NOVA أسفل الصورة'],
-    ['autoNext','تشغيل الحلقة التالية تلقائيًا','toggle','عند انتهاء الحلقة الحالية بنجاح'],
+    ['mpvEmbed','دمج صورة MPV داخل نافذة Azure (تجريبي)','toggle',''],
+    ['autoNext','تشغيل العنصر التالي تلقائيًا','toggle',''],
     ['resume','استكمال المشاهدة من آخر نقطة','toggle','للأفلام والحلقات المسجلة فقط'],
     ['speed','السرعة الافتراضية','select',[[0.5,'0.5×'],[0.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[1.75,'1.75×'],[2,'2×']]],
     ['volume','الصوت الافتراضي','select',[[0,'صامت'],[25,'25%'],[50,'50%'],[75,'75%'],[85,'85%'],[100,'100%']]],
@@ -2885,20 +2878,20 @@ function sortOptions(selected) {
   return SETTINGS_GROUPS[1].fields[0][3].map(([v,label]) => `<option value="${e(v)}" ${v === selected ? 'selected' : ''}>${e(label)}</option>`).join('');
 }
 function renderSettings() {
-  const field = ([key,title,kind,opts]) => `<label class="setting-row"><span class="setting-copy"><strong>${e(title)}</strong>${kind === 'toggle' && opts ? `<small>${e(opts)}</small>` : ''}</span>${kind === 'toggle' ?
+  const field = ([key,title,kind,opts]) => `<label class="setting-row"><span class="setting-copy"><strong>${e(label(title))}</strong>${kind === 'toggle' && opts ? `<small>${e(label(opts))}</small>` : ''}</span>${kind === 'toggle' ?
     `<input class="studio-switch" type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}>` :
-    `<select class="studio-select" data-setting="${key}">${opts.map(([v,text]) => `<option value="${e(v)}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${e(text)}</option>`).join('')}</select>`}</label>`;
-  $('#mainView').innerHTML = `<div class="studio-heading"><div><span class="eyebrow">AZURE CONTROL CENTER</span><h1>كل شيء على <span class="gradient-text">مزاجك.</span></h1><p>خصص المظهر، والمكتبة، وتجربة المشاهدة. الإعدادات محفوظة على الجهاز.</p></div><div class="settings-mark">${icon('sliders')}</div></div>
-    <div class="settings-summary"><div><strong>2</strong><small>أنماط مظهر</small></div><div><strong>5</strong><small>ألوان وهويات</small></div><div><strong>34</strong><small>خيار مخصص</small></div><div><strong>5</strong><small>لغات واجهة</small></div></div>
+    `<select class="studio-select" data-setting="${key}">${opts.map(([v,text]) => `<option value="${e(v)}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${e(label(text))}</option>`).join('')}</select>`}</label>`;
+  $('#mainView').innerHTML = `<div class="studio-heading"><div><span class="eyebrow">AZURE CONTROL CENTER</span><h1>مركز التحكم</h1><p>خصص المظهر، والمكتبة، وتجربة المشاهدة. الإعدادات محفوظة على الجهاز.</p></div><div class="settings-mark">${icon('sliders')}</div></div>
+    <div hidden class="settings-summary"><div><strong>2</strong><small>أنماط مظهر</small></div><div><strong>5</strong><small>ألوان وهويات</small></div><div><strong>34</strong><small>خيار مخصص</small></div><div><strong>5</strong><small>لغات واجهة</small></div></div>
     <div class="studio-groups">${SETTINGS_GROUPS.map(g => `<section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon(g.icon)}</span><div><h2>${e(g.title)}</h2><p>${e(g.description)}</p></div></div><div class="settings-fields">${g.fields.map(field).join('')}</div></section>`).join('')}
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('shield')}</span><div><h2>البيانات والخصوصية</h2><p>إدارة الإعدادات وبيانات المشاهدة المحلية — بدون تصدير كلمات مرور الاشتراكات.</p></div></div><div class="studio-tools">
       <button class="btn btn-secondary" data-action="settings-export">${icon('download')} تصدير الإعدادات</button><button class="btn btn-ghost" data-action="settings-import">استيراد الإعدادات</button><input type="file" id="settingsImport" accept="application/json,.json" class="hidden">
       <button class="btn btn-ghost" data-action="cache-clear">${icon('refresh')} مسح ذاكرة القوائم</button><button class="btn btn-ghost" data-action="history-clear">حذف سجل المشاهدة</button><button class="btn btn-ghost" data-action="progress-clear">مسح نقاط الاستكمال</button><button class="btn btn-ghost" data-action="settings-reset">استعادة الإعدادات</button></div></section>
-    <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>تقييمات الأفلام والمسلسلات الخارجية</h2><p>استخدم خدمات TMDb وOMDb الرسمية عند غياب تقييم مزود IPTV. يتطلب كل مصدر مفتاح API خاصًا بك؛ المفاتيح محفوظة مشفرة على الجهاز ولا تُعرض في الواجهة.</p></div></div><div class="azure-ratings-form"><label>TMDb Read Access Token<input id="azureTmdbToken" type="password" autocomplete="off" placeholder="TMDb Bearer token (اختياري)"></label><label>OMDb API key<input id="azureOmdbKey" type="password" autocomplete="off" placeholder="OMDb key (اختياري)"></label><button class="btn btn-primary" data-action="ratings-save">حفظ مفاتيح التقييمات</button><span id="azureRatingsStatus" role="status">جار التحقق من المصادر…</span></div><p class="footnote">لن يتم اختراع تقييمات للمحتوى غير المطابق؛ تُجمع التقييمات المتاحة بعد تحويلها إلى مقياس 10. <a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer">إعداد TMDb</a> · <a href="https://www.omdbapi.com/" target="_blank" rel="noreferrer">OMDb</a></p></section>
-    <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('activity')}</span><div><h2>حالة فهرسة المكتبة</h2><p id="novaIndexStatus" role="status">جار التحقق من دعم الفهرسة المحلية…</p></div></div><p class="footnote">نسخة 4.4 تفهرس بيانات Xtream محليًا في SQLite عند دعم النظام؛ لا تُحفظ فيها كلمات مرور الاشتراكات أو روابط تشغيل الفيديو. عند غياب SQLite يتم استخدام طريقة التصفح السابقة تلقائيًا.</p></section>
+    <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>تقييمات الأفلام والمسلسلات الخارجية</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><div class="azure-ratings-form"><label>TMDb Read Access Token<input id="azureTmdbToken" type="password" autocomplete="off" placeholder="TMDb Bearer token (اختياري)"></label><label>OMDb API key<input id="azureOmdbKey" type="password" autocomplete="off" placeholder="OMDb key (اختياري)"></label><button class="btn btn-primary" data-action="ratings-save">حفظ مفاتيح التقييمات</button><span id="azureRatingsStatus" role="status">جار التحقق من المصادر…</span></div><p class="footnote">تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية. <a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer">إعداد TMDb</a> · <a href="https://www.omdbapi.com/" target="_blank" rel="noreferrer">OMDb</a></p></section>
+    <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('activity')}</span><div><h2>حالة فهرسة المكتبة</h2><p id="novaIndexStatus" role="status">جار التحقق من دعم الفهرسة المحلية…</p></div></div><p class="footnote">يُحفظ فهرس العناوين على الجهاز لتسريع التصفح.</p></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2><p>لتجربة سريعة بدون القوائم.</p></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
   $('#settingsImport')?.addEventListener('change', importSettings);
-  request('/api/ratings/config').then(x=>{const el=$('#azureRatingsStatus');if(el)el.textContent=`TMDb: ${x.tmdbConfigured?'مفعّل':'غير مفعّل'} · OMDb: ${x.omdbConfigured?'مفعّل':'غير مفعّل'}`;}).catch(()=>{});
+  request('/api/ratings/config').then(x=>{const el=$('#azureRatingsStatus');if(el)el.textContent=`TMDb: ${label(x.tmdbConfigured?'مفعّل':'غير مفعّل')} · OMDb: ${label(x.omdbConfigured?'مفعّل':'غير مفعّل')}`;}).catch(()=>{});
   request('/api/status').then(status=>{const el=$('#novaIndexStatus');if(el)el.textContent=status.indexedCatalog?'SQLite جاهز — تحميل تدريجي وفهرسة محلية':'SQLite غير متاح — الوضع التوافقي مفعل';}).catch(()=>{const el=$('#novaIndexStatus');if(el)el.textContent='تعذر التحقق من حالة الفهرسة';});
 }
 function exportSettings() {
@@ -2918,9 +2911,19 @@ async function importSettings(ev) {
     persistSettings(); renderSettings(); toast('تم استيراد الإعدادات بنجاح');
   } catch (err) { toast(err.message || 'ملف غير صالح', true); }
 }
+let miniMode=false,pipReturnGuard=0;
+function miniState(on){
+  miniMode=Boolean(on);document.body.classList.toggle('mini-playback',miniMode);
+  if(!miniMode&&cinemaOpen()){pipReturnGuard=performance.now()+700;$('#playerModal').focus({preventScroll:true});revealWatchHeader();}
+  requestAnimationFrame(updateEmbeddedViewport);
+}
+window.novaDesktop?.onMiniPlayer?.(miniState);
+$('#restoreMini').addEventListener('click',togglePip);$('#nativeMini').addEventListener('click',togglePip);
+$('#video').addEventListener('leavepictureinpicture',()=>{if(cinemaOpen()){miniState(false);window.novaDesktop?.restorePlayer?.().catch(()=>{});}});
 async function togglePip() {
   const video = $('#video');
   try {
+    if(window.novaDesktop?.miniPlayer){miniState(await window.novaDesktop.miniPlayer(!miniMode));return;}
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
     else if (document.pictureInPictureEnabled && video.readyState > 0) await video.requestPictureInPicture();
     else toast('الصورة المصغرة غير متاحة لهذا المصدر', true);
@@ -3029,7 +3032,6 @@ function updateStats() {
   const quality=m.width&&m.height?`${m.width} × ${m.height}`:'غير متاح';
   $('#playerStats').textContent=`${m.engine}  ·  ${quality}  ·  المخزون ${number(m.buffer,' ث')}  ·  السرعة ${m.speed??'—'}×  ·  الإطارات المفقودة ${number(m.dropped)}  ·  ${prettyTime(m.position)} / ${prettyTime(m.duration)}`;
 }
-$('#themeQuick').addEventListener('click', () => { settings.theme = settings.theme==='light'?'midnight':'light'; persistSettings(); if (app.view === 'settings') renderSettings(); });
 $('#speedSelect').addEventListener('change', ev => { const n=Number(ev.target.value);if(app.nativeActive)nativeAction('speed',n);else $('#video').playbackRate=n; settings.speed=n;$('#cinemaSpeed').value=String(n);persistSettings(); });
 $('#volumeSlider').addEventListener('input', ev => setCinemaVolume(ev.target.value));
 $('#pipBtn').addEventListener('click', togglePip);
@@ -3074,15 +3076,183 @@ function finishPlayback(p,knownDuration){
   }
   clearPlaybackNotice();
   if(settings.autoNext && !p.dismissNextUp && playCinemaQueueOffset(1))return;
-  if(settings.autoNext && !p.dismissNextUp && p.nextEpisode){play(p.item,'series',p.nextEpisode.id,p.nextEpisode.container_extension||'mp4',{episodeEntries:p.episodeEntries});return;}
+  if(settings.autoNext && !queueEdited && !p.explicitQueue && !p.dismissNextUp && p.nextEpisode){play(p.item,'series',p.nextEpisode.id,p.nextEpisode.container_extension||'mp4',{episodeEntries:p.episodeEntries});return;}
   updateNextUp();if($('#watchNextUp').hidden)showPlaybackNotice('انتهى التشغيل',false);
 }
 $('#video').addEventListener('ended',()=>{
-  if(!app.nativeActive && !app.nativeSwitchPending)finishPlayback(app.currentPlayback,$('#video').duration);
+  if(app.nativeActive||app.nativeSwitchPending||!app.currentPlayback)return;
+  const p=app.currentPlayback,v=$('#video');
+  if(p.type==='live'||(Number.isFinite(v.duration)&&v.duration-v.currentTime>Math.max(3,v.duration*0.015))){
+    handlePlaybackSourceFailure(p,label('انقطع نقل الفيديو'));return;
+  }
+  finishPlayback(p,v.duration);
 });
 $('#video').addEventListener('playing', () => { if (settings.stats) { $('#playerStats').classList.remove('hidden'); updateStats(); } });
-document.addEventListener('visibilitychange', () => { if(document.hidden)saveCurrentPlaybackProgress(); if(document.hidden && settings.pauseOnBlur && cinemaOpen())pauseActivePlayer(); });
+document.addEventListener('visibilitychange', () => { if(document.hidden)saveCurrentPlaybackProgress(); if(document.hidden && !miniMode && !document.pictureInPictureElement && settings.pauseOnBlur && cinemaOpen())pauseActivePlayer(); });
 $('#video').addEventListener('dblclick',()=>{if(!artPlayer)toggleCinemaFullscreen();});
+let libraryMode='online', offlineRows=[], offlineQuery='', globalRevision=0, globalChoices=[], globalCursor=-1;
+let pickerChoices=[], pickerGeneration=0, detailTarget=null, queueSequence=0, queueEdited=false, nextDetached=null;
+const sections=[
+ ['home','الرئيسية'],['unified','المكتبة الموحدة'],['offline','المكتبة الأوفلاين'],['live','القنوات المباشرة'],['movie','الأفلام'],['series','المسلسلات'],['favorites','المفضلة'],['recent','شوهد مؤخرًا'],['downloads','التنزيلات'],['playlist','استوديو البلايليست'],['settings','مركز التحكم'],['accounts','الاشتراكات']
+];
+function libraryTabs(){
+ return `<div class="library-tabs"><button type="button" data-action="library-mode" data-mode="online" aria-pressed="${libraryMode==='online'}">${e(t('navUnified'))}</button><button type="button" data-action="library-mode" data-mode="offline" aria-pressed="${libraryMode==='offline'}">${e(label('على الجهاز وGoogle Drive'))}</button></div>`;
+}
+function offlineItems(){return offlineRows.filter(row=>!offlineQuery||normalizeSearchText(row.name).includes(normalizeSearchText(offlineQuery)));}
+function paintOffline(){
+ if(app.view!=='unified'||libraryMode!=='offline')return;
+ const host=$('#offlineRows');if(!host)return;
+ const rows=offlineItems();host.innerHTML=rows.slice(0,offlineLimit).map(r=>`<article class="offline-row"><span class="file-icon">${icon('film')}</span><div><strong dir="auto">${e(r.name)}</strong><small>${e(r.extension.toUpperCase())} · ${e(label(r.source==='drive'?(r.available?'محفوظ على الجهاز':'Google Drive'):'متاح على الجهاز'))}</small></div><button class="btn btn-primary" data-action="offline-play" data-id="${e(r.id)}">${icon('play')} ${e(label('تشغيل'))}</button>${r.source==='drive'&&!r.available?`<button class="btn btn-secondary" data-action="offline-keep" data-id="${e(r.id)}">${e(label('حفظ دون إنترنت'))}</button>`:''}</article>`).join('') || `<p class="empty-note">${e(label(offlineQuery?'لا توجد نتائج':'أضف ملفات فيديو أو مجلدًا من جهازك.'))}</p>`;
+ if(rows.length>offlineLimit)host.insertAdjacentHTML('beforeend',`<button class="btn btn-secondary" data-action="offline-more">${e(label('عرض المزيد'))}</button>`);
+}
+let offlineLimit=80;
+async function openOffline(){
+ libraryMode='offline';offlineLimit=80;
+ $('#mainView').innerHTML=libraryTabs()+`<section class="offline-section"><h1>${e(label('المكتبة الأوفلاين'))}</h1><div class="offline-actions">${[['files','إضافة ملفات'],['folder','ربط مجلد'],['drive','ربط Google Drive']].map(([kind,txt])=>`<button class="btn btn-secondary" data-action="offline-pick" data-kind="${kind}">${icon(kind==='drive'?'cloud':'plus')} ${e(label(txt))}</button>`).join('')}<button class="btn btn-ghost" data-action="offline-refresh">${icon('refresh')} ${e(label('تحديث'))}</button></div><p class="subtle">${e(label('لربط Google Drive اختر مجلده المتزامن على ويندوز. اضغط «حفظ دون إنترنت» للاحتفاظ بنسخة مستقلة من الفيديو.'))}</p><label class="offline-filter">${icon('search')}<input id="offlineQuery" type="search" placeholder="${e(label('البحث في الملفات'))}" value="${e(offlineQuery)}"></label><div id="offlineRows"></div></section>`;
+ try{offlineRows=await request('/api/offline');paintOffline();}catch(err){toast(err.message,true);}
+}
+function offlineQueueRow(r){return {profile:'offline',type:'movie',id:r.id,ext:r.extension,item:{...r,offline:true},label:r.name};}
+function assignQueue(rows){return rows.map(r=>r.queueKey?r:{...r,queueKey:'q'+(++queueSequence),profile:r.profile||app.activeProfile});}
+function hideGlobalResults(){globalRevision++;globalChoices=[];globalCursor=-1;const box=$('#globalResults');box.hidden=true;$('#searchInput').setAttribute('aria-expanded','false');$('#searchInput').removeAttribute('aria-activedescendant');}
+function cleanRows(rows){const seen=new Set();return rows.filter(r=>{if(seen.has(r.key))return false;seen.add(r.key);return true;});}
+async function findEverything(query,update,{mediaOnly=false}={}){
+ const q=normalizeSearchText(query), named=name=>!q||normalizeSearchText(name).includes(q);
+ const basic=[];const add=(kind,name,data,key,category)=>{if(name&&named(name))basic.push({kind,name,data,key,category});};
+ if(!mediaOnly){
+  for(const [view,title] of sections)add('view',label(title),view,'v:'+view,'الأقسام');
+  for(const [key,title] of SETTINGS_GROUPS.flatMap(x=>x.fields))add('setting',label(title),key,'s:'+key,'مركز التحكم');
+  for(const p of app.profiles)add('account',p.name,p.id,'a:'+p.id,'الاشتراكات');
+  for(const p of playlistProjects)add('project',p.name,p.id,'p:'+p.id,'استوديو البلايليست');
+ }
+ for(const r of [...Object.values(app.favorites),...app.recent]){
+  if(!r.item)continue;const item={...r.item,profile:r.profile,type:r.type};
+  add('media',item.name,item,['m',item.profile,item.type,item.id].join(':'),app.favorites[keyFor(r.type,item.id)]?'المفضلة':'شوهد مؤخرًا');
+ }
+ const groups={local:[],catalog:[],downloads:[],episodes:[]};const emit=()=>update(cleanRows([...basic,...groups.local,...groups.downloads,...groups.episodes,...groups.catalog]));
+ emit();
+ const ops=[request('/api/offline').then(rows=>{offlineRows=rows;groups.local=rows.filter(r=>named(r.name)).map(r=>({kind:'offline',name:r.name,data:r,key:'o:'+r.id,category:'المكتبة الأوفلاين'}));emit();})];
+ if(!mediaOnly&&window.novaDesktop?.downloadsList)ops.push(window.novaDesktop.downloadsList().then(rows=>{groups.downloads=rows.filter(r=>named(r.name)).map(r=>({kind:'download',name:r.name,data:r,key:'d:'+r.id,category:'التنزيلات'}));emit();}));
+ if(q&&app.profiles.length)ops.push(request(makeUrl('/api/library/works',{q:query,type:'all',limit:96})).then(data=>{
+  groups.catalog=data.groups.filter(g=>g.sources.length).map(g=>{const r=g.sources[0];return {kind:'media',name:g.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:typeLabel(r.type)};});emit();
+ }));
+ if(q)ops.push(request(makeUrl('/api/episode-search',{q:query})).then(rows=>{groups.episodes=rows.map(r=>({kind:'episode',name:r.label,data:r,key:'ep:'+r.profile+':'+r.id,category:'الحلقات'}));emit();}));
+ await Promise.allSettled(ops);
+}
+function resultButtons(rows,attribute){
+ return rows.slice(0,100).map((r,i)=>`<button type="button" role="option" id="${attribute}-r-${i}" data-${attribute}="${i}"><span>${icon(r.kind==='offline'?'download':r.kind==='view'?'menu':r.kind==='setting'?'sliders':'film')}</span><strong dir="auto">${e(r.name)}</strong><small>${e(label(r.category))}</small></button>`).join('');
+}
+async function showGlobalResults(){
+ const input=$('#searchInput'),q=input.value.trim();if(!q){hideGlobalResults();return;}
+ const rev=++globalRevision;globalCursor=-1;const box=$('#globalResults');box.hidden=false;input.setAttribute('aria-expanded','true');
+ const rect=input.closest('.search-wrap').getBoundingClientRect();box.style.top=(rect.bottom+5)+'px';box.style.left=Math.max(8,Math.min(innerWidth-Math.min(600,innerWidth-16)-8,document.dir==='rtl'?rect.right-Math.min(600,innerWidth-16):rect.left))+'px';
+ await findEverything(q,rows=>{if(rev!==globalRevision||input.value.trim()!==q)return;globalChoices=rows;box.innerHTML=(resultButtons(rows,'global-choice')||`<p class="empty-note">${e(label('لا توجد نتائج'))}</p>`)+(app.profiles.some(p=>p.kind==='xtream')?`<button class="index-episodes" data-action="index-episodes">${icon('search')} ${e(label('فهرسة أسماء الحلقات'))}</button>`:'');});
+}
+function selectSourceProfile(id){if(!id||id==='offline')return;app.activeProfile=id;$('#profileSelect').value=id;localStorage.setItem('nova.activeProfile',id);}
+async function chooseSearch(r){
+ if(!r)return;hideGlobalResults();$('#searchInput').value='';
+ if(r.kind==='view'){if(r.data==='accounts')return openProfiles();libraryMode=r.data==='offline'?'offline':'online';return setView(r.data==='offline'?'unified':r.data);}
+ if(r.kind==='setting'){await setView('settings');const el=document.querySelector('[data-setting="'+CSS.escape(r.data)+'"]');el?.focus();el?.scrollIntoView({block:'center'});return;}
+ if(r.kind==='account'){openProfiles();profileFormMode(r.data);return;}
+ if(r.kind==='project'){activePlaylistProjectId=r.data;await setView('playlist');openPlaylistProject();return;}
+ if(r.kind==='download'){downloadQuery=r.name;return setView('downloads');}
+ if(r.kind==='offline'){const row=offlineQueueRow(r.data);return play(row.item,'movie',row.id,row.ext,{queue:[row],profile:'offline'});}
+ if(r.kind==='episode'){return playRow({...r.data,item:{id:r.data.parentId,name:r.data.series},type:'series'},null);}
+ return openWorkSource(r.data);
+}
+$('#searchInput').addEventListener('keydown',ev=>{
+ if(ev.key==='Escape'&&!$('#globalResults').hidden){ev.preventDefault();ev.stopPropagation();hideGlobalResults();return;}
+ if(!globalChoices.length)return;
+ if(ev.key==='Enter'){ev.preventDefault();chooseSearch(globalChoices[Math.max(0,globalCursor)]).catch(err=>toast(err.message,true));return;}
+ if(!['ArrowDown','ArrowUp'].includes(ev.key))return;
+ ev.preventDefault();globalCursor=Math.max(0,Math.min(Math.min(globalChoices.length,100)-1,globalCursor+(ev.key==='ArrowDown'?1:-1)));
+ const opt=$('#global-choice-r-'+globalCursor);$('#searchInput').setAttribute('aria-activedescendant',opt.id);for(const row of $('#globalResults').children)row.setAttribute('aria-selected',String(row===opt));opt.scrollIntoView({block:'nearest'});
+});
+document.addEventListener('pointerdown',ev=>{if(!ev.target.closest('.search-wrap,#globalResults'))hideGlobalResults();});
+function showPicker(title,html){const dialog=$('#libraryPicker');$('#pickerTitle').textContent=label(title);$('#pickerBody').innerHTML=html;if(!dialog.open){if(app.nativeEmbedded)window.novaDesktop?.showNativeVideo?.(false).catch(()=>{});dialog.showModal();}const first=$('#pickerBody input:not([type=hidden]),#pickerBody select,#pickerBody button');first?.focus();}
+$('#libraryPicker').addEventListener('close',()=>{pickerGeneration++;pickerChoices=[];if(app.nativeEmbedded)window.novaDesktop?.showNativeVideo?.(true).catch(()=>{});});
+function detailPicker(){
+ const d=app.currentDetail;if(!d)return;detailTarget={...d.item,type:d.type,profile:app.activeProfile};
+ showPicker('أضف إلى بلايليست',`<label>${e(label('القائمة'))}<select id="targetProject"><option value="">${e(label('قائمة جديدة'))}</option>${playlistProjects.map(p=>`<option value="${e(p.id)}">${e(p.name)}</option>`).join('')}</select></label><label id="targetNameLabel">${e(label('اسم القائمة'))}<input id="targetProjectName" maxlength="90" autocomplete="off"></label><button class="btn btn-primary" data-action="detail-list-save">${e(label('إضافة'))}</button>`);
+}
+async function playableRows(item){
+ const owner=item.profile||app.activeProfile,id=String(item.id);
+ if(item.offline||owner==='offline')return [offlineQueueRow(item)];
+ const p=app.profiles.find(x=>x.id===owner);
+ if(item.type==='series'&&p?.kind!=='m3u'){
+  const info=await request(makeUrl('/api/info',{type:'series',id,profile:owner}));const eps=flattenEpisodes(info.episodes||{});
+  const ordered=item.episodeMode==='custom'?item.episodeOrder.map(e=>eps.find(x=>String(x.id)===String(e.id))).filter(Boolean):eps;
+  return queueFromCatalog('series',item,id,ordered,[]).filter(row=>ordered.length).map(row=>({...row,profile:owner,episodeEntries:eps}));
+ }
+ const source=item.extension?item:(await getCatalog(item.type,'',owner)).find(r=>String(r.id)===id)||item;
+ return [{profile:owner,id,type:item.type,item:source,ext:source.extension||(item.type==='live'?'m3u8':'mp4'),label:item.alias||item.name}];
+}
+async function playRow(row,list){
+ selectSourceProfile(row.profile);
+ return play(row.item,row.type,row.id,row.ext,{profile:row.profile,queue:list||[row],queueKey:row.queueKey,episodeEntries:row.episodeEntries||[],explicitResume:false});
+}
+async function studioPlay(){
+ const rows=[];for(const item of extractQueue)rows.push(...await playableRows(item));
+ if(!rows.length)throw Error(label('القائمة فارغة'));
+ const list=assignQueue(rows);await playRow(list[0],list);
+}
+function openQueuePicker(){
+ showPicker('إضافة فيديو',`<label class="offline-filter">${icon('search')}<input id="queuePickerQuery" type="search" placeholder="${e(label('ابحث في التطبيق'))}"></label><div id="queuePickerChoices" class="picker-results"></div>`);
+ searchQueuePicker();
+}
+function searchQueuePicker(){
+ const gen=++pickerGeneration,box=$('#queuePickerChoices');if(!box)return;
+ findEverything($('#queuePickerQuery').value,rows=>{if(gen!==pickerGeneration||!box.isConnected)return;pickerChoices=rows;box.innerHTML=resultButtons(rows,'queue-choice')||`<p>${e(label('لا توجد نتائج'))}</p>`;},{mediaOnly:true});
+}
+function removeQueueAt(i){
+ const row=app.playerQueue[i];if(!row)return;
+ if(row.queueKey===app.currentPlayback?.queueKey||row.queueKey===nextDetached)nextDetached=app.playerQueue[i+1]?.queueKey||null;
+ app.playerQueue=app.playerQueue.filter((_,n)=>i!==n);queueEdited=true;renderCinemaQueue();
+}
+document.addEventListener('change',ev=>{if(ev.target.id==='targetProject')$('#targetNameLabel').hidden=Boolean(ev.target.value);});
+document.addEventListener('input',ev=>{
+ if(ev.target.id==='offlineQuery'){offlineLimit=80;offlineQuery=ev.target.value;paintOffline();}
+ if(ev.target.id==='queuePickerQuery'){clearTimeout(searchDelay);searchDelay=setTimeout(searchQueuePicker,160);}
+});
+document.addEventListener('click',async ev=>{
+ const citation=ev.target.closest('a.metadata-link');if(citation&&window.novaDesktop?.metadataSource){ev.preventDefault();window.novaDesktop.metadataSource(citation.href).catch(err=>toast(err.message,true));return;}
+ const node=ev.target.closest('button');if(!node)return;const action=node.dataset.action;
+ try{
+  if(node.hasAttribute('data-global-choice'))return await chooseSearch(globalChoices[+node.dataset.globalChoice]);
+  if(node.hasAttribute('data-cinema-remove'))return removeQueueAt(+node.dataset.cinemaRemove);
+  if(node.hasAttribute('data-queue-choice')){
+   const r=pickerChoices[+node.dataset.queueChoice];if(!r)return;const session=app.currentPlayback;node.disabled=true;
+   const rows=r.kind==='episode'?[{...r.data,type:'series',item:{id:r.data.parentId,name:r.data.series}}]:await playableRows(r.kind==='offline'?{...r.data,offline:true}:r.data);
+   if(app.currentPlayback!==session)return;
+   const added=assignQueue(rows);if(!added.length)throw Error(label('لا توجد فيديوهات متاحة'));if(queueCursor()<0&&!nextDetached)nextDetached=added[0].queueKey;
+   app.playerQueue=[...app.playerQueue,...added];queueEdited=true;$('#libraryPicker').close();renderCinemaQueue();return;
+  }
+  if(action==='library-mode'){libraryMode=node.dataset.mode;return await setView('unified');}
+  if(action==='offline-more'){offlineLimit+=80;return paintOffline();}
+  if(action==='offline-pick'||action==='offline-refresh'||action==='offline-keep'){
+   if(!window.novaDesktop?.offlinePick)throw Error(label('افتح نسخة ويندوز لإدارة الملفات'));
+   node.disabled=true;
+   try{if(action==='offline-pick')await window.novaDesktop.offlinePick(node.dataset.kind);
+   if(action==='offline-keep')await window.novaDesktop.offlineKeep(node.dataset.id);
+   if(action==='offline-refresh'){const missing=await window.novaDesktop.offlineRefresh();if(missing.length)toast(label('تعذر الوصول إلى المجلد')+' '+missing.join('، '),true);}
+   if(libraryMode==='offline'&&app.view==='unified')await openOffline();}finally{node.disabled=false;}
+   return;
+  }
+  if(action==='offline-play'){const list=assignQueue(offlineItems().map(offlineQueueRow)),row=list.find(x=>x.id===node.dataset.id);if(row)return await playRow(row,list);}
+  if(action==='detail-to-list')return detailPicker();
+  if(action==='detail-list-save'){
+   const existing=playlistProjects.find(x=>x.id===$('#targetProject').value),name=existing?.name||$('#targetProjectName').value.trim();
+   if(!name){$('#targetProjectName').focus();throw Error(label('اكتب اسم القائمة'));}
+   const id=existing?.id||crypto.randomUUID(),rows=addSelection(existing?.rows||[],detailTarget);
+   writePlaylistProjects(upsertProject(playlistProjects,{id,name,rows}),id);$('#libraryPicker').close();toast(label('تم الحفظ')+' · '+name);return;
+  }
+  if(action==='index-episodes'){const state=await request('/api/episode-index',{method:'POST'});toast(label('فهرسة أسماء الحلقات')+' · '+state.done+'/'+state.total);return;}
+  if(action==='studio-play')return await studioPlay();
+  if(action==='queue-add')return openQueuePicker();
+  if(action==='queue-clear'){app.playerQueue=[];queueEdited=true;nextDetached=null;renderCinemaQueue();}
+ }catch(err){toast(err.message,true);}
+});
+
+
 (async () => {
   try { scrubLegacyLocalPlaybackUrls(); applySettings(); await verifyAzureRuntime(); await hydratePlaybackProgress(); await refreshProfiles(); await setView('home'); }
   catch (err) { toast(err.message, true); renderNoProfile(); }
@@ -3109,13 +3279,6 @@ async function verifyAzureRuntime(){
     badge.textContent = `AZURE ${release} · VERSION CHECK UNAVAILABLE`;
   }
 }
-$('#azureLanguageQuick')?.addEventListener('change', event => {
-  settings.language = event.target.value;
-  persistSettings();
-  const oldView = app.view;
-  setView(oldView).catch(err => toast(err.message,true));
-});
-
 // SeriesCraft convenience: paste an Xtream get.php URL to fill the three fields.
 $('#profileUrl').addEventListener('change',ev=>{
   if($('#profileKind').value!=='xtream')return;

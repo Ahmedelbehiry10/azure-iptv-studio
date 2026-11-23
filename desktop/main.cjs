@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
@@ -27,6 +27,7 @@ let quitting = false;
 const legacyUserData = path.join(app.getPath('appData'), 'NOVA IPTV Studio');
 if (fsSync.existsSync(legacyUserData)) app.setPath('userData', legacyUserData);
 const downloads = new DownloadManager({ notify: data => {
+  if (data?.status==='completed' && data.filePath) backendApi?.offlineLibrary.addFiles([data.filePath],'download').catch(()=>{});
   if (window && !window.isDestroyed()) window.webContents.send('nova:downloadUpdate', data);
 }});
 function assertMediaGrant(url, format = 'direct') {
@@ -85,6 +86,43 @@ async function mpvExecutable(offerChoice = false) {
   return exe;
 }
 // Internal Windows download manager: save locally without external downloader integration.
+ipcMain.handle('azure:offlinePick',async(event,kind)=>{
+  assertSender(event);
+  if(!['files','folder','drive'].includes(kind))throw Error('اختيار غير صالح');
+  const result=await dialog.showOpenDialog(window,kind==='files'?{properties:['openFile','multiSelections'],filters:[{name:'Video',extensions:['mp4','m4v','webm','mkv','mov','avi','ts','m2ts','mpg','mpeg','wmv']}]}:{properties:['openDirectory'],title:kind==='drive'?'اختر المجلد المتزامن في Google Drive':'اختر مجلد الفيديوهات'});
+  if(result.canceled)return false;
+  if(kind==='files')await backendApi.offlineLibrary.addFiles(result.filePaths);
+  else await backendApi.offlineLibrary.addFolder(result.filePaths[0],kind==='drive'?'drive':'local');
+  return true;
+});
+ipcMain.handle('azure:offlineRefresh',event=>{assertSender(event);return backendApi.offlineLibrary.refresh();});
+ipcMain.handle('azure:offlineKeep',(event,id)=>{assertSender(event);return backendApi.offlineLibrary.keep(String(id));});
+let miniWindowState=null;
+function setMiniPlayer(enabled){
+  if(!window||window.isDestroyed()||enabled===Boolean(miniWindowState))return Boolean(miniWindowState);
+  if(enabled){
+    const area=screen.getDisplayMatching(window.getBounds()).workArea;
+    miniWindowState={bounds:window.getNormalBounds(),minimum:window.getMinimumSize(),max:window.isMaximized(),full:window.isFullScreen(),top:window.isAlwaysOnTop()};
+    if(miniWindowState.full)window.setFullScreen(false);
+    if(miniWindowState.max)window.unmaximize();
+    const width=Math.min(510,area.width),height=Math.min(350,area.height);
+    window.setMinimumSize(320,220);window.setBounds({x:area.x+area.width-width-12,y:area.y+area.height-height-12,width,height});
+    window.setAlwaysOnTop(true);
+  }else{
+    const saved=miniWindowState;miniWindowState=null;
+    if(window.isMaximized())window.unmaximize();
+    window.setMinimumSize(...saved.minimum);window.setBounds(saved.bounds);window.setAlwaysOnTop(saved.top);
+    if(saved.max)window.maximize();if(saved.full)window.setFullScreen(true);window.focus();
+  }
+  window.webContents.send('azure:miniPlayerChanged',enabled);positionMpvHost();return enabled;
+}
+ipcMain.handle('azure:miniPlayer',(event,enabled)=>{assertSender(event);return setMiniPlayer(enabled===true);});
+ipcMain.handle('azure:metadataSource',(event,value)=>{
+  assertSender(event);const u=new URL(value);
+  if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
+  return shell.openExternal(u.href);
+});
+ipcMain.handle('azure:restorePlayer',event=>{assertSender(event);if(window.isMinimized())window.restore();window.show();window.focus();});
 ipcMain.handle('nova:playlistSave', async (event, payload) => {
   assertSender(event);
   return saveM3uPlaylist(app.getPath('downloads'), payload);
@@ -187,6 +225,10 @@ function positionMpvHost(){
   const rect=Object.fromEntries(['x','y','width','height'].map(key=>[key,mpvViewport[key]*zoom]));
   try{mpvHost.setBounds(viewportRect(rect,window.getContentBounds()),false);}catch{ /* Wait for the next completed layout. */ }
 }
+ipcMain.handle('azure:showNativeVideo',(event,value)=>{
+  assertSender(event);if(!mpvHost||mpvHost.isDestroyed())return;
+  if(value===true){positionMpvHost();mpvHost.showInactive();}else mpvHost.hide();
+});
 ipcMain.handle('nova:mpvViewport',(event,rect)=>{
   assertSender(event);
   if(mpvHost&&!mpvHost.isDestroyed()){mpvViewport=rect;positionMpvHost();}
@@ -255,10 +297,13 @@ async function createWindow() {
     if (!backend) {
       backendApi = await import('../server.mjs');
       backendApi.useWatchProgressStore(watchProgress);
+      if(net?.fetch)backendApi.useMetadataFetch((url,options)=>net.fetch(url,options));
       backend = await backendApi.startServer();
       origin = backend.url;
       downloads.configure({storeFile:path.join(app.getPath('userData'),'download-queue.json'), renewUrl:source=>backendApi.renewDownloadSource(source), resolveFfmpeg:()=>findFfmpeg(savedFfmpegPath)});
       await downloads.initialize();
+      const completed=downloads.list().filter(row=>row.status==='completed'&&row.filePath).map(row=>row.filePath);
+      if(completed.length)await backendApi.offlineLibrary.addFiles(completed,'download');
     }
     window = new BrowserWindow({
       width: 1440, height: 900, minWidth: 950, minHeight: 640,
@@ -270,6 +315,7 @@ async function createWindow() {
         webSecurity: true, webviewTag: false
       }
     });
+    window.on('maximize',()=>{if(miniWindowState)setMiniPlayer(false);});
     for(const event of ['move','resize','restore'])window.on(event,positionMpvHost);
     for (const eventName of ['enter-full-screen','leave-full-screen']) {
       window.on(eventName,()=>{if(!window?.isDestroyed())window.webContents.send('nova:fullscreenChange',window.isFullScreen());});
@@ -282,7 +328,7 @@ async function createWindow() {
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     window.webContents.on('will-attach-webview', event => event.preventDefault());
     await window.loadURL(origin + '/');
-    window.on('closed', () => { closeMpvHost();window = null; });
+    window.on('closed', () => { miniWindowState=null;closeMpvHost();window = null; });
   } finally { openingWindow = false; }
 }
 app.whenReady().then(async () => { await readSettings(); await createWindow(); })

@@ -158,6 +158,525 @@ const rows = [
 ['تصدير الإعدادات','Export settings','Exporter les paramètres','Esporta impostazioni','Exportar ajustes'],
 ['استيراد الإعدادات','Import settings','Importer les paramètres','Importa impostazioni','Importar ajustes']
 ];
+rows.push(...[
+ [
+  "الميديا",
+  "Media",
+  "Médias",
+  "Media",
+  "Multimedia"
+ ],
+ [
+  "الاشتراكات",
+  "Subscriptions",
+  "Abonnements",
+  "Abbonamenti",
+  "Suscripciones"
+ ],
+ [
+  "التنزيلات",
+  "Downloads",
+  "Téléchargements",
+  "Download",
+  "Descargas"
+ ],
+ [
+  "ابحث في التطبيق",
+  "Search the app",
+  "Rechercher dans l’application",
+  "Cerca nell’app",
+  "Buscar en la aplicación"
+ ],
+ [
+  "المكتبة الأوفلاين",
+  "Offline library",
+  "Bibliothèque hors ligne",
+  "Libreria offline",
+  "Biblioteca sin conexión"
+ ],
+ [
+  "على الجهاز وGoogle Drive",
+  "Device & Google Drive",
+  "Appareil et Google Drive",
+  "Dispositivo e Google Drive",
+  "Dispositivo y Google Drive"
+ ],
+ [
+  "إضافة ملفات",
+  "Add files",
+  "Ajouter des fichiers",
+  "Aggiungi file",
+  "Añadir archivos"
+ ],
+ [
+  "ربط مجلد",
+  "Connect folder",
+  "Associer un dossier",
+  "Collega cartella",
+  "Vincular carpeta"
+ ],
+ [
+  "ربط Google Drive",
+  "Connect Google Drive",
+  "Associer Google Drive",
+  "Collega Google Drive",
+  "Vincular Google Drive"
+ ],
+ [
+  "أضف ملفات فيديو أو مجلدًا من جهازك.",
+  "Add videos or a folder from your device.",
+  "Ajoutez des vidéos ou un dossier de votre appareil.",
+  "Aggiungi video o una cartella dal dispositivo.",
+  "Añade vídeos o una carpeta del dispositivo."
+ ],
+ [
+  "لربط Google Drive اختر مجلده المتزامن على ويندوز. اضغط «حفظ دون إنترنت» للاحتفاظ بنسخة مستقلة من الفيديو.",
+  "Choose a synced Google Drive folder on Windows. Use “Keep offline” to keep a separate copy of a video.",
+  "Choisissez un dossier Google Drive synchronisé sous Windows. Utilisez « Garder hors ligne » pour conserver une copie de la vidéo.",
+  "Scegli una cartella Google Drive sincronizzata su Windows. Usa « Conserva offline » per mantenere una copia del video.",
+  "Elige una carpeta de Google Drive sincronizada en Windows. Usa « Guardar sin conexión » para conservar una copia del vídeo."
+ ],
+ [
+  "حفظ دون إنترنت",
+  "Keep offline",
+  "Garder hors ligne",
+  "Conserva offline",
+  "Guardar sin conexión"
+ ],
+ [
+  "محفوظ على الجهاز",
+  "Saved on this device",
+  "Enregistré sur cet appareil",
+  "Salvato sul dispositivo",
+  "Guardado en este dispositivo"
+ ],
+ [
+  "متاح على الجهاز",
+  "On this device",
+  "Sur cet appareil",
+  "Su questo dispositivo",
+  "En este dispositivo"
+ ],
+ [
+  "البحث في الملفات",
+  "Search files",
+  "Rechercher des fichiers",
+  "Cerca file",
+  "Buscar archivos"
+ ],
+ [
+  "الأقسام",
+  "Sections",
+  "Sections",
+  "Sezioni",
+  "Secciones"
+ ],
+ [
+  "إضافة فيديو",
+  "Add video",
+  "Ajouter une vidéo",
+  "Aggiungi video",
+  "Añadir vídeo"
+ ],
+ [
+  "مسح القائمة",
+  "Clear queue",
+  "Vider la file",
+  "Svuota coda",
+  "Vaciar cola"
+ ],
+ [
+  "حذف من القائمة",
+  "Remove from queue",
+  "Retirer de la file",
+  "Rimuovi dalla coda",
+  "Quitar de la cola"
+ ],
+ [
+  "أضف إلى بلايليست",
+  "Add to playlist",
+  "Ajouter à la liste",
+  "Aggiungi alla playlist",
+  "Añadir a la lista"
+ ],
+ [
+  "تشغيل البلايليست",
+  "Play playlist",
+  "Lire la liste",
+  "Riproduci playlist",
+  "Reproducir lista"
+ ],
+ [
+  "قائمة جديدة",
+  "New playlist",
+  "Nouvelle liste",
+  "Nuova playlist",
+  "Nueva lista"
+ ],
+ [
+  "اسم القائمة",
+  "Playlist name",
+  "Nom de la liste",
+  "Nome playlist",
+  "Nombre de la lista"
+ ],
+ [
+  "تكبير المشغّل",
+  "Restore player",
+  "Agrandir le lecteur",
+  "Ripristina lettore",
+  "Restaurar reproductor"
+ ],
+ [
+  "صورة مصغرة",
+  "Mini player",
+  "Mini-lecteur",
+  "Mini lettore",
+  "Minirreproductor"
+ ],
+ [
+  "فهرسة أسماء الحلقات",
+  "Index episode titles",
+  "Indexer les titres des épisodes",
+  "Indicizza i titoli degli episodi",
+  "Indexar títulos de episodios"
+ ],
+ [
+  "البحث في المكتبة",
+  "Search library",
+  "Rechercher dans la bibliothèque",
+  "Cerca nella libreria",
+  "Buscar en la biblioteca"
+ ],
+ [
+  "البحث في التنزيلات",
+  "Search downloads",
+  "Rechercher des téléchargements",
+  "Cerca nei download",
+  "Buscar descargas"
+ ],
+ [
+  "المظهر العام",
+  "Appearance",
+  "Apparence",
+  "Aspetto",
+  "Apariencia"
+ ],
+ [
+  "لغة الواجهة",
+  "Interface language",
+  "Langue de l’interface",
+  "Lingua dell’interfaccia",
+  "Idioma de la interfaz"
+ ],
+ [
+  "المظهر وتجربة التصفح",
+  "Appearance and browsing",
+  "Apparence et navigation",
+  "Aspetto e navigazione",
+  "Apariencia y navegación"
+ ],
+ [
+  "ثيم الهوية",
+  "Accent colour",
+  "Couleur d’accent",
+  "Colore principale",
+  "Color de acento"
+ ],
+ [
+  "كثافة العرض",
+  "Interface density",
+  "Densité d’affichage",
+  "Densità interfaccia",
+  "Densidad de la interfaz"
+ ],
+ [
+  "حجم البوسترات",
+  "Poster size",
+  "Taille des affiches",
+  "Dimensione locandine",
+  "Tamaño de los carteles"
+ ],
+ [
+  "تحميل صور البوسترات",
+  "Load poster images",
+  "Charger les affiches",
+  "Carica le locandine",
+  "Cargar carteles"
+ ],
+ [
+  "الانتقالات والحركة",
+  "Motion and transitions",
+  "Animations et transitions",
+  "Animazioni e transizioni",
+  "Movimiento y transiciones"
+ ],
+ [
+  "الحلقات",
+  "Episodes",
+  "Épisodes",
+  "Episodi",
+  "Episodios"
+ ],
+ [
+  "الكل",
+  "All",
+  "Tout",
+  "Tutti",
+  "Todo"
+ ],
+ [
+  "أفلام",
+  "Movies",
+  "Films",
+  "Film",
+  "Películas"
+ ],
+ [
+  "مسلسلات",
+  "Series",
+  "Séries",
+  "Serie",
+  "Series"
+ ],
+ [
+  "قنوات",
+  "Channels",
+  "Chaînes",
+  "Canali",
+  "Canales"
+ ],
+ [
+  "القائمة",
+  "Playlist",
+  "Liste",
+  "Playlist",
+  "Lista"
+ ],
+ [
+  "إضافة",
+  "Add",
+  "Ajouter",
+  "Aggiungi",
+  "Añadir"
+ ],
+ [
+  "تم الحفظ",
+  "Saved",
+  "Enregistré",
+  "Salvato",
+  "Guardado"
+ ],
+ [
+  "اكتب اسم القائمة",
+  "Enter a playlist name",
+  "Saisissez un nom de liste",
+  "Inserisci il nome della playlist",
+  "Introduce el nombre de la lista"
+ ],
+ [
+  "القائمة فارغة",
+  "The playlist is empty",
+  "La liste est vide",
+  "La playlist è vuota",
+  "La lista está vacía"
+ ],
+ [
+  "إعادة الاتصال",
+  "Reconnecting",
+  "Reconnexion",
+  "Riconnessione",
+  "Reconectando"
+ ],
+ [
+  "انقطع نقل الفيديو",
+  "The video transfer was interrupted",
+  "Le transfert vidéo a été interrompu",
+  "Il trasferimento video è stato interrotto",
+  "Se ha interrumpido la transferencia de vídeo"
+ ],
+ [
+  "تعذّر فك ترميز الفيديو",
+  "The video could not be decoded",
+  "Le décodage de la vidéo a échoué",
+  "Decodifica video non riuscita",
+  "No se pudo decodificar el vídeo"
+ ],
+ [
+  "صيغة الفيديو غير مدعومة",
+  "Unsupported video format",
+  "Format vidéo non pris en charge",
+  "Formato video non supportato",
+  "Formato de vídeo no compatible"
+ ],
+ [
+  "المصدر رفض الوصول",
+  "The source refused access",
+  "La source a refusé l’accès",
+  "La sorgente ha negato l’accesso",
+  "La fuente denegó el acceso"
+ ],
+ [
+  "الفيديو غير موجود",
+  "Video not found",
+  "Vidéo introuvable",
+  "Video non trovato",
+  "Vídeo no encontrado"
+ ],
+ [
+  "تعذّر تحميل البث",
+  "The stream could not be loaded",
+  "Impossible de charger le flux",
+  "Impossibile caricare il flusso",
+  "No se pudo cargar la transmisión"
+ ],
+ [
+  "أُغلقت نافذة الفيديو",
+  "The video window was closed",
+  "La fenêtre vidéo a été fermée",
+  "La finestra video è stata chiusa",
+  "Se cerró la ventana de vídeo"
+ ],
+ [
+  "تشغيل العنصر التالي تلقائيًا",
+  "Automatically play the next item",
+  "Lire automatiquement l’élément suivant",
+  "Riproduci automaticamente il prossimo elemento",
+  "Reproducir automáticamente el siguiente elemento"
+ ],
+ [
+  "القائمة الحالية",
+  "Current queue",
+  "File actuelle",
+  "Coda corrente",
+  "Cola actual"
+ ],
+ [
+  "إضافة إلى القائمة",
+  "Add to queue",
+  "Ajouter à la file",
+  "Aggiungi alla coda",
+  "Añadir a la cola"
+ ],
+ [
+  "الموسم",
+  "Season",
+  "Saison",
+  "Stagione",
+  "Temporada"
+ ],
+ [
+  "الحلقة",
+  "Episode",
+  "Épisode",
+  "Episodio",
+  "Episodio"
+ ],
+ [
+  "ملف غير متاح",
+  "File unavailable",
+  "Fichier indisponible",
+  "File non disponibile",
+  "Archivo no disponible"
+ ]
+]);
+rows.push(...[["خصص المظهر، والمكتبة، وتجربة المشاهدة. الإعدادات محفوظة على الجهاز.","Your appearance, library and playback preferences are saved on this device.","Les préférences d’affichage, de bibliothèque et de lecture sont enregistrées sur cet appareil.","Le preferenze di aspetto, libreria e riproduzione vengono salvate sul dispositivo.","Las preferencias de apariencia, biblioteca y reproducción se guardan en este dispositivo."],
+["تحكم في الألوان وحجم البوسترات وطريقة العرض.","Choose colours, poster size and layout.","Choisissez les couleurs, la taille des affiches et la disposition.","Scegli colori, dimensioni delle locandine e disposizione.","Elige colores, tamaño de los carteles y disposición."],
+["Azure Night — ليلي غامق","Azure Night","Azure Nuit","Azure Notte","Azure Noche"],
+["Azure Day — نهاري فاتح","Azure Day","Azure Jour","Azure Giorno","Azure Día"],
+["Azure Signature · أحمر","Signature red","Rouge signature","Rosso signature","Rojo distintivo"],
+["Azure Crimson Violet · أحمر وبنفسجي","Violet","Violet","Viola","Violeta"],
+["Azure Arctic · أحمر وأزرق","Arctic blue","Bleu arctique","Blu artico","Azul ártico"],
+["Azure Emerald · أحمر وزمردي","Emerald","Émeraude","Smeraldo","Esmeralda"],
+["Azure Sunset · أحمر ومرجاني","Coral","Corail","Corallo","Coral"],
+["مريح","Comfortable","Confortable","Comoda","Cómoda"],
+["مضغوط","Compact","Compacte","Compatta","Compacta"],
+["واسع","Spacious","Espacée","Ampia","Amplia"],
+["صغير","Small","Petit","Piccola","Pequeño"],
+["متوسط","Medium","Moyen","Media","Mediano"],
+["كبير","Large","Grand","Grande","Grande"],
+["تعطيلها يوفر بيانات ويسرّع تصفح القوائم الضخمة","Turn off to use less data when browsing large lists.","Désactivez pour économiser des données dans les longues listes.","Disattiva per consumare meno dati negli elenchi lunghi.","Desactívalo para consumir menos datos en listas largas."],
+["تقليلها قد يحسّن الأداء على الأجهزة القديمة","Reduce motion on older devices.","Réduisez les animations sur les appareils anciens.","Riduci le animazioni sui dispositivi meno recenti.","Reduce las animaciones en dispositivos antiguos."],
+["إظهار شارات LIVE / MOVIE","Show media type on cards","Afficher le type de média sur les affiches","Mostra il tipo sulle schede","Mostrar el tipo en las tarjetas"],
+["إظهار شوهد مؤخرًا بالرئيسية","Show recently watched on Home","Afficher les lectures récentes à l’accueil","Mostra gli ultimi titoli visti nella home","Mostrar vistos recientemente en Inicio"],
+["إظهار بانر الترحيب الكبير","Show the featured title on Home","Afficher le titre à la une à l’accueil","Mostra il titolo in evidenza nella home","Mostrar el título destacado en Inicio"],
+["شكل بوستر القنوات","Channel artwork shape","Format des affiches de chaînes","Forma delle copertine dei canali","Forma de las portadas de canales"],
+["طولي","Portrait","Portrait","Verticale","Vertical"],
+["مربع","Square","Carré","Quadrata","Cuadrada"],
+["المكتبة والأداء","Library and performance","Bibliothèque et performances","Libreria e prestazioni","Biblioteca y rendimiento"],
+["التحكم في عدد النتائج والتخزين المؤقت والترتيب.","Set result counts, caching and sort order.","Réglez le nombre de résultats, le cache et le tri.","Imposta numero di risultati, cache e ordine.","Configura los resultados, la caché y el orden."],
+["الترتيب الافتراضي","Default sorting","Tri par défaut","Ordinamento predefinito","Orden predeterminado"],
+["ترتيب مزود الخدمة","Provider order","Ordre du fournisseur","Ordine del fornitore","Orden del proveedor"],
+["الاسم أ ← ي","Title A–Z","Titre A–Z","Titolo A–Z","Título A–Z"],
+["الاسم ي ← أ","Title Z–A","Titre Z–A","Titolo Z–A","Título Z–A"],
+["الأحدث أولًا","Newest first","Plus récents","Più recenti","Más recientes"],
+["الأقدم أولًا","Oldest first","Plus anciens","Meno recenti","Más antiguos"],
+["الأعلى تقييمًا","Highest rated","Les mieux notés","Voto più alto","Mejor valorados"],
+["عدد العناصر في الصفحة","Items per page","Éléments par page","Elementi per pagina","Elementos por página"],
+["صلاحية بيانات المكتبة","Library cache lifetime","Durée de conservation du cache","Durata della cache","Duración de la caché"],
+["إظهار المفضلة أولًا في القوائم","Show favourites first","Afficher les favoris en premier","Mostra prima i preferiti","Mostrar favoritos primero"],
+["عرض شريط التصنيفات","Show categories","Afficher les catégories","Mostra categorie","Mostrar categorías"],
+["الفيديو والتشغيل","Video and playback","Vidéo et lecture","Video e riproduzione","Vídeo y reproducción"],
+["خيارات حقيقية للتحكم في المشاهدة ومخزون الفيديو.","Set playback, buffering and subtitle preferences.","Réglez la lecture, la mémoire tampon et les sous-titres.","Configura riproduzione, buffering e sottotitoli.","Configura la reproducción, el búfer y los subtítulos."],
+["بدء تشغيل الفيديو تلقائيًا","Start videos automatically","Démarrer les vidéos automatiquement","Avvia automaticamente i video","Iniciar vídeos automáticamente"],
+["محرك الفيديو المفضل","Preferred player engine","Moteur de lecture préféré","Motore video preferito","Motor de vídeo preferido"],
+["تلقائي — MPV للصيغ الصعبة","Automatic · MPV for other formats","Automatique · MPV pour les autres formats","Automatico · MPV per altri formati","Automático · MPV para otros formatos"],
+["HTML5 / HLS داخل Azure","HTML5 / HLS in Azure","HTML5 / HLS dans Azure","HTML5 / HLS in Azure","HTML5 / HLS en Azure"],
+["MPV لنظام Windows","MPV for Windows","MPV pour Windows","MPV per Windows","MPV para Windows"],
+["دمج صورة MPV داخل نافذة Azure (تجريبي)","Embed MPV in Azure","Intégrer MPV dans Azure","Integra MPV in Azure","Integrar MPV en Azure"],
+["استكمال المشاهدة من آخر نقطة","Resume from the last position","Reprendre à la dernière position","Riprendi dall’ultima posizione","Continuar desde la última posición"],
+["للأفلام والحلقات المسجلة فقط","Movies and episodes","Films et épisodes","Film ed episodi","Películas y episodios"],
+["السرعة الافتراضية","Playback speed","Vitesse de lecture","Velocità di riproduzione","Velocidad de reproducción"],
+["الصوت الافتراضي","Default volume","Volume par défaut","Volume predefinito","Volumen predeterminado"],
+["صامت","Muted","Muet","Silenzioso","Silencio"],
+["مدة التقديم أو التأخير","Seek interval","Intervalle de saut","Intervallo di salto","Intervalo de salto"],
+["الجودة الافتراضية للبث HLS","HLS quality","Qualité HLS","Qualità HLS","Calidad HLS"],
+["تلقائي — تكيف مع سرعة الإنترنت","Automatic · adaptive","Automatique · adaptatif","Automatico · adattivo","Automática · adaptativa"],
+["أعلى جودة متاحة","Highest available","Qualité maximale","Massima disponibile","Máxima disponible"],
+["توفير بيانات — أقل جودة","Data saver · lowest","Économie de données","Risparmio dati","Ahorro de datos"],
+["حتى 720p","Up to 720p","Jusqu’à 720p","Fino a 720p","Hasta 720p"],
+["حتى 1080p","Up to 1080p","Jusqu’à 1080p","Fino a 1080p","Hasta 1080p"],
+["التخزين المؤقت HLS","HLS buffer","Tampon HLS","Buffer HLS","Búfer HLS"],
+["سريع — ذاكرة أقل","Fast · smaller buffer","Rapide · tampon réduit","Rapido · buffer ridotto","Rápido · búfer reducido"],
+["متوازن — موصى به","Balanced","Équilibré","Bilanciato","Equilibrado"],
+["ثابت — تخزين أكبر","Stable · larger buffer","Stable · tampon élargi","Stabile · buffer maggiore","Estable · búfer mayor"],
+["وضع تقليل تأخير البث المباشر","Low-latency live TV","Direct à faible latence","TV live a bassa latenza","Directo de baja latencia"],
+["قد يزيد التقطّع في بعض الشبكات","Needs a stable connection.","Une connexion stable est nécessaire.","Richiede una connessione stabile.","Requiere una conexión estable."],
+["عرض معلومات البث عند التشغيل","Show stream information","Afficher les informations du flux","Mostra informazioni sul flusso","Mostrar información de la transmisión"],
+["الدقة ومعدل السرعة وحالة التخزين","Resolution, speed and buffer","Résolution, vitesse et tampon","Risoluzione, velocità e buffer","Resolución, velocidad y búfer"],
+["حجم الترجمة","Subtitle size","Taille des sous-titres","Dimensione sottotitoli","Tamaño de subtítulos"],
+["ملاءمة الفيديو للشاشة","Video fit","Ajustement vidéo","Adattamento video","Ajuste de vídeo"],
+["كامل الإطار بدون قص","Fit inside frame","Ajuster au cadre","Adatta al riquadro","Ajustar al marco"],
+["ملء الإطار مع قص الأطراف","Fill and crop","Remplir et rogner","Riempi e ritaglia","Rellenar y recortar"],
+["تمديد الصورة","Stretch","Étirer","Estendi","Estirar"],
+["إيقاف الفيديو عند تصغير النافذة","Pause when minimised","Mettre en pause lors de la réduction","Pausa quando ridotto a icona","Pausar al minimizar"],
+["إظهار تعليمات الاختصارات أسفل المشغل","Show player shortcut hints","Afficher les raccourcis du lecteur","Mostra scorciatoie del lettore","Mostrar atajos del reproductor"],
+["التأكيد قبل حذف أي اشتراك","Confirm before deleting a subscription","Confirmer la suppression d’un abonnement","Conferma prima di eliminare un abbonamento","Confirmar antes de eliminar una suscripción"],
+["إبقاء نافذة Azure فوق البرامج الأخرى","Keep Azure on top","Garder Azure au premier plan","Tieni Azure in primo piano","Mantener Azure encima"],
+["Windows EXE فقط","Windows desktop","Application Windows","Desktop Windows","Escritorio de Windows"],
+["تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.","Available ratings and synopses appear automatically. Add TMDb and OMDb keys for more sources.","Les notes et résumés disponibles s’affichent automatiquement. Ajoutez des clés TMDb et OMDb pour plus de sources.","I voti e le trame disponibili appaiono automaticamente. Aggiungi chiavi TMDb e OMDb per altre fonti.","Las valoraciones y sinopsis disponibles aparecen automáticamente. Añade claves de TMDb y OMDb para obtener más fuentes."],
+["يُحفظ فهرس العناوين على الجهاز لتسريع التصفح.","The title index is saved on this device for faster browsing.","L’index des titres est enregistré sur cet appareil pour accélérer la navigation.","L’indice dei titoli è salvato sul dispositivo per velocizzare la navigazione.","El índice de títulos se guarda en este dispositivo para acelerar la navegación."],
+["مصدر النبذة","Synopsis source","Source du résumé","Fonte della trama","Fuente de la sinopsis"],
+["تقييمات الأفلام والمسلسلات الخارجية","Movie and series metadata","Données des films et séries","Dati di film e serie","Datos de películas y series"],
+["حفظ مفاتيح التقييمات","Save metadata keys","Enregistrer les clés","Salva chiavi","Guardar claves"],
+["مفعّل","Enabled","Activé","Attivo","Activado"],
+["غير مفعّل","Off","Désactivé","Disattivo","Desactivado"],
+["اختصارات الكيبورد","Keyboard shortcuts","Raccourcis clavier","Scorciatoie da tastiera","Atajos de teclado"],
+["حالة فهرسة المكتبة","Library index status","État de l’index","Stato dell’indice","Estado del índice"],
+["24 — اقتصادي","24","24","24","24"],
+["36 — سريع","36","36","36","36"],
+["60 — متوازن","60","60","60","60"],
+["96 — موسّع","96","96","96","96"],
+["120 — أقصى عدد","120","120","120","120"],
+["دقيقة","1 min","1 min","1 min","1 min"],
+["5 دقائق","5 min","5 min","5 min","5 min"],
+["10 دقائق","10 min","10 min","10 min","10 min"],
+["20 دقيقة","20 min","20 min","20 min","20 min"],
+["30 دقيقة","30 min","30 min","30 min","30 min"],
+["5 ثوانٍ","5 s","5 s","5 s","5 s"],
+["10 ثوانٍ","10 s","10 s","10 s","10 s"],
+["15 ثانية","15 s","15 s","15 s","15 s"],
+["30 ثانية","30 s","30 s","30 s","30 s"]]);
 const keys=['ar','en','fr','it','es'];
 export const TRANSLATIONS=Object.fromEntries(keys.map((lang,index)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[index]]))]));
 export function translateLabel(text, lang='ar'){return TRANSLATIONS[lang]?.[text]||text;}
@@ -170,7 +689,7 @@ export function translateInterface(root,lang='ar'){
   let node;
   while((node=walker.nextNode())){
     const parent=node.parentElement;
-    if(!parent||parent.closest(avoid)||['SCRIPT','STYLE','TEXTAREA','INPUT','OPTION'].includes(parent.tagName))continue;
+    if(!parent||parent.closest(avoid)||['SCRIPT','STYLE','TEXTAREA','INPUT'].includes(parent.tagName))continue;
     const raw=textOrigins.get(node)??node.nodeValue;
     if(!textOrigins.has(node))textOrigins.set(node,raw);
     const core=raw.trim();

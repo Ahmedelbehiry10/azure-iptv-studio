@@ -1,5 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
+  offlinePick: kind => ipcRenderer.invoke('azure:offlinePick',kind),
+  offlineRefresh: () => ipcRenderer.invoke('azure:offlineRefresh'),
+  offlineKeep: id => ipcRenderer.invoke('azure:offlineKeep',id),
+  miniPlayer: on => ipcRenderer.invoke('azure:miniPlayer',on),
+  onMiniPlayer: cb => {if(typeof cb==='function')ipcRenderer.on('azure:miniPlayerChanged',(_e,on)=>cb(on));},
+  metadataSource: value=>ipcRenderer.invoke('azure:metadataSource',value),
+  restorePlayer: () => ipcRenderer.invoke('azure:restorePlayer'),
   getBuildInfo: () => ipcRenderer.invoke('azure:buildInfo'),
   readWatchProgress: () => ipcRenderer.invoke('azure:watchProgressRead'),
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
@@ -16,6 +23,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   onDownloadUpdate: cb => { if (typeof cb !== 'function') return; ipcRenderer.on('nova:downloadUpdate', (_e,data)=>cb(data)); },
   mpvStatus: () => ipcRenderer.invoke('nova:mpvStatus'),
   openMpv: (url,options) => ipcRenderer.invoke('nova:openMpv', url,options),
+  showNativeVideo: value=>ipcRenderer.invoke('azure:showNativeVideo',value),
   mpvViewport: rect => ipcRenderer.invoke('nova:mpvViewport',rect),
   controlMpv: (action,value,playbackId) => ipcRenderer.invoke('nova:mpvControl',action,value,playbackId),
   stopMpv: playbackId => ipcRenderer.invoke('nova:mpvStop',playbackId),

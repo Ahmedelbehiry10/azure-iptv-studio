@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Azure IPTV Studio 5.7.0 - Windows Desktop
+title Azure IPTV Studio 5.8.0 - Windows Desktop
 where node >nul 2>&1
 if errorlevel 1 (
   echo [ERROR] Install Node.js 22 from https://nodejs.org/
@@ -31,7 +31,7 @@ if not exist "public\vendor\hls.min.js" (
 )
 if not exist "public\vendor\hls.min.js" goto failed
 
-echo [START] Opening Azure IPTV Studio 5.7.0...
+echo [START] Opening Azure IPTV Studio 5.8.0...
 call npm run desktop
 if errorlevel 1 goto failed
 exit /b 0

@@ -5,3 +5,9 @@ dist/
 .env
 public/vendor/hls.min.js
 .DS_Store
+
+# Hydrated by the Windows build or copied from the portable package.
+tools/**/*.exe
+tools/**/*.dll
+tools/**/*.com
+tools/**/*.jar
