@@ -1,0 +1,76 @@
+{
+  "name": "azure-iptv-studio",
+  "productName": "Azure IPTV Studio",
+  "version": "5.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Azure IPTV Studio for Windows with ArtPlayer and resumable playlist downloads",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "desktop": "electron .",
+    "build:win": "electron-builder --win nsis --x64",
+    "build:win:portable": "electron-builder --win portable --x64",
+    "test": "node --test",
+    "postinstall": "node scripts/vendor-hls.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
+    "build:win:dir": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "37.10.3",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.ahmedelbehiry.azureiptvstudio",
+    "productName": "Azure IPTV Studio",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "server.mjs",
+      "public/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/assets/azure.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "asar": true,
+    "electronDist": "node_modules/electron/dist",
+    "extraResources": [
+      {
+        "from": "tools",
+        "to": "tools"
+      }
+    ]
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "hls.js": "1.5.20"
+  },
+  "author": "Ahmed EL-Behiry",
+  "allowScripts": {
+    "electron@37.10.3": true
+  }
+}
