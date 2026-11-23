@@ -42,9 +42,12 @@ export function createOfflineLibrary(directory){
   async function list(){await ready;return Object.values(state.files).map(({id,name,extension,source,copy})=>({id,name,extension,source,available:source!=='drive'||Boolean(copy)})).sort((a,b)=>a.name.localeCompare(b.name));}
   async function pathFor(id,original=false){
     await ready;const row=state.files[id];if(!row)throw Error('الفيديو غير موجود في المكتبة');
-    const file=(!original&&row.copy)||row.path;const actual=await realpath(file);
+    const managed=!original&&Boolean(row.copy);
+    // Windows TEMP and profile directories may be written with DOS 8.3 aliases.
+    const file=managed?join(await realpath(copies),id+'.'+row.extension):row.path;
+    const actual=await realpath(file);
     if(actual!==file&&(process.platform!=='win32'||actual.toLowerCase()!==file.toLowerCase()))throw Error('تغيّر مسار الملف');
-    if(row.root&&file===row.path&&!inside(row.root,actual))throw Error('تغيّر مجلد المصدر');
+    if(row.root&&!managed&&!inside(row.root,actual))throw Error('تغيّر مجلد المصدر');
     return actual;
   }
   const copying=new Map();
@@ -52,7 +55,7 @@ export function createOfflineLibrary(directory){
     await ready;const row=state.files[id];if(!row||row.source!=='drive')throw Error('ملف Drive غير موجود');
     if(row.copy&&await stat(row.copy).then(s=>s.isFile()).catch(()=>false))return;
     if(copying.has(id))return copying.get(id);
-    const task=(async()=>{const from=await pathFor(id,true);await mkdir(copies,{recursive:true});const file=join(copies,id+'.'+row.extension),tmp=file+'.'+randomUUID()+'.part';
+    const task=(async()=>{const from=await pathFor(id,true);await mkdir(copies,{recursive:true});const file=join(await realpath(copies),id+'.'+row.extension),tmp=file+'.'+randomUUID()+'.part';
       try{await copyFile(from,tmp);const [a,b]=await Promise.all([stat(from),stat(tmp)]);if(!a.size||a.size!==b.size)throw Error('لم يكتمل نسخ الفيديو');
         await rename(tmp,file);await mutate(d=>{d.files[id].copy=file;});}finally{await rm(tmp,{force:true}).catch(()=>{});}
     })();copying.set(id,task);try{return await task;}finally{copying.delete(id);}
@@ -68,7 +71,7 @@ export function createOfflineLibrary(directory){
       if(range)headers['Content-Range']='bytes '+start+'-'+end+'/'+size;
       res.writeHead(range?206:200,headers);if(req.method==='HEAD'||!size){res.end();return;}
       await pipeline(handle.createReadStream({start,end,autoClose:false}),res);
-    }catch{if(!res.headersSent){res.writeHead(404);res.end();}else if(!res.destroyed)res.destroy();}finally{await handle?.close().catch(()=>{});}
+    }catch(error){if(!res.headersSent){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(error.code||error.message);}else if(!res.destroyed)res.destroy();}finally{await handle?.close().catch(()=>{});}
   }
   return {addFolder,addFiles,refresh,list,keep,stream};
 }

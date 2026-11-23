@@ -23,7 +23,7 @@ test('picked folders, Drive pin and downloads survive restart, disconnection and
  assert.deepEqual(await copy.refresh(),['drive']);
  const server=http.createServer((req,res)=>copy.stream(remote.id,req,res));await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>server.close());
  const url='http://127.0.0.1:'+server.address().port;
- const range=await fetch(url,{headers:{range:'bytes=2-5'}});assert.equal(range.status,206);assert.equal(await range.text(),'2345');
+ const range=await fetch(url,{headers:{range:'bytes=2-5'}});const body=await range.text();assert.equal(range.status,206,body);assert.equal(body,'2345');
  assert.equal((await fetch(url,{headers:{range:'bytes=22-'}})).status,416);
  assert.equal((await fetch(url,{method:'HEAD'})).headers.get('content-length'),'10');
 });
