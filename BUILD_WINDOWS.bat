@@ -1,12 +1,12 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
-title Azure IPTV Studio 5.9.0 - Clean Windows Build
-set "AZURE_VERSION=5.9.0"
-set "AZURE_OUT=dist\AZURE_5.9.0_PORTABLE"
+title Azure IPTV Studio 5.10.0 - Clean Windows Build
+set "AZURE_VERSION=5.10.0"
+set "AZURE_OUT=dist\AZURE_5.10.0_PORTABLE"
 
 echo ================================================
-echo Azure IPTV Studio 5.9.0 - CLEAN / PRO PLAYER BUILD
+echo Azure IPTV Studio 5.10.0 - CLEAN / PRO PLAYER BUILD
 echo ================================================
 echo.
 rem An older Azure instance retains the single-instance lock and may re-open
@@ -44,7 +44,7 @@ echo [6/8] Packaging the NEW app into a clean Windows folder...
 call npm run build:win:dir
 if errorlevel 1 goto failed
 if not exist "dist\win-unpacked\Azure IPTV Studio.exe" (echo [ERROR] EXE missing & goto failed)
-rename "dist\win-unpacked" "AZURE_5.9.0_PORTABLE"
+rename "dist\win-unpacked" "AZURE_5.10.0_PORTABLE"
 if errorlevel 1 goto failed
 
 echo [7/8] Verifying that packaged app contains the new UI version...
@@ -62,9 +62,9 @@ call npm run build:win
 if errorlevel 1 echo [WARNING] Setup failed. The versioned portable folder and ZIP are SAFE and ready.
 :success
 echo.
-echo [SUCCESS] AZURE 5.9.0 WITH THE UPDATED UI IS READY
+echo [SUCCESS] AZURE 5.10.0 WITH THE UPDATED UI IS READY
  echo New EXE: %CD%\%AZURE_OUT%\Azure IPTV Studio.exe
- echo Portable ZIP: %CD%\dist\Azure IPTV Studio 5.9.0 PORTABLE.zip
+ echo Portable ZIP: %CD%\dist\Azure IPTV Studio 5.10.0 PORTABLE.zip
  echo Open More to view the application version.
 echo IMPORTANT: Never launch an EXE from an older dist folder.
 explorer "%CD%\%AZURE_OUT%"

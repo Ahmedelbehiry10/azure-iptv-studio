@@ -1,3 +1,4 @@
+import {driveUploads} from './drive-upload.mjs';
 import {spawn} from 'node:child_process';
 import {mkdir, readFile, rename, rm, chmod} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
@@ -11,7 +12,7 @@ const remote='azureMedia', api='https://www.googleapis.com/drive/v3/files';
 const exe=process.versions.electron&&process.resourcesPath&&import.meta.url.includes('app.asar')?join(process.resourcesPath,'tools','rclone.exe'):fileURLToPath(new URL('../tools/'+(process.platform==='win32'?'rclone.exe':'rclone'),import.meta.url));
 const validId=id=>typeof id==='string'&&/^[\w-]{1,200}$/.test(id);
 const folderType='application/vnd.google-apps.folder';
-export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper}={}){
+export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper,library}={}){
   const config=join(directory,'google-drive.conf');
   let pending,refreshTask,authorization;
   async function token(file=config){
@@ -21,21 +22,26 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
     return JSON.parse(match[1]);
   }
   async function connected(){return Boolean(await token().then(t=>t.refresh_token||t.access_token).catch(()=>false));}
-  function connect(openBrowser){
+  async function canUpload(){try{const text=await readFile(config,'utf8');return /^scope\s*=.*\bdrive\.file\b/m.test(text)&&await connected();}catch{return false;}}
+  function connect(openBrowser,writing=false){
     if(pending)return pending;
     const tmp=config+'.'+randomUUID()+'.tmp';
     authorization=new AbortController();
     const signal=authorization.signal;
     pending=(async()=>{
       await mkdir(directory,{recursive:true,mode:0o700});
-      await run(binary,['config','create',remote,'drive','scope','drive.readonly','config_is_local','true','config_team_drive','false','config_auth_no_browser','true','--config',tmp],{signal,onLink:openBrowser,timeout:240000});
+      await run(binary,['config','create',remote,'drive','scope',writing?'drive.readonly,drive.file':'drive.readonly','config_is_local','true','config_team_drive','false','config_auth_no_browser','true','--config',tmp],{signal,onLink:openBrowser,timeout:240000});
       const t=await token(tmp);if(!t.access_token)throw Error('تعذر إتمام تسجيل الدخول إلى Google Drive');
+      if(writing&&await connected()){
+        const account=async bearer=>{const r=await fetchImpl('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)',{headers:{Authorization:'Bearer '+bearer},signal});if(!r.ok)throw Error('تعذر التحقق من حساب Google');const who=(await r.json()).user?.permissionId;if(!who)throw Error('تعذر التحقق من حساب Google');return who;};
+        const [oldId,newId]=await Promise.all([access().then(account),account(t.access_token)]);if(oldId!==newId)throw Error('اختَر نفس حساب Google Drive المرتبط بالمكتبة');
+      }
       signal.throwIfAborted();await chmod(tmp,0o600);await rename(tmp,config);
       return true;
     })().finally(async()=>{await rm(tmp,{force:true}).catch(()=>{});pending=null;authorization=null;});
     return pending;
   }
-  async function disconnect(){authorization?.abort();await pending?.catch(()=>{});await refreshTask?.catch(()=>{});await Promise.all([config,config+'.old'].map(f=>rm(f,{force:true})));}
+  async function disconnect(){uploads.cancelAll();authorization?.abort();await pending?.catch(()=>{});await refreshTask?.catch(()=>{});await Promise.all([config,config+'.old'].map(f=>rm(f,{force:true})));}
   async function access(force=false){
     let t=await token();
     if(force||Date.parse(t.expiry)<Date.now()+90000){
@@ -68,7 +74,8 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
       await pipeline(Readable.fromWeb(response.body),createWriteStream(tmp,{flags:'wx',mode:0o600}),{signal});
     });
   }
-  return {connected,connect,disconnect,list,save,cancel:()=>authorization?.abort()};
+  const uploads=driveUploads({access,canUpload,fetchImpl,library});
+  return {connected,canUpload,uploads,connect,disconnect,list,save,cancel:()=>authorization?.abort()};
 }
 function runHelper(binary,args,{signal,onLink,timeout=30000}={}){
   return new Promise((resolve,reject)=>{

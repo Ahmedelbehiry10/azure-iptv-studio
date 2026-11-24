@@ -16,12 +16,20 @@ export function cardRatings({request,makeUrl,escape:e,label,lang}){
     task.then(([n,src])=>{if(node.isConnected)set(node,n,src);});
   }}
   const io=new IntersectionObserver(entries=>{for(const x of entries)if(x.isIntersecting){waiting.add(x.target);io.unobserve(x.target);}else waiting.delete(x.target);pump();},{rootMargin:'0px'});
-  const selector='.score59[data-title]';
-  new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches(selector))io.observe(n);n.querySelectorAll(selector).forEach(x=>io.observe(x));}}).observe(document.body,{childList:true,subtree:true});
+  const tomatoes=new Map(),tomatoQueue=new Set(),flights=new Map();let checking=0;
+  const place=(node,data)=>{if(!node.isConnected||!data?.score?.display)return;node.textContent='RT '+data.score.display;node.title='Rotten Tomatoes · Tomatometer · '+data.score.display;node.setAttribute('aria-label',node.title);node.classList.add('known');};
+  function nextTomato(){while(checking<2&&tomatoQueue.size){const n=tomatoQueue.values().next().value;tomatoQueue.delete(n);if(!n.isConnected)continue;
+    const {title,type,year}=n.dataset,key=JSON.stringify([title,type,year]);if(tomatoes.has(key)){place(n,tomatoes.get(key));continue;}
+    let task=flights.get(key);if(!task){checking++;task=request(makeUrl('/api/tomatometer',{title,type,year})).catch(()=>null).then(data=>{tomatoes.set(key,data);if(tomatoes.size>2000)tomatoes.delete(tomatoes.keys().next().value);return data;}).finally(()=>{checking--;flights.delete(key);nextTomato();});flights.set(key,task);}task.then(data=>place(n,data));
+  }}
+  const rtIO=new IntersectionObserver(changes=>{for(const c of changes)if(c.isIntersecting){tomatoQueue.add(c.target);rtIO.unobserve(c.target);}else tomatoQueue.delete(c.target);nextTomato();});
+  const watch=node=>node.matches('.rt-score')?rtIO.observe(node):io.observe(node);
+  const selector='.score59[data-title],.rt-score[data-title]';
+  new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches(selector))watch(n);n.querySelectorAll(selector).forEach(watch);}}).observe(document.body,{childList:true,subtree:true});
   function badge(item,type){
     if(!['movie','series'].includes(type))return '';
     const n=providerScore(item),title=String(item.name||'').slice(0,150),a=n?label('تقييم المزود')+' · '+n.toFixed(1)+'/10':label('غير مُقيّم');
-    return `<span class="score59" dir="ltr" aria-label="${e(a)}" title="${e(a)}" ${!n&&title.length>=2?`data-title="${e(title)}" data-type="${type}" data-year="${e(item.year||'')}"`:''}>${n?'★ '+n.toFixed(1):'☆ —'}</span>`;
+    return `<span class="score59" dir="ltr" aria-label="${e(a)}" title="${e(a)}" ${!n&&title.length>=2?`data-title="${e(title)}" data-type="${type}" data-year="${e(item.year||'')}"`:''}>${n?'★ '+n.toFixed(1):'☆ —'}</span>${title.length>=2?'<span class="rt-score" dir="ltr" data-title="'+e(title)+'" data-year="'+e(item.year||'')+'" data-type="'+type+'"></span>':''}`;
   }
   return {badge};
 }

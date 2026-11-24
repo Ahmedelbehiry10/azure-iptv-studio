@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
-  driveConnect:()=>ipcRenderer.invoke('azure:driveConnect'),
+  driveConnect:(writing=false)=>ipcRenderer.invoke('azure:driveConnect',writing===true),
   driveDisconnect:()=>ipcRenderer.invoke('azure:driveDisconnect'),
   driveCancel:()=>ipcRenderer.invoke('azure:driveCancel'),
   offlinePick: kind => ipcRenderer.invoke('azure:offlinePick',kind),
@@ -14,6 +14,9 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   readWatchProgress: () => ipcRenderer.invoke('azure:watchProgressRead'),
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
+  voiceArm:()=>ipcRenderer.invoke('nova:voiceArm'),
+  voiceTranscribe:(data,lang)=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang),
+  voiceCancel:()=>ipcRenderer.invoke('nova:voiceCancel'),
   savePlaylist: payload => ipcRenderer.invoke('nova:playlistSave',payload),
   startMediaDownload: media => ipcRenderer.invoke('nova:downloadStart',media),
   startBatchDownload: data => ipcRenderer.invoke('nova:downloadBatch',data),

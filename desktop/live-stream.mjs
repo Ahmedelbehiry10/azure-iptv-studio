@@ -5,12 +5,12 @@ import {pipeline} from 'node:stream/promises';
 import ffmpeg from './ffmpeg.cjs';
 
 const problem=(message,status)=>Object.assign(Error(message),{status});
-export function createLivePlayer({fetchSource,rewrite,resolveSource,findFfmpeg=ffmpeg.findFfmpeg}){
+export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecoderInput,findFfmpeg=ffmpeg.findFfmpeg}){
   const sessions=new Map();
-  function close(key){const s=sessions.get(key);if(!s)return;sessions.delete(key);clearTimeout(s.timer);s.cancel.abort();s.child?.kill();s.reader?.cancel().catch(()=>{});}
+  function close(key){const s=sessions.get(key);if(!s)return;sessions.delete(key);clearTimeout(s.timer);s.cancel.abort();s.child?.kill();s.decoder?.close();s.reader?.cancel().catch(()=>{});}
   function touch(s,ms){clearTimeout(s.timer);s.timer=setTimeout(()=>close(s.key),ms);s.timer.unref?.();}
-  async function open(provider,id,ext){
-    const formats=provider.kind==='xtream'?[...new Set([ext==='ts'?'ts':'m3u8','ts','m3u8'])]:[ext];
+  async function open(provider,id,ext,compatible=false){
+    const formats=provider.kind==='xtream'?[...new Set([ext==='ts'?'ts':'m3u8','ts','m3u8','direct','short'])]:[ext];
     for(const [i,format] of formats.entries()){
       const cancel=new AbortController(),timer=setTimeout(()=>cancel.abort(),20000);
       try{
@@ -24,14 +24,16 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,findFfmpeg=f
         const first=Buffer.concat(parts,size),mime=response.headers.get('content-type')||'';
         const hls=first.subarray(0,256).toString().replace(/^\uFEFF/,'').trimStart().startsWith('#EXTM3U');
         if(!hls&&!(first.length&&(/video\/(mp2t|mpegts)/i.test(mime)||first[0]===0x47||first[4]===0x47||first.toString('ascii',4,8)==='ftyp')))throw problem('لم يرسل المزود قائمة HLS أو بث فيديو صالحًا',415);
+        if(!url)throw problem('رابط استجابة المزود غير صالح',502);
         const key=randomBytes(18).toString('hex'),s={key,provider,id,cancel,url,headers,reader,first,format:hls?'hls':'video'};
         if(hls){
           while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>4000000)throw problem('قائمة القناة كبيرة جدًا',413);parts.push(Buffer.from(part.value));}
-          s.manifest=rewrite(Buffer.concat(parts,size).toString(),url,provider);s.reader=null;s.first=null;
+          const raw=Buffer.concat(parts,size).toString();s.manifest=rewrite(raw,url,provider);s.reader=null;s.first=null;
+          if(createDecoderInput){s.decoder=createDecoderInput(provider,id,url,raw);if(compatible||/CODECS="[^"]*(?:hev1|hvc1|dvhe|dvh1)/i.test(raw))s.format='converted';}
         }
         if(sessions.size>=12)close(sessions.keys().next().value);
         sessions.set(key,s);touch(s,90000);
-        return {key,format:s.format,url:'/api/live/'+key+(hls?'/index.m3u8':'/stream.mp4')};
+        return {key,format:s.format,url:'/api/live/'+key+(s.format==='hls'?'/index.m3u8':'/stream.mp4')};
       }catch(err){cancel.abort();if(i+1<formats.length&&[404,405,406,410,415,422,500].includes(err.status))continue;
         if(err.name==='AbortError')throw problem('لم يرسل المزود بيانات القناة في المهلة المحددة',504);throw err;
       }finally{clearTimeout(timer);}
@@ -39,7 +41,7 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,findFfmpeg=f
   }
   async function serve(key,req,res){
     const s=sessions.get(key);if(!s){res.writeHead(410);res.end();return;}
-    if(s.format==='hls'){
+    if(s.format==='hls'&&!req.url.split('?')[0].endsWith('/stream.mp4')){
       // Master playlists can keep playing through proxied children without returning here.
       touch(s,10*60000);let manifest=s.manifest;s.manifest=null;
       if(!manifest){const {response,url}=await fetchSource(s.provider,s.url,{headers:s.headers,signal:AbortSignal.any([s.cancel.signal,AbortSignal.timeout(20000)])});
@@ -50,11 +52,12 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,findFfmpeg=f
     }
     if(s.child){res.writeHead(409);res.end();return;}
     const binary=await findFfmpeg();if(!binary){close(key);throw problem('تعذر العثور على FFmpeg لتشغيل بث MPEG-TS',503);}
-    const child=s.child=spawn(binary,['-nostdin','-hide_banner','-loglevel','error','-probesize','1000000','-analyzeduration','1000000','-i','pipe:0','-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-tune','zerolatency','-pix_fmt','yuv420p','-g','30','-c:a','aac','-movflags','+frag_keyframe+empty_moov+default_base_moof','-frag_duration','500000','-f','mp4','pipe:1'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+    const hlsInput=Boolean(s.decoder);
+    const child=s.child=spawn(binary,['-nostdin','-hide_banner','-loglevel','error','-probesize','1000000','-analyzeduration','1000000',...(hlsInput?['-protocol_whitelist','http,tcp,crypto','-allowed_extensions','ALL','-i',s.decoder.url]:['-i','pipe:0']),'-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-tune','zerolatency','-pix_fmt','yuv420p','-g','30','-c:a','aac','-movflags','+frag_keyframe+empty_moov+default_base_moof','-frag_duration','500000','-f','mp4','pipe:1'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
     clearTimeout(s.timer);res.on('close',()=>close(key));child.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();close(key);});
     const input=async function*(){yield s.first;s.first=null;while(true){const {value,done}=await s.reader.read();if(done)break;yield value;}};
     res.setHeader('Content-Type','video/mp4');res.setHeader('Cache-Control','no-store');res.setHeader('Accept-Ranges','none');
-    await Promise.allSettled([pipeline(Readable.from(input()),child.stdin),pipeline(child.stdout,res)]);close(key);
+    if(hlsInput)child.stdin.end();await Promise.allSettled([...(hlsInput?[]:[pipeline(Readable.from(input()),child.stdin)]),pipeline(child.stdout,res)]);close(key);
   }
   return {open,serve,close};
 }

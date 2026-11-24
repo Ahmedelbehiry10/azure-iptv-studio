@@ -3,6 +3,7 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
+  'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-base-q5_1.bin','tools/whisper/whisper-cli.exe','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js','public/playback510.css',
   'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','public/shared/series-seasons.js','public/library-workspace.css',
   'public/shared/library-presentation.js',
   'public/cinema-library.css',

@@ -15,7 +15,7 @@ try{
  const video=path.join(temp,'smoke.mp4');
  execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-f','lavfi','-i','color=c=navy:s=120x90:r=10','-t','12','-c:v','libx264','-threads','1',video]);
  const library=createOfflineLibrary(data);const other=path.join(temp,'second.mp4');await copyFile(video,other);await library.addFiles([video,other]);
- desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
+ desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+path.resolve('build-fixtures','speech.wav'),'--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
  page=await desktop.firstWindow();await page.waitForLoadState();
  const errors=[];page.on('pageerror',err=>errors.push(err.message));
  await page.locator('#sidebar [data-view=unified]').click();
@@ -29,6 +29,11 @@ try{
  const after=await state();assert.equal(after.src,first.src);assert.equal(after.title,first.title);assert.ok(after.open&&after.time>=first.time);
  await page.locator('#watchBack').evaluate(el=>el.click());assert.equal(await page.locator('#playerModal').isVisible(),false);
  provider=await testProvider(temp,path.resolve('tools','ffmpeg.exe'));await verifyCatalogAndPlayer(page,provider);
+ await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('nova.studio.settings')||'{}');s.language='en';localStorage.setItem('nova.studio.settings',JSON.stringify(s));});await page.reload();
+ await page.locator('#voiceSearch').click();await page.waitForFunction(()=>document.querySelector('#voiceSearch').title==='Finish and search',null,{timeout:15000});
+ await page.waitForTimeout(12100);await page.locator('#voiceSearch').click();
+ await page.waitForFunction(()=>/country|fellow americans/i.test(document.querySelector('#searchInput').value),null,{timeout:100000});
+ console.log('Verified bundled Whisper from microphone button to editable text using a prerecorded English speech fixture.');
  assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
 }catch(error){
  if(page){const state=await page.evaluate(()=>({view:document.querySelector('.catalog-shell')?.dataset.type,viewport:[innerWidth,innerHeight],ratings:[...document.querySelectorAll('.score59')].slice(0,3).map(el=>[el.textContent,el.innerText,getComputedStyle(el).display,el.getBoundingClientRect().toJSON()]),notice:document.querySelector('#watchNotice')?.textContent,player:document.querySelector('#playerState')?.textContent})).catch(()=>null);console.log('Windows UI checkpoint',JSON.stringify(state));}throw error;

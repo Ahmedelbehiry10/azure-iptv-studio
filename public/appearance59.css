@@ -40,12 +40,10 @@ html[data-theme] .search-wrap input#searchInput{background:transparent!important
 #playerModal .video-wrap,#playerModal .art-video-player,#playerModal #azureMediaController{background:#000!important;isolation:isolate;opacity:1!important;filter:none!important}
 #playerModal .video-wrap:before,#playerModal .video-wrap:after,#playerModal #azureMediaController:before,#playerModal #azureMediaController:after,#playerModal .art-video-player:before,#playerModal .art-video-player:after{content:none!important}
 #playerModal .art-video-player .art-mask,#playerModal .art-video-player .art-state{background:transparent!important;backdrop-filter:none!important}
-#playerModal video#video{filter:brightness(var(--picture-brightness,100%))!important;opacity:1!important;mix-blend-mode:normal!important;background:#000!important}
+#playerModal video#video{filter:none!important;opacity:1!important;mix-blend-mode:normal!important;background:#000!important}
 #playerModal .art-control-azure-previous svg{transform:rotate(180deg)}
 #playerModal :is(.art-control-azure-previous,.art-control-azure-next){display:flex!important;align-items:center}
 #playerModal .azure-art-button:disabled{opacity:.4;cursor:default}.art-controls-left{direction:ltr}
-#playerModal .art-video-player .art-bottom{height:auto!important;min-height:0;max-height:74px;background:linear-gradient(transparent,rgba(0,0,0,.78))!important}
-#brightness59{width:100%;accent-color:#8ac3ff}#brightnessValue{font-variant-numeric:tabular-nums}
 
 html[data-theme] #mainView .studio-heading{background:linear-gradient(110deg,var(--selection),var(--surface) 62%)!important;border:1px solid var(--border)!important;box-shadow:none!important}
 html[data-theme] .studio-heading .eyebrow,html[data-theme] :is(.studio-heading,.studio-section-head) :is(.settings-mark,.studio-section-icon){color:var(--control-accent)!important;background:var(--selection)!important;box-shadow:none!important}

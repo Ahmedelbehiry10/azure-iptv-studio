@@ -107,6 +107,7 @@ export function createOfflineLibrary(directory){
       await pipeline(handle.createReadStream({start,end,autoClose:false}),res);
     }catch(error){if(!res.headersSent){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(error.code||error.message);}else if(!res.destroyed)res.destroy();}finally{await handle?.close().catch(()=>{});}
   }
+  async function openForUpload(id){await ready;const row=Object.hasOwn(state.files,id)&&state.files[id];if(!row||row.source==='drive'&&!row.copy)throw Error('احفظ الفيديو على الجهاز أولًا');const handle=await open(await pathFor(id),'r');return {handle,name:row.name+'.'+row.extension,mime:types[row.extension]};}
   const poster=offlinePosters(directory,pathFor);
-  return {addFolder,addFiles,refresh,list,folders,manage,importDrive,keep,stream,poster};
+  return {addFolder,addFiles,refresh,list,folders,manage,importDrive,keep,stream,poster,openForUpload};
 }

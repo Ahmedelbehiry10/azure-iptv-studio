@@ -8,5 +8,5 @@ test('4.7: all explicitly bound DOM player buttons exist in HTML',async()=>{
  const ids=[...new Set([...js.matchAll(/\$\('#([^']+)'\)\.addEventListener/g)].map(m=>m[1]))];
  const missing=ids.filter(id=>!html.includes(`id="${id}"`));
  assert.deepEqual(missing,[],`missing rendered controls: ${missing.join(', ')}`);
- for(const id of ['video','brightness59','novaAudioSelect','novaCaptionSelect','watchBack','restoreMini'])assert.ok(html.includes(`id="${id}"`));
+ for(const id of ['video','trackChoices','novaAudioSelect','novaCaptionSelect','watchBack','restoreMini'])assert.ok(html.includes(`id="${id}"`));
 });

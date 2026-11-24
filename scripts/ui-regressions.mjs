@@ -20,7 +20,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.ok(await hit.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
   await hit.click();await page.waitForSelector('#detailsModal:not(.hidden)');await page.locator('#closeDetails').click();
   await page.locator('#mediaNavToggle').click();await page.locator('#mediaNavPanel [data-view=live]').click();
-  for(const name of ['White HLS','White transport']){
+  await input.fill('رشحلي فيلم عن رواد فضاء يبحثون عن كوكب جديد لإنقاذ البشرية');
+  const story=page.locator('#globalResults [data-global-choice]').filter({hasText:'ترشيح حسب القصة'}).first();
+  await story.waitFor({timeout:90000});assert.match(await story.innerText(),/فيلم القمر/);
+  await story.click();await page.waitForSelector('#detailsModal:not(.hidden)');await page.locator('#closeDetails').click();
+  assert.equal(await page.locator('#cinemaAdvanced,#cinemaSettingsToggle,#novaSidebarSettings,.art-control-setting').count(),0);
+  for(const name of ['White HLS','White transport','QA Sports H265']){
     await page.locator('.media-card').filter({hasText:name}).first().click();
     await page.locator('[data-action=play-detail]').count().then(async n=>{if(n&&await page.locator('[data-action=play-detail]').isVisible())await page.locator('[data-action=play-detail]').click();});
     await page.waitForFunction(()=>{const v=document.querySelector('#video');return v.videoWidth>0&&v.currentTime>.1;},{},{timeout:35000});
@@ -28,6 +33,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     assert.ok(await page.locator('.art-control-azure-next button').count());
     await page.mouse.move(2,2);
     const v=page.locator('#video'),box=await v.boundingBox();assert.ok(box&&box.height>0);
+    await page.mouse.move(box.x+box.width*.50,box.y+box.height*.75);
+    const transport=page.locator('.art-bottom').first(),previous=page.locator('.art-control-azure-previous button').first();
+    await page.waitForFunction(()=>{const b=document.querySelector('.art-bottom').getBoundingClientRect(),v=document.querySelector('.art-video-player').getBoundingClientRect(),h=document.querySelector('#watchBack').getBoundingClientRect();return b.top>h.bottom+10&&Math.abs(v.bottom-b.bottom)<5;});
+    await transport.hover();
+    assert.ok(await previous.evaluate(el=>{const box=el.getBoundingClientRect();return box.width>0&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));}),'Transport must receive pointer input');
+    if(name.includes('H265')){await checkFrameColors(page);await snap(name);await page.locator('#watchBack').click();continue;}
     const clip={x:Math.floor(box.x+box.width*.55),y:Math.floor(box.y+box.height*.45),width:1,height:1};
     const screenshot=(await page.screenshot({clip})).toString('base64');
     const pixel=await page.evaluate(async base64=>{const blob=new Blob([Uint8Array.from(atob(base64),s=>s.charCodeAt(0))],{type:'image/png'});const bmp=await createImageBitmap(blob);const c=new OffscreenCanvas(1,1).getContext('2d');c.drawImage(bmp,0,0);return [...c.getImageData(0,0,1,1).data];},screenshot);
@@ -58,4 +69,16 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     const contrast=await page.evaluate(()=>{const css=getComputedStyle(document.documentElement);const lum=token=>{let s=css.getPropertyValue(token).trim().slice(1);if(s.length===3)s=[...s].map(c=>c+c).join('');const channels=s.match(/../g).map(x=>Number.parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return channels.reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);};const ratios=[];for(const bg of ['--surface','--elevated','--canvas'])for(const fg of ['--ink','--quiet']){const a=lum(bg),b=lum(fg);ratios.push((Math.max(a,b)+.05)/(Math.min(a,b)+.05));}return Math.min(...ratios);});
     assert.ok(contrast>=4.5,'Theme contrast '+contrast);await snap(name);
   }
+}
+
+async function checkFrameColors(page){
+  const {points}=await page.evaluate(()=>{
+    const v=document.querySelector('#video'),b=v.getBoundingClientRect(),scale=Math.min(b.width/v.videoWidth,b.height/v.videoHeight),w=v.videoWidth*scale,h=v.videoHeight*scale;
+    const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const ctx=c.getContext('2d');ctx.drawImage(v,0,0);
+    return {points:[1,2,3,4,5].map(i=>{const x=(i+.5)/7,y=.36;return {x:Math.floor(b.left+(b.width-w)/2+w*x),y:Math.floor(b.top+(b.height-h)/2+h*y),expected:[...ctx.getImageData(Math.floor(c.width*x),Math.floor(c.height*y),1,1).data].slice(0,3)};})};
+  });
+  assert.ok(new Set(points.map(p=>p.expected.join(','))).size>=4,'Expected different colours in decoded H.265 frames');
+  const png=(await page.screenshot()).toString('base64');
+  const actual=await page.evaluate(async({png,points})=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(atob(png),s=>s.charCodeAt(0))],{type:'image/png'}));const ctx=new OffscreenCanvas(bmp.width,bmp.height).getContext('2d');ctx.drawImage(bmp,0,0);return points.map(p=>[...ctx.getImageData(p.x,p.y,1,1).data].slice(0,3));},{png,points});
+  for(let i=0;i<points.length;i++)assert.ok(actual[i].every((n,c)=>Math.abs(n-points[i].expected[c])<10),'Painted vs decoded RGB '+actual[i]+' / '+points[i].expected);
 }

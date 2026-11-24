@@ -41,8 +41,8 @@ test('bookmarks remove invalid records and retain only sanitized metadata',()=>{
  assert.ok(!JSON.stringify(rows).includes('http:'));
 });
 test('Cinema Pro controls exist, are connected, and browser built-in controls are removed',()=>{
- const ids=['cinemaSeek','cinemaElapsed','cinemaDuration','cinemaPlay','cinemaBack10','cinemaBack30','cinemaNext10','cinemaNext30','cinemaQueue','cinemaQueueList','cinemaQueueToggle','cinemaSettingsToggle','cinemaAdvanced','cinemaBookmark','cinemaVolume','cinemaSpeed','cinemaAutoNext','cinemaCaptions','cinemaQuality','cinemaSources','cinemaFullscreen','cinemaCenterPlay'];
- for(const id of ids){assert.match(html,new RegExp(`id="${id}"`),`Missing ${id}`);if(!['cinemaAdvanced'].includes(id))assert.ok(app.includes(`'#${id}'`),`No JS reference to ${id}`);}
+ const ids=['cinemaSeek','cinemaElapsed','cinemaDuration','cinemaPlay','cinemaBack10','cinemaBack30','cinemaNext10','cinemaNext30','cinemaQueue','cinemaQueueList','cinemaQueueToggle','cinemaBookmark','cinemaVolume','cinemaSpeed','cinemaAutoNext','cinemaCaptions','cinemaFullscreen','cinemaCenterPlay'];
+ for(const id of ids){assert.match(html,new RegExp(`id="${id}"`),`Missing ${id}`);assert.ok(app.includes(`'#${id}'`),`No JS reference to ${id}`);}
  assert.doesNotMatch(html,/<video id="video" controls/);
  assert.match(app,/handleCinemaKey\(ev\)/);
 });

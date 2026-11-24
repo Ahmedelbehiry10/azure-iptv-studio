@@ -678,6 +678,197 @@ rows.push(...[["خصص المظهر، والمكتبة، وتجربة المشا
 ["15 ثانية","15 s","15 s","15 s","15 s"],
 ["30 ثانية","30 s","30 s","30 s","30 s"]]);
 rows.push(...[["إضافة إلى البلايليست", "Add to playlist", "Ajouter à la playlist", "Aggiungi alla playlist", "Añadir a la lista"], ["تقييم المزود", "Provider rating", "Note du fournisseur", "Voto del fornitore", "Puntuación del proveedor"], ["غير مُقيّم", "Unrated", "Sans note", "Senza voto", "Sin puntuación"], ["العنصر السابق", "Previous item", "Élément précédent", "Elemento precedente", "Elemento anterior"], ["سطوع الفيديو", "Video brightness", "Luminosité vidéo", "Luminosità video", "Brillo de vídeo"], ["جاري البحث…", "Searching…", "Recherche…", "Ricerca…", "Buscando…"], ["تعذر البحث في بعض الاشتراكات", "Some subscriptions could not be searched", "Recherche impossible dans certains abonnements", "Alcuni abbonamenti non rispondono", "Algunas suscripciones no respondieron"], ["إنشاء مجلد", "Create folder", "Créer un dossier", "Crea cartella", "Crear carpeta"], ["اسم المجلد", "Folder name", "Nom du dossier", "Nome cartella", "Nombre de carpeta"], ["اسم الفيديو", "Video name", "Nom de la vidéo", "Nome del video", "Nombre del vídeo"], ["المجلد", "Folder", "Dossier", "Cartella", "Carpeta"], ["التصنيف", "Category", "Catégorie", "Categoria", "Categoría"], ["كل المجلدات", "All folders", "Tous les dossiers", "Tutte le cartelle", "Todas las carpetas"], ["كل التصنيفات", "All categories", "Toutes les catégories", "Tutte le categorie", "Todas las categorías"], ["بدون مجلد", "No folder", "Sans dossier", "Senza cartella", "Sin carpeta"], ["فيديو شخصي", "Personal video", "Vidéo personnelle", "Video personale", "Vídeo personal"], ["تنظيم", "Organize", "Organiser", "Organizza", "Organizar"], ["إزالة", "Remove", "Retirer", "Rimuovi", "Quitar"], ["إزالة من المكتبة", "Remove from library", "Retirer de la bibliothèque", "Rimuovi dalla libreria", "Quitar de la biblioteca"], ["سيبقى الملف الأصلي في مكانه.", "The original file stays in its location.", "Le fichier original reste en place.", "Il file originale resta al suo posto.", "El archivo original permanece en su sitio."], ["لا توجد فيديوهات في هذا العرض", "No videos in this view", "Aucune vidéo dans cette vue", "Nessun video in questa vista", "No hay vídeos en esta vista"], ["تسجيل الدخول بحساب Google", "Sign in with Google", "Se connecter avec Google", "Accedi con Google", "Acceder con Google"], ["سجّل الدخول بحساب Google لتصفح الفيديوهات وحفظ نسخة للمشاهدة دون إنترنت.", "Sign in with Google to browse videos and save an offline copy.", "Connectez-vous à Google pour parcourir les vidéos et enregistrer une copie hors ligne.", "Accedi a Google per sfogliare i video e salvarli offline.", "Accede a Google para ver tus vídeos y guardar una copia sin conexión."], ["أكمل تسجيل الدخول في المتصفح ثم ارجع للتطبيق.", "Finish signing in in your browser, then return to the app.", "Terminez la connexion dans le navigateur, puis revenez ici.", "Completa l’accesso nel browser e torna qui.", "Completa el acceso en el navegador y regresa a la aplicación."], ["هذا المجلد فارغ", "This folder is empty", "Ce dossier est vide", "Questa cartella è vuota", "Esta carpeta está vacía"], ["فصل الحساب", "Disconnect account", "Déconnecter le compte", "Disconnetti account", "Desconectar cuenta"], ["جارٍ الحفظ", "Saving…", "Enregistrement…", "Salvataggio…", "Guardando…"], ["Google Drive · محفوظ على الجهاز", "Google Drive · saved on this device", "Google Drive · enregistré sur cet appareil", "Google Drive · salvato sul dispositivo", "Google Drive · guardado en este dispositivo"]]);
+rows.push(...[
+ [
+  "بحث بالصوت",
+  "Voice search",
+  "Recherche vocale",
+  "Ricerca vocale",
+  "Búsqueda por voz"
+ ],
+ [
+  "إنهاء التسجيل والبحث",
+  "Finish and search",
+  "Terminer et chercher",
+  "Termina e cerca",
+  "Terminar y buscar"
+ ],
+ [
+  "إلغاء تحويل الصوت",
+  "Cancel transcription",
+  "Annuler la transcription",
+  "Annulla trascrizione",
+  "Cancelar transcripción"
+ ],
+ [
+  "البحث الصوتي متاح في تطبيق ويندوز",
+  "Voice search is available in the Windows app",
+  "La recherche vocale est disponible dans l’application Windows",
+  "Ricerca vocale disponibile nell’app Windows",
+  "La búsqueda por voz está disponible en la aplicación de Windows"
+ ],
+ [
+  "جاري فتح الميكروفون…",
+  "Opening microphone…",
+  "Ouverture du microphone…",
+  "Apertura del microfono…",
+  "Abriendo el micrófono…"
+ ],
+ [
+  "جاري تحويل الصوت إلى كتابة…",
+  "Transcribing…",
+  "Transcription…",
+  "Trascrizione…",
+  "Transcribiendo…"
+ ],
+ [
+  "لم أسمع كلامًا واضحًا. حاول مرة أخرى.",
+  "No clear speech detected. Try again.",
+  "Aucune parole détectée. Réessayez.",
+  "Nessuna voce rilevata. Riprova.",
+  "No se detectó voz clara. Inténtalo de nuevo."
+ ],
+ [
+  "تعذر تحويل الصوت إلى كتابة",
+  "Transcription failed",
+  "Échec de la transcription",
+  "Trascrizione non riuscita",
+  "Error de transcripción"
+ ],
+ [
+  "تعذر تشغيل الميكروفون",
+  "Microphone unavailable",
+  "Microphone indisponible",
+  "Microfono non disponibile",
+  "Micrófono no disponible"
+ ],
+ [
+  "اتكلم، واضغط الميكروفون لإنهاء التسجيل",
+  "Speak, then press the microphone to finish",
+  "Parlez puis appuyez sur le micro pour terminer",
+  "Parla e premi il microfono per terminare",
+  "Habla y pulsa el micrófono para terminar"
+ ],
+ [
+  "اسمح للتطبيق باستخدام الميكروفون من إعدادات ويندوز",
+  "Allow microphone access in Windows settings",
+  "Autorisez le microphone dans Windows",
+  "Consenti il microfono nelle impostazioni di Windows",
+  "Permite el micrófono en la configuración de Windows"
+ ],
+ [
+  "النبذة الكاملة",
+  "Full synopsis",
+  "Synopsis complet",
+  "Trama completa",
+  "Sinopsis completa"
+ ],
+ [
+  "جاري جلب النبذة…",
+  "Loading synopsis…",
+  "Chargement du synopsis…",
+  "Caricamento trama…",
+  "Cargando sinopsis…"
+ ],
+ [
+  "النبذة غير متاحة بهذه اللغة",
+  "Synopsis unavailable in this language",
+  "Synopsis indisponible dans cette langue",
+  "Trama non disponibile in questa lingua",
+  "Sinopsis no disponible en este idioma"
+ ],
+ [
+  "عرض النبذة بلغتها الأصلية",
+  "Show original synopsis",
+  "Afficher le synopsis original",
+  "Mostra la trama originale",
+  "Mostrar la sinopsis original"
+ ],
+ [
+  "ترشيح حسب القصة",
+  "Recommended by plot",
+  "Suggestion selon l’intrigue",
+  "Consiglio in base alla trama",
+  "Sugerencia por argumento"
+ ],
+ [
+  "مطابقة للوصف",
+  "Description match",
+  "Correspond au descriptif",
+  "Corrisponde alla descrizione",
+  "Coincide con la descripción"
+ ],
+ [
+  "فهرسة النبذات",
+  "Indexing synopses",
+  "Indexation des synopsis",
+  "Indicizzazione delle trame",
+  "Indexando sinopsis"
+ ],
+ [
+  "فهرسة النبذات مستمرة",
+  "Synopsis indexing is still in progress",
+  "L’indexation des synopsis continue",
+  "Indicizzazione delle trame in corso",
+  "La indexación de sinopsis continúa"
+ ],
+ [
+  "غير متاح",
+  "Unavailable",
+  "Indisponible",
+  "Non disponibile",
+  "No disponible"
+ ],
+ [
+  "رفع إلى Google Drive",
+  "Upload to Google Drive",
+  "Importer dans Google Drive",
+  "Carica su Google Drive",
+  "Subir a Google Drive"
+ ],
+ [
+  "سيُحفظ الفيديو في مجلد Azure IPTV Studio داخل حسابك.",
+  "The video will be saved in your Azure IPTV Studio folder.",
+  "La vidéo sera enregistrée dans votre dossier Azure IPTV Studio.",
+  "Il video sarà salvato nella tua cartella Azure IPTV Studio.",
+  "El vídeo se guardará en tu carpeta Azure IPTV Studio."
+ ],
+ [
+  "بدء الرفع",
+  "Start upload",
+  "Lancer l’importation",
+  "Avvia caricamento",
+  "Iniciar subida"
+ ],
+ [
+  "السماح بالرفع",
+  "Allow uploads",
+  "Autoriser l’importation",
+  "Consenti caricamenti",
+  "Permitir subidas"
+ ],
+ [
+  "النسخة موجودة في Google Drive",
+  "Already in Google Drive",
+  "Déjà dans Google Drive",
+  "Già in Google Drive",
+  "Ya está en Google Drive"
+ ],
+ [
+  "اكتمل الرفع إلى Google Drive",
+  "Uploaded to Google Drive",
+  "Importé dans Google Drive",
+  "Caricato su Google Drive",
+  "Subido a Google Drive"
+ ],
+ [
+  "أُلغي الرفع",
+  "Upload cancelled",
+  "Importation annulée",
+  "Caricamento annullato",
+  "Subida cancelada"
+ ]
+]);
 const keys=['ar','en','fr','it','es'];
 export const TRANSLATIONS=Object.fromEntries(keys.map((lang,index)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[index]]))]));
 export function translateLabel(text, lang='ar'){return TRANSLATIONS[lang]?.[text]||text;}

@@ -2,6 +2,8 @@
 param([string]$PortableTools)
 $ErrorActionPreference='Stop'
 $rootDir=Split-Path -Parent $PSScriptRoot
+& python (Join-Path $PSScriptRoot 'restore-discovery.py')
+if($LASTEXITCODE -ne 0){throw 'Discovery model verification failed.'}
 $dest=Join-Path $rootDir 'tools'
 $hashes=Get-Content (Join-Path $PSScriptRoot 'media-tools-sha256.json') -Raw | ConvertFrom-Json
 function Assert-Binaries([string]$Location) {

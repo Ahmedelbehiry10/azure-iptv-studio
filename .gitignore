@@ -11,3 +11,8 @@ tools/**/*.exe
 tools/**/*.dll
 tools/**/*.com
 tools/**/*.jar
+
+tools/discovery/
+tools/whisper/
+
+build-fixtures/

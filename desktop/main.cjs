@@ -69,7 +69,7 @@ ipcMain.handle('azure:offlinePick',async(event,kind)=>{
   else await backendApi.offlineLibrary.addFolder(result.filePaths[0],'local');
   return true;
 });
-ipcMain.handle('azure:driveConnect',event=>{assertSender(event);return backendApi.googleDrive.connect(url=>shell.openExternal(url));});
+ipcMain.handle('azure:driveConnect',(event,writing=false)=>{assertSender(event);return backendApi.googleDrive.connect(url=>shell.openExternal(url),writing===true);});
 ipcMain.handle('azure:driveDisconnect',event=>{assertSender(event);return backendApi.googleDrive.disconnect();});
 ipcMain.handle('azure:driveCancel',event=>{assertSender(event);backendApi.googleDrive.cancel();});
 ipcMain.handle('azure:offlineRefresh',event=>{assertSender(event);return backendApi.offlineLibrary.refresh();});
@@ -96,10 +96,20 @@ function setMiniPlayer(enabled){
 ipcMain.handle('azure:miniPlayer',(event,enabled)=>{assertSender(event);return setMiniPlayer(enabled===true);});
 ipcMain.handle('azure:metadataSource',(event,value)=>{
   assertSender(event);const u=new URL(value);
-  if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
+  if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','en.wikipedia.org','fr.wikipedia.org','it.wikipedia.org','es.wikipedia.org','www.rottentomatoes.com','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
   return shell.openExternal(u.href);
 });
 ipcMain.handle('azure:restorePlayer',event=>{assertSender(event);if(window.isMinimized())window.restore();window.show();window.focus();});
+let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null;
+function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
+ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+105000;return true;});
+ipcMain.handle('nova:voiceCancel',event=>{assertSender(event);cancelVoice();});
+ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang)=>{
+  assertSender(event);if(Date.now()>voiceSessionUntil)throw Error('voice-consent');cancelVoice();
+  const job=new AbortController();voiceJob=job;
+  try{const {transcribeVoice}=await import('./voice-search.mjs');return await transcribeVoice(bytes,lang,{signal:job.signal});}
+  finally{if(voiceJob===job)voiceJob=null;}
+});
 ipcMain.handle('nova:playlistSave', async (event, payload) => {
   assertSender(event);
   return saveM3uPlaylist(app.getPath('downloads'), payload);
@@ -227,10 +237,14 @@ async function createWindow() {
       if (!address.startsWith(origin + '/')) event.preventDefault();
     });
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    const trustedMic=(wc,permission,url)=>permission==='media'&&wc===window?.webContents&&Date.now()<voiceConsentUntil&&typeof url==='string'&&(url===origin||url.startsWith(origin+'/'));
+    session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
+    session.defaultSession.setPermissionRequestHandler((wc,permission,answer,detail)=>{
+      answer(trustedMic(wc,permission,detail.requestingUrl)&&detail.mediaTypes?.length===1&&detail.mediaTypes[0]==='audio');
+    });
     window.webContents.on('will-attach-webview', event => event.preventDefault());
     await window.loadURL(origin + '/');
-    window.on('closed', () => { miniWindowState=null;window = null; });
+    window.on('closed', () => { cancelVoice(); miniWindowState=null;window = null; });
   } finally { openingWindow = false; }
 }
 app.whenReady().then(async () => { await readSettings(); await createWindow(); })

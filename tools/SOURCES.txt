@@ -28,3 +28,9 @@ See LICENSE and LICENSES.chromium.html next to the application executable.
 Rclone 1.73.0 (MIT) · Google Drive read-only OAuth
 https://github.com/rclone/rclone/releases/tag/v1.73.0
 See RCLONE-LICENSE.txt
+
+Discovery: paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0), ONNX quantized revision 2c4055b12046f11709e9df2c122e59ffbdc2f900.
+https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
+Speech: OpenAI Whisper multilingual base and whisper.cpp 1.8.2 (MIT).
+https://github.com/openai/whisper
+https://github.com/ggml-org/whisper.cpp

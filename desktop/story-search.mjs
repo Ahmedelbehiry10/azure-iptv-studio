@@ -1,0 +1,87 @@
+import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
+import {setImmediate as tick} from 'node:timers/promises';
+import {discoveryIntent} from '../public/shared/discovery-intent.js';
+import {normalizeSearchText} from '../public/shared/nova-search.js';
+import {semanticModel} from './semantic-model.mjs';
+
+const clean=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+const vectorBytes=vec=>Buffer.from(Int8Array.from(vec,n=>Math.max(-127,Math.min(127,Math.round(n*127)))).buffer);
+export function storySearch({file,profiles,catalog,describe,model=semanticModel()}){
+  const db=new DatabaseSync(file);db.exec(`PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS docs(profile TEXT, kind TEXT, id TEXT, name TEXT, year TEXT, genre TEXT, plot TEXT, logo TEXT, ext TEXT, signature TEXT, checked INTEGER DEFAULT 0, vec BLOB, PRIMARY KEY(profile,kind,id));
+    CREATE INDEX IF NOT EXISTS doc_pending ON docs(checked); CREATE TABLE IF NOT EXISTS vectors(signature TEXT PRIMARY KEY,vec BLOB);`);
+  const upsert=db.prepare(`INSERT INTO docs(profile,kind,id,name,year,genre,plot,logo,ext,signature) VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(profile,kind,id) DO UPDATE SET name=excluded.name,logo=excluded.logo,ext=excluded.ext,year=excluded.year,
+    genre=CASE WHEN excluded.genre<>'' THEN excluded.genre ELSE docs.genre END,
+    plot=CASE WHEN excluded.plot<>'' THEN excluded.plot ELSE docs.plot END,
+    vec=CASE WHEN excluded.plot<>'' AND docs.signature<>excluded.signature THEN NULL ELSE docs.vec END,
+    signature=CASE WHEN excluded.plot<>'' THEN excluded.signature ELSE docs.signature END`);
+  const fingerprint=(plot,genre)=>createHash('sha256').update(genre+'\n'+plot).digest('hex');
+  const scope=(ids)=>'profile IN ('+ids.map(()=>'?').join(',')+')';
+  const snapshot=new Map(),queryVectors=new Map();let assembling=null,background=null,timer=null,closed=false,revision=0,modelFailedUntil=0;
+  const active=()=>profiles().map(p=>String(p.id));
+  async function lists(){
+    if(assembling)return assembling;
+    assembling=(async()=>{const accounts=profiles();const activeIds=active();for(const {profile} of db.prepare('SELECT DISTINCT profile FROM docs').all())if(!activeIds.includes(profile))db.prepare('DELETE FROM docs WHERE profile=?').run(profile);
+      const todo=accounts.flatMap(p=>['movie','series'].map(kind=>({p,kind})));let cursor=0;
+      const work=async()=>{while(!closed&&cursor<todo.length){const {p,kind}=todo[cursor++],key=p.id+':'+kind;
+        if(Date.now()-(snapshot.get(key)||0)<15*60000)continue;
+        try{const rows=await catalog(p,kind,'');if(closed||!active().includes(p.id))continue;const valid=new Set();
+          for(let i=0;i<rows.length;i+=250){if(closed)return;db.exec('BEGIN');
+            try{for(const r of rows.slice(i,i+250)){const id=String(r.id),name=clean(r.name).slice(0,240);if(!id||!name)continue;valid.add(id);
+              const plot=clean(r.plot||r.description).slice(0,2800),genre=clean(r.genre).slice(0,160);
+              upsert.run(p.id,kind,id,name,String(r.year||'').slice(0,16),genre,plot,String(r.logo||'').slice(0,1800),String(r.extension||'mp4').slice(0,8),fingerprint(plot,genre));}
+              db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}await tick();}
+          for(const row of db.prepare('SELECT id FROM docs WHERE profile=? AND kind=?').all(p.id,kind))if(!valid.has(row.id))db.prepare('DELETE FROM docs WHERE profile=? AND kind=? AND id=?').run(p.id,kind,row.id);
+          snapshot.set(key,Date.now());revision++;
+        }catch{snapshot.set(key,Date.now()-14*60000);}
+      }};await Promise.all([work(),work()]);})().finally(()=>{assembling=null;});return assembling;
+  }
+  async function processBatch(){
+    const ids=active();if(!ids.length||closed)return false;
+    const where=scope(ids),rows=db.prepare('SELECT * FROM docs WHERE '+where+" AND vec IS NULL AND length(plot)>=16 LIMIT 8").all(...ids);
+    if(rows.length){
+      const missing=new Map(),stored=new Map();for(const r of rows){const hit=db.prepare('SELECT vec FROM vectors WHERE signature=?').get(r.signature);if(hit)stored.set(r.signature,hit.vec);else missing.set(r.signature,r);}
+      if(missing.size){const values=[...missing.values()],vecs=await model.encode(values.map(r=>(r.genre?r.genre+'. ':'')+r.plot));if(closed)return false;
+        values.forEach((r,i)=>{const bytes=vectorBytes(vecs[i]);db.prepare('INSERT OR REPLACE INTO vectors VALUES(?,?)').run(r.signature,bytes);stored.set(r.signature,bytes);});}
+      if(closed)return false;for(const r of rows)db.prepare('UPDATE docs SET vec=? WHERE profile=? AND kind=? AND id=? AND signature=?').run(stored.get(r.signature),r.profile,r.kind,r.id,r.signature);revision++;return true;
+    }
+    const stale=Date.now()-7*86400000;
+    const missing=db.prepare('SELECT * FROM docs WHERE '+where+' AND length(plot)<16 AND checked<? ORDER BY checked LIMIT 2').all(...ids,stale);
+    if(!missing.length)return false;
+    await Promise.all(missing.map(async r=>{const p=profiles().find(x=>x.id===r.profile);if(!p)return;
+      let data;try{data=await describe(p,r);}catch{}if(closed)return;
+      const plot=clean(data?.plot).slice(0,2800),genre=clean(data?.genre||r.genre);
+      db.prepare('UPDATE docs SET checked=?,plot=?,genre=?,signature=? WHERE profile=? AND kind=? AND id=?').run(Date.now(),plot,genre,fingerprint(plot,genre),r.profile,r.kind,r.id);
+    }));return true;
+  }
+  function schedule(ms=0){
+    if(closed||timer||background||Date.now()<modelFailedUntil)return;timer=setTimeout(()=>{timer=null;
+      background=processBatch().then(more=>{background=null;if(more)schedule(180);}).catch(()=>{background=null;modelFailedUntil=Date.now()+60000;});},ms);timer.unref?.();
+  }
+  async function warm(){await lists();schedule();}
+  function counts(ids,kind){
+    if(!ids.length)return {total:0,ready:0,pending:0};
+    const r=db.prepare("SELECT count(*) total,count(vec) ready,sum(CASE WHEN vec IS NULL AND (length(plot)>=16 OR checked<?) THEN 1 ELSE 0 END) pending FROM docs WHERE "+scope(ids)+(kind==='all'?'':' AND kind=?')).get(Date.now()-7*86400000,...ids,...(kind==='all'?[]:[kind]));
+    return {total:r.total,ready:r.ready,pending:r.pending||0};
+  }
+  async function search(raw){
+    const intent=discoveryIntent(raw),ids=active();if(!ids.length||!intent.text)return {rows:[],total:0,ready:0,pending:0};
+    warm().catch(()=>{});if(!counts(ids,intent.type).total&&assembling)await Promise.race([assembling,new Promise(r=>{const t=setTimeout(r,2200);t.unref?.();})]);
+    schedule();const term=intent.text.slice(0,440);let q=queryVectors.get(term);
+    if(!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
+    const candidates=[],words=normalizeSearchText(term).split(' ').filter(w=>w.length>2);
+    const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?')+" AND length(plot)>=16";
+    let seen=0;for(const row of db.prepare(sql).iterate(...ids,...(intent.type==='all'?[]:[intent.type]))){
+      let semantic=0;if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}semantic=sum/(Math.sqrt(mag)||1);}
+      const text=normalizeSearchText(row.plot+' '+row.genre),lex=words.length?words.filter(w=>text.includes(w)).length/words.length:0;
+      const score=Math.max(semantic,lex*.72);if(score>=.275){candidates.push({score,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300)});if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score);candidates.length=32;}}
+      if(++seen%240===0)await tick();
+    }
+    candidates.sort((a,b)=>b.score-a.score);const used=new Set(),rows=[];
+    for(const r of candidates){const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
+    const c=counts(ids,intent.type);return {rows,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q};
+  }
+  return {warm,search,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
+}
