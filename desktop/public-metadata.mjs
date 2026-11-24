@@ -79,5 +79,19 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
       return data;
     })();inflight.set(key,task);try{return await task;}finally{inflight.delete(key);}
   }
-  return {lookup};
+  const episodes=new Map();
+  async function episodeRatings(title,release){
+    const name=seasonParts(String(title||'')).name.trim(),year=yearOf(release),key=JSON.stringify([cleanTitle(name),year]);
+    if(!name)return {};
+    if(episodes.has(key)&&Date.now()-episodes.get(key).at<86400000)return episodes.get(key).task;
+    const task=(async()=>{
+      const rows=await get('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(name));
+      const hit=pick(rows.map(({show})=>({...show,year:show.premiered})),name,year);
+      if(!hit)return {};
+      const list=await get('https://api.tvmaze.com/shows/'+Number(hit.id)+'/episodes');
+      const ratings={};for(const ep of list){const value=Number(ep.rating?.average);if(Number.isInteger(ep.season)&&Number.isInteger(ep.number)&&value>0&&value<=10)ratings[ep.season+':'+ep.number]=value;}
+      return ratings;
+    })().catch(()=>{episodes.delete(key);return {};});episodes.set(key,{at:Date.now(),task});if(episodes.size>300)episodes.delete(episodes.keys().next().value);return task;
+  }
+  return {lookup,episodeRatings};
 }

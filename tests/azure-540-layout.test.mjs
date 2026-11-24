@@ -43,9 +43,9 @@ test('Azure 5.5: a single custom control bar replaces Media Chrome duplicate con
 });
 
 test('Azure 5.5 portable output and displayed version match the source',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'5.8.0');
- assert.match(read('BUILD_WINDOWS.bat'),/AZURE_5\.8\.0_PORTABLE/);
+ assert.equal(JSON.parse(read('package.json')).version,'5.9.0');
+ assert.match(read('BUILD_WINDOWS.bat'),/AZURE_5\.9\.0_PORTABLE/);
  assert.match(read('scripts/verify-packaged-azure.cjs'),/azure-layout-54\.css/);
- assert.match(read('public/app.js'),/const AZURE_UI_RELEASE = '5\.8\.0'/);
- assert.match(read('server.mjs'),/5\.8\.0-windows/);
+ assert.match(read('public/app.js'),/const AZURE_UI_RELEASE = '5\.9\.0'/);
+ assert.match(read('server.mjs'),/5\.9\.0-windows/);
 });

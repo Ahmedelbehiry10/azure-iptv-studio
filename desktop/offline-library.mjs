@@ -1,6 +1,7 @@
 import {mkdir, readFile, writeFile, rename, readdir, stat, realpath, copyFile, open, rm, lstat} from 'node:fs/promises';
 import {join, basename, extname, resolve, relative, isAbsolute, sep} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
 
 const types={mp4:'video/mp4',m4v:'video/mp4',mkv:'video/x-matroska',webm:'video/webm',avi:'video/x-msvideo',mov:'video/quicktime',ts:'video/mp2t',m2ts:'video/mp2t',mpg:'video/mpeg',mpeg:'video/mpeg',wmv:'video/x-ms-wmv'};
@@ -9,8 +10,8 @@ const fileId=file=>createHash('sha256').update(process.platform==='win32'?file.t
 const inside=(root,file)=>{const part=relative(root,file);return part!== '..' && !part.startsWith('..'+sep)&&!isAbsolute(part);};
 export function createOfflineLibrary(directory){
   const index=join(directory,'offline-library.json'),copies=join(directory,'offline-media');
-  let state={roots:[],files:{}},chain=Promise.resolve();
-  const ready=readFile(index,'utf8').then(raw=>{const data=JSON.parse(raw);if(Array.isArray(data.roots)&&data.files)state=data;}).catch(error=>{if(error.code!=='ENOENT')throw error;});
+  let state={roots:[],files:{},folders:[],excluded:{}},chain=Promise.resolve();
+  const ready=readFile(index,'utf8').then(raw=>{const data=JSON.parse(raw);if(Array.isArray(data.roots)&&data.files)state={...state,...data};}).catch(error=>{if(error.code!=='ENOENT')throw error;});
   const mutate=fn=>{
     const task=chain.then(async()=>{await ready;const draft=structuredClone(state);const result=await fn(draft);
       await mkdir(directory,{recursive:true});const tmp=index+'.tmp';await writeFile(tmp,JSON.stringify(draft),{mode:0o600});await rename(tmp,index);state=draft;return result;});
@@ -19,7 +20,7 @@ export function createOfflineLibrary(directory){
   function record(draft,path,source,root=''){
     const ext=extension(path);if(!types[ext])return;
     const id=fileId(path),previous=draft.files[id];
-    draft.files[id]={...previous,id,path,root,source,name:basename(path,extname(path)),extension:ext};
+    draft.files[id]={...previous,id,path,root,source,name:previous?.displayName||basename(path,extname(path)),extension:ext};
   }
   async function scan(draft,entry){
     const canonical=await realpath(entry.path);
@@ -27,7 +28,7 @@ export function createOfflineLibrary(directory){
     while(pending.length){const dir=pending.pop();for(const f of await readdir(dir,{withFileTypes:true})){
       const file=join(dir,f.name);if(f.isSymbolicLink())continue;
       if(f.isDirectory()){pending.push(file);continue;}if(!f.isFile()||!types[extension(file)])continue;
-      seen.add(fileId(file));record(draft,file,entry.source,canonical);
+      seen.add(fileId(file));if(draft.excluded[fileId(file)])continue;record(draft,file,entry.source,canonical);
     }}
     for(const [id,row] of Object.entries(draft.files))if(row.root===canonical&&!seen.has(id)&&!row.copy)delete draft.files[id];
   }
@@ -36,10 +37,42 @@ export function createOfflineLibrary(directory){
     const path=await realpath(folder);return mutate(async d=>{const entry={path,source};await scan(d,entry);const old=d.roots.find(x=>x.path===path);if(old)old.source=source;else d.roots.push(entry);});
   }
   async function addFiles(paths,source='local'){
-    return mutate(async d=>{for(const file of paths){try{if(!(await lstat(file)).isFile())continue;record(d,await realpath(file),source);}catch(error){if(error.code!=='ENOENT')throw error;}}});
+    return mutate(async d=>{for(const file of paths){try{if(!(await lstat(file)).isFile())continue;const path=await realpath(file);if(source==='download'&&d.excluded[fileId(path)])continue;delete d.excluded[fileId(path)];record(d,path,source);}catch(error){if(error.code!=='ENOENT')throw error;}}});
   }
   async function refresh(){const unavailable=[];await mutate(async d=>{for(const root of d.roots){try{await scan(d,root);}catch{unavailable.push(basename(root.path));}}});return unavailable;}
-  async function list(){await ready;return Object.values(state.files).map(({id,name,extension,source,copy})=>({id,name,extension,source,available:source!=='drive'||Boolean(copy)})).sort((a,b)=>a.name.localeCompare(b.name));}
+  async function list(){await ready;return Object.values(state.files).map(({id,name,extension,source,copy,folder='',kind='video'})=>({id,name,extension,source,folder,kind,available:source!=='drive'||Boolean(copy)})).sort((a,b)=>a.name.localeCompare(b.name));}
+  async function folders(){await ready;return state.folders;}
+  async function manage({action,id,name,folder,kind}){
+    let discarded;const result=await mutate(d=>{
+      if(action==='folder'){
+        name=String(name||'').trim().slice(0,80);if(!name)throw Error('اكتب اسم المجلد');
+        const old=d.folders.find(f=>f.name.toLowerCase()===name.toLowerCase());
+        if(old)return old.id;const key=randomUUID();d.folders.push({id:key,name});return key;
+      }
+      if(!Object.hasOwn(d.files,id))throw Error('الفيديو غير موجود في المكتبة');
+      if(action==='remove'){const row=d.files[id];if(row.copy)discarded={path:row.copy,ext:row.extension};d.excluded[id]=true;delete d.files[id];return;}
+      if(action!=='organize'||!['video','movie','series','personal'].includes(kind)||folder&&!d.folders.some(f=>f.id===folder))throw Error('تصنيف أو مجلد غير صالح');
+      const displayName=String(name??d.files[id].name).trim().slice(0,200);if(!displayName)throw Error('اكتب اسم الفيديو');
+      Object.assign(d.files[id],{kind,folder:folder||'',displayName,name:displayName});
+    });
+    if(discarded){await mutate(async d=>{if(d.files[id])return;const expected=join(await realpath(copies),id+'.'+discarded.ext);if(expected===discarded.path)await rm(expected,{force:true});});}return result;
+  }
+  const imports=new Map();
+  async function importDrive(meta,download){
+    const id=fileId('google-drive:'+meta.id),ext=extension(meta.name);
+    if(!types[ext])throw Error('نوع الفيديو غير مدعوم');
+    if(imports.has(id))return imports.get(id);
+    const task=(async()=>{
+      await ready;await mkdir(copies,{recursive:true});const file=join(await realpath(copies),id+'.'+ext);
+      const existing=state.files[id];if(existing?.copy&&await stat(existing.copy).then(x=>x.size>0).catch(()=>false))return id;
+      const tmp=file+'.'+randomUUID()+'.part',controller=new AbortController();const deadline=setTimeout(()=>controller.abort(),6*3600000);deadline.unref?.();
+      try{await download(tmp,controller.signal);const size=(await stat(tmp)).size;
+        if(!size||meta.size!=null&&Number(meta.size)!==size)throw Error('لم يكتمل تنزيل الفيديو من Google Drive');
+        if(meta.md5Checksum){const h=createHash('md5');for await(const part of createReadStream(tmp))h.update(part);if(h.digest('hex')!==meta.md5Checksum)throw Error('تعذر التحقق من نسخة الفيديو');}
+        await mutate(async d=>{await rename(tmp,file);d.files[id]={...d.files[id],id,name:basename(meta.name,extname(meta.name)),extension:ext,source:'drive',path:file,copy:file};delete d.excluded[id];});return id;
+      }finally{clearTimeout(deadline);await rm(tmp,{force:true}).catch(()=>{});}
+    })();imports.set(id,task);try{return await task;}finally{imports.delete(id);}
+  }
   async function pathFor(id,original=false){
     await ready;const row=state.files[id];if(!row)throw Error('الفيديو غير موجود في المكتبة');
     const managed=!original&&Boolean(row.copy);
@@ -73,5 +106,5 @@ export function createOfflineLibrary(directory){
       await pipeline(handle.createReadStream({start,end,autoClose:false}),res);
     }catch(error){if(!res.headersSent){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(error.code||error.message);}else if(!res.destroyed)res.destroy();}finally{await handle?.close().catch(()=>{});}
   }
-  return {addFolder,addFiles,refresh,list,keep,stream};
+  return {addFolder,addFiles,refresh,list,folders,manage,importDrive,keep,stream};
 }

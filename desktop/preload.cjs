@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
+  driveConnect:()=>ipcRenderer.invoke('azure:driveConnect'),
+  driveDisconnect:()=>ipcRenderer.invoke('azure:driveDisconnect'),
+  driveCancel:()=>ipcRenderer.invoke('azure:driveCancel'),
   offlinePick: kind => ipcRenderer.invoke('azure:offlinePick',kind),
   offlineRefresh: () => ipcRenderer.invoke('azure:offlineRefresh'),
   offlineKeep: id => ipcRenderer.invoke('azure:offlineKeep',id),
@@ -21,14 +24,6 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   downloadsBulk: action => ipcRenderer.invoke('nova:downloadsBulk',action),
   showDownload: path => ipcRenderer.invoke('nova:showDownload',path),
   onDownloadUpdate: cb => { if (typeof cb !== 'function') return; ipcRenderer.on('nova:downloadUpdate', (_e,data)=>cb(data)); },
-  mpvStatus: () => ipcRenderer.invoke('nova:mpvStatus'),
-  openMpv: (url,options) => ipcRenderer.invoke('nova:openMpv', url,options),
-  showNativeVideo: value=>ipcRenderer.invoke('azure:showNativeVideo',value),
-  mpvViewport: rect => ipcRenderer.invoke('nova:mpvViewport',rect),
-  controlMpv: (action,value,playbackId) => ipcRenderer.invoke('nova:mpvControl',action,value,playbackId),
-  stopMpv: playbackId => ipcRenderer.invoke('nova:mpvStop',playbackId),
-  onMpvUpdate: cb => { if(typeof cb==='function')ipcRenderer.on('nova:mpvUpdate',(_e,state)=>cb(state)); },
-  onMpvIssue: cb => { if(typeof cb==='function')ipcRenderer.on('nova:mpvIssue',(_e,reason)=>cb(reason)); },
   chooseSubtitle: playbackId => ipcRenderer.invoke('nova:chooseSubtitle',playbackId),
   setAlwaysOnTop: (value) => ipcRenderer.invoke('nova:alwaysOnTop', value),
   windowFullscreen: (value) => ipcRenderer.invoke('nova:windowFullscreen',value),

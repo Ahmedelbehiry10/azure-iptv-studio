@@ -12,7 +12,7 @@ export function normalizeXtreamItems(items, type) {
     name: String(item.name || item.title || 'Untitled'),
     categoryId: String(item.category_id ?? ''),
     logo: String(item.stream_icon || item.cover || item.cover_big || ''),
-    rating: String(item.rating_5based || item.rating || ''),
+    rating: String(Number(item.rating)>0?item.rating:Number(item.rating_5based)>0?Math.min(10,Number(item.rating_5based)*2):''),
     year: String(item.releaseDate || item.release_date || ''),
     genre: String(item.genre||'').slice(0,160), plot:String(item.plot||item.description||'').slice(0,1400), cast:String(item.cast||'').slice(0,450),
     added: String(item.added || ''),

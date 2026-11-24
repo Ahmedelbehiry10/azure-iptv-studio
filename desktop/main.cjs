@@ -3,9 +3,6 @@ const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net } = req
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
-const { validatePlaybackUrl, discoverMpv, isExecutable } = require('./mpv.cjs');
-const { MpvController } = require('./mpv-controller.cjs');
-const { createEmbeddedHost, viewportRect } = require('./native-embed.cjs');
 const { findFfmpeg, isFfmpegExecutable } = require('./ffmpeg.cjs');
 const { DownloadManager } = require('./download-manager.cjs');
 const { WatchProgressStore } = require('./watch-progress.cjs');
@@ -13,11 +10,6 @@ const { saveM3uPlaylist } = require('./playlist-save.cjs');
 let window = null;
 let backend = null;
 let origin = '';
-let mpvSession = null;
-let mpvOpenRequest=0;
-let mpvHost = null;
-let mpvViewport=null;
-let savedMpvPath = '';
 let openingWindow = false;
 let savedFfmpegPath = '';
 let backendApi = null;
@@ -64,37 +56,22 @@ ipcMain.on('azure:watchProgressPatch',(event,value)=>{
 async function readSettings() {
   try {
     const parsed = JSON.parse(await fs.readFile(settingsFile(), 'utf8'));
-    if (typeof parsed.mpvPath === 'string' && await isExecutable(parsed.mpvPath)) savedMpvPath = parsed.mpvPath;
     if (typeof parsed.ffmpegPath === 'string' && await isFfmpegExecutable(parsed.ffmpegPath)) savedFfmpegPath = parsed.ffmpegPath;
   } catch { /* first launch */ }
-}
-async function chooseMpv() {
-  const result = await dialog.showOpenDialog(window, {
-    title: 'اختر ملف mpv.exe', properties: ['openFile'],
-    filters: [{ name: 'MPV for Windows', extensions: ['exe'] }]
-  });
-  if (result.canceled || !result.filePaths?.length) return null;
-  const selected = result.filePaths[0];
-  if (!await isExecutable(selected)) throw new Error('اختر ملفًا يحمل الاسم mpv.exe');
-  savedMpvPath = selected;
-  await fs.writeFile(settingsFile(), JSON.stringify({ mpvPath: selected, ffmpegPath: savedFfmpegPath }, null, 2), 'utf8');
-  return selected;
-}
-async function mpvExecutable(offerChoice = false) {
-  let exe = await discoverMpv(savedMpvPath);
-  if (!exe && offerChoice) exe = await chooseMpv();
-  return exe;
 }
 // Internal Windows download manager: save locally without external downloader integration.
 ipcMain.handle('azure:offlinePick',async(event,kind)=>{
   assertSender(event);
-  if(!['files','folder','drive'].includes(kind))throw Error('اختيار غير صالح');
-  const result=await dialog.showOpenDialog(window,kind==='files'?{properties:['openFile','multiSelections'],filters:[{name:'Video',extensions:['mp4','m4v','webm','mkv','mov','avi','ts','m2ts','mpg','mpeg','wmv']}]}:{properties:['openDirectory'],title:kind==='drive'?'اختر المجلد المتزامن في Google Drive':'اختر مجلد الفيديوهات'});
+  if(!['files','folder'].includes(kind))throw Error('اختيار غير صالح');
+  const result=await dialog.showOpenDialog(window,kind==='files'?{properties:['openFile','multiSelections'],filters:[{name:'Video',extensions:['mp4','m4v','webm','mkv','mov','avi','ts','m2ts','mpg','mpeg','wmv']}]}:{properties:['openDirectory'],title:'اختر مجلد الفيديوهات'});
   if(result.canceled)return false;
   if(kind==='files')await backendApi.offlineLibrary.addFiles(result.filePaths);
-  else await backendApi.offlineLibrary.addFolder(result.filePaths[0],kind==='drive'?'drive':'local');
+  else await backendApi.offlineLibrary.addFolder(result.filePaths[0],'local');
   return true;
 });
+ipcMain.handle('azure:driveConnect',event=>{assertSender(event);return backendApi.googleDrive.connect(url=>shell.openExternal(url));});
+ipcMain.handle('azure:driveDisconnect',event=>{assertSender(event);return backendApi.googleDrive.disconnect();});
+ipcMain.handle('azure:driveCancel',event=>{assertSender(event);backendApi.googleDrive.cancel();});
 ipcMain.handle('azure:offlineRefresh',event=>{assertSender(event);return backendApi.offlineLibrary.refresh();});
 ipcMain.handle('azure:offlineKeep',(event,id)=>{assertSender(event);return backendApi.offlineLibrary.keep(String(id));});
 let miniWindowState=null;
@@ -114,7 +91,7 @@ function setMiniPlayer(enabled){
     window.setMinimumSize(...saved.minimum);window.setBounds(saved.bounds);window.setAlwaysOnTop(saved.top);
     if(saved.max)window.maximize();if(saved.full)window.setFullScreen(true);window.focus();
   }
-  window.webContents.send('azure:miniPlayerChanged',enabled);positionMpvHost();return enabled;
+  window.webContents.send('azure:miniPlayerChanged',enabled);return enabled;
 }
 ipcMain.handle('azure:miniPlayer',(event,enabled)=>{assertSender(event);return setMiniPlayer(enabled===true);});
 ipcMain.handle('azure:metadataSource',(event,value)=>{
@@ -140,7 +117,7 @@ ipcMain.handle('nova:downloadStart', async (event, media) => {
       if (choice.canceled) return { cancelled:true, message:'يحتاج تنزيل HLS إلى ffmpeg.exe' };
       if (!await isFfmpegExecutable(choice.filePaths[0])) throw new Error('الملف المختار ليس ffmpeg.exe');
       ffmpeg = savedFfmpegPath = choice.filePaths[0];
-      await fs.writeFile(settingsFile(), JSON.stringify({ mpvPath:savedMpvPath, ffmpegPath:savedFfmpegPath },null,2));
+      await fs.writeFile(settingsFile(), JSON.stringify({ ffmpegPath:savedFfmpegPath },null,2));
     }
   }
   const actualName = format === 'hls' ? cleanFileName(name.replace(/\.[^.]+$/, '') + '.mp4') : name;
@@ -195,8 +172,6 @@ ipcMain.handle('nova:alwaysOnTop', (event, enabled) => {
 });
 ipcMain.handle('nova:chooseSubtitle', async (event,nativeId) => {
   assertSender(event);
-  const target=nativeId==null?null:mpvSession;
-  if(nativeId!=null && (!target?.ready || target.playbackId!==nativeId))throw new Error('تغيرت جلسة المشاهدة');
   const chosen = await dialog.showOpenDialog(window, {
     title: 'اختر ملف الترجمة', properties: ['openFile'],
     filters: [{ name: 'Subtitles (SRT / VTT)', extensions: ['srt', 'vtt'] }]
@@ -206,81 +181,9 @@ ipcMain.handle('nova:chooseSubtitle', async (event,nativeId) => {
   if (!/\.(srt|vtt)$/i.test(file)) throw new Error('Unsupported subtitle format');
   const stat = await fs.stat(file);
   if (stat.size > 2_000_000 || !stat.isFile()) throw new Error('الحد الأقصى لملف الترجمة 2MB');
-  if(target){
-    if(mpvSession!==target || target.closed)throw new Error('تغيرت جلسة المشاهدة');
-    await target.addSubtitle(file);
-    return {native:true,name:path.basename(file)};
-  }
   const text = await fs.readFile(file, 'utf8');
   return { name: path.basename(file), text };
 });
-ipcMain.handle('nova:mpvStatus',async event=>{assertSender(event);return {installed:Boolean(await mpvExecutable()),...(mpvSession?.state()||{active:false})};});
-function closeMpvHost(){
-  const host=mpvHost;mpvHost=null;mpvViewport=null;
-  if(host&&!host.isDestroyed())host.destroy();
-}
-function positionMpvHost(){
-  if(!mpvViewport || !mpvHost || mpvHost.isDestroyed() || !window || window.isDestroyed() || window.isMinimized())return;
-  const zoom=window.webContents.getZoomFactor();
-  const rect=Object.fromEntries(['x','y','width','height'].map(key=>[key,mpvViewport[key]*zoom]));
-  try{mpvHost.setBounds(viewportRect(rect,window.getContentBounds()),false);}catch{ /* Wait for the next completed layout. */ }
-}
-ipcMain.handle('azure:showNativeVideo',(event,value)=>{
-  assertSender(event);if(!mpvHost||mpvHost.isDestroyed())return;
-  if(value===true){positionMpvHost();mpvHost.showInactive();}else mpvHost.hide();
-});
-ipcMain.handle('nova:mpvViewport',(event,rect)=>{
-  assertSender(event);
-  if(mpvHost&&!mpvHost.isDestroyed()){mpvViewport=rect;positionMpvHost();}
-  return Boolean(mpvHost);
-});
-ipcMain.handle('nova:openMpv',async(event,address,options={})=>{
- assertSender(event);
- const requestId=++mpvOpenRequest;
- const playbackId=Number.isSafeInteger(options?.playbackId)?options.playbackId:0;
- const safe=validatePlaybackUrl(address,origin);const exe=await mpvExecutable(true);
- if(requestId!==mpvOpenRequest)return {started:false};
- if(!exe)return {started:false,reason:'لم يتم اختيار MPV.exe'};
- if(mpvSession)await mpvSession.stop('replaced');
- if(requestId!==mpvOpenRequest)return {started:false};
- closeMpvHost();
- let wid=null,mode='external';
- if(options?.embedded===true && process.platform==='win32') {
-   try {
-     const embedded=createEmbeddedHost({BrowserWindow,parent:window,rect:options.viewport});
-     mpvHost=embedded.host;mpvViewport=options.viewport;wid=embedded.wid;mode='embedded';
-   }catch(error){closeMpvHost();mode='external';}
- }
- const run=async embedId=>{
-   const native=new MpvController({exe,url:safe,origin,wid:embedId});native.playbackId=playbackId;mpvSession=native;
-   native.on('ended',data=>{
-     if(mpvSession!==native)return;
-     if(window&&!window.isDestroyed())window.webContents.send('nova:mpvUpdate',{...data,playbackId,ended:true});
-     native.stop('eof');
-   });
-   native.on('update',data=>{if(mpvSession===native&&window&&!window.isDestroyed())window.webContents.send('nova:mpvUpdate',{...data,playbackId});});
-   native.on('issue',issue=>{
-     if(mpvSession!==native)return;
-     if(window&&!window.isDestroyed())window.webContents.send('nova:mpvIssue',{issue,playbackId});
-     native.stop('failed');
-   });
-   native.on('exit',reason=>{if(mpvSession===native){mpvSession=null;closeMpvHost();if(window&&!window.isDestroyed())window.webContents.send('nova:mpvUpdate',{active:false,playbackId,reason,ended:!!native.ended,failed:!!native.failed});}});
-   await native.start();return native;
- };
- try{
-   let native;
-   try{native=await run(wid);}
-   catch(error){
-     if(requestId!==mpvOpenRequest)return {started:false};
-     if(wid===null)throw error;
-     closeMpvHost();if(mpvSession)await mpvSession.stop();
-     mode='external';native=await run(null);
-   }
-   return {started:requestId===mpvOpenRequest,mode,state:{...native.state(),playbackId}};
- }catch(error){if(requestId===mpvOpenRequest){if(mpvSession)await mpvSession.stop('failed');closeMpvHost();}throw error;}
-});
-ipcMain.handle('nova:mpvControl',async(event,action,value,playbackId)=>{assertSender(event);if(!mpvSession?.ready || (playbackId!=null && playbackId!==mpvSession.playbackId))throw new Error('MPV غير متصل');return mpvSession.control(action,value);});
-ipcMain.handle('nova:mpvStop',async (event,playbackId)=>{assertSender(event);if(playbackId!=null && mpvSession?.playbackId!==playbackId)return false;++mpvOpenRequest;if(mpvSession)await mpvSession.stop('requested');closeMpvHost();return true;});
 ipcMain.handle('azure:buildInfo', (event) => { assertSender(event); return {version:app.getVersion(),packaged:app.isPackaged}; });
 ipcMain.handle('nova:windowFullscreen', async (event, value) => {
   assertSender(event);
@@ -316,7 +219,6 @@ async function createWindow() {
       }
     });
     window.on('maximize',()=>{if(miniWindowState)setMiniPlayer(false);});
-    for(const event of ['move','resize','restore'])window.on(event,positionMpvHost);
     for (const eventName of ['enter-full-screen','leave-full-screen']) {
       window.on(eventName,()=>{if(!window?.isDestroyed())window.webContents.send('nova:fullscreenChange',window.isFullScreen());});
     }
@@ -328,7 +230,7 @@ async function createWindow() {
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     window.webContents.on('will-attach-webview', event => event.preventDefault());
     await window.loadURL(origin + '/');
-    window.on('closed', () => { miniWindowState=null;closeMpvHost();window = null; });
+    window.on('closed', () => { miniWindowState=null;window = null; });
   } finally { openingWindow = false; }
 }
 app.whenReady().then(async () => { await readSettings(); await createWindow(); })
@@ -339,7 +241,6 @@ app.on('before-quit', event => {
   quitting = true;event.preventDefault();
   (async()=>{
     await downloads.shutdown();
-    if (mpvSession) await mpvSession.stop();closeMpvHost();
     if (backend) { await backend.close().catch(()=>{});backend=null; }
   })().catch(console.error).finally(()=>app.quit());
 });

@@ -1,6 +1,6 @@
 // NOVA Studio preferences: explicit schema and safe local-only storage.
 export const DEFAULT_SETTINGS = Object.freeze({
-  theme: 'midnight', accent: 'red', density: 'comfortable', posterSize: 'medium',
+  theme: 'midnight', density: 'comfortable', posterSize: 'medium',
   language: 'ar',
   images: true, animations: true, showBadges: true, homeRecent: true,
   showHero: true, showCategories: true, favoriteFirst: false, posterShape: 'portrait',
@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   playerFit: 'contain', pauseOnBlur: false, playerTips: true, alwaysOnTop: false
 });
 const ALLOWED = {
-  theme: ['midnight', 'light'], accent: ['red', 'violet', 'cyan', 'mint', 'coral'], language: ['ar','en','fr','it','es'],
+  theme: ['midnight', 'light'], language: ['ar','en','fr','it','es'],
   density: ['comfortable', 'compact', 'spacious'], posterSize: ['small', 'medium', 'large'],
   sort: ['default', 'name-asc', 'name-desc', 'newest', 'oldest', 'rating'],
   playerEngine: ['auto', 'web', 'native'], buffer: ['fast', 'balanced', 'stable'], hlsQuality: ['auto','highest','lowest','720','1080'], posterShape: ['portrait', 'square'], playerFit: ['contain','cover','fill']
