@@ -35,7 +35,7 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
     })().finally(async()=>{await rm(tmp,{force:true}).catch(()=>{});pending=null;authorization=null;});
     return pending;
   }
-  async function disconnect(){authorization?.abort();await pending?.catch(()=>{});await refreshTask?.catch(()=>{});await rm(config,{force:true});}
+  async function disconnect(){authorization?.abort();await pending?.catch(()=>{});await refreshTask?.catch(()=>{});await Promise.all([config,config+'.old'].map(f=>rm(f,{force:true})));}
   async function access(force=false){
     let t=await token();
     if(force||Date.parse(t.expiry)<Date.now()+90000){

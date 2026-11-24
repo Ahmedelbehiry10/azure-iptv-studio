@@ -12,7 +12,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
   function matches(r){return (!folder||folder===r.folder)&&(!kind||kind===r.kind);}
   function card(row){
     const id=e(row.id),name=e(row.name),tone=[...row.name].reduce((n,c)=>(n+c.codePointAt(0))%6,0),group=folders.find(f=>f.id===row.folder);
-    return `<article class="offline-card"><button type="button" class="offline-cover tone-${tone}" data-action="offline-play" data-id="${id}" aria-label="${txt('تشغيل')} · ${name}"><span class="offline-format" dir="ltr">${e(row.extension.toUpperCase())}</span><b dir="auto">${name}</b><i>${icon('play')}</i></button><div class="offline-caption"><strong dir="auto">${name}</strong><small>${txt(types[row.kind]||types.video)} · ${group?e(group.name):txt('بدون مجلد')}</small><small>${txt(row.source==='drive'?(row.available?'Google Drive · محفوظ على الجهاز':'Google Drive'):'متاح على الجهاز')}</small><div class="offline-card-actions">${btn('organize','تنظيم',`data-id="${id}"`)}${btn('remove','إزالة',`data-id="${id}"`)}${row.source==='drive'&&!row.available?`<button class="btn btn-secondary" data-action="offline-keep" data-id="${id}">${txt('حفظ على الجهاز')}</button>`:''}</div></div></article>`;
+    return `<article class="offline-card"><button type="button" class="offline-cover tone-${tone}" data-action="offline-play" data-id="${id}" aria-label="${txt('تشغيل')} · ${name}">${row.available?`<img class="offline-still" src="/api/offline/${id}/poster" loading="lazy" decoding="async" alt="">`: ''}<span class="offline-format" dir="ltr">${e(row.extension.toUpperCase())}</span><b dir="auto">${name}</b><i>${icon('play')}</i></button><div class="offline-caption"><strong dir="auto">${name}</strong><small>${txt(types[row.kind]||types.video)} · ${group?e(group.name):txt('بدون مجلد')}</small><small>${txt(row.source==='drive'?(row.available?'Google Drive · محفوظ على الجهاز':'Google Drive'):'متاح على الجهاز')}</small><div class="offline-card-actions">${btn('organize','تنظيم',`data-id="${id}"`)}${btn('remove','إزالة',`data-id="${id}"`)}${row.source==='drive'&&!row.available?`<button class="btn btn-secondary" data-action="offline-keep" data-id="${id}">${txt('حفظ على الجهاز')}</button>`:''}</div></div></article>`;
   }
   async function openDrive(){
     const state=await request('/api/drive/status');
@@ -51,6 +51,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
     }
     if(action==='disconnect'){await window.novaDesktop.driveDisconnect();return openDrive();}
   }
+  document.addEventListener('load',ev=>{const im=ev.target;if(im.matches?.('.offline-still')&&im.naturalWidth)im.classList.add('ready');},true);
   function setFilter(el){if(el.id==='offlineKind')kind=el.value;if(el.id==='offlineFolder')folder=el.value;}
   function closed(){revision++;if(pendingAuth)window.novaDesktop?.driveCancel?.();}
   return {load,toolbar,matches,card,click,setFilter,closed};

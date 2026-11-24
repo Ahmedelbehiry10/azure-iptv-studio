@@ -1,3 +1,4 @@
+import {offlinePosters} from './offline-posters.mjs';
 import {mkdir, readFile, writeFile, rename, readdir, stat, realpath, copyFile, open, rm, lstat} from 'node:fs/promises';
 import {join, basename, extname, resolve, relative, isAbsolute, sep} from 'node:path';
 import {randomUUID,createHash} from 'node:crypto';
@@ -106,5 +107,6 @@ export function createOfflineLibrary(directory){
       await pipeline(handle.createReadStream({start,end,autoClose:false}),res);
     }catch(error){if(!res.headersSent){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(error.code||error.message);}else if(!res.destroyed)res.destroy();}finally{await handle?.close().catch(()=>{});}
   }
-  return {addFolder,addFiles,refresh,list,folders,manage,importDrive,keep,stream};
+  const poster=offlinePosters(directory,pathFor);
+  return {addFolder,addFiles,refresh,list,folders,manage,importDrive,keep,stream,poster};
 }

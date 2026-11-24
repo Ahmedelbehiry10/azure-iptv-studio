@@ -9,14 +9,14 @@ import {execFileSync} from 'node:child_process';
 import {createOfflineLibrary} from '../desktop/offline-library.mjs';
 
 const temp=await mkdtemp(path.join(os.tmpdir(),'azure-window-'));
-let desktop,provider;
+let desktop,provider,page;
 try{
  const data=path.join(temp,'data');await mkdir(data);
  const video=path.join(temp,'smoke.mp4');
  execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-f','lavfi','-i','color=c=navy:s=120x90:r=10','-t','12','-c:v','libx264','-threads','1',video]);
  const library=createOfflineLibrary(data);const other=path.join(temp,'second.mp4');await copyFile(video,other);await library.addFiles([video,other]);
  desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
- const page=await desktop.firstWindow();await page.waitForLoadState();
+ page=await desktop.firstWindow();await page.waitForLoadState();
  const errors=[];page.on('pageerror',err=>errors.push(err.message));
  await page.locator('#sidebar [data-view=unified]').click();
  await page.locator('[data-mode=offline]').click();await page.locator('[data-action=offline-play]').first().click();
@@ -30,4 +30,6 @@ try{
  await page.locator('#watchBack').evaluate(el=>el.click());assert.equal(await page.locator('#playerModal').isVisible(),false);
  provider=await testProvider(temp,path.resolve('tools','ffmpeg.exe'));await verifyCatalogAndPlayer(page,provider);
  assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
+}catch(error){
+ if(page){const state=await page.evaluate(()=>({view:document.querySelector('.catalog-shell')?.dataset.type,viewport:[innerWidth,innerHeight],ratings:[...document.querySelectorAll('.score59')].slice(0,3).map(el=>[el.textContent,el.innerText,getComputedStyle(el).display,el.getBoundingClientRect().toJSON()]),notice:document.querySelector('#watchNotice')?.textContent,player:document.querySelector('#playerState')?.textContent})).catch(()=>null);console.log('Windows UI checkpoint',JSON.stringify(state));}throw error;
 }finally{await desktop?.close();await provider?.close();await rm(temp,{recursive:true,force:true,maxRetries:4,retryDelay:250});}

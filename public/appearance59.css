@@ -56,3 +56,7 @@ html[data-theme] #mainView .studio-switch:checked{background:var(--control-fill)
 html[data-theme] #mainView .studio-switch::before{background:white!important}
 html[data-theme] body #sidebar .nav-item,html[data-theme] body #sidebar #manageBtn{opacity:1!important;color:var(--ink)!important}
 html[data-theme] body #sidebar :is(.nav-item.active,#mediaNavToggle.in-section){background:var(--selection)!important;color:var(--control-accent)!important;border-color:var(--border)!important;box-shadow:inset 0 -2px var(--control-accent)!important}
+
+.offline-cover .offline-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}.offline-cover .offline-still.ready{opacity:1}.offline-cover:has(.offline-still.ready):after{content:"";position:absolute;inset:30% 0 0;background:linear-gradient(transparent,#101c2de8);pointer-events:none}.offline-cover :is(b,i,.offline-format){z-index:1}.offline-cover b,.offline-format{position:relative}
+
+.catalog-shell .media-card:focus-within,.catalog-shell .media-card:has(.score59){content-visibility:visible}

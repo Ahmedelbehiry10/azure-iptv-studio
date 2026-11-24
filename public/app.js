@@ -25,7 +25,7 @@ import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual}
 const AZURE_UI_RELEASE = '5.9.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
-// subtitles, and the trusted Electron MPV fallback continue to work.
+// subtitles and local playback remain available.
 // Missing offline vendor assets never leave the user with a noninteractive screen.
 
 const $ = s => document.querySelector(s);
@@ -1558,7 +1558,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
     if (settings.autoplay && !selected.pauseWhenReady) video.play().catch(() => { $('#playerState').textContent = 'اضغط تشغيل أو جرّب صيغة متوافقة مع متصفحك'; });
     else { $('#playerLoading').classList.add('hidden'); $('#playerState').textContent = 'جاهز — اضغط تشغيل'; }
     if (isHls && !video.canPlayType('application/vnd.apple.mpegurl')) {
-      $('#playerState').textContent = 'مكتبة HLS غير متاحة؛ جرّب MPV على Windows';
+      $('#playerState').textContent = 'تعذر تحميل مكوّن HLS المرفق بالمشغّل';
       toast('مكتبة HLS لم تُحمّل؛ أعد بناء المشروع بحزمة hls.js.', true);
     }
   }

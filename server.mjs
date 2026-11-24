@@ -715,6 +715,9 @@ async function route(req, res) {
   const liveRoute=/^\/api\/live\/([a-f0-9]{36})(?:\/(?:index\.m3u8|stream\.mp4))?$/.exec(path);
   if(liveRoute&&req.method==='DELETE'){livePlayer.close(liveRoute[1]);return json(res,{ok:true});}
   if(liveRoute&&req.method==='GET')return livePlayer.serve(liveRoute[1],req,res);
+  if(req.method==='GET'&&/^\/api\/offline\/[a-f0-9]{32}\/poster$/.test(path)){
+    try{const data=await offlineLibrary.poster(path.split('/')[3]);res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});res.end();}return;
+  }
   if(path==='/api/offline/folders'&&req.method==='GET')return json(res,await offlineLibrary.folders());
   if(path==='/api/offline/manage'&&req.method==='POST')return json(res,{id:await offlineLibrary.manage(await readJson(req))});
   if(path==='/api/drive/status'&&req.method==='GET')return json(res,{connected:await googleDrive.connected()});

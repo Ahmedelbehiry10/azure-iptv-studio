@@ -7,7 +7,9 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await page.waitForFunction(s=>document.querySelector('.catalog-sidebar')?.textContent.includes(s),expected);
     assert.ok(!(await page.locator('.catalog-sidebar').innerText()).includes(old));
   }
-  assert.match(await page.locator('.media-card .score59').first().innerText(),/7\.5/);
+  const badge=page.locator('.catalog-shell[data-type=series] .media-card .score59').first();await badge.scrollIntoViewIfNeeded();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.catalog-shell[data-type=series] .score59')].some(el=>el.innerText.includes('7.5')&&el.getBoundingClientRect().width>0));
+  assert.match(await badge.innerText(),/7\.5/);
   await page.locator('.media-card').first().click();await page.waitForSelector('.episode-score');
   assert.match(await page.locator('.episode-score').first().innerText(),/8\.3/);
   assert.equal(await page.locator('[data-action=detail-to-list]').innerText(),'إضافة إلى البلايليست');
@@ -34,6 +36,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await page.locator('#watchBack').evaluate(el=>el.click());
   }
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('[data-mode=offline]').click();
+  await page.waitForSelector('.offline-still.ready');
   const cards=page.locator('.offline-card'),first=await cards.nth(0).locator('.offline-caption strong').innerText(),second=await cards.nth(1).locator('.offline-caption strong').innerText();
   await cards.nth(0).locator('[data-action=offline-play]').click();await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
   const prev=page.locator('.art-control-azure-previous button'),next=page.locator('.art-control-azure-next button');
