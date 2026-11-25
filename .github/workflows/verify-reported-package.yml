@@ -1,0 +1,59 @@
+name: Verify the reported package with an independent antivirus
+on:
+  push:
+    branches: ['diagnostics/clamav-5.10.0']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Retrieve the exact shipped archive and its official Electron reference
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir -p virus-review/shipped virus-review/upstream
+          cd virus-review
+          curl --fail --silent --show-error --location --retry 2 -H "Authorization: Bearer $GH_READ_TOKEN" "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/14959944559/zip" -o delivered.zip
+          echo 'df3713da12194b63813c5d5f8fa56b0c2f85c44ac08f94780a549a0a33aabedb  delivered.zip' | sha256sum --check
+          ref=https://github.com/electron/electron/releases/download/v37.10.3
+          curl --fail --silent --show-error --location --retry 2 "$ref/SHASUMS256.txt" -o official-sums.txt
+          curl --fail --silent --show-error --location --retry 2 "$ref/electron-v37.10.3-win32-x64.zip" -o upstream.zip
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile, shutil
+          p=pathlib.Path.cwd()
+          expected=next(row.split()[0] for row in (p/'official-sums.txt').read_text().splitlines() if row.split()[-1].lstrip('*')=='electron-v37.10.3-win32-x64.zip')
+          with (p/'upstream.zip').open('rb') as f: assert hashlib.file_digest(f,'sha256').hexdigest()==expected
+          print('Official Electron archive SHA256',expected)
+          with zipfile.ZipFile('delivered.zip') as z:
+              files=[m for m in z.infolist() if not m.is_dir()]
+              assert len(files)==125
+              for m in files:
+                  target=(p/'shipped'/m.filename).resolve()
+                  assert target.is_relative_to(p/'shipped')
+                  target.parent.mkdir(parents=True,exist_ok=True)
+                  with z.open(m) as f,target.open('wb') as out: shutil.copyfileobj(f,out)
+          with zipfile.ZipFile('upstream.zip') as z,z.open('electron.exe') as src,(p/'upstream'/'electron.exe').open('wb') as out: shutil.copyfileobj(src,out)
+          for fi in [p/'shipped'/'Azure IPTV Studio.exe',p/'upstream'/'electron.exe']:
+              with fi.open('rb') as f: print('Reference hash',fi.name,hashlib.file_digest(f,'sha256').hexdigest())
+          PY
+      - name: Independently scan package members and vendor reference using signed databases
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='clamav/clamav@sha256:9b2f34be1f8be02f58edb1c8868dca99d6e04f8f8daf191f8448c762f563dde3'
+          docker pull "$image"
+          status=0
+          for group in shipped upstream; do
+            code=0
+            docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,noexec,size=2g --mount "type=bind,src=$RUNNER_TEMP/virus-review/$group,dst=/scan,readonly" --entrypoint clamscan "$image" -d /var/lib/clamav --official-db-only=yes --fail-if-cvd-older-than=5 --max-filesize=512M --max-scansize=1900M -r -i /scan || code=$?
+            echo "SCAN_RESULT group=$group code=$code"
+            if [ "$code" -gt 1 ]; then exit "$code"; fi
+            if [ "$group" = 'shipped' ] && [ "$code" -eq 1 ]; then status=1; fi
+          done
+          exit "$status"
