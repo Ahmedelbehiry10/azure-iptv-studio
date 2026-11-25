@@ -1,0 +1,83 @@
+name: Investigate Microsoft Defender report on shipped 5.10.0
+on:
+  push:
+    branches: ['diagnostics/defender-5.10.0']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    name: Microsoft Defender on the exact published ZIP
+    runs-on: windows-2025
+    timeout-minutes: 23
+    steps:
+      - name: Enable scanner and update Microsoft security intelligence
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $feature = Get-WindowsFeature Windows-Defender
+          Write-Output ("Defender feature " + $feature.InstallState)
+          if (-not $feature.Installed) {
+            $result = Install-WindowsFeature -Name Windows-Defender
+            Write-Output ("Feature installation " + $result.ExitCode)
+            if (-not $result.Success) { throw 'Defender feature unavailable' }
+          }
+          $svc = Get-Service WinDefend
+          if ($svc.Status -ne 'Running') { Start-Service WinDefend }
+          # The archive is private. Keep its bytes on this isolated runner.
+          Set-MpPreference -SubmitSamplesConsent NeverSend -ErrorAction Stop
+          Update-MpSignature -UpdateSource MMPC -ErrorAction Stop
+          $state = Get-MpComputerStatus
+          $state | Select-Object AMServiceEnabled,AntivirusEnabled,AMRunningMode,AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,RealTimeProtectionEnabled | Format-List
+          if (-not ($state.AMServiceEnabled -and $state.AntivirusEnabled) -or [string]::IsNullOrWhiteSpace($state.AntivirusSignatureVersion) -or $state.AntivirusSignatureAge -gt 2) {
+            throw 'No active, recently updated Microsoft Defender engine'
+          }
+      - name: Scan the archive and each extracted component without starting the application
+        shell: pwsh
+        env:
+          ARTIFACT_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $since = (Get-Date).AddSeconds(-5)
+          $scanRoot = Join-Path $env:SystemDrive ('Azure-Defender-' + $env:GITHUB_RUN_ID + '-' + $env:GITHUB_RUN_ATTEMPT)
+          $zip = Join-Path $scanRoot 'Azure_IPTV_Studio_5.10.0_Windows_x64.zip'
+          $expanded = Join-Path $scanRoot 'expanded'
+          New-Item -ItemType Directory -Path $scanRoot | Out-Null
+          $platform = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          $cli = if ($platform) {$platform.FullName} else {Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'}
+          if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Defender CLI unavailable' }
+          function Scan-Path([string]$target) {
+            & $cli -Scan -ScanType 3 -File $target
+            $code = $LASTEXITCODE
+            Write-Output ("SCAN_EXIT=" + $code + " TARGET=" + $target)
+            if ($code -ne 0) { throw "Defender scan returned $code" }
+          }
+          try {
+            $uri = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/actions/artifacts/14959944559/zip"
+            Invoke-WebRequest -Uri $uri -Headers @{Authorization="Bearer $env:ARTIFACT_TOKEN";Accept='application/vnd.github+json'} -OutFile $zip
+            $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Output "ARCHIVE_SHA256=$digest"
+            if ($digest -ne 'df3713da12194b63813c5d5f8fa56b0c2f85c44ac08f94780a549a0a33aabedb' -or (Get-Item $zip).Length -ne 421584785) {throw 'Does not match the customer release'}
+            Scan-Path $zip
+            [IO.Compression.ZipFile]::ExtractToDirectory($zip,$expanded)
+            $files = @(Get-ChildItem -LiteralPath $expanded -Recurse -File)
+            if ($files.Count -ne 125) {throw "Delivery file count mismatch $($files.Count)"}
+            Write-Output "EXTRACTED_FILES=$($files.Count)"
+            Scan-Path $expanded
+            if (@(Get-ChildItem -LiteralPath $expanded -Recurse -File).Count -ne 125) { throw 'A scanned component was removed' }
+          } finally {
+            $detected = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { ($_.InitialDetectionTime -ge $since) -or (($_.Resources -join ' ') -like "*$scanRoot*") })
+            foreach ($item in $detected) {
+              $name = (Get-MpThreat -ThreatID $item.ThreatID -ErrorAction SilentlyContinue).ThreatName
+              Write-Output ("DETECTED=" + $name + " ID=" + $item.ThreatID + " RESOURCE=" + ($item.Resources -join ' | '))
+            }
+            $events = @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';Id=1116,1117;StartTime=$since} -ErrorAction SilentlyContinue)
+            foreach ($event in $events) {
+              [xml]$xml = $event.ToXml()
+              $fields = @($xml.Event.EventData.Data | Where-Object { $_.Name -in 'Threat Name','Threat ID','Path','Action Name' } | ForEach-Object {$_.Name+'='+$_.'#text'})
+              Write-Output ("DEFENDER_EVENT=" + $event.Id + " " + ($fields -join ' | '))
+            }
+            Write-Output ("THREAT_DETECTIONS=" + $detected.Count + " EVENTS=" + $events.Count)
+            if ($detected.Count -or $events.Count) { throw 'Microsoft Defender reported a threat during the scan' }
+          }
+          Write-Output 'BOTH_SCANS_COMPLETED'
