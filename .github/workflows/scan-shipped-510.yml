@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 23
     steps:
-      - name: Enable scanner and update Microsoft security intelligence
+      - name: Enable real-time and download protection, then update security intelligence
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -26,11 +26,16 @@ jobs:
           if ($svc.Status -ne 'Running') { Start-Service WinDefend }
           # The archive is private. Keep its bytes on this isolated runner.
           Set-MpPreference -SubmitSamplesConsent NeverSend -ErrorAction Stop
+          Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction Stop
+          Set-MpPreference -DisableIOAVProtection $false -ErrorAction Stop
+          Set-MpPreference -PUAProtection Enabled -ErrorAction Stop
+          for ($i=0; $i -lt 12 -and -not (Get-MpComputerStatus).RealTimeProtectionEnabled; $i++) { Start-Sleep -Seconds 2 }
+          Get-MpPreference | Select-Object DisableRealtimeMonitoring,DisableIOAVProtection,PUAProtection,MAPSReporting,SubmitSamplesConsent | Format-List
           Update-MpSignature -UpdateSource MMPC -ErrorAction Stop
           $state = Get-MpComputerStatus
           $state | Select-Object AMServiceEnabled,AntivirusEnabled,AMRunningMode,AMEngineVersion,AntivirusSignatureVersion,AntivirusSignatureLastUpdated,RealTimeProtectionEnabled | Format-List
-          if (-not ($state.AMServiceEnabled -and $state.AntivirusEnabled) -or [string]::IsNullOrWhiteSpace($state.AntivirusSignatureVersion) -or $state.AntivirusSignatureAge -gt 2) {
-            throw 'No active, recently updated Microsoft Defender engine'
+          if (-not ($state.AMServiceEnabled -and $state.AntivirusEnabled -and $state.RealTimeProtectionEnabled -and $state.IoavProtectionEnabled) -or [string]::IsNullOrWhiteSpace($state.AntivirusSignatureVersion) -or $state.AntivirusSignatureAge -gt 2) {
+            throw 'The runner could not provide active on-access and downloaded-file protection with recent definitions'
           }
       - name: Scan the archive and each extracted component without starting the application
         shell: pwsh
@@ -46,6 +51,9 @@ jobs:
           $platform = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           $cli = if ($platform) {$platform.FullName} else {Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'}
           if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Defender CLI unavailable' }
+          function Mark-InternetOrigin([string]$target) {
+            Set-Content -LiteralPath $target -Stream Zone.Identifier -Value @('[ZoneTransfer]','ZoneId=3')
+          }
           function Scan-Path([string]$target) {
             & $cli -Scan -ScanType 3 -File $target
             $code = $LASTEXITCODE
@@ -58,11 +66,13 @@ jobs:
             $digest = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
             Write-Output "ARCHIVE_SHA256=$digest"
             if ($digest -ne 'df3713da12194b63813c5d5f8fa56b0c2f85c44ac08f94780a549a0a33aabedb' -or (Get-Item $zip).Length -ne 421584785) {throw 'Does not match the customer release'}
+            Mark-InternetOrigin $zip
             Scan-Path $zip
             [IO.Compression.ZipFile]::ExtractToDirectory($zip,$expanded)
             $files = @(Get-ChildItem -LiteralPath $expanded -Recurse -File)
             if ($files.Count -ne 125) {throw "Delivery file count mismatch $($files.Count)"}
             Write-Output "EXTRACTED_FILES=$($files.Count)"
+            foreach ($file in $files) { Mark-InternetOrigin $file.FullName }
             Scan-Path $expanded
             if (@(Get-ChildItem -LiteralPath $expanded -Recurse -File).Count -ne 125) { throw 'A scanned component was removed' }
           } finally {
@@ -80,4 +90,4 @@ jobs:
             Write-Output ("THREAT_DETECTIONS=" + $detected.Count + " EVENTS=" + $events.Count)
             if ($detected.Count -or $events.Count) { throw 'Microsoft Defender reported a threat during the scan' }
           }
-          Write-Output 'BOTH_SCANS_COMPLETED'
+          Write-Output 'ON_ACCESS_AND_DOWNLOADED_FILE_SCANS_COMPLETED'
