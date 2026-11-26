@@ -1,4 +1,4 @@
-Binary and player sources for Azure IPTV Studio 5.9.0, Windows x64
+Binary and player sources for Azure IPTV Studio 5.11.0, Windows x64
 
 ArtPlayer 5.4.1, MIT
 https://github.com/zhw2590582/ArtPlayer
@@ -13,19 +13,18 @@ https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26
 Windows executable SHA-256 f5389d3698ecde4ef06f4e6b1ce0294fe9ac1396228c8990b8d3416d6d177a7d
 See yt-dlp-LICENSE.txt and yt-dlp-THIRD_PARTY_LICENSES.txt.
 
-FFmpeg and ffprobe N-128970-g11337618b2, Windows x64 shared GPL
-https://github.com/yt-dlp/FFmpeg-Builds/actions/runs/43975406936
-https://github.com/FFmpeg/FFmpeg/commit/11337618b2
-Build artifact 14282057780, SHA-256 7199f9f41c603ac91a0affa909f6f9369bf45516ce5cb770e2a11adf762c960f
-The seven FFmpeg DLLs stay next to ffmpeg.exe and ffprobe.exe. See LICENSE.txt.
-
+FFmpeg and ffprobe 9.1 Essentials, Windows x64, Gyan release
+https://github.com/GyanD/codexffmpeg/releases/tag/9.1
+https://www.gyan.dev/ffmpeg/builds/
+Verified archive SHA-256 b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd
+See LICENSE.txt.
 
 Electron 45.5.0, Windows x64 official Electron distribution
 https://github.com/electron/electron/releases/tag/v45.5.0
-Upstream runtime archive SHA-256 af69b8a4326432a8bf655eb23f808dcff02bcb2555cac9667e72e943f53542e4
+Upstream runtime archive SHA-256 20155c8b8aa5b1f575f3757bdf21490e0bac2f19a65a26ce9ba99bcf9f2c69bd
 See LICENSE and LICENSES.chromium.html next to the application executable.
 
-Rclone 1.73.0 (MIT) · Google Drive read-only OAuth
+Rclone 1.73.0 (MIT) · Google Drive OAuth
 https://github.com/rclone/rclone/releases/tag/v1.73.0
 See RCLONE-LICENSE.txt
 

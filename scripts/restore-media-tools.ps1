@@ -34,12 +34,10 @@ try {
     New-Item $source -ItemType Directory -Force | Out-Null
     Get-VerifiedFile @('https://github.com/yt-dlp/yt-dlp/releases/download/2026.10.26/yt-dlp.exe') (Join-Path $source 'yt-dlp.exe') $hashes.'yt-dlp.exe'
     $archive=Join-Path $staging 'ffmpeg.zip'
-    Get-VerifiedFile @('https://api.github.com/repos/yt-dlp/FFmpeg-Builds/actions/artifacts/14282057780/zip','https://nightly.link/yt-dlp/FFmpeg-Builds/actions/artifacts/14282057780.zip') $archive '7199f9f41c603ac91a0affa909f6f9369bf45516ce5cb770e2a11adf762c960f'
-    $outer=Join-Path $staging 'ff-outer';Expand-Archive $archive $outer
-    $nested=Get-ChildItem $outer -Filter '*.zip' | Select-Object -First 1
-    $inner=Join-Path $staging 'ff-inner';Expand-Archive $nested.FullName $inner
-    $bin=(Get-ChildItem $inner -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1).Directory
-    foreach($f in $hashes.PSObject.Properties.Name){if($f -notmatch '[/\\]' -and $f -notin @('yt-dlp.exe','rclone.exe')){Copy-Item (Join-Path $bin.FullName $f) (Join-Path $source $f)}}
+    Get-VerifiedFile @('https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip') $archive 'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd'
+    $inner=Join-Path $staging 'ffmpeg';Expand-Archive $archive $inner
+    $bin=Join-Path $inner 'ffmpeg-9.1-essentials_build/bin'
+    foreach($name in @('ffmpeg.exe','ffprobe.exe')){Copy-Item (Join-Path $bin $name) (Join-Path $source $name)}
     $archive=Join-Path $staging 'rclone.zip'
     Get-VerifiedFile @('https://github.com/rclone/rclone/releases/download/v1.73.0/rclone-v1.73.0-windows-amd64.zip') $archive '14e1c40f34ec18532e832c228231338bd182817af6f6529a402474c69acabe0b'
     $rcDir=Join-Path $staging 'rclone';Expand-Archive $archive $rcDir
