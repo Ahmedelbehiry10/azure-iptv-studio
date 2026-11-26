@@ -12,9 +12,17 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.match(await badge.innerText(),/7\.5/);
   await page.locator('.media-card').first().click();await page.waitForSelector('.episode-score');
   assert.match(await page.locator('.episode-score').first().innerText(),/8\.3/);
+  assert.deepEqual(await page.locator('#seasonSelect option').evaluateAll(rows=>rows.map(o=>o.value)),['1','2']);
+  await page.locator('#seasonSelect').selectOption('2');await page.getByText('Next Season Episode',{exact:false}).first().waitFor();
+  const episode=page.locator('[data-action=episode]').first();
+  if(await episode.count()){await episode.click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());await page.locator('.catalog-shell[data-type=series] .media-card').first().click();await page.locator('#seasonSelect').waitFor();}
   assert.equal(await page.locator('[data-action=detail-to-list]').innerText(),'إضافة إلى البلايليست');
   await page.locator('#closeDetails').click();
-  const input=page.locator('#searchInput');await input.fill('القمر');
+  const input=page.locator('#searchInput');await input.fill('توم هانكس');
+  const actor=page.locator('#globalResults [data-global-choice]').filter({hasText:'Tom Hanks'}).first();await actor.click();
+  const credit=page.locator('[data-action=cast-search]').filter({hasText:'Tom Hanks'});await credit.waitFor();
+  await page.locator('[data-action=play-detail]').click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());
+  await input.fill('القمر');
   const hit=page.locator('#globalResults [data-global-choice]').filter({hasText:'فيلم القمر'}).first();await hit.waitFor();
   const hitBox=await hit.boundingBox();assert.ok(hitBox?.width>0);
   assert.ok(await hit.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
@@ -29,6 +37,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await page.locator('.media-card').filter({hasText:name}).first().click();
     await page.locator('[data-action=play-detail]').count().then(async n=>{if(n&&await page.locator('[data-action=play-detail]').isVisible())await page.locator('[data-action=play-detail]').click();});
     await page.waitForFunction(()=>{const v=document.querySelector('#video');return v.videoWidth>0&&v.currentTime>.1;},{},{timeout:35000});
+    await miniRoundTrip(page);
     assert.ok(await page.locator('.art-control-azure-previous button').count());
     assert.ok(await page.locator('.art-control-azure-next button').count());
     await page.mouse.move(2,2);
@@ -37,6 +46,8 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     const transport=page.locator('.art-bottom').first(),previous=page.locator('.art-control-azure-previous button').first();
     await page.waitForFunction(()=>{const b=document.querySelector('.art-bottom').getBoundingClientRect(),v=document.querySelector('.art-video-player').getBoundingClientRect(),h=document.querySelector('#watchBack').getBoundingClientRect();return b.top>h.bottom+10&&Math.abs(v.bottom-b.bottom)<5;});
     await transport.hover();
+    const layout=await page.evaluate(()=>({v:document.querySelector('#video').getBoundingClientRect().bottom,d:document.querySelector('.art-bottom').getBoundingClientRect().top}));
+    assert.ok(layout.v<=layout.d+1,'Controls must not cover the bottom of the frame');
     assert.ok(await previous.evaluate(el=>{const box=el.getBoundingClientRect();return box.width>0&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));}),'Transport must receive pointer input');
     if(name.includes('H265')){await checkFrameColors(page);await snap(name);await page.locator('#watchBack').click();continue;}
     const clip={x:Math.floor(box.x+box.width*.55),y:Math.floor(box.y+box.height*.45),width:1,height:1};
@@ -46,6 +57,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await snap(name);
     await page.locator('#watchBack').evaluate(el=>el.click());
   }
+  await page.locator('.media-card').filter({hasText:'Interrupted live'}).first().click();
+  const liveAction=page.locator('[data-action=play-detail]');if(await liveAction.isVisible())await liveAction.click();
+  await page.waitForFunction(()=>document.querySelector('#video').currentTime>.1);
+  const firstLive=await page.locator('#video').evaluate(v=>v.currentSrc);
+  await page.waitForFunction(first=>{const v=document.querySelector('#video');return v.currentSrc&&v.currentSrc!==first&&v.currentTime>.1;},firstLive,{timeout:35000});
+  assert.equal(await page.locator('#watchTitle').textContent(),'Interrupted live');
+  await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('[data-mode=offline]').click();
   await page.waitForSelector('.offline-still.ready');
   const cards=page.locator('.offline-card'),first=await cards.nth(0).locator('.offline-caption strong').innerText(),second=await cards.nth(1).locator('.offline-caption strong').innerText();
@@ -69,6 +87,20 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     const contrast=await page.evaluate(()=>{const css=getComputedStyle(document.documentElement);const lum=token=>{let s=css.getPropertyValue(token).trim().slice(1);if(s.length===3)s=[...s].map(c=>c+c).join('');const channels=s.match(/../g).map(x=>Number.parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return channels.reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);};const ratios=[];for(const bg of ['--surface','--elevated','--canvas'])for(const fg of ['--ink','--quiet']){const a=lum(bg),b=lum(fg);ratios.push((Math.max(a,b)+.05)/(Math.min(a,b)+.05));}return Math.min(...ratios);});
     assert.ok(contrast>=4.5,'Theme contrast '+contrast);await snap(name);
   }
+}
+
+async function miniRoundTrip(page){
+  await page.waitForFunction(()=>document.querySelector('#video').currentTime>.1);
+  const before=await page.evaluate(()=>{window.__qaVideo=document.querySelector('#video');return [innerWidth,innerHeight,window.__qaVideo.currentSrc];});
+  await page.locator('.art-control-azure-pip button').evaluate(el=>el.click());
+  await page.waitForFunction(()=>document.body.classList.contains('mini-playback')&&!document.querySelector('.app-shell').inert);
+  const small=await page.locator('#playerModal').boundingBox();assert.ok(small.width<before[0]*.8);
+  await page.locator('#restoreMini').click();
+  await page.waitForFunction(()=>!document.body.classList.contains('mini-playback'));
+  assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,document.querySelector('#video').currentSrc]),before);
+  assert.ok(await page.evaluate(()=>window.__qaVideo===document.querySelector('#video')));
+  await page.mouse.move(100,100);await page.mouse.move(200,180);
+  await page.waitForFunction(()=>{const el=document.querySelector('.art-bottom'),v=document.querySelector('#video').getBoundingClientRect(),box=document.querySelector('.art-video-player').getBoundingClientRect();return getComputedStyle(el).visibility==='hidden'&&Math.abs(v.bottom-box.bottom)<2;},null,{timeout:8500});
 }
 
 async function checkFrameColors(page){

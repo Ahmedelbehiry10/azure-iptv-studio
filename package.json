@@ -1,7 +1,7 @@
 {
   "name": "azure-iptv-studio",
   "productName": "Azure IPTV Studio",
-  "version": "5.10.0",
+  "version": "5.11.0",
   "private": true,
   "type": "module",
   "description": "Azure IPTV Studio for Windows with ArtPlayer and resumable playlist downloads",
@@ -18,7 +18,7 @@
     "build:win:dir": "electron-builder --win dir --x64"
   },
   "devDependencies": {
-    "electron": "37.10.3",
+    "electron": "45.5.0",
     "electron-builder": "^26.0.12"
   },
   "build": {
@@ -86,6 +86,6 @@
   },
   "author": "Ahmed EL-Behiry",
   "allowScripts": {
-    "electron@37.10.3": true
+    "electron@45.5.0": true
   }
 }

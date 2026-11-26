@@ -25,7 +25,7 @@ export function mountArtPlayer(video, actions, language) {
       theme:'#ed3556', volume:video.volume, playbackRate:false,
       fullscreen:false, fullscreenWeb:false, pip:false, setting:false,
       hotkey:false, autoSize:false, autoPlayback:false, mutex:false, playsInline:true,
-      screenshot:false, lock:false, miniProgressBar:true,
+      screenshot:false, lock:false, miniProgressBar:false,
       moreVideoAttr:{preload:'metadata',playsInline:true},
       controls:[
         control('previous','العنصر السابق','skip',actions.previous,'','left'),
@@ -45,6 +45,9 @@ export function mountArtPlayer(video, actions, language) {
     container.replaceChildren(video);
     throw error;
   }
-  container.closest('#playerModal').classList.add('azure-art-ready');
+  const shell=container.closest('#playerModal'),transport=container.querySelector('.art-bottom');
+  const measure=()=>{const h=transport.getBoundingClientRect().height;if(h>0)shell.style.setProperty('--transport-height',Math.ceil(h)+'px');};
+  const size=new ResizeObserver(measure);size.observe(transport);measure();art.on('destroy',()=>size.disconnect());
+  shell.classList.add('azure-art-ready');
   return art;
 }

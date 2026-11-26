@@ -8,7 +8,7 @@
 
 1. اقفل كل عمليات Azure/Electron.
 2. انسخ ملفات التصحيح إلى مجلد المشروع الحالي (مع الاحتفاظ ببنية `scripts`). لا تمسح `node_modules` ولا مجلد المستخدم.
-3. افتح `REPAIR_ELECTRON_FROM_CACHE.bat`؛ يبحث في `%LOCALAPPDATA%\electron\Cache` عن أرشيف `electron-v37.10.3-win32-x64.zip` الذي نُزّل سابقًا.
+3. افتح `REPAIR_ELECTRON_FROM_CACHE.bat`؛ يبحث في `%LOCALAPPDATA%\electron\Cache` عن أرشيف `electron-v45.5.0-win32-x64.zip` الذي نُزّل سابقًا.
 4. إذا ظهر `[SUCCESS]` شغّل `BUILD_AZURE_PORTABLE_ONLY.bat`.
 
 السكربت الجديد يستخدم مستخرج ZIP المدمج في Windows/.NET، لا مستخرج npm. يفحص بنية الأرشيف، وبصمة PE لمعمارية Windows x64، ومجموعة ملفات التشغيل، وتطابق رقم الإصدار قبل اعتماد `node_modules\electron\dist`. لا يعدّل اشتراكاتك أو بيانات المشاهدة.

@@ -8,14 +8,16 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Install build dependencies
         run: npm install --no-audit --no-fund
+      - name: Install pinned Electron runtime
+        run: npm exec -- install-electron
       - name: Restore and verify the pinned media binaries
         shell: pwsh
         env:
@@ -25,6 +27,15 @@ jobs:
       - run: npm test
       - name: Build Windows x64
         run: npm run build:win:dir
+      - name: Package and scan the Windows download
+        shell: pwsh
+        run: |
+          $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_5.11.0_Windows_x64.zip'
+          Push-Location dist/win-unpacked
+          7z a -tzip -mx=5 $archive .
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
+          Pop-Location
+          ./scripts/scan-windows.ps1 -Folder dist/win-unpacked -Archive $archive
       - name: Install UI test driver
         run: npm install --no-save --ignore-scripts playwright-core@1.55.0
       - name: Test the packaged player
@@ -32,5 +43,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Azure-IPTV-Studio-Windows-x64
-          path: dist/win-unpacked
+          path: dist/Azure_IPTV_Studio_5.11.0_Windows_x64.zip
           if-no-files-found: error
+          compression-level: 0

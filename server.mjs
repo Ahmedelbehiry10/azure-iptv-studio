@@ -1,3 +1,5 @@
+import {seriesFamily} from './desktop/series-family.mjs';
+import {castNames} from './public/shared/cast-search.js';
 import {providerAddress,playlistAddress,xtreamBase} from './desktop/provider-address.mjs';
 import {normalizeSearchText} from './public/shared/nova-search.js';
 import {episodeSearch} from './desktop/episode-search.mjs';
@@ -53,12 +55,13 @@ let discovery;
 function discoveries(){
   if(!discovery)discovery=storySearch({file:join(DATA_DIR,'discovery-v1.sqlite'),profiles:()=>profiles,catalog:catalogFor,
     async describe(p,row){
+      let plot='',genre='',cast=[];
       if(p.kind==='xtream'){
         const series=row.kind==='series';
         try{const result=await providerJson(p,series?'get_series_info':'get_vod_info',series?{series_id:row.id}:{vod_id:row.id});
-          const plot=result?.info?.plot||result?.info?.description;if(plot)return {plot,genre:result.info.genre};}catch{}
+          const info=result?.info||{};plot=info.plot||info.description||'';genre=info.genre;cast=castNames(info.cast||info.actors);if((plot||row.plot)&&(cast.length||row.cast_names))return {plot,genre,cast};}catch{}
       }
-      return enrichment.lookup({title:row.name,type:row.kind,year:row.year,lang:'en'});
+      const ext=await enrichment.lookup({title:row.name,type:row.kind,year:row.year,lang:'en'}).catch(()=>({}));return {plot:plot||ext.plot,genre,cast:cast.length?cast:ext.cast};
     }});
   return discovery;
 }
@@ -808,7 +811,7 @@ async function route(req, res) {
     const sources=[...configured.sources];for(const row of publicData.sources||[])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
     return json(res,{...configured,...publicData,plotLang:configured.plot?configured.plotLang:(/[\u0600-\u06ff]/.test(publicData.plot||'')?'ar':'en'),plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating||null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.10.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.11.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -906,7 +909,7 @@ async function route(req, res) {
     if (!['movie', 'series'].includes(type)) throw new Error('المعلومات غير مدعومة لهذا القسم');
     if (p.kind === 'm3u') return json(res, { info: {}, episodes: {} });
     const id = vId(reqUrl.searchParams.get('id'));
-    const result=await providerJson(p,type==='movie'?'get_vod_info':'get_series_info',type==='movie'?{vod_id:id}:{series_id:id});
+    const result=type==='series'&&reqUrl.searchParams.get('family')==='1'?await seriesFamily(p,id,catalogFor,providerJson):await providerJson(p,type==='movie'?'get_vod_info':'get_series_info',type==='movie'?{vod_id:id}:{series_id:id});
     if(type==='series'){const name=String(result.info?.name||reqUrl.searchParams.get('title')||'').slice(0,350);if(name)await episodeIndex.put(p.id,id,name,result.episodes);}
     return json(res,result);
   }
@@ -965,7 +968,7 @@ async function route(req, res) {
       // The exported playlist contains individual episodes, not non-playable series IDs.
       const shows = catalog.slice(0,Math.min(3000,Math.max(1,Number(body.maxShows||20))));
       for (let start=0;start<shows.length && entries.length<maxEntries;start+=4) {
-        const batch = await Promise.allSettled(shows.slice(start,start+4).map(show => providerJson(p,'get_series_info',{series_id:vId(show.id)})));
+        const batch = await Promise.allSettled(shows.slice(start,start+4).map(show => body.family&&shows.length===1?seriesFamily(p,vId(show.id),catalogFor,providerJson):providerJson(p,'get_series_info',{series_id:vId(show.id)})));
         for (let j=0;j<batch.length && entries.length<maxEntries;j++) {
           const show = shows[start+j]; const result=batch[j];
           if (result.status!=='fulfilled') { errors.push(show.name); continue; }
@@ -1034,7 +1037,7 @@ async function route(req, res) {
     const p = findProfile(body.profile);
     if (p.kind !== 'xtream') throw new Error('تحميل المواسم يتطلب اشتراك Xtream يحتوي على معلومات الحلقات');
     const seriesId = vId(body.seriesId);
-    const info = await providerJson(p, 'get_series_info', { series_id: seriesId });
+    const info = body.family?await seriesFamily(p,seriesId,catalogFor,providerJson):await providerJson(p, 'get_series_info', { series_id: seriesId });
     const all = flattenEpisodes(info.episodes || {});
     const picked = all.filter(ep => !body.season || String(body.season) === String(ep.season));
     if (!picked.length) throw new Error('لا توجد حلقات متاحة');

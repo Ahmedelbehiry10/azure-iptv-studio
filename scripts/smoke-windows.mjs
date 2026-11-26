@@ -25,15 +25,25 @@ try{
  const first=await state();
  await page.locator('.art-control-azure-pip button').evaluate(el=>el.click());
  await page.waitForSelector('body.mini-playback');assert.ok(await page.locator('#restoreMini').isVisible());
- await page.locator('#restoreMini').click();await page.waitForFunction(()=>!document.body.classList.contains('mini-playback'));
+ await page.waitForFunction(()=>!document.querySelector('.app-shell').inert);await page.locator('#restoreMini').click();await page.waitForFunction(()=>!document.body.classList.contains('mini-playback'));
  const after=await state();assert.equal(after.src,first.src);assert.equal(after.title,first.title);assert.ok(after.open&&after.time>=first.time);
  await page.locator('#watchBack').evaluate(el=>el.click());assert.equal(await page.locator('#playerModal').isVisible(),false);
  provider=await testProvider(temp,path.resolve('tools','ffmpeg.exe'));await verifyCatalogAndPlayer(page,provider);
- await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('nova.studio.settings')||'{}');s.language='en';localStorage.setItem('nova.studio.settings',JSON.stringify(s));});await page.reload();
- await page.locator('#voiceSearch').click();await page.waitForFunction(()=>document.querySelector('#voiceSearch').title==='Finish and search',null,{timeout:15000});
- await page.waitForTimeout(12100);await page.locator('#voiceSearch').click();
- await page.waitForFunction(()=>/country|fellow americans/i.test(document.querySelector('#searchInput').value),null,{timeout:100000});
- console.log('Verified bundled Whisper from microphone button to editable text using a prerecorded English speech fixture.');
+ async function checkSpeech(language,pattern){
+   const choice=page.locator('#voiceLanguage');await choice.selectOption(language);await page.reload();
+   assert.equal(await choice.inputValue(),language);assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+   await page.locator('#voiceSearch').click();
+   await page.waitForFunction(()=>document.querySelector('#voiceSearch').title==='إنهاء التسجيل والبحث',null,{timeout:20000});
+   assert.ok(await choice.isDisabled());await page.waitForTimeout(12200);await page.locator('#voiceSearch').click();
+   await page.waitForFunction(regex=>new RegExp(regex,'iu').test(document.querySelector('#searchInput').value),pattern,{timeout:150000});
+   assert.ok(await choice.isEnabled());console.log('Verified microphone input, language '+language+' and Arabic interface.');
+ }
+ await checkSpeech('en','country|fellow americans');
+ await desktop.close();desktop=null;
+ const arabic=path.join(temp,'arabic.wav');execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-i',path.resolve('tests/fixtures/fleurs-ar-eg-1993.flac'),'-ar','44100','-ac','2',arabic]);
+ desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+arabic,'--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
+ page=await desktop.firstWindow();await page.waitForLoadState();page.on('pageerror',err=>errors.push(err.message));
+ await checkSpeech('ar','المحيط|الأطلسي|الاطلسي|عاصفة|الأعاصير');
  assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
 }catch(error){
  if(page){const state=await page.evaluate(()=>({view:document.querySelector('.catalog-shell')?.dataset.type,viewport:[innerWidth,innerHeight],ratings:[...document.querySelectorAll('.score59')].slice(0,3).map(el=>[el.textContent,el.innerText,getComputedStyle(el).display,el.getBoundingClientRect().toJSON()]),notice:document.querySelector('#watchNotice')?.textContent,player:document.querySelector('#playerState')?.textContent})).catch(()=>null);console.log('Windows UI checkpoint',JSON.stringify(state));}throw error;

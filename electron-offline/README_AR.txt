@@ -1,9 +1,9 @@
 حل بديل عند استمرار HTTP 504 لتنزيل Electron الرسمي:
 
 1) افتح صفحة إصدارات Electron الرسمية:
-   https://github.com/electron/electron/releases/tag/v37.10.3
+   https://github.com/electron/electron/releases/tag/v45.5.0
 2) نزّل الملفين من Assets:
-   electron-v37.10.3-win32-x64.zip
+   electron-v45.5.0-win32-x64.zip
    SHASUMS256.txt
 3) ضع الملفين في هذا المجلد بالاسم نفسه، دون فك الضغط.
 4) شغل BUILD_AZURE_PORTABLE_ONLY.bat من مجلد المشروع.

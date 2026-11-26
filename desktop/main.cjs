@@ -74,32 +74,11 @@ ipcMain.handle('azure:driveDisconnect',event=>{assertSender(event);return backen
 ipcMain.handle('azure:driveCancel',event=>{assertSender(event);backendApi.googleDrive.cancel();});
 ipcMain.handle('azure:offlineRefresh',event=>{assertSender(event);return backendApi.offlineLibrary.refresh();});
 ipcMain.handle('azure:offlineKeep',(event,id)=>{assertSender(event);return backendApi.offlineLibrary.keep(String(id));});
-let miniWindowState=null;
-function setMiniPlayer(enabled){
-  if(!window||window.isDestroyed()||enabled===Boolean(miniWindowState))return Boolean(miniWindowState);
-  if(enabled){
-    const area=screen.getDisplayMatching(window.getBounds()).workArea;
-    miniWindowState={bounds:window.getNormalBounds(),minimum:window.getMinimumSize(),max:window.isMaximized(),full:window.isFullScreen(),top:window.isAlwaysOnTop()};
-    if(miniWindowState.full)window.setFullScreen(false);
-    if(miniWindowState.max)window.unmaximize();
-    const width=Math.min(510,area.width),height=Math.min(350,area.height);
-    window.setMinimumSize(320,220);window.setBounds({x:area.x+area.width-width-12,y:area.y+area.height-height-12,width,height});
-    window.setAlwaysOnTop(true);
-  }else{
-    const saved=miniWindowState;miniWindowState=null;
-    if(window.isMaximized())window.unmaximize();
-    window.setMinimumSize(...saved.minimum);window.setBounds(saved.bounds);window.setAlwaysOnTop(saved.top);
-    if(saved.max)window.maximize();if(saved.full)window.setFullScreen(true);window.focus();
-  }
-  window.webContents.send('azure:miniPlayerChanged',enabled);return enabled;
-}
-ipcMain.handle('azure:miniPlayer',(event,enabled)=>{assertSender(event);return setMiniPlayer(enabled===true);});
 ipcMain.handle('azure:metadataSource',(event,value)=>{
   assertSender(event);const u=new URL(value);
   if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','en.wikipedia.org','fr.wikipedia.org','it.wikipedia.org','es.wikipedia.org','www.rottentomatoes.com','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
   return shell.openExternal(u.href);
 });
-ipcMain.handle('azure:restorePlayer',event=>{assertSender(event);if(window.isMinimized())window.restore();window.show();window.focus();});
 let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null;
 function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
 ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+105000;return true;});
@@ -228,7 +207,6 @@ async function createWindow() {
         webSecurity: true, webviewTag: false
       }
     });
-    window.on('maximize',()=>{if(miniWindowState)setMiniPlayer(false);});
     for (const eventName of ['enter-full-screen','leave-full-screen']) {
       window.on(eventName,()=>{if(!window?.isDestroyed())window.webContents.send('nova:fullscreenChange',window.isFullScreen());});
     }
@@ -244,7 +222,7 @@ async function createWindow() {
     });
     window.webContents.on('will-attach-webview', event => event.preventDefault());
     await window.loadURL(origin + '/');
-    window.on('closed', () => { cancelVoice(); miniWindowState=null;window = null; });
+    window.on('closed', () => { cancelVoice();window = null; });
   } finally { openingWindow = false; }
 }
 app.whenReady().then(async () => { await readSettings(); await createWindow(); })

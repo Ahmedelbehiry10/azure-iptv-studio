@@ -6,7 +6,7 @@
 
 ## ما الذي تغيّر؟
 
-1. تثبيت إصدار Electron على `37.10.3`، مع السماح **لسكربت Electron وحده** بالعمل ضمن `allowScripts`.
+1. تثبيت إصدار Electron على `45.5.0`، مع السماح **لسكربت Electron وحده** بالعمل ضمن `allowScripts`.
 2. التمييز بين غياب حزم npm وغياب محرك Electron، وعدم إعادة تنزيل جميع الحزم عند وجودها.
 3. إعادة محاولة تنزيل محرك Electron فقط من المصدر الحالي عند الحاجة.
 4. إضافة طريقة **دون تنزيل Electron عبر npm**: ملف ZIP رسمي مع `SHASUMS256.txt`، وتحقق SHA-256 قبل فك الملف، ومطابقة رقم الإصدار.
@@ -17,8 +17,8 @@
 1. فك حزمة هذا المشروع في مجلد قصير مثل `C:\AzureIPTV`.
 2. شغّل `BUILD_AZURE_PORTABLE_ONLY.bat`.
 3. إذا فشل التحميل من GitHub، جرّب `BUILD_AZURE_WINDOWS_MIRROR.bat` (مصدر تنزيل خارجي اختياري).
-4. إذا استمر الفشل من المصدرين: افتح https://github.com/electron/electron/releases/tag/v37.10.3 ونزّل من أصول الإصدار ملفي:
-   - `electron-v37.10.3-win32-x64.zip`
+4. إذا استمر الفشل من المصدرين: افتح https://github.com/electron/electron/releases/tag/v45.5.0 ونزّل من أصول الإصدار ملفي:
+   - `electron-v45.5.0-win32-x64.zip`
    - `SHASUMS256.txt`
    وضعهما، **دون فك الضغط**، في `Azure_IPTV_Studio_Windows\electron-offline\` ثم شغّل `BUILD_AZURE_PORTABLE_ONLY.bat` مرة أخرى.
 

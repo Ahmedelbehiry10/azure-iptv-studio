@@ -14,7 +14,7 @@ root = Path(__file__).resolve().parents[1]
 models = root / 'tools' / 'discovery'
 speech = root / 'tools' / 'whisper'
 model_url = 'https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/resolve/2c4055b12046f11709e9df2c122e59ffbdc2f900/'
-voice_url = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin'
+voice_url = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin'
 whisper_url = 'https://github.com/ggml-org/whisper.cpp/releases/download/v1.8.2/whisper-bin-x64.zip'
 def digest(path):
     with path.open('rb') as file:
@@ -46,7 +46,7 @@ def main():
         files = [('https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.2/samples/jfk.wav', root/'build-fixtures'/'speech.wav','59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e'),
                  (model_url+'onnx/model_quantized.onnx', models/'semantic.onnx','66fc00f5f29afcaff34092e1bdd20008ca3918265a82fb9695a551e510cc4ebc'),
                  (model_url+'tokenizer.json',models/'tokenizer.json','b60b6b43406a48bf3638526314f3d232d97058bc93472ff2de930d43686fa441'),
-                 (voice_url,models/'whisper-base-q5_1.bin','422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898'),
+                 (voice_url,models/'whisper-small-q5_1.bin','ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'),
                  (whisper_url,archive,'b1514ebc099765e39fa37eb780b92a140a94c86bb0b3b3d98226b38825979732')]
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
             list(pool.map(download,files))

@@ -8,7 +8,7 @@
 
 ## المشكلة
 
-عندما يظهر في سجل Windows: `Electron JavaScript package is installed (v37.10.3), but its Windows runtime is missing`، فالملفات البرمجية لحزمة Electron متوفرة، لكن `node_modules\electron\dist\electron.exe` غير موجود أو غير مكتمل. وجود `node_modules\electron` وحده لا يعني أن البرنامج قابل للبناء.
+عندما يظهر في سجل Windows: `Electron JavaScript package is installed (v45.5.0), but its Windows runtime is missing`، فالملفات البرمجية لحزمة Electron متوفرة، لكن `node_modules\electron\dist\electron.exe` غير موجود أو غير مكتمل. وجود `node_modules\electron` وحده لا يعني أن البرنامج قابل للبناء.
 
 ## الحل السريع (الجديد)
 
@@ -21,9 +21,9 @@
 
 ## إذا كان كلا المصدرين محظورين من شبكتك
 
-استخدم **المصدر الرسمي** من صفحة https://github.com/electron/electron/releases/tag/v37.10.3 لتنزيل الملفين التاليين:
+استخدم **المصدر الرسمي** من صفحة https://github.com/electron/electron/releases/tag/v45.5.0 لتنزيل الملفين التاليين:
 
-- `electron-v37.10.3-win32-x64.zip`
+- `electron-v45.5.0-win32-x64.zip`
 - `SHASUMS256.txt`
 
 ضع **الملفين كما هما ودون فك الضغط** في `electron-offline` داخل مجلد المشروع، ثم شغّل `RECOVER_ELECTRON_ONLY.bat` ثانية. السكربت سيتحقق من تطابق SHA-256 مع ملف البصمات قبل فك الحزمة، وسيرفض الملف التالف أو غير المطابق. **يجب الحصول على ملف البصمات من المصدر الرسمي.**

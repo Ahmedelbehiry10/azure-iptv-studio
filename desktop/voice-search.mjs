@@ -24,7 +24,7 @@ export async function transcribeVoice(bytes,lang,{signal,folder=toolsDirectory()
   try{
     const input=join(dir,'recording'),wave=join(dir,'audio.wav'),out=join(dir,'words');
     await writeFile(input,buf,{mode:0o600});await run(binary,['-nostdin','-v','error','-protocol_whitelist','file,pipe','-i',input,'-vn','-t','30','-ac','1','-ar','16000','-c:a','pcm_s16le',wave],signal,18000);
-    await run(join(folder,'whisper',process.platform==='win32'?'whisper-cli.exe':'whisper-cli'),['-m',join(folder,'discovery','whisper-base-q5_1.bin'),'-f',wave,'-l',lang,'-t','3','-nt','-np','-otxt','-of',out],signal,110000);
+    await run(join(folder,'whisper',process.platform==='win32'?'whisper-cli.exe':'whisper-cli'),['-m',join(folder,'discovery','whisper-small-q5_1.bin'),'-f',wave,'-l',lang,'-bs','5','-bo','5','-t','4','-nt','-np','-otxt','-of',out],signal,160000);
     return (await readFile(out+'.txt','utf8')).replace(/\[[^\]]{1,70}\]|\([^)]{1,70}\)/g,' ').replace(/\s+/g,' ').trim().slice(0,550);
   }finally{await rm(dir,{recursive:true,force:true,maxRetries:2});}
 }

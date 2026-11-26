@@ -25,7 +25,7 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
         const hls=first.subarray(0,256).toString().replace(/^\uFEFF/,'').trimStart().startsWith('#EXTM3U');
         if(!hls&&!(first.length&&(/video\/(mp2t|mpegts)/i.test(mime)||first[0]===0x47||first[4]===0x47||first.toString('ascii',4,8)==='ftyp')))throw problem('لم يرسل المزود قائمة HLS أو بث فيديو صالحًا',415);
         if(!url)throw problem('رابط استجابة المزود غير صالح',502);
-        const key=randomBytes(18).toString('hex'),s={key,provider,id,cancel,url,headers,reader,first,format:hls?'hls':'video'};
+        const key=randomBytes(18).toString('hex'),s={key,provider,id,cancel,entry:remote,url,headers,reader,first,format:hls?'hls':'video'};
         if(hls){
           while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>4000000)throw problem('قائمة القناة كبيرة جدًا',413);parts.push(Buffer.from(part.value));}
           const raw=Buffer.concat(parts,size).toString();s.manifest=rewrite(raw,url,provider);s.reader=null;s.first=null;
@@ -44,7 +44,7 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
     if(s.format==='hls'&&!req.url.split('?')[0].endsWith('/stream.mp4')){
       // Master playlists can keep playing through proxied children without returning here.
       touch(s,10*60000);let manifest=s.manifest;s.manifest=null;
-      if(!manifest){const {response,url}=await fetchSource(s.provider,s.url,{headers:s.headers,signal:AbortSignal.any([s.cancel.signal,AbortSignal.timeout(20000)])});
+      if(!manifest){const {response,url}=await fetchSource(s.provider,s.entry,{headers:s.headers,signal:AbortSignal.any([s.cancel.signal,AbortSignal.timeout(20000)])});
         if(!response.ok){await response.body?.cancel();res.writeHead(response.status);res.end();return;}
         const chunks=[];let total=0;for await(const c of Readable.fromWeb(response.body)){total+=c.length;if(total>4000000)throw problem('قائمة القناة كبيرة جدًا',413);chunks.push(c);}
         manifest=rewrite(Buffer.concat(chunks).toString(),url,s.provider);}
@@ -53,7 +53,7 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
     if(s.child){res.writeHead(409);res.end();return;}
     const binary=await findFfmpeg();if(!binary){close(key);throw problem('تعذر العثور على FFmpeg لتشغيل بث MPEG-TS',503);}
     const hlsInput=Boolean(s.decoder);
-    const child=s.child=spawn(binary,['-nostdin','-hide_banner','-loglevel','error','-probesize','1000000','-analyzeduration','1000000',...(hlsInput?['-protocol_whitelist','http,tcp,crypto','-allowed_extensions','ALL','-i',s.decoder.url]:['-i','pipe:0']),'-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-tune','zerolatency','-pix_fmt','yuv420p','-g','30','-c:a','aac','-movflags','+frag_keyframe+empty_moov+default_base_moof','-frag_duration','500000','-f','mp4','pipe:1'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
+    const child=s.child=spawn(binary,['-nostdin','-hide_banner','-loglevel','error','-probesize','1000000','-analyzeduration','1000000',...(hlsInput?['-protocol_whitelist','http,tcp,crypto','-reconnect','1','-reconnect_on_network_error','1','-reconnect_on_http_error','429,5xx','-reconnect_delay_max','4','-allowed_extensions','ALL','-i',s.decoder.url]:['-i','pipe:0']),'-map','0:v:0?','-map','0:a:0?','-c:v','libx264','-preset','ultrafast','-tune','zerolatency','-pix_fmt','yuv420p','-g','30','-c:a','aac','-movflags','+frag_keyframe+empty_moov+default_base_moof','-frag_duration','500000','-f','mp4','pipe:1'],{windowsHide:true,stdio:['pipe','pipe','ignore']});
     clearTimeout(s.timer);res.on('close',()=>close(key));child.on('error',()=>{if(!res.headersSent)res.writeHead(502);res.end();close(key);});
     const input=async function*(){yield s.first;s.first=null;while(true){const {value,done}=await s.reader.read();if(done)break;yield value;}};
     res.setHeader('Content-Type','video/mp4');res.setHeader('Cache-Control','no-store');res.setHeader('Accept-Ranges','none');

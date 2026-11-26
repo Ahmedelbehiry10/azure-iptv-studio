@@ -1,3 +1,4 @@
+import {castNames} from '../public/shared/cast-search.js';
 import {readFile,writeFile,rename} from 'node:fs/promises';
 import {cleanTitle,titleYear} from '../public/shared/media-identity.js';
 import {seasonParts} from '../public/shared/series-seasons.js';
@@ -33,7 +34,7 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
     const {meta}=await get('https://v3-cinemeta.strem.io/meta/'+type+'/'+id+'.json');
     if(!meta||meta.id!==id)return null;
     const score=Number(meta.imdbRating);
-    return {plot:strip(meta.description),credit:'Cinemeta',url:'https://www.imdb.com/title/'+id+'/',sources:score>0&&score<=10?[{name:'IMDb · Cinemeta',rating:score}]:[]};
+    return {cast:castNames(meta.cast),plot:strip(meta.description),credit:'Cinemeta',url:'https://www.imdb.com/title/'+id+'/',sources:score>0&&score<=10?[{name:'IMDb · Cinemeta',rating:score}]:[]};
   }
   async function arabic(title,year,type){
     const query=new URLSearchParams({action:'wbsearchentities',search:title,language:'ar',format:'json',limit:'5'});
@@ -51,13 +52,14 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
     const [cin,summary]=await Promise.allSettled([id?cinemaById(id,type):null,article?get('https://ar.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(article.replaceAll(' ','_'))):null]);
     const c=cin.value||{},wiki=summary.value;
     const intro=wiki&&wiki.type!=='disambiguation'?strip(wiki.extract):'';
-    return {sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
+    return {cast:c.cast||[],sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
   }
   async function television(title,year){
     const rows=await get('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
     const hit=pick(rows.map(({show})=>({...show,year:show.premiered})),title,year);
     if(!hit)return null;const score=Number(hit.rating?.average);
-    return {plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
+    const credits=await get('https://api.tvmaze.com/shows/'+Number(hit.id)+'/cast').catch(()=>[]);
+    return {cast:castNames(Array.isArray(credits)?credits:[]),plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
   }
   async function lookup({title,year,type,lang='ar'}){
     await loaded;
@@ -66,14 +68,14 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
     if(type==='series')name=seasonParts(name).name;
     if(name.length<2)return {};
     const key=JSON.stringify([type,cleanTitle(name),y,lang]),old=cache.get(key);
-    if(old&&Date.now()-old.at<7*86400000)return old.value;
+    if(old&&Array.isArray(old.value?.cast)&&Date.now()-old.at<7*86400000)return old.value;
     if(inflight.has(key))return inflight.get(key);
     const task=(async()=>{
       const replies=await Promise.allSettled([...(/[\u0600-\u06ff]/.test(name)?[arabic(name,y,type)]:[]),cinema(name,y,type),...(type==='series'?[television(name,y)]:[])]);
       const values=replies.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value);
       const described=values.find(x=>x.plot);
-      const data={plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
-      if(!data.plot&&!data.sources.length)return old?.value||{};
+      const data={cast:castNames(values.flatMap(x=>x.cast||[])),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
+      if(!data.plot&&!data.sources.length&&!data.cast.length)return old?.value||{};
       cache.set(key,{at:Date.now(),value:data});if(cache.size>1500)cache.delete(cache.keys().next().value);
       if(file){writes=writes.catch(()=>{}).then(async()=>{await writeFile(file+'.tmp',JSON.stringify([...cache]),{mode:0o600});await rename(file+'.tmp',file);});await writes.catch(()=>{});}
       return data;

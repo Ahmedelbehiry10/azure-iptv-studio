@@ -20,8 +20,8 @@ Build artifact 14282057780, SHA-256 7199f9f41c603ac91a0affa909f6f9369bf45516ce5c
 The seven FFmpeg DLLs stay next to ffmpeg.exe and ffprobe.exe. See LICENSE.txt.
 
 
-Electron 37.10.3, Windows x64, retained from the source project
-https://github.com/electron/electron/releases/tag/v37.10.3
+Electron 45.5.0, Windows x64 official Electron distribution
+https://github.com/electron/electron/releases/tag/v45.5.0
 Upstream runtime archive SHA-256 af69b8a4326432a8bf655eb23f808dcff02bcb2555cac9667e72e943f53542e4
 See LICENSE and LICENSES.chromium.html next to the application executable.
 
@@ -31,6 +31,6 @@ See RCLONE-LICENSE.txt
 
 Discovery: paraphrase-multilingual-MiniLM-L12-v2 (Apache 2.0), ONNX quantized revision 2c4055b12046f11709e9df2c122e59ffbdc2f900.
 https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
-Speech: OpenAI Whisper multilingual base and whisper.cpp 1.8.2 (MIT).
+Speech: OpenAI Whisper multilingual small (Q5_1) and whisper.cpp 1.8.2 (MIT).
 https://github.com/openai/whisper
 https://github.com/ggml-org/whisper.cpp

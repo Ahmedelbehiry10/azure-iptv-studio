@@ -127,7 +127,7 @@ $nodeExe = (Get-Command node.exe -ErrorAction Stop).Source
 $initialMirror = $env:ELECTRON_MIRROR
 $initialCustomDir = $env:ELECTRON_CUSTOM_DIR
 
-# Electron 37.10.3's npm package may already be installed without a runnable
+# Electron 45.5.0's npm package may already be installed without a runnable
 # dist/electron.exe. Installing npm packages again does NOT necessarily invoke
 # its postinstall script. Bootstrap the runtime independently below.
 $hasBuilderPackage = Test-Path -LiteralPath $electronBuilder -PathType Leaf

@@ -7,8 +7,8 @@ const text = readFileSync(new URL('scripts/install-windows-deps.ps1', root), 'ut
 const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
 
 test('Electron is pinned and only its reviewed npm install script is approved', () => {
-  assert.equal(pkg.devDependencies.electron, '37.10.3');
-  assert.equal(pkg.allowScripts['electron@37.10.3'], true);
+  assert.equal(pkg.devDependencies.electron, '45.5.0');
+  assert.equal(pkg.allowScripts['electron@45.5.0'], true);
   assert.equal(Object.keys(pkg.allowScripts).length, 1);
 });
 

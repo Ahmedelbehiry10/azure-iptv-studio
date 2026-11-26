@@ -1,0 +1,46 @@
+/* Keep the decoded picture and the transport in distinct areas of the same player. */
+html:has(body.no-scroll){overflow:hidden!important;scrollbar-gutter:auto!important}
+#playerModal.azure-art-ready{--dock-size:0px;--transport-height:68px}
+#playerModal.azure-art-ready:is(.watch-header-visible,:not(.cinema-playing),:has(.art-bottom :focus-visible),:has(.art-bottom:hover)){--dock-size:var(--transport-height)}
+#playerModal.azure-art-ready .video-wrap #azureMediaController .art-video-player{height:100%!important;width:100%!important;min-height:0!important;overflow:hidden!important}
+#playerModal.azure-art-ready #azureMediaController video#video{
+  position:absolute!important;inset:0 auto auto 0!important;width:100%!important;
+  height:calc(100% - var(--dock-size))!important;max-height:calc(100% - var(--dock-size))!important;
+  object-fit:contain!important;object-position:center!important;box-sizing:border-box!important;
+  transform:none!important;margin:0!important;padding:0!important;filter:none!important;
+}
+#playerModal.azure-art-ready .art-video-player .art-bottom{opacity:0!important;visibility:hidden!important;pointer-events:none!important;transform:none!important;transition:none!important}
+#playerModal.azure-art-ready:is(.watch-header-visible,:not(.cinema-playing),:has(.art-bottom :focus-visible),:has(.art-bottom:hover)) .art-bottom{
+  opacity:1!important;visibility:visible!important;pointer-events:auto!important;background:#111923!important
+}
+#playerModal.azure-art-ready .art-bottom :is(.art-controls,.art-progress){opacity:1!important;visibility:inherit!important;transform:none!important;transition:none!important}
+#playerModal .art-mini-progress-bar,#miniStrip{display:none!important}
+#playerModal .art-subtitle{bottom:calc(var(--dock-size) + 4%)!important}
+body.mini-playback #playerModal.azure-art-ready:not(.hidden){
+  position:fixed!important;inset:auto!important;inset-inline-end:16px!important;inset-block-end:16px!important;
+  width:clamp(240px,28vw,400px)!important;height:auto!important;min-width:0!important;min-height:0!important;
+  max-width:calc(100vw - 32px)!important;max-height:none!important;aspect-ratio:16/9;
+  overflow:hidden!important;padding:0!important;margin:0!important;border:1px solid #647185;border-radius:12px!important;
+  box-shadow:0 6px 28px #0009!important;background:#070a0f!important;backdrop-filter:none!important;z-index:85!important;
+  --dock-size:0px;
+}
+body.mini-playback #playerModal.azure-art-ready :is(.player-dialog,#novaPlayerLayout,.nova-player-main,.video-wrap,#azureMediaController){
+  box-sizing:border-box!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+  min-width:0!important;max-width:100%!important;inset:0!important;margin:0!important;padding:0!important;overflow:hidden!important
+}
+body.mini-playback #playerModal.azure-art-ready :is(.art-bottom,.watch-header,#azureSideHandle,#cinemaTransport,#watchNextUp,.art-state,.art-info,.art-notice,.art-mask){display:none!important}
+body.mini-playback #playerModal.azure-art-ready #miniStrip{
+  position:absolute;z-index:95;display:flex!important;inset-inline:6px;inset-block-end:6px;align-items:center;justify-content:flex-end;gap:5px;pointer-events:none
+}
+body.mini-playback #playerModal.azure-art-ready #miniStrip button{
+  pointer-events:auto;display:inline-grid!important;place-items:center;min-width:32px;min-height:30px;font:600 13px/1.2 var(--ui-font,system-ui);
+  border:1px solid #8794a4;border-radius:7px;background:#172231!important;color:white!important;padding:3px 8px
+}
+body.mini-playback #playerModal #miniStrip button:focus-visible{outline:2px solid white;outline-offset:1px}
+body.mini-playback #playerModal :is(.watch-notice,.player-error){max-width:95%;font-size:12px}
+
+
+.search-wrap #voiceLanguage{flex:0 0 auto;width:auto;max-width:6.5em;height:32px;align-self:center;border:1px solid var(--line,#677487);border-radius:8px;background:var(--panel,#182230);color:var(--text,#fff);font:inherit;font-size:.8rem;padding-inline:5px;cursor:pointer}
+.search-wrap #voiceLanguage:focus-visible,.cast-chips button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:560px){.search-wrap #voiceLanguage{max-width:5.8em}.search-wrap kbd{display:none}}
+.cast-chips{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin-block:.75rem}.cast-chips strong{margin-inline-end:.25rem}.cast-chips button{font:inherit;font-size:.9rem;border:1px solid currentColor;color:inherit;background:transparent;border-radius:2rem;padding:.24rem .72rem;cursor:pointer}

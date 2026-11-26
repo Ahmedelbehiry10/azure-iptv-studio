@@ -1,3 +1,4 @@
+import {groupSeasonCards} from '../public/shared/series-seasons.js';
 import {sanitizeUnifiedItem,groupUnifiedResults} from '../public/shared/unified-library.js';
 import {normalizeSearchText} from '../public/shared/nova-search.js';
 import {queryTerms,cleanTitle,familyKey} from '../public/shared/media-identity.js';
@@ -10,7 +11,7 @@ function sourceCatalog(p,type,load){
   const key=p.id+':'+type,hit=cache.get(key);
   if(hit?.until>Date.now()&&hit.provider===p)return hit.promise;
   const current={profile:p.id,provider:p,until:Date.now()+300000};
-  current.promise=load(p,type,'').then(items=>items.map(raw=>{
+  current.promise=load(p,type,'').then(items=>(type==='series'?groupSeasonCards(items):items).map(raw=>{
     const item=sanitizeUnifiedItem(raw,p,type);
     if(!item)return null;
     const genre=String(raw.genre||'').slice(0,160);

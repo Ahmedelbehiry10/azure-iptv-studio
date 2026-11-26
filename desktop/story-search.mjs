@@ -1,7 +1,9 @@
+import {castNames,castMatch} from '../public/shared/cast-search.js';
+import {groupSeasonCards} from '../public/shared/series-seasons.js';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {setImmediate as tick} from 'node:timers/promises';
-import {discoveryIntent} from '../public/shared/discovery-intent.js';
+import {discoveryIntent,plotMatcher} from '../public/shared/discovery-intent.js';
 import {normalizeSearchText} from '../public/shared/nova-search.js';
 import {semanticModel} from './semantic-model.mjs';
 
@@ -11,8 +13,12 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
   const db=new DatabaseSync(file);db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS docs(profile TEXT, kind TEXT, id TEXT, name TEXT, year TEXT, genre TEXT, plot TEXT, logo TEXT, ext TEXT, signature TEXT, checked INTEGER DEFAULT 0, vec BLOB, PRIMARY KEY(profile,kind,id));
     CREATE INDEX IF NOT EXISTS doc_pending ON docs(checked); CREATE TABLE IF NOT EXISTS vectors(signature TEXT PRIMARY KEY,vec BLOB);`);
-  const upsert=db.prepare(`INSERT INTO docs(profile,kind,id,name,year,genre,plot,logo,ext,signature) VALUES(?,?,?,?,?,?,?,?,?,?)
+  if(!db.prepare('PRAGMA table_info(docs)').all().some(c=>c.name==='cast_names')){
+    db.exec("ALTER TABLE docs ADD COLUMN cast_names TEXT NOT NULL DEFAULT '';UPDATE docs SET checked=0");
+  }
+  const upsert=db.prepare(`INSERT INTO docs(profile,kind,id,name,year,genre,plot,logo,ext,signature,cast_names) VALUES(?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(profile,kind,id) DO UPDATE SET name=excluded.name,logo=excluded.logo,ext=excluded.ext,year=excluded.year,
+    cast_names=CASE WHEN excluded.cast_names<>'' THEN excluded.cast_names ELSE docs.cast_names END,
     genre=CASE WHEN excluded.genre<>'' THEN excluded.genre ELSE docs.genre END,
     plot=CASE WHEN excluded.plot<>'' THEN excluded.plot ELSE docs.plot END,
     vec=CASE WHEN excluded.plot<>'' AND docs.signature<>excluded.signature THEN NULL ELSE docs.vec END,
@@ -27,33 +33,34 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       const todo=accounts.flatMap(p=>['movie','series'].map(kind=>({p,kind})));let cursor=0;
       const work=async()=>{while(!closed&&cursor<todo.length){const {p,kind}=todo[cursor++],key=p.id+':'+kind;
         if(Date.now()-(snapshot.get(key)||0)<15*60000)continue;
-        try{const rows=await catalog(p,kind,'');if(closed||!active().includes(p.id))continue;const valid=new Set();
+        try{const entries=await catalog(p,kind,'');const rows=kind==='series'?groupSeasonCards(entries):entries;if(closed||!active().includes(p.id))continue;const valid=new Set();
           for(let i=0;i<rows.length;i+=250){if(closed)return;db.exec('BEGIN');
             try{for(const r of rows.slice(i,i+250)){const id=String(r.id),name=clean(r.name).slice(0,240);if(!id||!name)continue;valid.add(id);
               const plot=clean(r.plot||r.description).slice(0,2800),genre=clean(r.genre).slice(0,160);
-              upsert.run(p.id,kind,id,name,String(r.year||'').slice(0,16),genre,plot,String(r.logo||'').slice(0,1800),String(r.extension||'mp4').slice(0,8),fingerprint(plot,genre));}
+              upsert.run(p.id,kind,id,name,String(r.year||'').slice(0,16),genre,plot,String(r.logo||'').slice(0,1800),String(r.extension||'mp4').slice(0,8),fingerprint(plot,genre),castNames(r.cast||r.actors).join(', '));}
               db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}await tick();}
           for(const row of db.prepare('SELECT id FROM docs WHERE profile=? AND kind=?').all(p.id,kind))if(!valid.has(row.id))db.prepare('DELETE FROM docs WHERE profile=? AND kind=? AND id=?').run(p.id,kind,row.id);
           snapshot.set(key,Date.now());revision++;
         }catch{snapshot.set(key,Date.now()-14*60000);}
       }};await Promise.all([work(),work()]);})().finally(()=>{assembling=null;});return assembling;
   }
+  let batches=0;
   async function processBatch(){
     const ids=active();if(!ids.length||closed)return false;
     const where=scope(ids),rows=db.prepare('SELECT * FROM docs WHERE '+where+" AND vec IS NULL AND length(plot)>=16 LIMIT 8").all(...ids);
-    if(rows.length){
+    if(rows.length&&++batches%5!==0){
       const missing=new Map(),stored=new Map();for(const r of rows){const hit=db.prepare('SELECT vec FROM vectors WHERE signature=?').get(r.signature);if(hit)stored.set(r.signature,hit.vec);else missing.set(r.signature,r);}
       if(missing.size){const values=[...missing.values()],vecs=await model.encode(values.map(r=>(r.genre?r.genre+'. ':'')+r.plot));if(closed)return false;
         values.forEach((r,i)=>{const bytes=vectorBytes(vecs[i]);db.prepare('INSERT OR REPLACE INTO vectors VALUES(?,?)').run(r.signature,bytes);stored.set(r.signature,bytes);});}
       if(closed)return false;for(const r of rows)db.prepare('UPDATE docs SET vec=? WHERE profile=? AND kind=? AND id=? AND signature=?').run(stored.get(r.signature),r.profile,r.kind,r.id,r.signature);revision++;return true;
     }
     const stale=Date.now()-7*86400000;
-    const missing=db.prepare('SELECT * FROM docs WHERE '+where+' AND length(plot)<16 AND checked<? ORDER BY checked LIMIT 2').all(...ids,stale);
-    if(!missing.length)return false;
+    const missing=db.prepare('SELECT * FROM docs WHERE '+where+' AND (length(plot)<16 OR length(cast_names)=0) AND checked<? ORDER BY checked LIMIT 3').all(...ids,stale);
+    if(!missing.length)return !!rows.length;
     await Promise.all(missing.map(async r=>{const p=profiles().find(x=>x.id===r.profile);if(!p)return;
       let data;try{data=await describe(p,r);}catch{}if(closed)return;
-      const plot=clean(data?.plot).slice(0,2800),genre=clean(data?.genre||r.genre);
-      db.prepare('UPDATE docs SET checked=?,plot=?,genre=?,signature=? WHERE profile=? AND kind=? AND id=?').run(Date.now(),plot,genre,fingerprint(plot,genre),r.profile,r.kind,r.id);
+      const plot=clean(r.plot||data?.plot).slice(0,2800),genre=clean(data?.genre||r.genre);
+      db.prepare('UPDATE docs SET checked=?,plot=?,genre=?,vec=CASE WHEN signature=? THEN vec ELSE NULL END,signature=?,cast_names=? WHERE profile=? AND kind=? AND id=?').run(Date.now(),plot,genre,fingerprint(plot,genre),fingerprint(plot,genre),castNames([r.cast_names,...castNames(data?.cast||data?.actors)]).join(', '),r.profile,r.kind,r.id);revision++;
     }));return true;
   }
   function schedule(ms=0){
@@ -70,18 +77,23 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
     const intent=discoveryIntent(raw),ids=active();if(!ids.length||!intent.text)return {rows:[],total:0,ready:0,pending:0};
     warm().catch(()=>{});if(!counts(ids,intent.type).total&&assembling)await Promise.race([assembling,new Promise(r=>{const t=setTimeout(r,2200);t.unref?.();})]);
     schedule();const term=intent.text.slice(0,440);let q=queryVectors.get(term);
-    if(!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
-    const candidates=[],words=normalizeSearchText(term).split(' ').filter(w=>w.length>2);
-    const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?')+" AND length(plot)>=16";
+    if(intent.descriptive&&!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
+    const candidates=[],lexical=plotMatcher(term);
+    const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,cast_names,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?');
     let seen=0;for(const row of db.prepare(sql).iterate(...ids,...(intent.type==='all'?[]:[intent.type]))){
+      const match=castMatch(term,row.cast_names);
       let semantic=0;if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}semantic=sum/(Math.sqrt(mag)||1);}
-      const text=normalizeSearchText(row.plot+' '+row.genre),lex=words.length?words.filter(w=>text.includes(w)).length/words.length:0;
-      const score=Math.max(semantic,lex*.72);if(score>=.275){candidates.push({score,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300)});if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score);candidates.length=32;}}
+      const lex=intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):0;
+      const relevance=Math.max(semantic+(lex>.32?.07:0),lex);
+      if(match||(!intent.actor&&intent.descriptive&&row.plot&&relevance>=.34)){
+        candidates.push({score:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
+        if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score);candidates.length=32;}
+      }
       if(++seen%240===0)await tick();
     }
     candidates.sort((a,b)=>b.score-a.score);const used=new Set(),rows=[];
     for(const r of candidates){const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
-    const c=counts(ids,intent.type);return {rows,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q};
+    const c=counts(ids,intent.type);return {rows,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
   }
   return {warm,search,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
 }
