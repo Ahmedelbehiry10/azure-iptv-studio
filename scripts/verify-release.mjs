@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
   'public/watch511.css','public/shared/cast-search.js','desktop/series-family.mjs',
-  'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js','public/playback510.css',
+  'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','tools/whisper/whisper-server.exe','public/discovery512.css','desktop/web-discovery.mjs','desktop/speech-session.mjs','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js','public/playback510.css',
   'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','public/shared/series-seasons.js','public/library-workspace.css',
   'public/shared/library-presentation.js',
   'public/cinema-library.css',

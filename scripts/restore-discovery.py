@@ -54,10 +54,10 @@ def main():
         with zipfile.ZipFile(archive) as zip_file:
             for entry in zip_file.infolist():
                 name=Path(entry.filename).name
-                if name=='whisper-cli.exe' or name.lower().endswith('.dll'):
+                if name in ('whisper-cli.exe','whisper-server.exe') or name.lower().endswith('.dll'):
                     with zip_file.open(entry) as src, (speech/name).open('wb') as dest:
                         shutil.copyfileobj(src,dest)
-        if not (speech/'whisper-cli.exe').is_file():
+        if not all((speech/name).is_file() for name in ('whisper-cli.exe','whisper-server.exe')):
             raise ValueError('Missing whisper-cli executable')
 if __name__ == '__main__':
     main()

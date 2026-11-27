@@ -26,6 +26,10 @@ import { createCatalogIndex } from './desktop/catalog-index.mjs';
 import { searchCatalog } from './public/shared/nova-search.js';
 import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
 import {localizedStories} from './desktop/localized-story.mjs';
+import {tvOutput} from './desktop/tv-output.mjs';
+import {voiceOptions,cloudVoice} from './desktop/voice-cloud.mjs';
+import {localQueryPlanner} from './desktop/query-planner.mjs';
+import {webDiscovery} from './desktop/web-discovery.mjs';
 import {storySearch} from './desktop/story-search.mjs';
 import { createRatingsService } from './desktop/ratings.mjs';
 import watchProgressModule from './desktop/watch-progress.cjs';
@@ -44,6 +48,20 @@ const livePlayer=createLivePlayer({fetchSource:safeFetch,rewrite:rewriteM3u,reso
   const grant=grantExternalPlayback(p,'live',id,'m3u8'),token=new URL(grant).pathname.split('/').pop(),record=externalPlayGrants.get(token);
   Object.assign(record,{decoderRemote:remote,initialPlaylist:rewriteM3u(initial,remote,p,token)});
   return {url:grant+'/live.m3u8',close:()=>externalPlayGrants.delete(token)};
+}});
+const television=tvOutput({async sourceFor(item){
+  const {profile,type}=item,id=String(item.id||''),ext=String(item.ext||'mp4').toLowerCase();
+  const p=profile==='offline'?{id:'offline',kind:'offline'}:findProfile(profile);
+  if(!validType(type)||!/^[a-z0-9]{2,5}$/.test(ext))throw Error('مصدر غير صالح');
+  if(p.kind==='xtream')vId(id);
+  if(p.kind==='offline'&&!(await offlineLibrary.list()).some(r=>r.id===id&&r.available))throw Error('الملف غير متاح');
+  if(type==='live'){
+    const live=await livePlayer.open(await mediaProvider(p,id),id,ext,item.compatible===true);
+    return {url:'http://'+HOST+':'+PORT+live.url,mime:live.format==='hls'?'application/vnd.apple.mpegurl':'video/mp4',live:true,headers:{Cookie:'nova_sid='+sessionToken},close:()=>livePlayer.close(live.key)};
+  }
+  if(p.kind==='m3u')await resolveItemRemote(p,type,id,ext);
+  const url=grantExternalPlayback(p,type,id,ext),grant=new URL(url).pathname.split('/').pop(),mime=({m3u8:'application/vnd.apple.mpegurl',m3u:'application/vnd.apple.mpegurl',webm:'video/webm',mkv:'video/x-matroska',ts:'video/mp2t',avi:'video/x-msvideo',mov:'video/quicktime'})[ext]||'video/mp4';
+  return {url,mime,live:false,close:()=>externalPlayGrants.delete(grant)};
 }});
 const PROFILES_FILE = join(DATA_DIR, 'profiles.enc.json');
 const KEY_FILE = join(DATA_DIR, 'local.key');
@@ -65,6 +83,10 @@ function discoveries(){
     }});
   return discovery;
 }
+const SPEECH_FILE=join(DATA_DIR,'speech.enc.json');
+let speechOptions={enabled:false,resource:'',key:''},speechSave=Promise.resolve();
+const speechStatus=()=>({enabled:speechOptions.enabled,resource:speechOptions.resource,configured:Boolean(speechOptions.key)});
+export const desktopSpeech={enabled:()=>speechOptions.enabled,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
 const RATINGS_FILE = join(DATA_DIR, 'ratings.enc.json');
 let watchProgress = new WatchProgressStore(join(DATA_DIR,'watch-progress-v1.json'));
 export function useWatchProgressStore(store){
@@ -73,7 +95,9 @@ export function useWatchProgressStore(store){
   }
   watchProgress=store;
 }
-const ratings = createRatingsService({tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''});
+let ratingKeys={tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''},ratingWrite=Promise.resolve();
+const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey,matchTitles:works=>discoveries().matchTitles(works),rankWorks:(q,works)=>discoveries().rankWorks(q,works),plan:localQueryPlanner()});
+const ratings = createRatingsService(ratingKeys);
 const MAX_BODY = 512 * 1024;
 const cache = new Map();
 const providerInflight = new Map();
@@ -139,7 +163,8 @@ async function initStore() {
   if (existsSync(IMPORT_FILE)) importedMedia=decrypt(await readFile(IMPORT_FILE,'utf8'));
   if (existsSync(PROFILES_FILE)) profiles = decrypt(await readFile(PROFILES_FILE, 'utf8'));
   for(const p of profiles){try{p.url=normalizeUrl(p.url||p.server||p.baseUrl,p.kind==='m3u');}catch{/* Other accounts remain usable if a saved address is incomplete. */}}
-  if (existsSync(RATINGS_FILE)) {try {ratings.setKeys(decrypt(await readFile(RATINGS_FILE,'utf8')))}catch{/* missing or invalid secure config */}}
+  if(existsSync(SPEECH_FILE))try{speechOptions=voiceOptions(speechOptions,decrypt(await readFile(SPEECH_FILE,'utf8')));}catch{}
+  if (existsSync(RATINGS_FILE)) {try {ratingKeys={...ratingKeys,...decrypt(await readFile(RATINGS_FILE,'utf8'))};ratings.setKeys(ratingKeys)}catch{/* missing or invalid secure config */}}
 }
 function writePrivate(file,content){
   const tmp=file+'.tmp';
@@ -751,8 +776,14 @@ async function route(req, res) {
     try{const data=await offlineLibrary.poster(path.split('/')[3]);res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});res.end();}return;
   }
   if(path==='/api/offline/folders'&&req.method==='GET')return json(res,await offlineLibrary.folders());
+  if(path==='/api/tv/devices'&&req.method==='POST')return json(res,await television.list());
+  if(path==='/api/tv/session'){
+    if(req.method==='GET')return json(res,television.status());
+    if(req.method==='DELETE'){await television.stop();return json(res,{ok:true});}
+    if(req.method==='POST'){const item=await readJson(req);return json(res,await television.start(item.device,item));}
+  }
   if(path==='/api/offline/manage'&&req.method==='POST')return json(res,{id:await offlineLibrary.manage(await readJson(req))});
-  if(path==='/api/drive/status'&&req.method==='GET')return json(res,{connected:await googleDrive.connected(),upload:await googleDrive.canUpload()});
+  if(path==='/api/drive/status'&&req.method==='GET')return json(res,{connected:await googleDrive.connected(),upload:await googleDrive.canUpload(),uploadAccount:await googleDrive.uploadAccount()});
   if(path==='/api/drive/upload'&&req.method==='POST')return json(res,await googleDrive.uploads.start(String((await readJson(req)).id||'')));
   const uploadMatch=/^\/api\/drive\/upload\/([a-f0-9-]{36})$/.exec(path);
   if(uploadMatch&&req.method==='GET')return json(res,googleDrive.uploads.get(uploadMatch[1]));
@@ -774,11 +805,19 @@ async function route(req, res) {
   if (req.method === 'POST' && path === '/api/ratings/config') {
     const body=await readJson(req);
     if((body.tmdbKey&&String(body.tmdbKey).length>500)||(body.omdbKey&&String(body.omdbKey).length>200))throw new Error('مفتاح API غير صالح');
-    const tmdbKey=String(body.tmdbKey||'').trim();
-    const omdbKey=String(body.omdbKey||'').trim();
-    const status=ratings.setKeys({tmdbKey,omdbKey});
-    await writeFile(RATINGS_FILE,encrypt({tmdbKey,omdbKey}),{mode:0o600});
-    return json(res,status);
+    const fields=['tmdbKey','omdbKey'];
+    const update=ratingWrite.then(async()=>{
+      const next={...ratingKeys};
+      for(const field of fields){
+        if(body.remove===field)next[field]='';
+        else if(typeof body[field]==='string'&&body[field].trim())next[field]=body[field].trim();
+      }
+      await writePrivate(RATINGS_FILE,encrypt(next));ratingKeys=next;return ratings.setKeys(next);
+    });ratingWrite=update.catch(()=>{});return json(res,await update);
+  }
+  if(path==='/api/speech/options'){
+    if(req.method==='GET')return json(res,speechStatus());
+    if(req.method==='POST'){const change=await readJson(req);const write=speechSave.then(async()=>{const next=voiceOptions(speechOptions,change);await writePrivate(SPEECH_FILE,encrypt(next));speechOptions=next;return speechStatus();});speechSave=write.catch(()=>{});return json(res,await write);}
   }
   if(req.method==='GET'&&path==='/api/episode-ratings'){
     const title=(reqUrl.searchParams.get('title')||'').slice(0,150),year=reqUrl.searchParams.get('year')||'';
@@ -800,6 +839,10 @@ async function route(req, res) {
     return json(res,{story});
   }
   if(req.method==='POST' && path==='/api/search/story-index'){discoveries().warm().catch(()=>{});return json(res,{ok:true});}
+  if(req.method==='GET'&&path==='/api/search/discover'){
+    const q=reqUrl.searchParams.get('q')?.trim();if(!q||q.length>650)return fail(res,'Invalid query',400);
+    return json(res,await discoverWeb(q,reqUrl.searchParams.get('lang')));
+  }
   if(req.method==='GET' && path==='/api/search/story'){const q=reqUrl.searchParams.get('q')||'';if(!q.trim()||q.length>800)return fail(res,'Invalid query',400);return json(res,await discoveries().search(q));}
   if (req.method === 'GET' && path === '/api/ratings') {
     const title=reqUrl.searchParams.get('title')||'';
@@ -811,7 +854,7 @@ async function route(req, res) {
     const sources=[...configured.sources];for(const row of publicData.sources||[])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
     return json(res,{...configured,...publicData,plotLang:configured.plot?configured.plotLang:(/[\u0600-\u06ff]/.test(publicData.plot||'')?'ar':'en'),plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating||null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.11.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.12.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -1127,6 +1170,7 @@ async function startServer() {
     if (closing) return closing;
     closing = (async () => {
       try {
+        await television.stop().catch(()=>{});
         await new Promise((resolveClose, rejectClose) => {
           server.close(err => err && err.code !== 'ERR_SERVER_NOT_RUNNING' ? rejectClose(err) : resolveClose());
         });

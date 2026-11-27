@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
   voiceArm:()=>ipcRenderer.invoke('nova:voiceArm'),
-  voiceTranscribe:(data,lang)=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang),
+  voiceTranscribe:(data,lang,partial=false)=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang,partial),
   voiceCancel:()=>ipcRenderer.invoke('nova:voiceCancel'),
   savePlaylist: payload => ipcRenderer.invoke('nova:playlistSave',payload),
   startMediaDownload: media => ipcRenderer.invoke('nova:downloadStart',media),

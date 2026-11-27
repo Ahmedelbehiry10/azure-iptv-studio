@@ -35,6 +35,7 @@ export function mountArtPlayer(video, actions, language) {
         control('queue','قائمة التشغيل','list',actions.queue),
         control('captions','الصوت والترجمة','captions',actions.captions),
         control('quality','جودة الصورة','',actions.quality,'الجودة'),
+        control('cast','عرض على التلفزيون','cast',actions.cast),
         control('pip','صورة مصغرة','expand',actions.pip),
         control('fullscreen','ملء الشاشة','expand4',actions.fullscreen)
       ]

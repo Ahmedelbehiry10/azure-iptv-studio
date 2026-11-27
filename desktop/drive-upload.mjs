@@ -56,5 +56,5 @@ export function driveUploads({access,canUpload,fetchImpl,library}){
     const job={id:randomUUID(),file:id,state:'uploading',bytes:0,total:0,controller:new AbortController()};jobs.set(job.id,job);
     transfer(job,id).then(()=>{job.state='done';},e=>{job.state=job.controller.signal.aborted?'cancelled':'failed';job.message=String(e.message||'تعذر الرفع').replace(/https?:\/\/\S+/g,'');});return status(job);
   }
-  return {start,get(id){const j=jobs.get(id);if(!j)throw Error('عملية الرفع غير موجودة');return status(j);},cancel:id=>jobs.get(id)?.controller.abort(),cancelAll(){for(const j of jobs.values())j.controller.abort();}};
+  return {start,active:()=>[...jobs.values()].some(j=>j.state==='uploading'),get(id){const j=jobs.get(id);if(!j)throw Error('عملية الرفع غير موجودة');return status(j);},cancel:id=>jobs.get(id)?.controller.abort(),cancelAll(){for(const j of jobs.values())j.controller.abort();}};
 }

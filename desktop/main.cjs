@@ -76,17 +76,18 @@ ipcMain.handle('azure:offlineRefresh',event=>{assertSender(event);return backend
 ipcMain.handle('azure:offlineKeep',(event,id)=>{assertSender(event);return backendApi.offlineLibrary.keep(String(id));});
 ipcMain.handle('azure:metadataSource',(event,value)=>{
   assertSender(event);const u=new URL(value);
-  if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','en.wikipedia.org','fr.wikipedia.org','it.wikipedia.org','es.wikipedia.org','www.rottentomatoes.com','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
+  if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','en.wikipedia.org','fr.wikipedia.org','it.wikipedia.org','es.wikipedia.org','www.rottentomatoes.com','www.wikidata.org','elcinema.com','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
   return shell.openExternal(u.href);
 });
-let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null;
+let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null,speech;
+const recognizer=()=>speech??=import('./speech-session.mjs').then(m=>m.speechSession());
 function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
-ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+105000;return true;});
+ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+155000;if(!backendApi.desktopSpeech.enabled())recognizer().then(e=>e.warm()).catch(()=>{});return true;});
 ipcMain.handle('nova:voiceCancel',event=>{assertSender(event);cancelVoice();});
-ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang)=>{
-  assertSender(event);if(Date.now()>voiceSessionUntil)throw Error('voice-consent');cancelVoice();
+ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang,partial=false)=>{
+  assertSender(event);if(Date.now()>voiceSessionUntil||voiceJob)throw Error('voice-consent');
   const job=new AbortController();voiceJob=job;
-  try{const {transcribeVoice}=await import('./voice-search.mjs');return await transcribeVoice(bytes,lang,{signal:job.signal});}
+  try{if(backendApi.desktopSpeech.enabled())return await backendApi.desktopSpeech.transcribe(bytes,lang,job.signal);return await (await recognizer()).transcribe(bytes,lang,{signal:job.signal,partial:partial===true});}
   finally{if(voiceJob===job)voiceJob=null;}
 });
 ipcMain.handle('nova:playlistSave', async (event, payload) => {
@@ -232,7 +233,7 @@ app.on('before-quit', event => {
   if (quitting) return;
   quitting = true;event.preventDefault();
   (async()=>{
-    await downloads.shutdown();
+    cancelVoice();if(speech)(await speech).close();await downloads.shutdown();
     if (backend) { await backend.close().catch(()=>{});backend=null; }
   })().catch(console.error).finally(()=>app.quit());
 });

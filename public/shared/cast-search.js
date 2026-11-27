@@ -25,7 +25,8 @@ export function castMatch(term,names){
     else if(q.length>=3&&qw.every(w=>nw.includes(w)))score=.89;
     else if(qw.length>=2&&nw.length>=2&&/\p{Script=Arabic}/u.test(q)!==/\p{Script=Arabic}/u.test(n)){
       const shape=qw.map(sound);
-      if(shape.join('').length>=4&&shape.join('')===nw.map(sound).join(''))score=.86;
+      const other=nw.map(sound);
+      if(shape.length===other.length&&shape.join('').length>=3&&shape.every((w,i)=>w&&w===other[i])&&[...qw,...nw].every(w=>w.length>=2))score=.86;
     }
     if(score&&(!best||score>best.score))best={name,score};
   }

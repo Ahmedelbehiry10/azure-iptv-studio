@@ -18,7 +18,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   if(await episode.count()){await episode.click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());await page.locator('.catalog-shell[data-type=series] .media-card').first().click();await page.locator('#seasonSelect').waitFor();}
   assert.equal(await page.locator('[data-action=detail-to-list]').innerText(),'إضافة إلى البلايليست');
   await page.locator('#closeDetails').click();
-  const input=page.locator('#searchInput');await input.fill('توم هانكس');
+  const input=page.locator('#searchInput');await input.fill('هاتلي فيلم لعادل إمام');
+  await page.locator('#globalResults .discovery-card').filter({hasText:'النوم في العسل'}).first().waitFor();
+  assert.equal(await page.locator('#globalResults[popover]').count(),0);
+  assert.equal(await page.locator('#mainView').isVisible(),false);
+  assert.doesNotMatch(await page.locator('#globalResults').innerText(),/ظلموني الناس|Trust Game|حسن الإمام/);
+  await snap('actor-cards');await input.fill('توم هانكس');
   const actor=page.locator('#globalResults [data-global-choice]').filter({hasText:'Tom Hanks'}).first();await actor.click();
   const credit=page.locator('[data-action=cast-search]').filter({hasText:'Tom Hanks'});await credit.waitFor();
   await page.locator('[data-action=play-detail]').click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());
@@ -33,6 +38,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await story.waitFor({timeout:90000});assert.match(await story.innerText(),/فيلم القمر/);
   await story.click();await page.waitForSelector('#detailsModal:not(.hidden)');await page.locator('#closeDetails').click();
   assert.equal(await page.locator('#cinemaAdvanced,#cinemaSettingsToggle,#novaSidebarSettings,.art-control-setting').count(),0);
+  await input.fill('');
   for(const name of ['White HLS','White transport','QA Sports H265']){
     await page.locator('.media-card').filter({hasText:name}).first().click();
     await page.locator('[data-action=play-detail]').count().then(async n=>{if(n&&await page.locator('[data-action=play-detail]').isVisible())await page.locator('[data-action=play-detail]').click();});
@@ -68,6 +74,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForSelector('.offline-still.ready');
   const cards=page.locator('.offline-card'),first=await cards.nth(0).locator('.offline-caption strong').innerText(),second=await cards.nth(1).locator('.offline-caption strong').innerText();
   await cards.nth(0).locator('[data-action=offline-play]').click();await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
+  await page.locator('.art-control-azure-queue button').evaluate(el=>el.click());
+  await page.locator('#novaPlayerSidebar').hover();const drawer=await page.locator('#novaPlayerSidebar').boundingBox();const viewport=page.viewportSize();
+  await page.mouse.move(drawer.x>viewport.width/3?20:viewport.width-20,viewport.height/2);
+  await page.waitForFunction(()=>document.querySelector('#playerModal').classList.contains('nova-sidebar-collapsed'));
+  assert.equal(await page.locator('.art-control-azure-cast button').getAttribute('aria-label'),'عرض على التلفزيون');
   const prev=page.locator('.art-control-azure-previous button'),next=page.locator('.art-control-azure-next button');
   assert.ok(await prev.isDisabled());assert.ok(await next.isEnabled());await next.evaluate(el=>el.click());
   await page.waitForFunction(name=>document.querySelector('#watchTitle').textContent===name,second);assert.ok(await prev.isEnabled());
@@ -75,8 +86,22 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('[data-offline=folder]').click();await page.locator('#newFolderName').fill('Cinema');await page.locator('[data-offline=save-folder]').click();
   await page.locator('.offline-card [data-offline=organize]').first().click();await page.locator('#targetFolder').selectOption({label:'Cinema'});await page.locator('#targetKind').selectOption('movie');await page.locator('[data-offline=save-item]').click();await page.waitForFunction(()=>!document.querySelector('#libraryPicker').open);
+  assert.equal(await cards.count(),1);const group=page.locator('.offline-folder').filter({hasText:'Cinema'});await group.waitFor();
+  await cards.first().dragTo(group);await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===0);
+  await group.click();await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===2);
+  await cards.filter({hasText:second}).dragTo(page.locator('.folder-path [data-folder=""]'));await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===1);
+  await page.locator('.folder-path [data-folder=""]').click();await page.waitForFunction(()=>!!document.querySelector('.offline-folder'));assert.equal(await cards.count(),1);
   await page.locator('#offlineFolder').selectOption({label:'Cinema'});await page.locator('#offlineKind').selectOption('movie');await page.locator('.offline-card').first().waitFor();assert.equal(await page.locator('.offline-card').count(),1);
   await page.locator('[data-offline=drive]').click();await page.locator('[data-offline=connect]').waitFor();await page.keyboard.press('Escape');
+  // The user has to see and confirm the destination after granting upload access.
+  if(!await page.evaluate(()=>!!window.novaDesktop?.getBuildInfo)){
+  await page.route('**/api/drive/status',r=>r.fulfill({json:{connected:true,upload:false}}));
+  await page.evaluate(()=>{window.__testDriveCalls=0;window.novaDesktop||={};window.novaDesktop.driveConnect=async()=>{window.__testDriveCalls++;};});
+  await page.locator('[data-offline=upload]').first().click();await page.route('**/api/drive/status',r=>r.fulfill({json:{connected:true,upload:true,uploadAccount:'test@example.invalid'}}));
+  let premature=0;await page.route('**/api/drive/upload',r=>{premature++;return r.fulfill({status:500,json:{}});});await page.locator('[data-offline=upload-authorize]').click();
+  await page.locator('[data-offline=upload-start]').waitFor();assert.match(await page.locator('#pickerBody').innerText(),/test@example.invalid/);assert.equal(premature,0);await page.keyboard.press('Escape');
+  await page.unroute('**/api/drive/status');await page.unroute('**/api/drive/upload');
+  }
   await snap('offline');
   await page.locator('.offline-card [data-offline=remove]').first().click();await page.locator('[data-offline=remove-confirm]').click();
   await page.waitForFunction(()=>!document.querySelector('.offline-card'));

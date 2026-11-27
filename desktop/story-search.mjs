@@ -3,7 +3,7 @@ import {groupSeasonCards} from '../public/shared/series-seasons.js';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {setImmediate as tick} from 'node:timers/promises';
-import {discoveryIntent,plotMatcher} from '../public/shared/discovery-intent.js';
+import {discoveryIntent,plotMatcher,allowsWork} from '../public/shared/discovery-intent.js';
 import {normalizeSearchText} from '../public/shared/nova-search.js';
 import {semanticModel} from './semantic-model.mjs';
 
@@ -78,22 +78,46 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
     warm().catch(()=>{});if(!counts(ids,intent.type).total&&assembling)await Promise.race([assembling,new Promise(r=>{const t=setTimeout(r,2200);t.unref?.();})]);
     schedule();const term=intent.text.slice(0,440);let q=queryVectors.get(term);
     if(intent.descriptive&&!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
-    const candidates=[],lexical=plotMatcher(term);
+    const candidates=[],lexical=plotMatcher(term);let actorKnown=intent.actor;
     const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,cast_names,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?');
     let seen=0;for(const row of db.prepare(sql).iterate(...ids,...(intent.type==='all'?[]:[intent.type]))){
-      const match=castMatch(term,row.cast_names);
+      if(!allowsWork(intent.filters,row))continue;
+      const credits=castNames(row.cast_names);
+      // Some providers put the cast in a sentence instead of providing a cast field.
+      for(const part of (row.plot||'').matchAll(/(?:من بطولة|بطولة|starring|cast includes)\s+([^.!?؟;؛\n]{2,180})/giu)){
+        const list=part[1].split(/\s+(?:و?من\s+)?(?:إخراج|اخراج|تأليف|تاليف|directed by|and directed by)/iu)[0];
+        credits.push(...list.split(/\s*[,،;؛]\s*|\s+and\s+|\s+و(?=\p{L})/iu).map(x=>x.trim()));
+      }
+      const found=castMatch(term,credits);
+      const match=term.includes(' ')&&found?.score===.89?null:found;
+      if(match&&term.includes(' '))actorKnown=true;
       let semantic=0;if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}semantic=sum/(Math.sqrt(mag)||1);}
       const lex=intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):0;
       const relevance=Math.max(semantic+(lex>.32?.07:0),lex);
       if(match||(!intent.actor&&intent.descriptive&&row.plot&&relevance>=.34)){
-        candidates.push({score:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
+        candidates.push({score:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,genre:row.genre,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
         if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score);candidates.length=32;}
       }
       if(++seen%240===0)await tick();
     }
     candidates.sort((a,b)=>b.score-a.score);const used=new Set(),rows=[];
-    for(const r of candidates){const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
-    const c=counts(ids,intent.type);return {rows,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
+    for(const r of candidates){if(actorKnown&&!r.matchedCast)continue;const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
+    const c=counts(ids,intent.type);return {rows,actor:actorKnown,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
   }
-  return {warm,search,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
+  async function rankWorks(query,works){
+    if(!works.length)return [];try{const selected=works.slice(0,20);
+      const [q,...vectors]=await model.encode([query,...selected.map(w=>(w.name+'. '+(w.plot||w.genre||'')).slice(0,1200))],true);
+      return selected.map((w,i)=>({...w,score:.75*vectors[i].reduce((sum,x,j)=>sum+x*q[j],0)+.25*(w.score||0)})).filter(w=>w.score>=.24).sort((a,b)=>b.score-a.score);
+    }catch{return works;}
+  }
+  async function matchTitles(works){
+    const ids=active();if(!ids.length||!works.length)return [];
+    await lists();const key=s=>normalizeSearchText(s).replace(/\b(?:19|20)\d\d\b|\b(?:hd|fhd|uhd|4k|1080p|720p)\b/g,'').trim();
+    const targets=new Map();for(const w of works)for(const n of [w.name,...(w.aliases||[])]){const k=key(n);if(k)targets.set(k,w);}
+    const out=[];let i=0;for(const r of db.prepare('SELECT profile,kind,id,name,year,logo,ext,genre FROM docs WHERE '+scope(ids)).iterate(...ids)){
+      const w=targets.get(key(r.name));if(w&&w.type===r.kind&&(!w.year||!r.year||Number(w.year)===Number(r.year)))out.push({...w,...r,type:r.kind,extension:r.ext,remote:false});
+      if(++i%1000===0)await tick();
+    }return out;
+  }
+  return {warm,search,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
 }

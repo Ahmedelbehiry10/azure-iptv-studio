@@ -30,7 +30,7 @@ jobs:
       - name: Package and scan the Windows download
         shell: pwsh
         run: |
-          $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_5.11.0_Windows_x64.zip'
+          $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_5.12.0_Windows_x64.zip'
           Push-Location dist/win-unpacked
           7z a -tzip -mx=5 $archive .
           if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
@@ -43,6 +43,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Azure-IPTV-Studio-Windows-x64
-          path: dist/Azure_IPTV_Studio_5.11.0_Windows_x64.zip
+          path: dist/Azure_IPTV_Studio_5.12.0_Windows_x64.zip
           if-no-files-found: error
           compression-level: 0

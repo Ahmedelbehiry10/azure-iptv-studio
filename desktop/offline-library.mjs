@@ -52,6 +52,10 @@ export function createOfflineLibrary(directory){
       }
       if(!Object.hasOwn(d.files,id))throw Error('الفيديو غير موجود في المكتبة');
       if(action==='remove'){const row=d.files[id];if(row.copy)discarded={path:row.copy,ext:row.extension};d.excluded[id]=true;delete d.files[id];return;}
+      if(action==='move'){
+        if(typeof folder!=='string'||(folder&&!d.folders.some(f=>f.id===folder)))throw Error('مجلد غير صالح');
+        d.files[id].folder=folder;return id;
+      }
       if(action!=='organize'||!['video','movie','series','personal'].includes(kind)||folder&&!d.folders.some(f=>f.id===folder))throw Error('تصنيف أو مجلد غير صالح');
       const displayName=String(name??d.files[id].name).trim().slice(0,200);if(!displayName)throw Error('اكتب اسم الفيديو');
       Object.assign(d.files[id],{kind,folder:folder||'',displayName,name:displayName});

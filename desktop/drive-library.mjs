@@ -1,6 +1,6 @@
 import {driveUploads} from './drive-upload.mjs';
 import {spawn} from 'node:child_process';
-import {mkdir, readFile, rename, rm, chmod} from 'node:fs/promises';
+import {mkdir, readFile, rename, rm, chmod, appendFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -14,7 +14,14 @@ const validId=id=>typeof id==='string'&&/^[\w-]{1,200}$/.test(id);
 const folderType='application/vnd.google-apps.folder';
 export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper,library}={}){
   const config=join(directory,'google-drive.conf');
-  let pending,refreshTask,authorization;
+  const writer=join(directory,'google-drive-upload.conf'),refresh=new Map();
+  let pending,authorization,pendingWrite,uploadLabel='';
+  async function writableFile(){
+    for(const file of [writer,config])try{
+      if(/^scope\s*=.*\bdrive\.file\b/m.test(await readFile(file,'utf8'))&&(await token(file)).access_token)return file;
+    }catch{}
+    return null;
+  }
   async function token(file=config){
     const contents=await readFile(file,'utf8');
     const match=/^token\s*=\s*(\{[^\r\n]+\})\s*$/m.exec(contents);
@@ -22,31 +29,36 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
     return JSON.parse(match[1]);
   }
   async function connected(){return Boolean(await token().then(t=>t.refresh_token||t.access_token).catch(()=>false));}
-  async function canUpload(){try{const text=await readFile(config,'utf8');return /^scope\s*=.*\bdrive\.file\b/m.test(text)&&await connected();}catch{return false;}}
+  async function canUpload(){return Boolean(await writableFile());}
   function connect(openBrowser,writing=false){
-    if(pending)return pending;
-    const tmp=config+'.'+randomUUID()+'.tmp';
-    authorization=new AbortController();
+    if(writing&&uploads.active())throw Error('انتظر اكتمال الرفع الحالي قبل تغيير حساب الوجهة');
+    if(pending)return pendingWrite===writing?pending:pending.then(()=>connect(openBrowser,writing));
+    const destination=writing?writer:config,tmp=destination+'.'+randomUUID()+'.tmp';
+    authorization=new AbortController();pendingWrite=writing;
     const signal=authorization.signal;
     pending=(async()=>{
       await mkdir(directory,{recursive:true,mode:0o700});
-      await run(binary,['config','create',remote,'drive','scope',writing?'drive.readonly,drive.file':'drive.readonly','config_is_local','true','config_team_drive','false','config_auth_no_browser','true','--config',tmp],{signal,onLink:openBrowser,timeout:240000});
+      await run(binary,['config','create',remote,'drive','scope',writing?'drive.file':'drive.readonly','config_is_local','true','config_team_drive','false','config_auth_no_browser','true','--config',tmp],{signal,onLink:openBrowser,timeout:240000});
       const t=await token(tmp);if(!t.access_token)throw Error('تعذر إتمام تسجيل الدخول إلى Google Drive');
-      if(writing&&await connected()){
-        const account=async bearer=>{const r=await fetchImpl('https://www.googleapis.com/drive/v3/about?fields=user(permissionId)',{headers:{Authorization:'Bearer '+bearer},signal});if(!r.ok)throw Error('تعذر التحقق من حساب Google');const who=(await r.json()).user?.permissionId;if(!who)throw Error('تعذر التحقق من حساب Google');return who;};
-        const [oldId,newId]=await Promise.all([access().then(account),account(t.access_token)]);if(oldId!==newId)throw Error('اختَر نفس حساب Google Drive المرتبط بالمكتبة');
+      let display='';
+      if(writing){
+        const auth={Authorization:'Bearer '+t.access_token};
+        const checked=await fetchImpl(api+'?pageSize=1&fields=nextPageToken',{headers:auth,signal});
+        await checked.body?.cancel();if(!checked.ok)throw Error('تعذر تفعيل صلاحية رفع الملفات إلى Google Drive · HTTP '+checked.status);
+        try{const info=await fetchImpl('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)',{headers:auth,signal:AbortSignal.any([signal,AbortSignal.timeout(3500)])});if(info.ok){const {user}=await info.json();display=user?.emailAddress||user?.displayName||'';}else await info.body?.cancel();}catch{}
       }
-      signal.throwIfAborted();await chmod(tmp,0o600);await rename(tmp,config);
+      if(writing&&display)await appendFile(tmp,'\n# azure-upload-account: '+display.replace(/[\r\n]/g,' ').slice(0,220)+'\n');
+      signal.throwIfAborted();await chmod(tmp,0o600);await rename(tmp,destination);if(writing)uploadLabel=display;
       return true;
     })().finally(async()=>{await rm(tmp,{force:true}).catch(()=>{});pending=null;authorization=null;});
     return pending;
   }
-  async function disconnect(){uploads.cancelAll();authorization?.abort();await pending?.catch(()=>{});await refreshTask?.catch(()=>{});await Promise.all([config,config+'.old'].map(f=>rm(f,{force:true})));}
-  async function access(force=false){
-    let t=await token();
+  async function disconnect(){uploads.cancelAll();authorization?.abort();await pending?.catch(()=>{});await Promise.allSettled(refresh.values());await Promise.all([writer,config].flatMap(f=>[f,f+'.old']).map(f=>rm(f,{force:true})));uploadLabel='';}
+  async function access(force=false,file=config){
+    let t=await token(file);
     if(force||Date.parse(t.expiry)<Date.now()+90000){
-      refreshTask??=run(binary,['about',remote+':','--json','--config',config],{timeout:30000}).finally(()=>{refreshTask=null;});
-      await refreshTask;t=await token();
+      if(!refresh.has(file))refresh.set(file,run(binary,[...(file===writer?['lsf',remote+':','--max-depth','1','--files-only']:['about',remote+':','--json']),'--config',file],{timeout:30000}).finally(()=>refresh.delete(file)));
+      await refresh.get(file);t=await token(file);
     }
     return t.access_token;
   }
@@ -74,8 +86,8 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
       await pipeline(Readable.fromWeb(response.body),createWriteStream(tmp,{flags:'wx',mode:0o600}),{signal});
     });
   }
-  const uploads=driveUploads({access,canUpload,fetchImpl,library});
-  return {connected,canUpload,uploads,connect,disconnect,list,save,cancel:()=>authorization?.abort()};
+  const uploads=driveUploads({access:async force=>access(force,await writableFile()),canUpload:async()=>!(pending&&pendingWrite)&&await canUpload(),fetchImpl,library});
+  return {connected,canUpload,uploadAccount:async()=>uploadLabel||await readFile(writer,'utf8').then(s=>(/^# azure-upload-account: (.*)$/m.exec(s)||[])[1]||'').catch(()=>''),uploads,connect,disconnect,list,save,cancel:()=>authorization?.abort()};
 }
 function runHelper(binary,args,{signal,onLink,timeout=30000}={}){
   return new Promise((resolve,reject)=>{

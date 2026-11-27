@@ -16,10 +16,6 @@ html[data-theme] :is(#mainView,#sidebar,#mediaNavPanel) :is(.pill.active,.nav-it
 html[data-theme] :is(.media-meta strong,.offline-caption strong,.catalog-sidebar h3,.studio-section h2,.studio-row-title,#pickerTitle,.global-results button strong){color:var(--ink)!important}
 html[data-theme] :is(.subtle,.empty-note,.media-meta small,.offline-caption small,.catalog-sidebar p,.studio-section p,.global-results small){color:var(--quiet)!important}
 html[data-theme] :focus-visible{outline:3px solid var(--focus)!important;outline-offset:3px}
-#globalResults[popover]{position:fixed!important;inset:auto;margin:0!important;box-sizing:border-box;width:min(600px,calc(100vw - 16px));z-index:2147483600}
-#globalResults:not(:popover-open){display:none!important}
-#globalResults:popover-open{display:block!important}
-#globalResults::backdrop{pointer-events:none;background:transparent}
 #globalResults button[aria-selected=true],#globalResults button:hover,#mediaNavPanel button:hover{background:var(--selection)!important;color:var(--ink)!important}
 html[data-theme] .search-wrap{display:flex;align-items:center;position:relative;padding-inline:12px!important}
 html[data-theme] .search-wrap input#searchInput{background:transparent!important;color:var(--ink)!important;flex:1;min-width:0;pointer-events:auto;z-index:1}
