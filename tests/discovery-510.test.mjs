@@ -36,7 +36,7 @@ test('selected-language complete plot uses verified entity and cites article; fo
   const story=await client.story({title,type:'movie',year:'2001',lang:'ar'});
   assert.equal(story.lang,'ar');assert.ok(story.plot.length>500);assert.match(story.url,/ar.wikipedia/);assert.equal(wikiPlot('Intro\n== Plot ==\nPart.\n== Cast ==\nPeople'),'Part.');
   const markup=detailStory({provider:'A short English description.',detail:{story},lang:'ar',label:identity,escape:identity});
-  assert.match(markup,/النبذة الكاملة/);assert.ok(!markup.includes('A short English'));
+  assert.ok(markup.includes(story.plot));assert.ok(!markup.includes('<details'));assert.ok(!markup.includes('A short English'));
   assert.match(detailStory({provider:'The captain leaves his home.',detail:{},lang:'ar',label:identity,escape:identity}),/عرض النبذة بلغتها الأصلية/);
 });
 test('Arabic plot recommendation identifies an English movie with the actual bundled model and isolates profiles',async t=>{

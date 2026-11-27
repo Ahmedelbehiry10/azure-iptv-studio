@@ -10,10 +10,9 @@ export function detailStory({provider,rated,detail,lang,label,escape:e}){
   const options=[detail.story,rated?.plot?{...rated,lang:rated.plotLang}:null,provider?{plot:provider,credit:label('المزود')}:null].filter(s=>s?.plot);
   const best=options.filter(s=>inLanguage(s.plot,lang,s.lang)).sort((a,b)=>b.plot.length-a.plot.length)[0];
   if(!best){const other=options[0];return '<div class="work-story"><p role="status">'+e(label(detail.storyPending?'جاري جلب النبذة…':'النبذة غير متاحة بهذه اللغة'))+'</p>'+(other?'<details><summary>'+e(label('عرض النبذة بلغتها الأصلية'))+'</summary><p dir="auto">'+e(other.plot)+'</p></details>':'')+'</div>';}
-  const text=String(best.plot).trim(),cut=text.length>340?text.slice(0,300).search(/[.!؟?]\s+[^\s][\s\S]{0,100}$/):-1;
-  const stop=cut>80?cut+1:text.lastIndexOf(' ',285);const short=text.length>340&&stop>0?text.slice(0,stop):text;
+  const text=String(best.plot).trim();
   const credit=best.url?'<a class="metadata-link" target="_blank" rel="noopener noreferrer" href="'+e(best.url)+'">'+e(best.credit)+'</a>':e(best.credit||'');
-  return '<div class="work-story"><p class="cinema-description" dir="auto">'+e(short)+'</p>'+(short.length<text.length?'<details class="story-continuation" '+(detail.expanded?'open':'')+'><summary>'+e(label('النبذة الكاملة'))+'</summary><p dir="auto">'+e(text.slice(stop).trim())+'</p></details>':'')+(credit?'<small class="metadata-credit">'+e(label('مصدر النبذة'))+' · '+credit+'</small>':'')+'</div>';
+  return '<div class="work-story"><p class="cinema-description" dir="auto">'+e(text)+'</p>'+(credit?'<small class="metadata-credit">'+e(label('مصدر النبذة'))+' · '+credit+'</small>':'')+'</div>';
 }
 export function detailScores(rated,detail,label,e){
   const scores=(rated?.sources||[]).filter(x=>x.name!=='Rotten Tomatoes');

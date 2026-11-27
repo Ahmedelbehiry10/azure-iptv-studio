@@ -5,7 +5,7 @@ import {seasonParts} from '../public/shared/series-seasons.js';
 const languages=new Set(['ar','en','fr','es','it']);
 const heading=/^(?:plot|synopsis|premise|storyline|plot summary|القصة|قصه الفيلم|قصة الفيلم|قصة المسلسل|الحبكة|الأحداث|ملخص القصة|synopsis détaillé|intrigue|résumé|trama|sinossi|argumento|sinopsis|historia)$/i;
 const clean=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/[ \t]+/g,' ').trim();
-function excerpt(text,max=2600){
+function excerpt(text,max=16000){
   const raw=clean(text);if(raw.length<=max)return raw;
   const fragment=raw.slice(0,max),ends=[...fragment.matchAll(/[.!?؟。](?:\s|$)/g)];
   return ends.length&&ends.at(-1).index>max*.55?fragment.slice(0,ends.at(-1).index+1):fragment.slice(0,fragment.lastIndexOf(' '))+'…';
@@ -71,7 +71,7 @@ export function localizedStories({fetchImpl=fetch,file}={}){
   }
   async function translate(source,to){
     if(!source?.plot||source.lang===to)return source;const pieces=[];let item='';
-    for(const word of excerpt(source.plot,1400).split(/\s+/)){
+    for(const word of excerpt(source.plot,15000).split(/\s+/)){
       if(Buffer.byteLength(item+' '+word)>440){if(item)pieces.push(item);item='';}item+=(item?' ':'')+word;
     }
     if(item)pieces.push(item);const translated=[];
@@ -81,9 +81,9 @@ export function localizedStories({fetchImpl=fetch,file}={}){
   }
   async function story(input,backup=async()=>null){
     const lang=languages.has(input.lang)?input.lang:'ar',{key}=identity(input);
-    return memo('story|'+key+'|'+lang,async()=>{
+    return memo('full-story|'+key+'|'+lang,async()=>{
       const doc=await entity(input),direct=await wikipedia(doc,lang).catch(()=>null);
-      if(direct?.plot.length>=400)return direct;
+      if(direct?.plot.length>=2400)return direct;
       const other=await backup();const raw=other?.plot?{...other,lang:other.lang||textLang(other.plot)}:null;
       const source=lang==='en'?raw:await wikipedia(doc,'en').catch(()=>null)||raw;
       const best=source?.lang===lang?source:source?await translate(source,lang).catch(()=>null):null;

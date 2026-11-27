@@ -1,3 +1,4 @@
+import {aliasKey,localMeaning} from '../public/shared/multilingual.js';
 import {castNames,castMatch} from '../public/shared/cast-search.js';
 import {groupSeasonCards} from '../public/shared/series-seasons.js';
 import {DatabaseSync} from 'node:sqlite';
@@ -73,8 +74,8 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
     const r=db.prepare("SELECT count(*) total,count(vec) ready,sum(CASE WHEN vec IS NULL AND (length(plot)>=16 OR checked<?) THEN 1 ELSE 0 END) pending FROM docs WHERE "+scope(ids)+(kind==='all'?'':' AND kind=?')).get(Date.now()-7*86400000,...ids,...(kind==='all'?[]:[kind]));
     return {total:r.total,ready:r.ready,pending:r.pending||0};
   }
-  async function search(raw){
-    const intent=discoveryIntent(raw),ids=active();if(!ids.length||!intent.text)return {rows:[],total:0,ready:0,pending:0};
+  async function search(raw,meaning=localMeaning(raw)){
+    const intent=discoveryIntent(raw),ids=active();if(meaning){intent.text=meaning.canonical;intent.actor=meaning.mode==='actor';intent.descriptive=meaning.mode==='topic';}const alternatives=(meaning?.aliases||[]).map(aliasKey);if(!ids.length||!intent.text)return {rows:[],total:0,ready:0,pending:0};
     warm().catch(()=>{});if(!counts(ids,intent.type).total&&assembling)await Promise.race([assembling,new Promise(r=>{const t=setTimeout(r,2200);t.unref?.();})]);
     schedule();const term=intent.text.slice(0,440);let q=queryVectors.get(term);
     if(intent.descriptive&&!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
@@ -88,19 +89,20 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
         const list=part[1].split(/\s+(?:و?من\s+)?(?:إخراج|اخراج|تأليف|تاليف|directed by|and directed by)/iu)[0];
         credits.push(...list.split(/\s*[,،;؛]\s*|\s+and\s+|\s+و(?=\p{L})/iu).map(x=>x.trim()));
       }
-      const found=castMatch(term,credits);
-      const match=term.includes(' ')&&found?.score===.89?null:found;
+      const alias=meaning?.mode==='actor'&&credits.find(name=>alternatives.includes(aliasKey(name)));const found=alias?{name:alias,score:1}:castMatch(term,credits);
+      const match=['topic','title'].includes(meaning?.mode)||term.includes(' ')&&found?.score===.89?null:found;
       if(match&&term.includes(' '))actorKnown=true;
       let semantic=0;if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}semantic=sum/(Math.sqrt(mag)||1);}
-      const lex=intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):0;
+      const name=aliasKey(row.name).replace(/\s+(?:19|20)\d\d$/,''),exact=meaning?.mode==='title'&&alternatives.includes(name);
+      const body=' '+aliasKey(row.name+' '+row.genre+' '+row.plot)+' ',topic=meaning?.mode==='topic'&&alternatives.some(a=>body.includes(' '+a+' '));const lex=topic ? .96 : intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):0;
       const relevance=Math.max(semantic+(lex>.32?.07:0),lex);
-      if(match||(!intent.actor&&intent.descriptive&&row.plot&&relevance>=.34)){
-        candidates.push({score:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,genre:row.genre,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
-        if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score);candidates.length=32;}
+      if(exact||match||(!intent.actor&&intent.descriptive&&(topic||row.plot)&&relevance>=.34)){
+        candidates.push({score:exact?2.1:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,genre:row.genre,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
+        if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));candidates.length=32;}
       }
       if(++seen%240===0)await tick();
     }
-    candidates.sort((a,b)=>b.score-a.score);const used=new Set(),rows=[];
+    candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));const used=new Set(),rows=[];
     for(const r of candidates){if(actorKnown&&!r.matchedCast)continue;const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
     const c=counts(ids,intent.type);return {rows,actor:actorKnown,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
   }

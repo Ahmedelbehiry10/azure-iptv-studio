@@ -1,3 +1,4 @@
+import {aliasKey,localMeaning,canon} from './shared/multilingual.js';
 import {castNames} from './shared/cast-search.js';
 import {discoveryIntent} from './shared/discovery-intent.js';
 import {detailStory,detailScores} from './shared/story-view.js';
@@ -3047,7 +3048,7 @@ function hideGlobalResults(){
 }
 function cleanRows(rows){const seen=new Set();return rows.filter(r=>{if(seen.has(r.key))return false;seen.add(r.key);return true;});}
 async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>{}}={}){
- let sourceFailure=false;const q=normalizeSearchText(query), named=name=>!q||normalizeSearchText(name).includes(q);
+ let sourceFailure=false;const original=query,meaning=localMeaning(query);if(meaning)query=canon(meaning,discoveryIntent(query).type);const terms=(meaning?.aliases||[query]).map(aliasKey),q=normalizeSearchText(query),named=name=>!q||terms.some(a=>aliasKey(name).includes(a));
  const basic=[];const add=(kind,name,data,key,category)=>{if(name&&named(name))basic.push({kind,name,data,key,category});};
  if(!mediaOnly){
   for(const [view,title] of sections)add('view',label(title),view,'v:'+view,'الأقسام');
@@ -3064,7 +3065,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  if(['live','movie','series'].includes(app.view))for(const item of app.items)addMedia(item,app.view,app.activeProfile);}
  const intent=discoveryIntent(query);let personOnly=!mediaOnly&&intent.actor;
  const shortName=!mediaOnly&&!intent.actor&&!intent.recommend&&intent.type==='all'&&/^[\p{L}]+(?: [\p{L}]+){1,2}$/u.test(intent.text);
- let resolvingPerson=shortName;
+ let resolvingPerson=shortName&&!meaning;
  const groups={local:[],catalog:[],downloads:[],episodes:[],stories:[],web:[]};
  const emit=()=>{const all=personOnly?[...groups.stories,...groups.web].filter(r=>r.data?.matchedCast):[...basic,...groups.stories,...groups.local,...groups.downloads,...groups.episodes,...groups.catalog,...groups.web].filter(r=>!resolvingPerson||r.data?.matchedCast||normalizeSearchText(r.name)===q);
    const rows=cleanRows(all),localTitles=new Set(rows.filter(r=>r.kind==='media').map(r=>normalizeSearchText(r.name)+':'+r.data.type));
@@ -3074,22 +3075,22 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  const ops=[request('/api/offline').then(rows=>{groups.local=rows.filter(r=>named(r.name)).map(r=>({kind:'offline',name:r.name,data:r,key:'o:'+r.id,category:'المكتبة الأوفلاين'}));emit();})];
  if(!mediaOnly&&window.novaDesktop?.downloadsList)ops.push(window.novaDesktop.downloadsList().then(rows=>{groups.downloads=rows.filter(r=>named(r.name)).map(r=>({kind:'download',name:r.name,data:r,key:'d:'+r.id,category:'التنزيلات'}));emit();}));
  if(!mediaOnly&&intent.text.length>=3&&(intent.actor||intent.descriptive)){
-  ops.push(request(makeUrl('/api/search/discover',{q:query,lang:settings.language}),{signal}).then(found=>{
-    if(signal?.aborted)return;resolvingPerson=false;personOnly ||= found.actor;
+  ops.push(request(makeUrl('/api/search/discover',{q:original,lang:settings.language}),{signal}).then(found=>{
+    if(signal?.aborted)return;resolvingPerson=false;personOnly ||= found.actor;if(found.identity)terms.splice(0,terms.length,...found.identity.aliases.map(aliasKey));
     groups.web=found.rows.map(r=>({kind:r.remote?'web':'media',name:r.name,data:r,key:r.remote?'web:'+r.type+':'+normalizeSearchText(r.name)+':'+r.year:['m',r.profile,r.type,r.id].join(':'),category:r.remote?'اقتراح من الإنترنت':'متاح في مكتبتك',snippet:r.matchedCast||r.plot}));emit();
   }).catch(()=>{resolvingPerson=false;if(!signal?.aborted)emit();}));
  }
  if(!mediaOnly&&intent.text.length>=2&&app.profiles.length){
    ops.push((async()=>{
      for(let attempt=0;attempt<18&&!signal?.aborted;attempt++){
-       const found=await request(makeUrl('/api/search/story',{q:query}),{signal});if(signal?.aborted)return;
+       const found=await request(makeUrl('/api/search/story',{q:original}),{signal});if(signal?.aborted)return;
        personOnly ||= found.actor;groups.stories=found.rows.map(r=>({kind:'media',name:r.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:r.matchedCast?'الممثلون':found.recommend?'ترشيح حسب القصة':'مطابقة للوصف',snippet:r.matchedCast||r.plot}));
        progress(found);emit();if(!found.pending||found.modelAvailable===false||(!intent.descriptive&&!intent.actor)||groups.stories.length>=6)break;
        await new Promise(resolve=>setTimeout(resolve,1100));
      }
    })().catch(()=>{if(!signal?.aborted)sourceFailure=true;}));
  }
- if(q&&app.profiles.length&&!personOnly){
+ if(q&&app.profiles.length&&!personOnly&&!meaning){
    const profiles=[...app.profiles].sort((a,b)=>Number(b.id===app.activeProfile)-Number(a.id===app.activeProfile));
    const types=[...new Set([app.view,'movie','series','live'])].filter(x=>['movie','series','live'].includes(x));
    const tasks=profiles.flatMap(p=>types.map(type=>({p,type})));let cursor=0;

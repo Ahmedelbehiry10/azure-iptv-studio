@@ -1,3 +1,6 @@
+import {identities} from './desktop/title-identity.mjs';
+import {localMeaning,canon} from './public/shared/multilingual.js';
+import {discoveryIntent as parseQuery} from './public/shared/discovery-intent.js';
 import {seriesFamily} from './desktop/series-family.mjs';
 import {castNames} from './public/shared/cast-search.js';
 import {providerAddress,playlistAddress,xtreamBase} from './desktop/provider-address.mjs';
@@ -96,6 +99,7 @@ export function useWatchProgressStore(store){
   watchProgress=store;
 }
 let ratingKeys={tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''},ratingWrite=Promise.resolve();
+const identityIndex=identities({file:join(DATA_DIR,'title-aliases-v1.json'),fetchImpl:(...a)=>metadataFetch(...a)});
 const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey,matchTitles:works=>discoveries().matchTitles(works),rankWorks:(q,works)=>discoveries().rankWorks(q,works),plan:localQueryPlanner()});
 const ratings = createRatingsService(ratingKeys);
 const MAX_BODY = 512 * 1024;
@@ -841,7 +845,9 @@ async function route(req, res) {
   if(req.method==='POST' && path==='/api/search/story-index'){discoveries().warm().catch(()=>{});return json(res,{ok:true});}
   if(req.method==='GET'&&path==='/api/search/discover'){
     const q=reqUrl.searchParams.get('q')?.trim();if(!q||q.length>650)return fail(res,'Invalid query',400);
-    return json(res,await discoverWeb(q,reqUrl.searchParams.get('lang')));
+    const lang=reqUrl.searchParams.get('lang')||'ar',i=parseQuery(q),m=localMeaning(q)||(!i.recommend&&i.text.split(' ').length<=7?await identityIndex.resolve(q,{lang,type:i.type}):null);
+    const [web,indexed]=await Promise.all([m?.mode==='title'?{rows:[]}:discoverWeb(m?canon(m,i.type):q,lang),m?discoveries().search(q,m):{rows:[]}]);
+    return json(res,{...web,actor:m?.mode==='actor'||web.actor,identity:m?{canonical:m.canonical,aliases:m.aliases}:null,rows:[...indexed.rows,...web.rows]});
   }
   if(req.method==='GET' && path==='/api/search/story'){const q=reqUrl.searchParams.get('q')||'';if(!q.trim()||q.length>800)return fail(res,'Invalid query',400);return json(res,await discoveries().search(q));}
   if (req.method === 'GET' && path === '/api/ratings') {
