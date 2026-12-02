@@ -13,6 +13,11 @@ export function aggregate(html){
    const score=entry.aggregateRating,n=Number(score?.ratingValue),max=Number(score?.bestRating||10),votes=Number(score?.ratingCount||score?.reviewCount);
    if(votes>0&&n>0&&n<=max&&max>0)return {rating:Math.round(n/max*100)/10,votes};
  }
+ const block=html.match(/<([a-z][\w:-]*)\b[^>]*\bitemtype\s*=\s*["']https?:\/\/schema.org\/AggregateRating\/?["'][^>]*>([\s\S]{1,5000}?)<\/\1\s*>/i)?.[2];
+ if(block){
+   const prop=name=>{for(const m of block.matchAll(/<([\w:-]+)\b([^>]*)>([^<]*)/g)){const attrs=m[2];if(!new RegExp('itemprop\\s*=\\s*["\\x27]'+name+'["\\x27]','i').test(attrs))continue;return Number((attrs.match(/content\s*=\s*["']([\d.]+)["']/i)?.[1]||m[3]).trim());}return NaN;};
+   const n=prop('ratingValue'),votes=prop('ratingCount')||prop('reviewCount'),max=prop('bestRating')||10;if(n>0&&n<=max&&votes>0)return {rating:Math.round(n/max*100)/10,votes};
+ }
  return null;
 }
 export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
@@ -23,7 +28,7 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
  const up=db.prepare('INSERT INTO titles(k,title,type,year,imdb,tmdb,rated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET imdb=CASE WHEN excluded.imdb!=\'\' THEN excluded.imdb ELSE imdb END,tmdb=CASE WHEN excluded.tmdb!=\'\' THEN excluded.tmdb ELSE tmdb END,rated=MAX(rated,excluded.rated)');
  function seed(profile,kind,rows){if(closed)return;db.exec('BEGIN');try{db.prepare('DELETE FROM membership WHERE profile=? AND kind=?').run(profile,kind);const put=db.prepare('INSERT OR IGNORE INTO membership VALUES(?,?,?)');
    for(const r of rows){const a=norm({...r,type:kind});if(a.title.length<2)continue;const k=key(a);up.run(k,a.title,kind,a.year,a.imdb,a.tmdb,Number(Number(r.rating)>0));put.run(profile,kind,k);}db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}
- async function score(args){const a=norm(args),k=key(a),old=db.prepare('SELECT * FROM titles WHERE k=?').get(k);if(closed)return [];
+ async function score(args){if(closed)return [];const a=norm(args),k=key(a),old=db.prepare('SELECT * FROM titles WHERE k=?').get(k);
    a.imdb||=old?.imdb||'';a.tmdb||=old?.tmdb||'';if(old?.at&&Date.now()-old.at<(old.result==='[]'?day:7*day))return JSON.parse(old.result);if(jobs.has(k))return jobs.get(k);
    const job=(async()=>{let ent;if(!a.imdb||/[\u0600-\u06ff]/.test(a.title))ent=await identity.resolve(a.title,{type:a.type,year:a.year,exact:true,lang:/[\u0600-\u06ff]/.test(a.title)?'ar':'en'});a.imdb||=ent?.imdb||'';
     const scores=[];const url='https://elcinema.com/work/'+(ent?.elcinema||'')+'/';const promises=[];
@@ -33,7 +38,7 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
     for(const r of await Promise.allSettled(promises))if(r.status==='fulfilled')for(const s of r.value)if(!scores.some(v=>v.name===s.name||/IMDb|Internet Movie Database/i.test(v.name)&&/IMDb|Internet Movie Database/i.test(s.name)))scores.push(s);
     if(!closed){up.run(k,a.title,a.type,a.year,a.imdb,a.tmdb,0);db.prepare('UPDATE titles SET at=?,result=? WHERE k=?').run(Date.now(),JSON.stringify(scores),k);}return scores;})().finally(()=>jobs.delete(k));jobs.set(k,job);return job;
  }
- function schedule(delay=1800){if(closed||timer)return;timer=setTimeout(async()=>{timer=null;if(closed)return;try{const rows=db.prepare("SELECT * FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k) AND (at=0 OR at < ?) ORDER BY rated,at LIMIT 2").all(Date.now()-7*day);if(rows.length)await Promise.allSettled(rows.map(score));if(!closed)schedule(rows.length?1900:300000);}catch{schedule(30000);}},delay);timer.unref?.();}
+ function schedule(delay=1800){if(closed||timer)return;timer=setTimeout(async()=>{timer=null;if(closed)return;try{const rows=db.prepare("SELECT * FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k) AND (at=0 OR at < ? OR result='[]' AND at < ?) ORDER BY rated,at LIMIT 2").all(Date.now()-7*day,Date.now()-day);if(rows.length)await Promise.allSettled(rows.map(score));if(!closed)schedule(rows.length?1900:300000);}catch{schedule(30000);}},delay);timer.unref?.();}
  function warm(profiles,catalog){if(scanning)return scanning;scanning=(async()=>{const ids=new Set(profiles.map(p=>p.id));for(const {profile} of db.prepare('SELECT DISTINCT profile FROM membership').all())if(!ids.has(profile))db.prepare('DELETE FROM membership WHERE profile=?').run(profile);
    for(const p of profiles)for(const kind of ['movie','series']){if(closed)return;try{const rows=await catalog(p,kind,'');seed(p.id,kind,rows);}catch{}}
    schedule();})().finally(()=>{scanning=null;});return scanning;}

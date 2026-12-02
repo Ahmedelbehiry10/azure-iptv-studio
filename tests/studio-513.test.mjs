@@ -13,6 +13,8 @@ import {storySearch} from '../desktop/story-search.mjs';
 import {createOfflineLibrary} from '../desktop/offline-library.mjs';
 import {accountView,editable,readAccount} from '../desktop/subscriptions.mjs';
 import {realtimeOffer} from '../desktop/realtime-voice.mjs';
+import {conversation} from '../public/shared/conversation.js';
+import {followUp} from '../public/shared/voice-search.js';
 import {voiceOptions} from '../desktop/voice-cloud.mjs';
 import {catalogRatings,aggregate} from '../desktop/catalog-ratings.mjs';
 import {createRatingsService} from '../desktop/ratings.mjs';
@@ -56,6 +58,29 @@ test('continuous voice offers encrypted-server credentials separately from searc
  assert.equal(await realtimeOffer(args.realtimeKey,sdp,'ar',new AbortController().signal,async(url,s)=>{assert.equal(url,'https://api.openai.com/v1/realtime/calls');assert.equal(s.body.get('sdp'),sdp);received=JSON.parse(await s.body.get('session').text());return new Response(sdp);}),sdp);
  assert.deepEqual(received.output_modalities,['audio']);assert.equal(received.audio.input.transcription,undefined);assert.equal(received.tools[0].name,'search_media');assert.match(received.instructions,/Egyptian Arabic/);
 });
+test('conversation waits for the spoken turn to finish, deduplicates tool calls, displays matching cards and stops audio on close',async t=>{
+ let channel,peer;const sent=[],queries=[];
+ class TestPeer{
+   constructor(){peer=this;}
+   createDataChannel(){channel={readyState:'open',send:msg=>sent.push(JSON.parse(msg)),close:()=>{channel.readyState='closed';}};return channel;}
+   addTrack(track){assert.equal(track.kind,'audio');}
+   async createOffer(){return {type:'offer',sdp:'v=0\r\nm=audio 9'};}
+   async setLocalDescription(s){this.localDescription=s;}
+   async setRemoteDescription(s){assert.equal(s.type,'answer');channel.onopen();}
+   close(){this.closed=true;}
+ }
+ const a=globalThis.Audio,p=globalThis.RTCPeerConnection;
+ globalThis.Audio=class{pause(){}};globalThis.RTCPeerConnection=TestPeer;t.after(()=>{if(a)globalThis.Audio=a;else delete globalThis.Audio;if(p)globalThis.RTCPeerConnection=p;else delete globalThis.RTCPeerConnection;});
+ const call=conversation({getAudioTracks:()=>[{kind:'audio'}]},{offer:async()=> 'v=0',search:async(q,exclude)=>{queries.push([q,exclude]);return [{title:'7 Dogs',available:true}];},note:()=>{},end:()=>{}});await call.start();
+ const event=body=>channel.onmessage({data:JSON.stringify(body)});await event({type:'response.created'});
+ const query={type:'response.function_call_arguments.done',call_id:'1',name:'search_media',arguments:JSON.stringify({query:'٧ دوجز',exclude:[]})};
+ await event(query);await event(query);assert.deepEqual(queries,[['٧ دوجز',[]]]);assert.equal(sent.length,1);assert.equal(JSON.parse(sent[0].item.output).results[0].title,'7 Dogs');
+ await event({type:'response.done'});assert.equal(sent[1].type,'response.create');call.close();assert.equal(channel.readyState,'closed');assert.equal(peer.closed,true);
+});
+test('spoken corrections replace the actor, refinements keep context, and a request for more excludes previous suggestions',()=>{
+ assert.deepEqual(followUp('عادل إمام','قصدي أحمد حلمي'),{query:'أحمد حلمي',more:false});
+ assert.equal(followUp('فيلم فضاء','بس يكون كوميدي').query,'فيلم فضاء بس يكون كوميدي');assert.deepEqual(followUp('space','other suggestions'),{query:'space',more:true});
+});
 test('published scores accept one TMDb vote, empty scores stay empty, IMDb import is atomic and coverage persists',async t=>{
  const dir=await temp(t);const html=r=>'<script type="application/ld+json">'+JSON.stringify({'@type':'Movie',aggregateRating:r})+'</script>';assert.equal(aggregate(html({ratingValue:7,bestRating:10,ratingCount:0})),null);assert.equal(aggregate(html({ratingValue:4,bestRating:5,ratingCount:2})).rating,8);
  const service=createRatingsService({tmdbKey:'a'.repeat(32),fetchImpl:async u=>{assert.ok(u.includes('api_key='));return Response.json({id:2,vote_count:1,vote_average:6.9});}});assert.equal((await service.lookup({title:'فيلم قديم',tmdb:'2'})).sources[0].rating,6.9);
@@ -72,6 +97,11 @@ test('seeks made backwards and forwards reuse one single upstream download even 
  const dir=await temp(t),cache=seekCache({directory:dir}),data=Buffer.from('abcdefghijklmnopqrst');let requests=0;t.after(()=>cache.close());
  const url=await api(t,async(q,r)=>{if(await cache.serve('movie',q,r))return;requests++;await cache.attach('movie',new Response(data,{headers:{'content-length':String(data.length)}}),new AbortController());await cache.serve('movie',q,r);});
  for(const [range,want] of [['bytes=10-14','klmno'],['bytes=2-6','cdefg'],['bytes=17-','rst']])assert.equal(await (await fetch(url,{headers:{range}})).text(),want);assert.equal(requests,1);
+});
+test('chunked origin without Content-Length supplies middle and suffix seeks',async t=>{
+ const dir=await temp(t),cache=seekCache({directory:dir}),data=Buffer.from('movie-without-size');t.after(()=>cache.close());
+ const url=await api(t,async(q,r)=>{if(await cache.serve('movie',q,r))return;await cache.attach('movie',new Response(data),new AbortController());await cache.serve('movie',q,r);});
+ assert.equal(await(await fetch(url,{headers:{range:'bytes=6-12'}})).text(),data.subarray(6,13).toString());assert.equal(await(await fetch(url,{headers:{range:'bytes=-4'}})).text(),'size');
 });
 test('AirPlay URL and normalized start position are sent to the selected receiver and errors are reported',async()=>{
  const calls=[];const out=await classicAirPlay({ip:'127.0.0.1',port:7000},{url:'http://127.0.0.1/video',position:30,duration:120},async(u,o)=>{calls.push([u,o.body]);return new Response(null);});await out.stop();assert.equal(calls[0][1],'Content-Location: http://127.0.0.1/video\r\nStart-Position: 0.25\r\n\r\n');assert.match(calls[1][0],/\/stop$/);

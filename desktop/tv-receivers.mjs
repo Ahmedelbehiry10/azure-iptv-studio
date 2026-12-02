@@ -31,7 +31,7 @@ export async function browserReceiver(device,source,{relay,onIdle=()=>{},positio
  const code=String(randomInt(10000000,100000000)),token=randomBytes(18).toString('hex'),tries=new Map();let peer='',base='',pipe,playing=false,closed=false;
  const timer=setTimeout(()=>{if(!peer)onIdle();},180000);timer.unref();
  const top='<!doctype html><html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Azure IPTV Studio</title><body style="background:#101927;color:white;font:24px sans-serif;margin:4%">';
- async function serve(req,res){const ip=req.socket.remoteAddress,u=req.url;res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');
+ async function serve(req,res){const ip=req.socket.remoteAddress,u=req.url;res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');
    if(req.headers.host!==new URL(base).host||(address(ip)&address(device.mask))!==(address(device.local)&address(device.mask))||(req.headers.origin&&req.headers.origin!==base)){res.writeHead(403).end();return;}
    if(u==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(top+'<h1>Azure IPTV Studio</h1><form method=post action=/pair><label>TV code · رمز التلفزيون <input name=code maxlength=8 inputmode=numeric autofocus></label><button>Connect · اتصال</button></form></body></html>');return;}
    if(u==='/pair'&&req.method==='POST'){
