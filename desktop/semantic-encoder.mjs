@@ -6,7 +6,7 @@ import * as ort from 'onnxruntime-node';
 export async function createEncoder(folder){
 const tokenizer=new Tokenizer(JSON.parse(await readFile(join(folder,'tokenizer.json'),'utf8')),JSON.parse(await readFile(new URL('./discovery-tokenizer.json',import.meta.url),'utf8')));
 const session=await ort.InferenceSession.create(join(folder,'semantic.onnx'),{executionProviders:['cpu'],intraOpNumThreads:2,interOpNumThreads:1,executionMode:'sequential',graphOptimizationLevel:'all'});
-return async function encode(texts){
+async function encode(texts){
   const result=[];
   for(let i=0;i<texts.length;i+=8){
     const rows=texts.slice(i,i+8).map(text=>{const ids=tokenizer.encode(String(text).slice(0,4500)).ids;return ids.length>128?[...ids.slice(0,127),ids.at(-1)]:ids;});
@@ -26,4 +26,6 @@ return async function encode(texts){
   }
   return result;
 }
+  encode.close=()=>session.release();
+  return encode;
 }
