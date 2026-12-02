@@ -37,11 +37,11 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
   const cached=new Map();
   const getKeys=()=>({tmdbConfigured:Boolean(tmdbKey),omdbConfigured:Boolean(omdbKey)});
   const setKeys=keys=>{tmdbKey=String(keys.tmdbKey||'').trim();omdbKey=String(keys.omdbKey||'').trim();cached.clear();return getKeys();};
-  async function lookup({title,year='',type='movie',lang='ar'}={}){
+  async function lookup({title,year='',type='movie',lang='ar',imdb='',tmdb=''}={}){
     if(type!=='movie'&&type!=='series')return ratingsSummary([]);
     const q=String(title||'').trim().slice(0,150);
     if(q.length<2||q.length>150) return ratingsSummary([]);
-    const cacheKey=JSON.stringify([q,year,type,lang]);const hit=cached.get(cacheKey);
+    const cacheKey=JSON.stringify([q,year,type,lang,imdb,tmdb]);const hit=cached.get(cacheKey);
     if(hit&&hit.until>Date.now())return hit.value;
     const sources=[];let plot='',credit='',url='',plotLang='';
     if(tmdbKey){
@@ -50,21 +50,25 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
         const params=new URLSearchParams({query:q,include_adult:'false',language:['en','ar','it','es','fr'].includes(lang)?lang:'ar'});
         const requestedYear=String(year||'').match(/\d{4}/)?.[0];
         if(requestedYear)params.set(type==='series'?'first_air_date_year':'year',requestedYear);
-        const out=await getJson(`https://api.themoviedb.org/3/search/${endpoint}?${params}`,{headers:{Authorization:`Bearer ${tmdbKey}`,Accept:'application/json'}},fetchImpl);
-        const candidates=out?.results||[];
-        const match=candidates.find(r=>(titleMatches(q,r.title||r.name)||titleMatches(q,r.original_title||r.original_name))&&yearMatches(year,r.release_date||r.first_air_date));
-        if(match?.overview){plot=String(match.overview).slice(0,1600);credit='TMDb';plotLang=lang;if(match.id)url='https://www.themoviedb.org/'+endpoint+'/'+Number(match.id);}
+        const headers={Accept:'application/json'};if(/^[a-f0-9]{32}$/i.test(tmdbKey))params.set('api_key',tmdbKey);else headers.Authorization='Bearer '+tmdbKey;
+        const direct=/^[1-9]\d{0,9}$/.test(tmdb);
+        if(direct){params.delete('query');params.delete('include_adult');}
+        const route=direct?endpoint+'/'+tmdb:'search/'+endpoint;
+        const out=await getJson('https://api.themoviedb.org/3/'+route+'?'+params,{headers},fetchImpl);
+        const match=direct?(String(out?.id)===tmdb?out:null):(out?.results||[]).find(r=>(titleMatches(q,r.title||r.name)||titleMatches(q,r.original_title||r.original_name))&&yearMatches(year,r.release_date||r.first_air_date));
+        if(match?.overview){plot=String(match.overview).slice(0,16000);credit='TMDb';plotLang=lang;if(match.id)url='https://www.themoviedb.org/'+endpoint+'/'+Number(match.id);}
         const rating=normalizeRating(match?.vote_average);
-        if(rating!==null&&Number(match?.vote_count)>=10)sources.push({name:'TMDb',rating});
+        if(rating!==null&&Number(match?.vote_count)>0)sources.push({name:'TMDb',rating});
       }catch{/* API offline/limited; do not invent scores */}
     }
     if(omdbKey){
       try{
         const params=new URLSearchParams({apikey:omdbKey,t:q,plot:'full',type:type==='series'?'series':'movie'});
+        if(/^tt\d{5,12}$/.test(imdb)){params.delete('t');params.set('i',imdb);}
         const y=String(year||'').match(/\d{4}/)?.[0];if(y)params.set('y',y);
         const out=await getJson(`https://www.omdbapi.com/?${params}`,{},fetchImpl);
-        if(out?.Response==='True'&&titleMatches(q,out.Title)&&yearMatches(year,out.Year)){sources.push(...parseOmdbRatings(out).map(r=>({...r,display:out.Ratings?.find(x=>x.Source===r.name)?.Value})));
-          if(!plot&&out.Plot&&out.Plot!=='N/A'){plot=String(out.Plot).slice(0,1600);credit='OMDb';plotLang='en';if(/^tt[0-9]+$/.test(out.imdbID))url='https://www.imdb.com/title/'+out.imdbID+'/';}}
+        if(out?.Response==='True'&&(params.has('i')?out.imdbID===imdb: titleMatches(q,out.Title)&&yearMatches(year,out.Year))){sources.push(...parseOmdbRatings(out).map(r=>({...r,display:out.Ratings?.find(x=>x.Source===r.name)?.Value})));
+          if(!plot&&out.Plot&&out.Plot!=='N/A'){plot=String(out.Plot).slice(0,16000);credit='OMDb';plotLang='en';if(/^tt[0-9]+$/.test(out.imdbID))url='https://www.imdb.com/title/'+out.imdbID+'/';}}
       }catch{/* no ratings returned if unavailable */}
     }
     const result={...ratingsSummary(sources),plot,credit,url,plotLang,configured:getKeys(),at:new Date().toISOString()};

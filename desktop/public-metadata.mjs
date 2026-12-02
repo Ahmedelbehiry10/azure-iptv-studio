@@ -3,7 +3,7 @@ import {readFile,writeFile,rename} from 'node:fs/promises';
 import {cleanTitle,titleYear} from '../public/shared/media-identity.js';
 import {seasonParts} from '../public/shared/series-seasons.js';
 
-const strip=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim().slice(0,1600);
+const strip=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/\s+/g,' ').trim().slice(0,16000);
 const yearOf=value=>String(value||'').match(/(?:19|20)\d{2}/)?.[0]||'';
 function pick(rows,title,year){
   const name=cleanTitle(title);
@@ -95,5 +95,5 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
       return ratings;
     })().catch(()=>{episodes.delete(key);return {};});episodes.set(key,{at:Date.now(),task});if(episodes.size>300)episodes.delete(episodes.keys().next().value);return task;
   }
-  return {lookup,episodeRatings};
+  return {lookup,episodeRatings,cinemaById};
 }

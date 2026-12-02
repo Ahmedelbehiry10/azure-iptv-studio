@@ -37,6 +37,7 @@ function safeRow(row) {
 
   return {
     id, name:get('name',400), categoryId:get('categoryId',100), logo,
+    imdb:get('imdb',14),tmdb:get('tmdb',10),genre:get('genre',160),cast:get('cast',1500),plot:get('plot',16000),
     rating:get('rating',30), year:get('year',40), added:get('added',40),
     extension:get('extension',12), epgId:get('epgId',120)
   };

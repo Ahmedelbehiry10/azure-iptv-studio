@@ -37,6 +37,7 @@ import {voiceOptions,cloudVoice} from './desktop/voice-cloud.mjs';
 import {localQueryPlanner} from './desktop/query-planner.mjs';
 import {webDiscovery} from './desktop/web-discovery.mjs';
 import {storySearch} from './desktop/story-search.mjs';
+import {catalogRatings} from './desktop/catalog-ratings.mjs';
 import { createRatingsService } from './desktop/ratings.mjs';
 import watchProgressModule from './desktop/watch-progress.cjs';
 const { WatchProgressStore } = watchProgressModule;
@@ -104,7 +105,10 @@ export function useWatchProgressStore(store){
 let ratingKeys={tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''},ratingWrite=Promise.resolve();
 const identityIndex=identities({file:join(DATA_DIR,'title-aliases-v1.json'),fetchImpl:(...a)=>metadataFetch(...a)});
 const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey,matchTitles:works=>discoveries().matchTitles(works),rankWorks:(q,works)=>discoveries().rankWorks(q,works),plan:localQueryPlanner()});
-const ratings = createRatingsService(ratingKeys);
+let ratingDb;
+function allRatings(){return ratingDb??=catalogRatings({file:join(DATA_DIR,'catalog-ratings-v1.sqlite'),identity:identityIndex,byId:enrichment.cinemaById,fetchImpl:(...a)=>metadataFetch(...a),
+ lookup:async a=>{const [one,two]=await Promise.all([ratings.lookup(a),enrichment.lookup(a)]);return {sources:[...(one.sources||[]),...(two.sources||[])]};}});}
+const ratings = createRatingsService({...ratingKeys,fetchImpl:(...a)=>metadataFetch(...a)});
 const MAX_BODY = 512 * 1024;
 const cache = new Map();
 const providerInflight = new Map();
@@ -817,6 +821,8 @@ async function route(req, res) {
     return json(res,{ok:true});
   }
   if (req.method === 'GET' && path === '/api/epg') return fail(res, 'تم تعطيل دليل البرامج في Azure', 410);
+  if(path==='/api/ratings/coverage'&&req.method==='GET')return json(res,allRatings().status());
+  if(path==='/api/ratings/imdb'&&req.method==='POST')return json(res,await allRatings().importIMDb());
   if (req.method === 'GET' && path === '/api/ratings/config') return json(res, ratings.getKeys());
   if (req.method === 'POST' && path === '/api/ratings/config') {
     const body=await readJson(req);
@@ -854,7 +860,7 @@ async function route(req, res) {
     });
     return json(res,{story});
   }
-  if(req.method==='POST' && path==='/api/search/story-index'){discoveries().warm().catch(()=>{});return json(res,{ok:true});}
+  if(req.method==='POST' && path==='/api/search/story-index'){discoveries().warm().catch(()=>{});allRatings().warm([...profiles],catalogFor).catch(()=>{});return json(res,{ok:true});}
   if(req.method==='GET'&&path==='/api/search/discover'){
     const q=reqUrl.searchParams.get('q')?.trim();if(!q||q.length>650)return fail(res,'Invalid query',400);
     const lang=reqUrl.searchParams.get('lang')||'ar',i=parseQuery(q),m=localMeaning(q)||(!i.recommend&&i.text.split(' ').length<=7?await identityIndex.resolve(q,{lang,type:i.type}):null);
@@ -868,9 +874,10 @@ async function route(req, res) {
     const year=reqUrl.searchParams.get('year')||'';
     if(!['movie','series'].includes(type)||title.length<2||title.length>150)throw new Error('طلب التقييم غير صالح');
     const lang=String(reqUrl.searchParams.get('lang')||'ar').slice(0,2);
-    const [configured,publicData]=await Promise.all([ratings.lookup({title,year,type,lang}),enrichment.lookup({title,year,type,lang})]);
-    const sources=[...configured.sources];for(const row of publicData.sources||[])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
-    return json(res,{...configured,...publicData,plotLang:configured.plot?configured.plotLang:(/[\u0600-\u06ff]/.test(publicData.plot||'')?'ar':'en'),plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating||null});
+    const args={title,year,type,lang,imdb:reqUrl.searchParams.get('imdb')||'',tmdb:reqUrl.searchParams.get('tmdb')||''};
+    const [configured,publicData,extra]=await Promise.all([ratings.lookup(args),enrichment.lookup(args),allRatings().score(args)]);
+    const sources=[...configured.sources];for(const row of [...extra,...(publicData.sources||[])])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
+    return json(res,{...configured,...publicData,plotLang:configured.plot?configured.plotLang:(/[\u0600-\u06ff]/.test(publicData.plot||'')?'ar':'en'),plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating??null});
   }
   if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.12.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
@@ -1194,6 +1201,7 @@ async function startServer() {
           server.close(err => err && err.code !== 'ERR_SERVER_NOT_RUNNING' ? rejectClose(err) : resolveClose());
         });
       } finally {
+        if(ratingDb){ratingDb.close();ratingDb=null;}
         if(discovery){const index=discovery;discovery=null;await index.close();}
         const activeIndex = catalogIndex;
         catalogIndex = null;
