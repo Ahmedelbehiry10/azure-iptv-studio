@@ -1,6 +1,10 @@
 const locales={ar:'ar-EG',en:'en-US',fr:'fr-FR',it:'it-IT',es:'es-ES'};
 export function voiceOptions(previous,change){
- const next={...previous};if(change.remove)return {enabled:false,resource:'',key:''};
+ const next={...previous};if(change.remove===true){if(!next.mode&&!next.realtimeKey)return {enabled:false,resource:'',key:''};next.key='';next.resource='';next.enabled=false;if(next.mode==='cloud')next.mode='local';}
+ if(change.remove==='realtime'){next.realtimeKey='';if(next.mode==='realtime')next.mode='local';}
+ if(typeof change.realtimeKey==='string'&&change.realtimeKey.trim()){const key=change.realtimeKey.trim();if(!/^[A-Za-z0-9_-]{12,600}$/.test(key))throw Error('راجع مفتاح OpenAI');next.realtimeKey=key;}
+ if(change.mode!==undefined){if(!['local','cloud','realtime'].includes(change.mode))throw Error('محرك الصوت غير صالح');next.mode=change.mode;next.enabled=next.mode==='cloud';}
+ if(next.mode==='realtime'&&!next.realtimeKey)throw Error('أدخل مفتاح OpenAI أولًا');
  if(typeof change.resource==='string'&&change.resource.trim())next.resource=change.resource.trim().toLowerCase();
  if(typeof change.key==='string'&&change.key.trim())next.key=change.key.trim();
  if(typeof change.enabled==='boolean')next.enabled=change.enabled;

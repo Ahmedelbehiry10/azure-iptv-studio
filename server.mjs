@@ -32,6 +32,7 @@ import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
 import {localizedStories} from './desktop/localized-story.mjs';
 import {transferMedia} from './desktop/media-range.mjs';
 import {tvOutput} from './desktop/tv-output.mjs';
+import {realtimeOffer} from './desktop/realtime-voice.mjs';
 import {voiceOptions,cloudVoice} from './desktop/voice-cloud.mjs';
 import {localQueryPlanner} from './desktop/query-planner.mjs';
 import {webDiscovery} from './desktop/web-discovery.mjs';
@@ -90,8 +91,8 @@ function discoveries(){
 }
 const SPEECH_FILE=join(DATA_DIR,'speech.enc.json');
 let speechOptions={enabled:false,resource:'',key:''},speechSave=Promise.resolve();
-const speechStatus=()=>({enabled:speechOptions.enabled,resource:speechOptions.resource,configured:Boolean(speechOptions.key)});
-export const desktopSpeech={enabled:()=>speechOptions.enabled,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
+const speechStatus=()=>({mode:speechOptions.mode||(speechOptions.enabled?'cloud':'local'),realtimeConfigured:Boolean(speechOptions.realtimeKey),enabled:speechOptions.enabled,resource:speechOptions.resource,configured:Boolean(speechOptions.key)});
+export const desktopSpeech={mode:()=>speechStatus().mode,offer:(sdp,lang,signal)=>realtimeOffer(speechOptions.realtimeKey,sdp,lang,signal,(...a)=>metadataFetch(...a)),enabled:()=>speechOptions.enabled,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
 const RATINGS_FILE = join(DATA_DIR, 'ratings.enc.json');
 let watchProgress = new WatchProgressStore(join(DATA_DIR,'watch-progress-v1.json'));
 export function useWatchProgressStore(store){

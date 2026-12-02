@@ -92,8 +92,12 @@ ipcMain.handle('azure:metadataSource',(event,value)=>{
 let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null,speech;
 const recognizer=()=>speech??=import('./speech-session.mjs').then(m=>m.speechSession());
 function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
-ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+155000;if(!backendApi.desktopSpeech.enabled())recognizer().then(e=>e.warm()).catch(()=>{});return true;});
+ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+155000;const mode=backendApi.desktopSpeech.mode();if(mode==='local')recognizer().then(e=>e.warm()).catch(()=>{});return {mode};});
 ipcMain.handle('nova:voiceCancel',event=>{assertSender(event);cancelVoice();});
+ipcMain.handle('nova:voiceOffer',async(event,sdp,lang)=>{
+ assertSender(event);if(Date.now()>voiceConsentUntil||voiceJob||backendApi.desktopSpeech.mode()!=='realtime')throw Error('voice-consent');
+ const job=new AbortController();voiceJob=job;voiceConsentUntil=0;try{return await backendApi.desktopSpeech.offer(sdp,lang,job.signal);}finally{if(voiceJob===job)voiceJob=null;}
+});
 ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang,partial=false)=>{
   assertSender(event);if(Date.now()>voiceSessionUntil||voiceJob)throw Error('voice-consent');
   const job=new AbortController();voiceJob=job;
