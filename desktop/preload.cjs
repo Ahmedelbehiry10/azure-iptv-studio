@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   readWatchProgress: () => ipcRenderer.invoke('azure:watchProgressRead'),
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
+  wirelessDisplay:()=>ipcRenderer.invoke('azure:wirelessDisplay'),
   voiceOffer:(sdp,lang)=>ipcRenderer.invoke('nova:voiceOffer',sdp,lang),
   voiceArm:()=>ipcRenderer.invoke('nova:voiceArm'),
   voiceTranscribe:(data,lang,partial=false)=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang,partial),

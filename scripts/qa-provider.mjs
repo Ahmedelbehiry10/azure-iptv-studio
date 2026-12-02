@@ -21,7 +21,7 @@ export async function testProvider(folder,ffmpeg){
       if(action==='get_series')return send([{series_id:10,name:'Moon Series S01',category_id:7,rating:7.5},{series_id:20,name:'Moon Series | الموسم الثاني',category_id:8}]);
       if(action==='get_series_info'&&u.searchParams.get('series_id')==='20')return send({info:{name:'Moon Series S02'},episodes:{1:[{id:'201',title:'Next Season Episode',episode_num:1,season:1,container_extension:'mp4'}]}});
       if(action==='get_series_info')return send({info:{name:'Moon Series'},episodes:{1:[{id:'101',title:'First Episode',episode_num:1,season:1,container_extension:'mp4',info:{rating:8.3}},{id:'102',title:'Second Episode',episode_num:2,season:1,container_extension:'mp4',info:{}}]}});
-      if(action==='get_vod_info')return send({info:{},movie_data:{}});return send({user_info:{auth:1,allowed_output_formats:['ts','m3u8']}});
+      if(action==='get_vod_info')return send({info:{},movie_data:{}});return send({user_info:{auth:1,exp_date:'2032-11-09',active_cons:'0',max_connections:'2',allowed_output_formats:['ts','m3u8']}});
     }
     if(/^\/(movie|series)\/test\/test\/\d+\.mp4$/.test(u.pathname))return send(await readFile(path.join(folder,'fixture.mp4')),200,'video/mp4');
     if(u.pathname.endsWith('/14.m3u8')){const host=req.headers.host;res.writeHead(302,{Location:'http://'+host+':'+host.split(':').pop()+'/cdn/sports?ticket=fixture'});return res.end();}

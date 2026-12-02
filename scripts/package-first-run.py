@@ -29,7 +29,7 @@ def main():
     payload = [resources / 'app.asar', *(resources / 'tools/discovery' / name for name in models), *notes]
     manifest = [{'path': f.relative_to(installed).as_posix(), 'sha256': digest(f)}
                 for f in sorted(installed.rglob('*')) if f.is_file()]
-    launcher = (project / 'scripts/START_AZURE_512.cmd').read_text().replace('\n', '\r\n').encode('ascii')
+    launcher = (project / 'scripts/START_AZURE_513.cmd').read_text().replace('\n', '\r\n').encode('ascii')
     args.destination.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(args.destination, 'w', zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
         archive.writestr('START_AZURE.cmd', launcher)

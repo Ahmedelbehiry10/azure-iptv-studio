@@ -31,6 +31,7 @@ import { searchCatalog } from './public/shared/nova-search.js';
 import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
 import {localizedStories} from './desktop/localized-story.mjs';
 import {transferMedia} from './desktop/media-range.mjs';
+import {appleSupport} from './desktop/tv-receivers.mjs';
 import {tvOutput} from './desktop/tv-output.mjs';
 import {realtimeOffer} from './desktop/realtime-voice.mjs';
 import {voiceOptions,cloudVoice} from './desktop/voice-cloud.mjs';
@@ -56,7 +57,8 @@ const livePlayer=createLivePlayer({fetchSource:safeFetch,rewrite:rewriteM3u,reso
   Object.assign(record,{decoderRemote:remote,initialPlaylist:rewriteM3u(initial,remote,p,token)});
   return {url:grant+'/live.m3u8',close:()=>externalPlayGrants.delete(token)};
 }});
-const television=tvOutput({async sourceFor(item){
+const airplay=appleSupport(DATA_DIR);
+const television=tvOutput({apple:airplay,async sourceFor(item){
   const {profile,type}=item,id=String(item.id||''),ext=String(item.ext||'mp4').toLowerCase();
   const p=profile==='offline'?{id:'offline',kind:'offline'}:findProfile(profile);
   if(!validType(type)||!/^[a-z0-9]{2,5}$/.test(ext))throw Error('مصدر غير صالح');
@@ -796,6 +798,9 @@ async function route(req, res) {
     try{const data=await offlineLibrary.poster(path.split('/')[3]);res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=300'});res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});res.end();}return;
   }
   if(path==='/api/offline/folders'&&req.method==='GET')return json(res,await offlineLibrary.folders());
+  if(path==='/api/tv/airplay'&&req.method==='GET')return json(res,{installed:await airplay.installed()});
+  if(path==='/api/tv/airplay'&&req.method==='POST'){const {device,pin,action}=await readJson(req);
+    if(action==='setup')await airplay.setup();else if(action==='pair')await television.pair(device);else if(action==='confirm')await television.confirm(device,pin);else if(action==='cancel')airplay.cancel();else return fail(res,'Invalid action',400);return json(res,{ok:true});}
   if(path==='/api/tv/devices'&&req.method==='POST')return json(res,await television.list());
   if(path==='/api/tv/session'){
     if(req.method==='GET')return json(res,television.status());
@@ -879,7 +884,7 @@ async function route(req, res) {
     const sources=[...configured.sources];for(const row of [...extra,...(publicData.sources||[])])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
     return json(res,{...configured,...publicData,plotLang:configured.plot?configured.plotLang:(/[\u0600-\u06ff]/.test(publicData.plot||'')?'ar':'en'),plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.12.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.13.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);

@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 const escapeXML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const plainXML=s=>s.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();
 const tag=(xml,name)=>plainXML(new RegExp('<(?:[\\w-]+:)?'+name+'\\b[^>]*>([^<]*)</(?:[\\w-]+:)?'+name+'>','i').exec(xml)?.[1]||'');
-function localInterfaces(){return Object.values(networkInterfaces()).flat().filter(x=>x.family==='IPv4'&&!x.internal);}
+export function localInterfaces(){try{return Object.values(networkInterfaces()).flat().filter(x=>x.family==='IPv4'&&!x.internal);}catch{return [];}}
 const num=ip=>ip.split('.').reduce((v,n)=>(v<<8)|Number(n),0);
 const localPeer=(ip,intf)=>ip!==intf.address&&(num(ip)&num(intf.netmask))===(num(intf.address)&num(intf.netmask));
 function dnsName(b,start){
@@ -21,12 +21,12 @@ export function castAnswers(b){
  for(let i=0;i<b.readUInt16BE(4);i++)pos=dnsName(b,pos).end+4;
  const count=b.readUInt16BE(6)+b.readUInt16BE(8)+b.readUInt16BE(10);
  for(let i=0;i<count&&pos+10<=b.length;i++){const name=dnsName(b,pos);pos=name.end;const type=b.readUInt16BE(pos),len=b.readUInt16BE(pos+8),off=pos+10;pos=off+len;if(pos>b.length)throw Error('invalid dns');
-   if(!name.name.endsWith('._googlecast._tcp.local'))continue;
+   if(!name.name.endsWith('._googlecast._tcp.local')&&!name.name.endsWith('._airplay._tcp.local'))continue;
    if(type===33&&len>=7)records.push({key:name.name,port:b.readUInt16BE(off+4)});
-   if(type===16){let n=off;while(n<pos){const size=b[n++];if(n+size>pos)break;const field=b.toString('utf8',n,n+size);n+=size;if(field.startsWith('fn='))records.push({key:name.name,name:field.slice(3,130)});}}
+   if(type===16){let n=off;while(n<pos){const size=b[n++];if(n+size>pos)break;const field=b.toString('utf8',n,n+size);n+=size;if(/^deviceid=[a-f0-9:]{12,20}$/i.test(field))records.push({key:name.name,deviceId:field.slice(9)});if(field.startsWith('fn='))records.push({key:name.name,name:field.slice(3,130)});}}
  }return records;
 }
-function query(){const name=Buffer.concat('_googlecast._tcp.local'.split('.').map(s=>Buffer.concat([Buffer.from([s.length]),Buffer.from(s)])));return Buffer.concat([Buffer.from([0,0,0,0,0,1,0,0,0,0,0,0]),name,Buffer.from([0,0,12,128,1])]);}
+function query(service){const name=Buffer.concat(service.split('.').map(s=>Buffer.concat([Buffer.from([s.length]),Buffer.from(s)])));return Buffer.concat([Buffer.from([0,0,0,0,0,1,0,0,0,0,0,0]),name,Buffer.from([0,0,12,128,1])]);}
 async function description(location,ip){
  const u=new URL(location);if(u.protocol!=='http:'||u.hostname!==ip||u.username||u.password)return;
  const r=await fetch(u,{redirect:'error',signal:AbortSignal.timeout(1900)});if(!r.ok)return;const xml=await limitedText(r,160000);
@@ -44,10 +44,11 @@ export async function discoverTV({duration=2700,interfaces=localInterfaces()}={}
    s.on('message',(msg,peer)=>{if(closed||!localPeer(peer.address,intf)||msg.length>32000)return;
      if(msg.subarray(0,5).toString()==='HTTP/'){const location=/^location:\s*([^\r\n]+)/im.exec(msg.toString())?.[1]?.trim();if(!location||locations.has(location)||locations.size>=30)return;locations.add(location);
        pending.push(description(location,peer.address).then(d=>{if(d)receivers.set('dlna:'+peer.address,{...d,type:'DLNA',ip:peer.address,local:intf.address});}).catch(()=>{}));return;}
-     try{for(const rec of castAnswers(msg)){const key='cast:'+peer.address+rec.key,old=receivers.get(key)||{type:'Google Cast',ip:peer.address,local:intf.address,name:rec.key.split('.')[0]};Object.assign(old,rec);receivers.set(key,old);}}catch{}
+     try{for(const rec of castAnswers(msg)){const key='cast:'+peer.address+rec.key,old=receivers.get(key)||{type:rec.key.endsWith('._airplay._tcp.local')?'AirPlay':'Google Cast',ip:peer.address,local:intf.address,name:rec.key.split('.')[0]};Object.assign(old,rec);receivers.set(key,old);}}catch{}
    });
-   s.bind(0,intf.address,()=>{try{s.setMulticastInterface(intf.address);s.setMulticastTTL(1);s.send(query(),5353,'224.0.0.251');
-     s.send(Buffer.from('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n'),1900,'239.255.255.250');}catch{finish();}});
+   s.bind(0,intf.address,()=>{try{s.setMulticastInterface(intf.address);s.setMulticastTTL(1);
+     const announce=()=>{if(closed)return;for(const svc of ['_googlecast._tcp.local','_airplay._tcp.local'])s.send(query(svc),5353,'224.0.0.251');
+       for(const st of ['urn:schemas-upnp-org:device:MediaRenderer:1','urn:schemas-upnp-org:service:AVTransport:1','ssdp:all'])s.send(Buffer.from('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: '+st+'\r\n\r\n'),1900,'239.255.255.250');};announce();setTimeout(announce,800).unref();}catch{finish();}});
  })));await Promise.allSettled(pending);return [...receivers.values()].filter(d=>d.type==='DLNA'||d.port);
 }
 async function soap(device,action,fields){

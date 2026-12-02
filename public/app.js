@@ -27,7 +27,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.12.0';
+const AZURE_UI_RELEASE = '5.13.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -3099,7 +3099,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  emit();
  const ops=[request('/api/offline').then(rows=>{groups.local=rows.filter(r=>named(r.name)).map(r=>({kind:'offline',name:r.name,data:r,key:'o:'+r.id,category:'المكتبة الأوفلاين'}));emit();})];
  if(!mediaOnly&&window.novaDesktop?.downloadsList)ops.push(window.novaDesktop.downloadsList().then(rows=>{groups.downloads=rows.filter(r=>named(r.name)).map(r=>({kind:'download',name:r.name,data:r,key:'d:'+r.id,category:'التنزيلات'}));emit();}));
- if(!mediaOnly&&intent.text.length>=3&&(intent.actor||intent.descriptive)){
+ if(!mediaOnly&&intent.text.length>=2){
   ops.push(request(makeUrl('/api/search/discover',{q:original,lang:settings.language}),{signal}).then(found=>{
     if(signal?.aborted)return;resolvingPerson=false;personOnly ||= found.actor;if(found.identity)terms.splice(0,terms.length,...found.identity.aliases.map(aliasKey));
     groups.web=found.rows.map(r=>({kind:r.remote?'web':'media',name:r.name,data:r,key:r.remote?'web:'+r.type+':'+normalizeSearchText(r.name)+':'+r.year:['m',r.profile,r.type,r.id].join(':'),category:r.remote?'اقتراح من الإنترنت':'متاح في مكتبتك',snippet:r.matchedCast||r.plot}));emit();
@@ -3153,26 +3153,36 @@ async function showGlobalResults(exclude=[],onResults=null){
  if(rev===globalRevision&&app.profiles.some(p=>p.kind==='xtream'))box.insertAdjacentHTML('beforeend',`<button class="index-episodes" data-action="index-episodes">${icon('search')} ${e(label('فهرسة أسماء الحلقات'))}</button>`);
 
 }
+function receiverPanel(result){
+ const info=result.receiver;showPicker('عرض على التلفزيون',`<p>افتح العنوان من متصفح التلفزيون على نفس الشبكة، وأدخل الرمز.</p><p dir="ltr"><strong>${e(info.url)}</strong></p><p dir="ltr"><strong>${e(info.code)}</strong></p><p data-receiver-status role="status">في انتظار تشغيل الفيديو على التلفزيون…</p><button class="btn btn-secondary" data-tv-stop>إيقاف العرض</button>`);
+ const target=$('[data-receiver-status]'),check=async()=>{if(!target.isConnected||!$('#libraryPicker').open)return;const s=await request('/api/tv/session').catch(()=>null);if(!target.isConnected)return;if(!s?.receiver){target.textContent='انتهت جلسة العرض';return;}if(s.receiver.playing){target.textContent='بدأ تشغيل الفيديو على التلفزيون';return;}setTimeout(check,1500);};setTimeout(check,1000);
+}
 async function openTelevisions(){
  const current=app.currentPlayback;if(!current)return;const status=await request('/api/tv/session');
+ if(status.receiver){receiverPanel(status);return;}
  const controls=status.device?`<p>${e(label('يعرض الآن على'))} <bdi>${e(status.device)}</bdi></p><button class="btn btn-secondary" data-tv-stop>${e(label('إيقاف العرض'))}</button>`:'';
  showPicker('عرض على التلفزيون',controls+`<p role="status">${e(label('جاري البحث عن التلفزيونات على نفس شبكة Wi-Fi…'))}</p>`);
  const body=$('#pickerBody'),stamp=String(performance.now());body.dataset.tvScan=stamp;
- const rows=await request('/api/tv/devices',{method:'POST'});
+ const [rows,apple]=await Promise.all([request('/api/tv/devices',{method:'POST'}),request('/api/tv/airplay')]);
  if(!$('#libraryPicker').open||body.dataset.tvScan!==stamp||app.currentPlayback!==current||!body.querySelector('[role=status]'))return;
- body.innerHTML=controls+rows.map(d=>`<button class="btn btn-secondary tv-device" data-tv-device="${e(d.id)}">${icon('cast')} <bdi>${e(d.name)}</bdi> <small>${e(d.type)}</small></button>`).join('')+(rows.length?'':`<p>${e(label('لم يظهر تلفزيون. وصّل الجهازين بنفس الشبكة وفعّل Google Cast أو DLNA على التلفزيون.'))}</p>`)+`<button class="btn btn-ghost" data-tv-refresh>${e(label('تحديث'))}</button>`;
+ body.innerHTML=controls+rows.map(d=>`<button class="btn btn-secondary tv-device" data-tv-device="${e(d.id)}">${icon('cast')} <bdi>${e(d.name)}</bdi> <small>${e(d.type)}</small></button>${d.type==='AirPlay'&&apple.installed?`<button class="btn btn-ghost" data-tv-pair="${e(d.id)}">اقتران AirPlay برمز التلفزيون</button>`:''}`).join('')+(rows.length?'':`<p>${e(label('لم يظهر تلفزيون. وصّل الجهازين بنفس الشبكة وفعّل Google Cast أو DLNA على التلفزيون.'))}</p>`)+`<button class="btn btn-ghost" data-tv-refresh>${e(label('تحديث'))}</button>${window.novaDesktop?.wirelessDisplay?'<button class="btn btn-secondary" data-tv-mirror>عرض شاشة ويندوز · Miracast (Win + K)</button>':''}${!apple.installed?'<button class="btn btn-ghost" data-tv-apple>إعداد AirPlay للأجهزة التي تطلب اقترانًا</button>':''}`;
 }
 document.addEventListener('click',async ev=>{
- const b=ev.target.closest('[data-tv-device],[data-tv-stop],[data-tv-refresh]');if(!b)return;const p=app.currentPlayback;if(!p)return;
+ const b=ev.target.closest('[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin]');if(!b)return;const p=app.currentPlayback;if(!p)return;
  const restore=async()=>{if(app.currentPlayback!==p)return;p.casting=false;if(p.type==='live')await p.connectLive();else $('#video').play().catch(()=>{});};
  try{
+   const apple=(action,extra={})=>request('/api/tv/airplay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
+   if(b.hasAttribute('data-tv-mirror')){await window.novaDesktop.wirelessDisplay();$('#libraryPicker').close();return;}
+   if(b.hasAttribute('data-tv-apple')){b.disabled=true;b.textContent='جاري إعداد مكوّن AirPlay…';await apple('setup');await openTelevisions();return;}
+   if(b.hasAttribute('data-tv-pair')){b.disabled=true;await apple('pair',{device:b.dataset.tvPair});showPicker('اقتران AirPlay',`<label>رمز التلفزيون <input id="airPin" dir="ltr" inputmode="numeric" maxlength="4"></label><button class="btn btn-primary" data-tv-pin="${e(b.dataset.tvPair)}">تأكيد</button>`);return;}
+   if(b.hasAttribute('data-tv-pin')){b.disabled=true;await apple('confirm',{device:b.dataset.tvPin,pin:$('#airPin').value});await openTelevisions();return;}
    if(b.hasAttribute('data-tv-refresh')){await openTelevisions();return;}
    b.disabled=true;if(b.hasAttribute('data-tv-stop')){await request('/api/tv/session',{method:'DELETE'});$('#libraryPicker').close();await restore();return;}
    const position=$('#video').currentTime||0;p.castWasPlaying=!$('#video').paused;p.casting=true;$('#video').pause();
    if(p.type==='live'){app.hls?.destroy();app.hls=null;await releaseLive(p);}
-   const result=await request('/api/tv/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:b.dataset.tvDevice,profile:p.profile,type:p.type,id:p.id,ext:p.ext,title:p.item.name,compatible:p.compatActive,position})});
+   const result=await request('/api/tv/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:b.dataset.tvDevice,profile:p.profile,type:p.type,id:p.id,ext:p.ext,title:p.item.name,compatible:p.compatActive,position,duration:cinemaDuration()})});
    if(p!==app.currentPlayback){await request('/api/tv/session',{method:'DELETE'});return;}
-   $('#libraryPicker').close();toast(label('يعرض الآن على')+' '+result.device);
+   if(result.receiver){receiverPanel(result);return;}$('#libraryPicker').close();toast(label('يعرض الآن على')+' '+result.device);
  }catch(err){if(p.casting){p.casting=false;if(app.currentPlayback===p){if(p.type==='live')await p.connectLive().catch(()=>{});else if(p.castWasPlaying)$('#video').play().catch(()=>{});}}toast(err.message,true);}
  finally{b.disabled=false;}
 });

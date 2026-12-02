@@ -94,6 +94,7 @@ const recognizer=()=>speech??=import('./speech-session.mjs').then(m=>m.speechSes
 function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
 ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+155000;const mode=backendApi.desktopSpeech.mode();if(mode==='local')recognizer().then(e=>e.warm()).catch(()=>{});return {mode};});
 ipcMain.handle('nova:voiceCancel',event=>{assertSender(event);cancelVoice();});
+ipcMain.handle('azure:wirelessDisplay',async event=>{assertSender(event);if(process.platform!=='win32')throw Error('استخدم Win + K على ويندوز');try{await shell.openExternal('ms-settings-connectabledevices:devicediscovery');}catch{await shell.openExternal('ms-settings:display');}});
 ipcMain.handle('nova:voiceOffer',async(event,sdp,lang)=>{
  assertSender(event);if(Date.now()>voiceConsentUntil||voiceJob||backendApi.desktopSpeech.mode()!=='realtime')throw Error('voice-consent');
  const job=new AbortController();voiceJob=job;voiceConsentUntil=0;try{return await backendApi.desktopSpeech.offer(sdp,lang,job.signal);}finally{if(voiceJob===job)voiceJob=null;}
