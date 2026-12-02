@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.evaluate(async url=>{const res=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'xtream',name:'UI fixture',url,username:'test',password:'test'})});if(!res.ok)throw Error(await res.text());},provider.url);
   await page.reload();await page.waitForSelector('#mediaNavToggle');
+  await page.waitForFunction(()=>/2032|٢٠٣٢/.test(document.querySelector('#activeExpiry').textContent));
+  const originalTheme=await page.locator('html').getAttribute('data-theme');await page.locator('#quickTheme').click();
+  await page.waitForFunction(v=>document.documentElement.dataset.theme!==v,originalTheme);await page.locator('#quickTheme').click();
+  await page.waitForFunction(v=>document.documentElement.dataset.theme===v,originalTheme);
   for(const [type,expected,old] of [['live','Live desk','Film shelf'],['movie','Film shelf','Live desk'],['series','Series shelf','Film shelf']]){
     await page.locator('#mediaNavToggle').click();await page.locator('#mediaNavPanel [data-view='+type+']').click();
     await page.waitForFunction(s=>document.querySelector('.catalog-sidebar')?.textContent.includes(s),expected);
@@ -23,6 +27,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.equal(await page.locator('#globalResults[popover]').count(),0);
   assert.equal(await page.locator('#mainView').isVisible(),false);
   assert.doesNotMatch(await page.locator('#globalResults').innerText(),/ظلموني الناس|Trust Game|حسن الإمام/);
+  const titles=()=>page.locator('#globalResults .discovery-card strong').allTextContents();
+  async function searchCards(q,n){await input.fill(q);await page.waitForFunction(query=>{const el=document.querySelector('#searchInput');return el.value===query&&!!document.querySelector('#globalResults .discovery-card');},q);await page.waitForFunction(name=>Array.from(document.querySelectorAll('#globalResults .discovery-card strong')).some(x=>x.textContent===name),n);await page.waitForTimeout(400);return titles();}
+  for(const [ar,en,expected] of [['عادل إمام','Adel Emam','النوم في العسل'],['٧ دوجز','7 Dogs','7 Dogs'],['الفضاء','space','فيلم القمر']]){
+    const first=await searchCards(ar,expected),second=await searchCards(en,expected);assert.deepEqual(first,second,'Rendered cards for '+ar+' / '+en);}
+  await searchCards('هاتلي فيلم لعادل إمام','النوم في العسل');
   await snap('actor-cards');await input.fill('توم هانكس');
   const actor=page.locator('#globalResults [data-global-choice]').filter({hasText:'Tom Hanks'}).first();await actor.click();
   const credit=page.locator('[data-action=cast-search]').filter({hasText:'Tom Hanks'});await credit.waitFor();
@@ -52,6 +61,8 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     const transport=page.locator('.art-bottom').first(),previous=page.locator('.art-control-azure-previous button').first();
     await page.waitForFunction(()=>{const b=document.querySelector('.art-bottom').getBoundingClientRect(),v=document.querySelector('.art-video-player').getBoundingClientRect(),h=document.querySelector('#watchBack').getBoundingClientRect();return b.top>h.bottom+10&&Math.abs(v.bottom-b.bottom)<5;});
     await transport.hover();
+    const captions=page.locator('.art-control-azure-captions button').first();await captions.hover();const hint=page.locator('#playerHint');await hint.waitFor({state:'visible'});assert.equal(await hint.innerText(),await captions.getAttribute('aria-label'));
+    assert.ok(await hint.evaluate(el=>{const b=el.getBoundingClientRect(),toolbar=document.querySelector('.art-bottom').getBoundingClientRect();const original=el.style.pointerEvents;el.style.pointerEvents='auto';const front=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el;el.style.pointerEvents=original;return front&&b.bottom<toolbar.bottom&&b.top>0;}),'Tooltip is legible above video');
     const layout=await page.evaluate(()=>({v:document.querySelector('#video').getBoundingClientRect().bottom,d:document.querySelector('.art-bottom').getBoundingClientRect().top}));
     assert.ok(layout.v<=layout.d+1,'Controls must not cover the bottom of the frame');
     assert.ok(await previous.evaluate(el=>{const box=el.getBoundingClientRect();return box.width>0&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));}),'Transport must receive pointer input');
@@ -88,6 +99,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.offline-card [data-offline=organize]').first().click();await page.locator('#targetFolder').selectOption({label:'Cinema'});await page.locator('#targetKind').selectOption('movie');await page.locator('[data-offline=save-item]').click();await page.waitForFunction(()=>!document.querySelector('#libraryPicker').open);
   assert.equal(await cards.count(),1);const group=page.locator('.offline-folder').filter({hasText:'Cinema'});await group.waitFor();
   await cards.first().dragTo(group);await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===0);
+  await group.click();await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===2);
+  await page.locator('[data-offline=select-all]').click();assert.equal(await page.locator('[data-file-check]:checked').count(),2);
+  await page.locator('[data-offline=bulk-move]').click();await page.locator('#bulkFolder').selectOption('');await page.locator('[data-offline=bulk-save]').click();
+  await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===0);await page.locator('.folder-path [data-folder=""]').click();await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===2);
+  await page.locator('[data-offline=select-all]').click();await page.locator('[data-offline=bulk-move]').click();await page.locator('#bulkFolder').selectOption({label:'Cinema'});await page.locator('[data-offline=bulk-save]').click();await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===0);
   await group.click();await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===2);
   await cards.filter({hasText:second}).dragTo(page.locator('.folder-path [data-folder=""]'));await page.waitForFunction(()=>document.querySelectorAll('.offline-card').length===1);
   await page.locator('.folder-path [data-folder=""]').click();await page.waitForFunction(()=>!!document.querySelector('.offline-folder'));assert.equal(await cards.count(),1);

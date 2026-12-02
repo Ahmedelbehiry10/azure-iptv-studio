@@ -30,6 +30,7 @@ import { createCatalogIndex } from './desktop/catalog-index.mjs';
 import { searchCatalog } from './public/shared/nova-search.js';
 import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
 import {localizedStories} from './desktop/localized-story.mjs';
+import {seekCache} from './desktop/seek-cache.mjs';
 import {transferMedia} from './desktop/media-range.mjs';
 import {appleSupport} from './desktop/tv-receivers.mjs';
 import {tvOutput} from './desktop/tv-output.mjs';
@@ -598,8 +599,11 @@ function rewriteM3u(text, sourceUrl, p, externalToken = null) {
     catch { return line; }
   }).join('\n');
 }
+let seekFiles;
 async function streamToClient(req, res, p, remote, download = false, downloadName = '', externalToken = null, manifestHint=false) {
   const aborter = new AbortController();
+  const seekKey=!download&&!manifestHint&&req.headers.range&&/(?:\/(?:movie|series|vod)\/|\.(?:mp4|mkv|m4v|mov|webm)(?:[?#]|$))/i.test(remote)?crypto.createHash('sha256').update(p.id+'|'+remote).digest('hex'):'';
+  if(seekKey){seekFiles??=seekCache();if(await seekFiles.serve(seekKey,req,res))return;}
   const onClose = () => aborter.abort();
   res.on('close', onClose);
   const headerTimer=setTimeout(()=>aborter.abort(),20000);headerTimer.unref?.();
@@ -620,6 +624,9 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
       res.end(rewriteM3u(manifest, url, p, externalToken));
     } else {
       const out = { 'Content-Type': type || 'application/octet-stream', ...(download ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFilename(downloadName || ('nova-video.' + (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'mp4'))))}` } : {}), 'Cache-Control': 'no-store', 'X-Content-Type-Options':'nosniff' };
+      if(seekKey&&response.status===200&&req.method==='GET'&&await seekFiles.attach(seekKey,response,aborter)){
+        res.removeListener('close',onClose);if(!await seekFiles.serve(seekKey,req,res,out))res.writeHead(502).end();return;
+      }
       await transferMedia(req,res,response,out);
     }
   } finally { clearTimeout(headerTimer);res.removeListener('close', onClose); }
@@ -1206,6 +1213,7 @@ async function startServer() {
           server.close(err => err && err.code !== 'ERR_SERVER_NOT_RUNNING' ? rejectClose(err) : resolveClose());
         });
       } finally {
+        if(seekFiles){const current=seekFiles;seekFiles=null;await current.close();}
         if(ratingDb){ratingDb.close();ratingDb=null;}
         if(discovery){const index=discovery;discovery=null;await index.close();}
         const activeIndex = catalogIndex;

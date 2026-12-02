@@ -6,7 +6,7 @@ export function rangeOf(header,size){
  return Number.isSafeInteger(first)&&Number.isSafeInteger(end)&&first>=0&&end>=first?{first,end}:null;
 }
 export async function transferMedia(req,res,response,out){
- const len=response.headers.get('content-length'),size=len!==null&&!response.headers.get('content-encoding')&&Number.isSafeInteger(Number(len))?Number(len):null,range=req.headers.range;
+ const len=response.headers.get('content-length'),size=len!==null&&['','identity'].includes(response.headers.get('content-encoding')||'')&&Number.isSafeInteger(Number(len))?Number(len):null,range=req.headers.range;
  if(response.status===206){const cr=response.headers.get('content-range'),m=/^bytes (\d+)-(\d+)\/(\d+|\*)$/i.exec(cr||''),bounds=range&&m&&m[3]!=='*'?rangeOf(range,Number(m[3])):null;
   if(!m||Number(m[1])>Number(m[2])||bounds&&(Number(m[1])!==bounds.first||Number(m[2])>bounds.end)){await response.body?.cancel();res.writeHead(502).end();return;}
   out['Content-Range']=cr;out['Accept-Ranges']='bytes';
