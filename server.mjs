@@ -1,3 +1,4 @@
+import {readAccount,editable,accountView} from './desktop/subscriptions.mjs';
 import {identities} from './desktop/title-identity.mjs';
 import {localMeaning,canon} from './public/shared/multilingual.js';
 import {discoveryIntent as parseQuery} from './public/shared/discovery-intent.js';
@@ -158,7 +159,7 @@ function decrypt(data) {
   dec.setAuthTag(Buffer.from(o.tag, 'base64'));
   return JSON.parse(Buffer.concat([dec.update(Buffer.from(o.data, 'base64')), dec.final()]).toString('utf8'));
 }
-async function initStore() {
+export async function initStore() {
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
   await chmod(DATA_DIR, 0o700).catch(() => {});
   if (!existsSync(KEY_FILE)) await writeFile(KEY_FILE, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
@@ -174,7 +175,7 @@ function writePrivate(file,content){
   const tmp=file+'.tmp';
   return writeFile(tmp,content,{mode:0o600}).then(()=>rename(tmp,file));
 }
-function saveProfiles() { discovery?.invalidate();
+function saveProfiles(invalidate=true) { if(invalidate)discovery?.invalidate();
   const contents=encrypt(profiles);
   profileWrites=profileWrites.catch(()=>{}).then(()=>writePrivate(PROFILES_FILE,contents));
   return profileWrites;
@@ -236,7 +237,18 @@ async function importDownloadList(body){
   await importWrites;
   return {links,skipped};
 }
-function publicProfile(p) { return { id: p.id, name: p.name, kind: p.kind, host: (() => { try { return new URL(p.url).host; } catch { return ''; } })() }; }
+const accountTasks=new Map();
+async function refreshAccount(p,force=false){
+ if(p.kind!=='xtream'||!force&&Date.now()-(p.lastCheck||0)<6*3600000)return publicProfile(p);
+ if(accountTasks.has(p.id))return accountTasks.get(p.id);
+ const job=(async()=>{let data;try{const url=new URL(makeXtreamUrl(p,''));url.searchParams.delete('action');const {response}=await safeFetch(p,url.href,{timeout:8000});if(!response.ok){await response.body?.cancel();throw Error();}data=readAccount(JSON.parse(await boundedUtf8(response,1000000)));}catch{}
+ if(profiles.includes(p)){p.lastCheck=Date.now();p.checkFailed=!data;if(data)p.accountInfo=data;await saveProfiles(false);}return publicProfile(p);
+ })().finally(()=>accountTasks.delete(p.id));accountTasks.set(p.id,job);return job;
+}
+export async function refreshSubscriptions(){const list=[...profiles];let i=0;await Promise.all(Array.from({length:Math.min(3,list.length)},async()=>{while(i<list.length)await refreshAccount(list[i++]);}));return profiles.map(publicProfile);}
+export function reminders(){return profiles.map(publicProfile);}
+export async function markReminder(id,expires){const p=profiles.find(p=>p.id===id);if(p&&accountView(p).expires===expires){p.remindedFor=expires;await saveProfiles(false);}}
+function publicProfile(p) { return { id: p.id, name: p.name, kind: p.kind, ...accountView(p), host: (() => { try { return new URL(p.url).host; } catch { return ''; } })() }; }
 function json(res, value, status = 200) {
   const body = JSON.stringify(value);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -793,7 +805,7 @@ async function route(req, res) {
   if(uploadMatch&&req.method==='GET')return json(res,googleDrive.uploads.get(uploadMatch[1]));
   if(uploadMatch&&req.method==='DELETE'){googleDrive.uploads.cancel(uploadMatch[1]);return json(res,{ok:true});}
   if(path==='/api/drive/files'&&req.method==='GET')return json(res,await googleDrive.list(reqUrl.searchParams.get('parent')||'root',reqUrl.searchParams.get('page')||''));
-  if(path==='/api/drive/save'&&req.method==='POST')return json(res,{id:await googleDrive.save((await readJson(req)).id,offlineLibrary)});
+  if(path==='/api/drive/save'&&req.method==='POST'){const b=await readJson(req);return json(res,{id:await googleDrive.save(b.id,offlineLibrary,b.folder||'')});}
   if(req.method==='GET'&&path==='/api/offline')return json(res,await offlineLibrary.list());
   if((req.method==='GET'||req.method==='HEAD')&&/^\/api\/offline\/[a-f0-9]{32}$/.test(path))return offlineLibrary.stream(path.split('/').pop(),req,res);
   if(req.method==='POST'&&path==='/api/download-import')return json(res,await importDownloadList(await readJson(req,8*1024*1024+20000)));
@@ -874,6 +886,7 @@ async function route(req, res) {
   if(req.method==='POST'&&path==='/api/library/probe')return json(res,await probeCatalogSource(await readJson(req)));
   if(req.method==='GET'&&path==='/api/library/works')return json(res,await browseWorks(profiles,reqUrl.searchParams,catalogFor));
   if (req.method === 'GET' && path === '/api/library/search') return json(res, await unifiedLibrarySearch(reqUrl.searchParams));
+  if(req.method==='POST'&&path==='/api/subscriptions/refresh'){const {id}=await readJson(req);return json(res,id?await refreshAccount(findProfile(id),true):await refreshSubscriptions());}
   if (req.method === 'GET' && path === '/api/profiles') return json(res, profiles.map(publicProfile));
   if (req.method === 'POST' && path === '/api/profiles') {
     if (profiles.length >= 20) throw new Error('الحد الأقصى 20 اشتراكًا');
@@ -886,7 +899,7 @@ async function route(req, res) {
     const username = kind === 'xtream' ? String(body.username || '').trim() : '';
     const password = kind === 'xtream' ? String(body.password || '') : '';
     if (kind === 'xtream' && (!username || !password)) throw new Error('أدخل اسم المستخدم وكلمة المرور');
-    const p = { id: makeId(), name, kind, url, username, password };
+    const p = { id: makeId(), name, kind, url, username, password,...editable(body) };
     // Connection check is separate: some providers block automatic validation but work for streams.
     profiles.push(p);
     await saveProfiles();
@@ -898,10 +911,10 @@ async function route(req, res) {
     if(body.kind && body.kind!==old.kind) throw new Error('نوع الاشتراك لا يمكن تغييره أثناء التعديل');
     const name=String(body.name??old.name).trim().slice(0,60);
     if(!name) throw new Error('اكتب اسم الاشتراك');
-    const next={...old,name,url:body.url?normalizeUrl(body.url,old.kind==='m3u'):old.url,
+    const next={...old,...editable(body,old),name,url:body.url?normalizeUrl(body.url,old.kind==='m3u'):old.url,
       username:old.kind==='xtream'?(String(body.username||'').trim()||old.username):'',
       password:old.kind==='xtream'?(String(body.password||'')||old.password):''};
-    profiles=profiles.map(x=>x.id===old.id?next:x);
+    if(next.url!==old.url||next.username!==old.username||next.password!==old.password){delete next.accountInfo;delete next.lastCheck;delete next.remindedFor;}profiles=profiles.map(x=>x.id===old.id?next:x);
     await saveProfiles();
     catalogIndex?.forget(old.id);clearUnified(old.id);
     await episodeIndex.remove(old.id);

@@ -18,10 +18,11 @@ export function createOfflineLibrary(directory){
       await mkdir(directory,{recursive:true});const tmp=index+'.tmp';await writeFile(tmp,JSON.stringify(draft),{mode:0o600});await rename(tmp,index);state=draft;return result;});
     chain=task.catch(()=>{});return task;
   };
-  function record(draft,path,source,root=''){
+  function validFolder(d,id){if(typeof id!=='string'||id&&!d.folders.some(f=>f.id===id))throw Error('المجلد غير موجود');return id;}
+  function record(draft,path,source,root='',folder=''){
     const ext=extension(path);if(!types[ext])return;
     const id=fileId(path),previous=draft.files[id];
-    draft.files[id]={...previous,id,path,root,source,name:previous?.displayName||basename(path,extname(path)),extension:ext};
+    draft.files[id]={folder:previous?.folder??folder,...previous,id,path,root,source,name:previous?.displayName||basename(path,extname(path)),extension:ext};
   }
   async function scan(draft,entry){
     const canonical=await realpath(entry.path);
@@ -29,29 +30,34 @@ export function createOfflineLibrary(directory){
     while(pending.length){const dir=pending.pop();for(const f of await readdir(dir,{withFileTypes:true})){
       const file=join(dir,f.name);if(f.isSymbolicLink())continue;
       if(f.isDirectory()){pending.push(file);continue;}if(!f.isFile()||!types[extension(file)])continue;
-      seen.add(fileId(file));if(draft.excluded[fileId(file)])continue;record(draft,file,entry.source,canonical);
+      seen.add(fileId(file));if(draft.excluded[fileId(file)])continue;record(draft,file,entry.source,canonical,entry.folder||'');
     }}
     for(const [id,row] of Object.entries(draft.files))if(row.root===canonical&&!seen.has(id)&&!row.copy)delete draft.files[id];
   }
-  async function addFolder(folder,source='local'){
+  async function addFolder(folder,source='local',target=''){
     if(!['local','drive'].includes(source))throw Error('Invalid library source');
-    const path=await realpath(folder);return mutate(async d=>{const entry={path,source};await scan(d,entry);const old=d.roots.find(x=>x.path===path);if(old)old.source=source;else d.roots.push(entry);});
+    const path=await realpath(folder);return mutate(async d=>{const entry={path,source,folder:validFolder(d,target)};await scan(d,entry);const old=d.roots.find(x=>x.path===path);if(old){old.source=source;old.folder=entry.folder;}else d.roots.push(entry);});
   }
-  async function addFiles(paths,source='local'){
-    return mutate(async d=>{for(const file of paths){try{if(!(await lstat(file)).isFile())continue;const path=await realpath(file);if(source==='download'&&d.excluded[fileId(path)])continue;delete d.excluded[fileId(path)];record(d,path,source);}catch(error){if(error.code!=='ENOENT')throw error;}}});
+  async function addFiles(paths,source='local',target=''){
+    return mutate(async d=>{validFolder(d,target);for(const file of paths){try{if(!(await lstat(file)).isFile())continue;const path=await realpath(file);if(source==='download'&&d.excluded[fileId(path)])continue;delete d.excluded[fileId(path)];record(d,path,source,'',target);}catch(error){if(error.code!=='ENOENT')throw error;}}});
   }
   async function refresh(){const unavailable=[];await mutate(async d=>{for(const root of d.roots){try{await scan(d,root);}catch{unavailable.push(basename(root.path));}}});return unavailable;}
   async function list(){await ready;return Object.values(state.files).map(({id,name,extension,source,copy,folder='',kind='video'})=>({id,name,extension,source,folder,kind,available:source!=='drive'||Boolean(copy)})).sort((a,b)=>a.name.localeCompare(b.name));}
   async function folders(){await ready;return state.folders;}
-  async function manage({action,id,name,folder,kind}){
-    let discarded;const result=await mutate(d=>{
+  async function manage({action,id,ids,name,folder,kind}){
+    const discarded=[];const result=await mutate(d=>{
       if(action==='folder'){
         name=String(name||'').trim().slice(0,80);if(!name)throw Error('اكتب اسم المجلد');
         const old=d.folders.find(f=>f.name.toLowerCase()===name.toLowerCase());
         if(old)return old.id;const key=randomUUID();d.folders.push({id:key,name});return key;
       }
+      if(['remove-many','move-many'].includes(action)){
+        if(!Array.isArray(ids)||!ids.length||ids.length>50000||ids.some(k=>typeof k!=='string'||!Object.hasOwn(d.files,k)))throw Error('تغيّرت الملفات المحددة. حدّث المكتبة.');
+        if(action==='move-many')validFolder(d,folder);
+        for(const k of new Set(ids)){const row=d.files[k];if(action==='move-many')row.folder=folder;else{if(row.copy)discarded.push([k,row]);delete d.files[k];d.excluded[k]=true;}}return ids.length;
+      }
       if(!Object.hasOwn(d.files,id))throw Error('الفيديو غير موجود في المكتبة');
-      if(action==='remove'){const row=d.files[id];if(row.copy)discarded={path:row.copy,ext:row.extension};d.excluded[id]=true;delete d.files[id];return;}
+      if(action==='remove'){const row=d.files[id];if(row.copy)discarded.push([id,row]);d.excluded[id]=true;delete d.files[id];return;}
       if(action==='move'){
         if(typeof folder!=='string'||(folder&&!d.folders.some(f=>f.id===folder)))throw Error('مجلد غير صالح');
         d.files[id].folder=folder;return id;
@@ -60,10 +66,10 @@ export function createOfflineLibrary(directory){
       const displayName=String(name??d.files[id].name).trim().slice(0,200);if(!displayName)throw Error('اكتب اسم الفيديو');
       Object.assign(d.files[id],{kind,folder:folder||'',displayName,name:displayName});
     });
-    if(discarded){await mutate(async d=>{if(d.files[id])return;const expected=join(await realpath(copies),id+'.'+discarded.ext);if(expected===discarded.path)await rm(expected,{force:true});});}return result;
+    if(discarded.length)await mutate(async d=>{const root=await realpath(copies);for(const [k,row] of discarded)if(!d.files[k]&&row.copy===join(root,k+'.'+row.extension))await rm(row.copy,{force:true});});return result;
   }
   const imports=new Map();
-  async function importDrive(meta,download){
+  async function importDrive(meta,download,folder=''){
     const id=fileId('google-drive:'+meta.id),ext=extension(meta.name);
     if(!types[ext])throw Error('نوع الفيديو غير مدعوم');
     if(imports.has(id))return imports.get(id);
@@ -74,7 +80,7 @@ export function createOfflineLibrary(directory){
       try{await download(tmp,controller.signal);const size=(await stat(tmp)).size;
         if(!size||meta.size!=null&&Number(meta.size)!==size)throw Error('لم يكتمل تنزيل الفيديو من Google Drive');
         if(meta.md5Checksum){const h=createHash('md5');for await(const part of createReadStream(tmp))h.update(part);if(h.digest('hex')!==meta.md5Checksum)throw Error('تعذر التحقق من نسخة الفيديو');}
-        await mutate(async d=>{await rename(tmp,file);d.files[id]={...d.files[id],id,name:basename(meta.name,extname(meta.name)),extension:ext,source:'drive',path:file,copy:file};delete d.excluded[id];});return id;
+        await mutate(async d=>{validFolder(d,folder);await rename(tmp,file);d.files[id]={folder,...d.files[id],id,name:basename(meta.name,extname(meta.name)),extension:ext,source:'drive',path:file,copy:file};delete d.excluded[id];});return id;
       }finally{clearTimeout(deadline);await rm(tmp,{force:true}).catch(()=>{});}
     })();imports.set(id,task);try{return await task;}finally{imports.delete(id);}
   }

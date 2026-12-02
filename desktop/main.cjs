@@ -1,5 +1,7 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification } = require('electron');
+const renewal=require('./renewal-reminders.cjs'),reminderOnly=process.argv.includes('--renewal-reminder');
+if(process.platform==='win32')app.setAppUserModelId(renewal.id);
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
@@ -33,7 +35,7 @@ function cleanFileName(name, fallback = 'Azure-video.mp4') {
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => { if (window) { window.show(); window.focus(); } });
+app.on('second-instance', (_e,argv) => {if(argv.includes('--renewal-reminder')){notifyRenewals().catch(()=>{});return;} if (window) { window.show(); window.focus(); } });
 
 function assertSender(event) {
   const frame = event.senderFrame?.url || '';
@@ -60,13 +62,21 @@ async function readSettings() {
   } catch { /* first launch */ }
 }
 // Internal Windows download manager: save locally without external downloader integration.
-ipcMain.handle('azure:offlinePick',async(event,kind)=>{
+let checkingReminders;
+function notifyRenewals(){if(checkingReminders)return checkingReminders;checkingReminders=(async()=>{
+ if(!backendApi||!Notification.isSupported())return;const accounts=backendApi.reminders();if(!reminderOnly)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
+ for(const p of accounts.filter(x=>x.due)){const n=new Notification({title:'Azure IPTV Studio · تجديد الاشتراك',body:p.name+' · '+(p.days?'يتبقى '+p.days+' يوم':'ينتهي اليوم')+' · '+p.expires});
+ n.on('click',async()=>{if(!window)await createWindow();window?.show();window?.focus();window?.webContents.send('azure:openSubscriptions');});const shown=new Promise(ok=>{const timer=setTimeout(()=>ok(false),4000);for(const [name,value] of [['show',true],['failed',false]])n.once(name,()=>{clearTimeout(timer);ok(value);});});n.show();if(await shown)await backendApi.markReminder(p.id,p.expires);}
+ })().finally(()=>checkingReminders=null);return checkingReminders;}
+ipcMain.handle('azure:checkRenewals',event=>{assertSender(event);return notifyRenewals();});
+const reminderTimer=setInterval(()=>notifyRenewals().catch(()=>{}),30*60000);reminderTimer.unref();
+ipcMain.handle('azure:offlinePick',async(event,kind,folder='')=>{
   assertSender(event);
   if(!['files','folder'].includes(kind))throw Error('اختيار غير صالح');
   const result=await dialog.showOpenDialog(window,kind==='files'?{properties:['openFile','multiSelections'],filters:[{name:'Video',extensions:['mp4','m4v','webm','mkv','mov','avi','ts','m2ts','mpg','mpeg','wmv']}]}:{properties:['openDirectory'],title:'اختر مجلد الفيديوهات'});
   if(result.canceled)return false;
-  if(kind==='files')await backendApi.offlineLibrary.addFiles(result.filePaths);
-  else await backendApi.offlineLibrary.addFolder(result.filePaths[0],'local');
+  if(kind==='files')await backendApi.offlineLibrary.addFiles(result.filePaths,'local',folder);
+  else await backendApi.offlineLibrary.addFolder(result.filePaths[0],'local',folder);
   return true;
 });
 ipcMain.handle('azure:driveConnect',(event,writing=false)=>{assertSender(event);return backendApi.googleDrive.connect(url=>shell.openExternal(url),writing===true);});
@@ -226,7 +236,7 @@ async function createWindow() {
     window.on('closed', () => { cancelVoice();window = null; });
   } finally { openingWindow = false; }
 }
-app.whenReady().then(async () => { await readSettings(); await createWindow(); })
+app.whenReady().then(async () => { if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();await createWindow(); })
   .catch(err => { dialog.showErrorBox('Azure IPTV Studio — Error', err.message); app.quit(); });
 app.on('activate', () => { if (!window) createWindow().catch(console.error); });
 app.on('before-quit', event => {

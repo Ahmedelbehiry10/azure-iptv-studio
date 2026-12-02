@@ -2092,12 +2092,15 @@ function closePlayer() {
   else if(['movie','series'].includes(app.view))renderCatalog();
   restoreLibraryFocus();
 }
-function renderProfiles() {
-  $('#profileList').innerHTML = app.profiles.length ? app.profiles.map(p => `<div class="existing-profile"><div><strong>${e(p.name)} <span class="badge-mini">${p.kind.toUpperCase()}</span></strong><small>${e(p.host)}</small></div><button type="button" class="btn btn-ghost" data-action="edit-profile" data-id="${e(p.id)}">تعديل</button><button class="icon-btn" data-action="delete-profile" data-id="${e(p.id)}" title="حذف الاشتراك" aria-label="حذف الاشتراك">${icon('trash')}</button></div>`).join('') : `<div class="text-muted" style="font-size:12px;padding:10px">لم تضف أي اشتراك بعد.</div>`;
+function endDate(p){return p?.expires?new Intl.DateTimeFormat(settings.language||'ar',{dateStyle:'medium'}).format(new Date(p.expires+'T12:00:00')):label(p?.unlimited?'بدون تاريخ انتهاء':'تاريخ الانتهاء غير متاح');}
+function showExpiry(){const p=app.profiles.find(x=>x.id===$('#profileSelect').value),out=$('#activeExpiry');out.hidden=!p;out.textContent=p?endDate(p):'';}
+function renderProfiles(){
+ const act=(p,a,l)=>`<button type="button" class="btn btn-ghost" data-action="${a}" data-id="${e(p.id)}">${e(label(l))}</button>`;
+ $('#profileList').innerHTML=app.profiles.map(p=>`<article class="existing-profile account-summary"><header><strong dir="auto">${e(p.name)}</strong> <span>${e(p.kind.toUpperCase())}</span></header><small dir="ltr">${e(p.host)}</small><dl><div><dt>${e(label('تاريخ الانتهاء'))}</dt><dd>${e(endDate(p))}</dd></div>${p.status?'<div><dt>'+e(label('الحالة'))+'</dt><dd>'+e(p.status)+'</dd></div>':''}${p.max!=null?'<div><dt>'+e(label('الاتصالات المستخدمة'))+'</dt><dd>'+e(p.active??'—')+' / '+e(p.max)+'</dd></div>':''}${p.created?'<div><dt>'+e(label('بدء الاشتراك'))+'</dt><dd>'+e(p.created)+'</dd></div>':''}</dl>${p.notes?'<p>'+e(p.notes)+'</p>':''}${p.failed?'<small>'+e(label('تعذر تحديث بيانات المزود'))+'</small>':''}<footer>${p.id!==app.activeProfile?act(p,'activate-account','تفعيل'):''}${p.kind==='xtream'?act(p,'refresh-account','تحديث بيانات المزود'):''}${act(p,'edit-profile','تعديل')}${act(p,'delete-profile','حذف الاشتراك')}</footer></article>`).join('')||label('لم تضف أي اشتراك بعد.');
 }
 function profileFormMode(id=''){
   const p=app.profiles.find(x=>x.id===id),form=$('#profileForm');
-  form.reset();form.dataset.editId=p?.id||'';
+  form.reset();$('#profileExpiry').value=p?.renewalDate||'';$('#profileNotes').value=p?.notes||'';$('#profileRemind').checked=p?.reminder!==false;form.dataset.editId=p?.id||'';
   $$('.segment-switch [data-kind]').forEach(b=>b.disabled=false);
   document.querySelector('.segment-switch [data-kind="'+(p?.kind||'xtream')+'"]').click();
   $('#profileEditCancel').classList.toggle('hidden',!p);
@@ -2113,6 +2116,7 @@ let profileReturnTo=null;
 function syncWindowFocus(){
   $('.app-shell').inert=['#profileModal','#detailsModal'].some(selector=>!$(selector).classList.contains('hidden'))||(!document.body.classList.contains('mini-playback')&&!$('#playerModal').classList.contains('hidden'));
 }
+window.novaDesktop?.openSubscriptions?.(()=>openProfiles());
 function openProfiles(){
   const focus=document.activeElement;
   profileReturnTo=focus?.closest('#mediaNavPanel')?$('#mediaNavToggle'):focus;
@@ -2143,6 +2147,7 @@ async function refreshProfiles() {
   if (!app.profiles.some(p => p.id === app.activeProfile)) app.activeProfile = app.profiles[0]?.id || '';
   localStorage.setItem('nova.activeProfile', app.activeProfile);
   $('#profileSelect').innerHTML = app.profiles.length ? app.profiles.map(p => `<option value="${e(p.id)}" ${p.id === app.activeProfile ? 'selected' : ''}>${e(p.name)}</option>`).join('') : '<option value="">اختر اشتراكًا</option>';
+  showExpiry();const stamp=app.profiles.map(x=>x.id).join();request('/api/subscriptions/refresh',{method:'POST',body:'{}'}).then(rows=>{if(stamp!==app.profiles.map(x=>x.id).join())return;app.profiles=rows;showExpiry();if(!$('#profileModal').classList.contains('hidden'))renderProfiles();window.novaDesktop?.checkRenewals?.();}).catch(()=>{});
   if (!$('#profileModal').classList.contains('hidden')) renderProfiles();
   applySettings();
 }
@@ -2150,7 +2155,7 @@ async function createProfile(ev) {
   ev.preventDefault();
   const button = $('#profileForm button[type="submit"]'); button.disabled = true;
   try {
-    const data = { kind: $('#profileKind').value, name: $('#profileName').value, url: $('#profileUrl').value, username: $('#profileUser').value, password: $('#profilePassword').value };
+    const data = { kind: $('#profileKind').value, name: $('#profileName').value, url: $('#profileUrl').value, username: $('#profileUser').value, password: $('#profilePassword').value,renewalDate:$('#profileExpiry').value,notes:$('#profileNotes').value,reminder:$('#profileRemind').checked };
     const editId=$('#profileForm').dataset.editId;
     const created = await request(editId?'/api/profiles/'+encodeURIComponent(editId):'/api/profiles', { method: editId?'PUT':'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     if(editId)await clearCachedCatalog();
@@ -2183,7 +2188,7 @@ document.addEventListener('input',ev=>{
   if(ev.target.id==='unifiedQuery'){app.search=ev.target.value;clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{await searchUnifiedLibrary();$('#unifiedQuery')?.focus();},250);}
   if(ev.target.id==='downloadFilterText'){downloadQuery=ev.target.value;renderDownloads();$('#downloadFilterText')?.focus();}
 });
-$('#profileSelect').addEventListener('change', ev => {
+$('#profileSelect').addEventListener('change', ev => {showExpiry();
   app.activeProfile = ev.target.value;
   localStorage.setItem('nova.activeProfile', app.activeProfile);
   app.search = ''; $('#searchInput').value = '';
@@ -2726,9 +2731,10 @@ document.addEventListener('keydown', ev => {
 });
 
 // NOVA Studio — configurable, offline-first user experience.
+$('#quickTheme').onclick=()=>{settings.theme=settings.theme==='light'?'midnight':'light';persistSettings();if(app.view==='settings')renderSettings();};
 function persistSettings() { saveLocal('nova.studio.settings', settings); applySettings(); }
 function applySettings() {
-  document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.dataset.theme = settings.theme;$('#quickTheme').textContent=settings.theme==='light'?'☾':'☀';$('#quickTheme').title=$('#quickTheme').ariaLabel=label(settings.theme==='light'?'تفعيل المظهر الليلي':'تفعيل المظهر النهاري');
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
   document.documentElement.dataset.poster = settings.posterSize;
@@ -3029,12 +3035,13 @@ function paintOffline(){
  if(app.view!=='unified'||libraryMode!=='offline')return;
  const host=$('#offlineRows');if(!host)return;host.parentElement.querySelector('[data-action=offline-more]')?.remove();
  const rows=offlineItems();host.innerHTML=offlineUI.folderCards(offlineRows,offlineQuery)+rows.slice(0,offlineLimit).map(offlineUI.card).join('')||`<p class="empty-note">${e(label('لا توجد فيديوهات في هذا العرض'))}</p>`;
+ offlineUI.selection(rows.map(r=>r.id));
  if(rows.length>offlineLimit)host.insertAdjacentHTML('afterend',`<button class="btn btn-secondary" data-action="offline-more">${e(label('عرض المزيد'))}</button>`);
 }
 async function openOffline(){
  libraryMode='offline';offlineLimit=80;const visit=app.requestNo;
  try{const [rows]=await Promise.all([request('/api/offline'),offlineUI.load()]);if(visit!==app.requestNo||libraryMode!=='offline'||app.view!=='unified')return;
- offlineRows=rows;$('#mainView').innerHTML=libraryTabs()+`<section class="offline-section"><h1>${e(label('المكتبة الأوفلاين'))}</h1>${offlineUI.toolbar()}<div id="offlineRows" class="offline-grid"></div></section>`;
+ offlineRows=rows;$('#mainView').innerHTML=libraryTabs()+`<section class="offline-section"><h1>${e(label('المكتبة الأوفلاين'))}</h1>${offlineUI.toolbar()}<div id="offlineSelection" class="offline-selection"></div><div id="offlineRows" class="offline-grid"></div></section>`;
  $('#offlineQuery').value=offlineQuery;paintOffline();}catch(err){toast(err.message,true);}
 }
 document.addEventListener('click',ev=>{const button=ev.target.closest('[data-offline]');if(button)offlineUI.click(button.dataset.offline,button,offlineRows).catch(err=>{if($('#libraryPicker').open){const msg=document.createElement('p');msg.setAttribute('role','alert');msg.textContent=err.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '');$('#pickerBody').prepend(msg);}else toast(err.message,true);});});
@@ -3232,13 +3239,15 @@ document.addEventListener('click',async ev=>{
    const added=assignQueue(rows);if(!added.length)throw Error(label('لا توجد فيديوهات متاحة'));if(queueCursor()<0&&!nextDetached)nextDetached=added[0].queueKey;
    app.playerQueue=[...app.playerQueue,...added];queueEdited=true;$('#libraryPicker').close();renderCinemaQueue();return;
   }
+  if(action==='activate-account'){$('#profileSelect').value=node.dataset.id;$('#profileSelect').dispatchEvent(new Event('change'));renderProfiles();return;}
+  if(action==='refresh-account'){node.disabled=true;try{const p=await request('/api/subscriptions/refresh',{method:'POST',body:JSON.stringify({id:node.dataset.id})});app.profiles=app.profiles.map(x=>x.id===p.id?p:x);showExpiry();renderProfiles();window.novaDesktop?.checkRenewals?.();}finally{node.disabled=false;}return;}
   if(action==='speech-save'||action==='speech-remove'){const x=await request('/api/speech/options',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action==='speech-remove'?{remove:true}:{enabled:$('#speechEngine').value==='cloud',resource:$('#speechResource').value,key:$('#speechKey').value})});$('#speechEngine').value=x.enabled?'cloud':'local';$('#speechResource').value=x.resource;$('#speechKey').value='';$('#speechState').textContent=label(x.enabled?'العربية المصرية':'محلي');toast(label('تم الحفظ'));return;}
   if(action==='library-mode'){libraryMode=node.dataset.mode;return await setView('unified');}
   if(action==='offline-more'){offlineLimit+=80;return paintOffline();}
   if(action==='offline-pick'||action==='offline-refresh'||action==='offline-keep'){
    if(!window.novaDesktop?.offlinePick)throw Error(label('افتح نسخة ويندوز لإدارة الملفات'));
    node.disabled=true;
-   try{if(action==='offline-pick')await window.novaDesktop.offlinePick(node.dataset.kind);
+   try{if(action==='offline-pick')await window.novaDesktop.offlinePick(node.dataset.kind,offlineUI.currentFolder());
    if(action==='offline-keep')await window.novaDesktop.offlineKeep(node.dataset.id);
    if(action==='offline-refresh'){const missing=await window.novaDesktop.offlineRefresh();if(missing.length)toast(label('تعذر الوصول إلى المجلد')+' '+missing.join('، '),true);}
    if(libraryMode==='offline'&&app.view==='unified')await openOffline();}finally{node.disabled=false;}

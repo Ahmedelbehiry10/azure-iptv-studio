@@ -76,7 +76,7 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
     const data=await (await get(api+'?'+params,AbortSignal.timeout(25000))).json();
     return {rows:(data.files||[]).filter(f=>f.mimeType===folderType||f.mimeType?.startsWith('video/')||/\.(mp4|mkv|webm|mov|m4v|avi|ts|m2ts|mpg|mpeg|wmv)$/i.test(f.name)).map(f=>({id:f.id,name:f.name,folder:f.mimeType===folderType,size:Number(f.size)||0})),next:data.nextPageToken||''};
   }
-  async function save(id,library){
+  async function save(id,library,folder=''){
     if(!validId(id))throw Error('ملف غير صالح');
     const url=api+'/'+id;
     const meta=await (await get(url+'?supportsAllDrives=true&fields=id,name,mimeType,size,md5Checksum',AbortSignal.timeout(25000))).json();
@@ -84,7 +84,7 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
     return library.importDrive(meta,async (tmp,signal)=>{
       const response=await get(url+'?alt=media&supportsAllDrives=true',signal);
       await pipeline(Readable.fromWeb(response.body),createWriteStream(tmp,{flags:'wx',mode:0o600}),{signal});
-    });
+    },folder);
   }
   const uploads=driveUploads({access:async force=>access(force,await writableFile()),canUpload:async()=>!(pending&&pendingWrite)&&await canUpload(),fetchImpl,library});
   return {connected,canUpload,uploadAccount:async()=>uploadLabel||await readFile(writer,'utf8').then(s=>(/^# azure-upload-account: (.*)$/m.exec(s)||[])[1]||'').catch(()=>''),uploads,connect,disconnect,list,save,cancel:()=>authorization?.abort()};
