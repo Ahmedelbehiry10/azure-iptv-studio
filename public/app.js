@@ -1551,8 +1551,11 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
       if (settings.autoplay && !selected.pauseWhenReady) video.play().catch(() => { $('#playerState').textContent = 'اضغط تشغيل لبدء الفيديو'; });
       else { $('#playerLoading').classList.add('hidden'); $('#playerState').textContent = 'جاهز — اضغط تشغيل'; }
     });
+    let goodFragments=0;
+    hls.on(Hls.Events.FRAG_BUFFERED,()=>{if(++goodFragments>=3){networkRetries=0;mediaRetries=0;}});
     hls.on(Hls.Events.ERROR, (_event, data) => {
       if (!data?.fatal || app.currentPlayback!==selected || app.hls!==hls) return;
+      goodFragments=0;
       recordPlayerIssue(data.type === Hls.ErrorTypes.NETWORK_ERROR?'hls-network':'hls-media',data.details);
       $('#playerState').textContent = 'مشكلة في تحميل البث';
       $('#playerLoading').classList.add('hidden');
@@ -1564,13 +1567,13 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
       const delay=[401,403,404,410].includes(status)?null:retryDelay(attempt,isNetwork?'network':'media');
       if(delay!==null) {
         $('#playerState').textContent = isNetwork?`انقطاع في الاتصال — المحاولة ${attempt}/3`:'جاري إصلاح ترميز الفيديو…';
-        showPlaybackNotice($('#playerState').textContent,isNetwork);
+        showPlaybackNotice(selected.seekRequest?label('جاري الانتقال…'):$('#playerState').textContent,false);
         setTimeout(()=>{
           if(app.hls!==hls || app.currentPlayback!==selected)return;
           recordPlayerIssue('recovery',isNetwork?'network':'media');
           if(isNetwork){
             if(/^manifest/i.test(data.details||''))hls.loadSource(url);
-            hls.startLoad(type==='live'?-1:(video.currentTime||selected.resumeAt||0));
+            hls.startLoad(type==='live'?-1:(selected.seekRequest?.target??selected.recoverTarget??video.currentTime??selected.resumeAt??0));
           }else hls.recoverMediaError();
         },delay);
       } else {
@@ -1665,7 +1668,8 @@ function seekCinemaTo(target){
   if(!cinemaSeekable())return;
   const time=Math.max(0,Math.min(cinemaDuration(),Number(target)));
   if(!Number.isFinite(time))return;
-  try{$('#video').currentTime=time;}catch{}
+  const v=$('#video'),p=app.currentPlayback;
+  try{if(p)p.seekRequest={target:time,paused:v.paused};v.currentTime=time;}catch{if(p)delete p.seekRequest;}
   cinemaUiHint(`انتقال إلى ${prettyTime(time)}`);updateCinemaUI();
 }
 function playCinemaQueueIndex(i){
@@ -2000,6 +2004,7 @@ async function sharedWatchKey(item,type,ep){
 }
 function currentResumeTarget(p,duration){
   if(!p||(!settings.resume&&!p.explicitResume)||p.type==='live')return 0;
+  if(Number.isFinite(p.recoverTarget))return p.recoverTarget;
   const local=watchKey(p.profile||app.activeProfile,p.type,p.id);
   const shared=p.sharedKey&&app.progressMeta[p.sharedKey];
   const key=shared&&(shared.updated||0)>=(app.progressMeta[local]?.updated||0)?p.sharedKey:local;
@@ -2341,7 +2346,7 @@ $('#novaFitSelect').addEventListener('change',async ev=>{
 function seekInVideo(seconds) {
   if(app.nativeActive){nativeAction('seek',seconds);return;}
   const v=$('#video');if(!Number.isFinite(v.duration)||v.duration<=0)return;
-  v.currentTime=Math.min(v.duration,Math.max(0,v.currentTime+seconds));
+  seekCinemaTo(v.currentTime+seconds);
 }
 $('#novaBack30').addEventListener('click',()=>seekInVideo(-30));
 $('#novaNext30').addEventListener('click',()=>seekInVideo(30));
@@ -2393,6 +2398,10 @@ function restoreAzurePlaybackPosition(){
     if(Math.abs(video.currentTime-target)<3){p.resumeApplied=true;p.resumeAt=0;if(!p.resumeNotified){p.resumeNotified=true;toast('استكمال المشاهدة من '+prettyTime(target));}}
   }catch{ /* Retry after canplay or the next seekable range update. */ }
 }
+const seekVideo=$('#video');
+seekVideo.addEventListener('seeking',()=>{const p=app.currentPlayback;if(p?.type!=='live'&&p?.resumeApplied&&Number.isFinite(seekVideo.currentTime))p.seekRequest={target:seekVideo.currentTime,paused:!p.playIntent&&seekVideo.paused};});
+for(const event of ['canplay','seeked','playing'])seekVideo.addEventListener(event,()=>{const p=app.currentPlayback;if(p?.seekRequest&&!seekVideo.seeking&&seekVideo.readyState>=2&&Math.abs(seekVideo.currentTime-p.seekRequest.target)<2){delete p.seekRequest;delete p.recoverTarget;}});
+for(const event of ['play','pause'])seekVideo.addEventListener(event,()=>{const p=app.currentPlayback;if(p&&p.playbackReady&&!seekVideo.error&&!p.reloadPending)p.playIntent=event==='play';});
 $('#video').addEventListener('loadedmetadata',()=>{if(app.currentPlayback&&!app.nativeActive)app.currentPlayback.playbackReady=true;restoreAzurePlaybackPosition();});
 for(const event of ['durationchange','canplay','playing','progress'])$('#video').addEventListener(event,restoreAzurePlaybackPosition);
 for(const event of ['pause','seeked'])$('#video').addEventListener(event,()=>{if(!app.nativeActive)saveCurrentPlaybackProgress();});
@@ -2418,6 +2427,7 @@ $('#video').addEventListener('progress',updatePlayerHealth);
 $('#video').addEventListener('timeupdate',updatePlayerHealth);
 $('#video').addEventListener('playing', () => {
   if(app.nativeActive || !app.currentPlayback)return;
+  const playing=app.currentPlayback;clearTimeout(playing.stableTimer);playing.stableTimer=setTimeout(()=>{if(app.currentPlayback===playing&&!seekVideo.paused&&seekVideo.readyState>=3)playing.webRetries=0;},10000);
   playbackStarted(app.currentPlayback);app.currentPlayback.wasPlaying=true;
   $('#playerLoading').classList.add('hidden');$('#playerState').textContent='يعمل الآن';
   clearPlaybackNotice();updatePlayerHealth();updateQuickControls();
@@ -2433,12 +2443,13 @@ $('#video').addEventListener('error', () => {
   const v=$('#video'),p=app.currentPlayback,code=v.error?.code||0;
   if(!code||code===1||!v.currentSrc||app.hls)return;
   if(p.type==='live'){recoverLive(p,label('انقطع نقل الفيديو'));return;}
-  if(code===2&&p.type!=='live'){
+  if((code===2||(code===3&&p.seekRequest))&&p.type!=='live'){
     const delay=retryDelay(p.webRetries=(p.webRetries||0)+1,'network');
-    if(delay!==null){p.resumeAt=v.currentTime||p.resumeAt;p.resumeApplied=false;
-      const wasPlaying=!v.paused||p.wasPlaying;
+    if(delay!==null){p.recoverTarget=p.seekRequest?.target??p.recoverTarget??v.currentTime??p.resumeAt;p.resumeAt=p.recoverTarget;p.resumeApplied=false;p.explicitResume=true;p.reloadPending=true;
+      const wasPlaying=p.seekRequest?!p.seekRequest.paused:(p.playIntent??!v.paused);p.seekRequest={target:p.recoverTarget,paused:!wasPlaying};
+      v.autoplay=wasPlaying;
       showPlaybackNotice(label('إعادة الاتصال')+' '+p.webRetries+'/3',false);
-      setTimeout(()=>{if(app.currentPlayback!==p||app.nativeActive)return;v.load();if(wasPlaying)v.play().catch(()=>{});},delay);return;}
+      setTimeout(()=>{if(app.currentPlayback!==p||app.nativeActive)return;v.load();p.reloadPending=false;if(wasPlaying)v.play().catch(()=>{});},delay);return;}
   }
   recordPlayerIssue('video',`code${code}`);
   showPlaybackNotice('تعذر تشغيل هذا المصدر',true);
@@ -2476,8 +2487,8 @@ document.addEventListener('keydown', ev => {
     else if (ev.key.toLowerCase() === 'p') togglePip();
     else if (ev.key === 'PageUp') { ev.preventDefault(); switchChannel(-1); }
     else if (ev.key === 'PageDown') { ev.preventDefault(); switchChannel(1); }
-    else if (ev.key === 'ArrowRight' && Number.isFinite(v.duration)) v.currentTime = Math.min(v.duration, v.currentTime + settings.seekStep);
-    else if (ev.key === 'ArrowLeft' && Number.isFinite(v.duration)) v.currentTime = Math.max(0, v.currentTime - settings.seekStep);
+    else if (ev.key === 'ArrowRight' && Number.isFinite(v.duration)) seekCinemaTo(v.currentTime+settings.seekStep);
+    else if (ev.key === 'ArrowLeft' && Number.isFinite(v.duration)) seekCinemaTo(v.currentTime-settings.seekStep);
   }
   if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); $('#searchInput').focus(); }
 });

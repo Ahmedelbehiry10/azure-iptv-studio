@@ -24,7 +24,7 @@ export async function seriesFamily(profile,id,catalog,info){
       for(const ep of episodes){
         if(ep?.id==null)continue;
         const reported=String(ep.season??key);
-        const season=groups.length===1&&Number(key)===1&&Number(reported)===1?String(members[i].seasonNumber):/^\d+$/.test(reported)?reported:key;
+        const season=groups.length===1&&Number(key)===1&&Number(reported)===1?String(members[i].seasonNumber):/^\d+$/.test(reported)?String(Number(reported)):key;
         if(!seasons.has(season))seasons.set(season,{ids:new Set(),numbers:new Set(),episodes:[]});
         const dest=seasons.get(season),id=String(ep.id),num=Number(ep.episode_num);
         if(dest.ids.has(id)||(num>0&&dest.numbers.has(num)))continue;

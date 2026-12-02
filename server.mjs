@@ -30,6 +30,7 @@ import { createCatalogIndex } from './desktop/catalog-index.mjs';
 import { searchCatalog } from './public/shared/nova-search.js';
 import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
 import {localizedStories} from './desktop/localized-story.mjs';
+import {transferMedia} from './desktop/media-range.mjs';
 import {tvOutput} from './desktop/tv-output.mjs';
 import {voiceOptions,cloudVoice} from './desktop/voice-cloud.mjs';
 import {localQueryPlanner} from './desktop/query-planner.mjs';
@@ -597,10 +598,11 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
   const headerTimer=setTimeout(()=>aborter.abort(),20000);headerTimer.unref?.();
   try {
     const headers = {Referer:p.referer||new URL(p.url).origin+'/', 'User-Agent':p.userAgent||'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AzureStudio/5.9'};
+    headers['Accept-Encoding']='identity';
     if (req.headers.range) headers.Range = String(req.headers.range);
     const { response, url } = await safeFetch(p, remote, { headers, signal: aborter.signal });
     clearTimeout(headerTimer);
-    if (!response.ok && response.status !== 206) { res.writeHead(response.status); res.end(`Provider returned HTTP ${response.status}`); return; }
+    if (!response.ok && response.status !== 206) { const cr=response.headers.get('content-range'); await response.body?.cancel();res.writeHead(response.status,cr?{'Content-Range':cr}:{});res.end(`Provider returned HTTP ${response.status}`); return; }
     const type = response.headers.get('content-type') || '';
     const isManifest = manifestHint || /(?:mpegurl|x-mpegURL)/i.test(type) || /\.m3u8(?:\?|$)/i.test(url);
     if (isManifest) {
@@ -610,11 +612,8 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
       res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': `http://${HOST}:${PORT}` });
       res.end(rewriteM3u(manifest, url, p, externalToken));
     } else {
-      const out = { 'Content-Type': type || 'application/octet-stream', ...(download ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFilename(downloadName || ('nova-video.' + (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'mp4'))))}` } : {}), 'Cache-Control': 'no-store', 'Accept-Ranges': response.headers.get('accept-ranges') || 'bytes', 'X-Content-Type-Options': 'nosniff' };
-      for (const k of ['content-range', 'content-length']) if (response.headers.has(k)) out[k] = response.headers.get(k);
-      res.writeHead(response.status, out);
-      if (response.body) await new Promise((ok, no) => { const s = Readable.fromWeb(response.body); s.on('error', no); res.on('error', no); res.on('close', ok); s.on('end', ok); s.pipe(res); });
-      else res.end();
+      const out = { 'Content-Type': type || 'application/octet-stream', ...(download ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFilename(downloadName || ('nova-video.' + (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'mp4'))))}` } : {}), 'Cache-Control': 'no-store', 'X-Content-Type-Options':'nosniff' };
+      await transferMedia(req,res,response,out);
     }
   } finally { clearTimeout(headerTimer);res.removeListener('close', onClose); }
 }

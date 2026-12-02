@@ -1,3 +1,4 @@
+import {playerTooltip} from './player-tooltip.js';
 import ar from '../vendor/artplayer-ar.js';
 import {translateLabel} from './azure-i18n.js';
 
@@ -47,6 +48,7 @@ export function mountArtPlayer(video, actions, language) {
     throw error;
   }
   const shell=container.closest('#playerModal'),transport=container.querySelector('.art-bottom');
+  const clearHint=playerTooltip(shell,transport);art.on('destroy',clearHint);
   const measure=()=>{const h=transport.getBoundingClientRect().height;if(h>0)shell.style.setProperty('--transport-height',Math.ceil(h)+'px');};
   const size=new ResizeObserver(measure);size.observe(transport);measure();art.on('destroy',()=>size.disconnect());
   shell.classList.add('azure-art-ready');
