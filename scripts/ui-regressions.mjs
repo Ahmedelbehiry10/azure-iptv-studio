@@ -28,7 +28,15 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.equal(await page.locator('#mainView').isVisible(),false);
   assert.doesNotMatch(await page.locator('#globalResults').innerText(),/ظلموني الناس|Trust Game|حسن الإمام/);
   const titles=()=>page.locator('#globalResults .discovery-card strong').allTextContents();
-  async function searchCards(q,n){await input.fill(q);await page.waitForFunction(query=>{const el=document.querySelector('#searchInput');return el.value===query&&!!document.querySelector('#globalResults .discovery-card');},q);await page.waitForFunction(name=>Array.from(document.querySelectorAll('#globalResults .discovery-card strong')).some(x=>x.textContent===name),n);await page.waitForTimeout(400);return titles();}
+  async function searchCards(query,expectedTitle){
+    await input.fill(query);
+    await page.waitForFunction(({query,expectedTitle})=>{
+      const grid=document.querySelector('#globalResults');
+      const titles=Array.from(grid.querySelectorAll('.discovery-card strong'));
+      return document.querySelector('#searchInput').value===query&&grid.getAttribute('aria-busy')==='false'&&titles.some(el=>el.textContent===expectedTitle);
+    },{query,expectedTitle},{timeout:45000});
+    return titles();
+  }
   for(const [ar,en,expected] of [['عادل إمام','Adel Emam','النوم في العسل'],['٧ دوجز','7 Dogs','7 Dogs'],['الفضاء','space','فيلم القمر']]){
     const first=await searchCards(ar,expected),second=await searchCards(en,expected);assert.deepEqual(first,second,'Rendered cards for '+ar+' / '+en);}
   await searchCards('هاتلي فيلم لعادل إمام','النوم في العسل');
