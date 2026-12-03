@@ -1,10 +1,13 @@
 param([Parameter(Mandatory)] [string]$Folder, [Parameter(Mandatory)] [string]$Archive)
 $ErrorActionPreference = 'Stop'
 $since = (Get-Date).AddSeconds(-2)
-Set-MpPreference -SubmitSamplesConsent NeverSend -PUAProtection Enabled
+$service = Get-Service -Name WinDefend
+if ($service.Status -ne 'Running') { Start-Service -Name WinDefend }
+Set-MpPreference -SubmitSamplesConsent NeverSend -PUAProtection Enabled -DisableRealtimeMonitoring $false
 Update-MpSignature -UpdateSource MMPC
 $status = Get-MpComputerStatus
-if (-not $status.AntivirusEnabled -or -not $status.RealTimeProtectionEnabled) { throw 'Defender is unavailable' }
+Write-Output ("Defender mode " + $status.AMRunningMode + ", service enabled " + $status.AMServiceEnabled + ", real-time enabled " + $status.RealTimeProtectionEnabled)
+if (-not $status.AMServiceEnabled -or -not $status.AntivirusSignatureVersion) { throw 'The Defender scanner or its signatures are unavailable' }
 Write-Output ("Defender engine " + $status.AMEngineVersion + " definitions " + $status.AntivirusSignatureVersion)
 $platform = Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 $cli = if ($platform) { $platform.FullName } else { Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe' }
