@@ -86,7 +86,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   const cards=page.locator('.offline-card'),first=await cards.nth(0).locator('.offline-caption strong').innerText(),second=await cards.nth(1).locator('.offline-caption strong').innerText();
   await cards.nth(0).locator('[data-action=offline-play]').click();await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
   await page.locator('.art-control-azure-queue button').evaluate(el=>el.click());
-  await page.locator('#novaPlayerSidebar').hover();const drawer=await page.locator('#novaPlayerSidebar').boundingBox();const viewport=page.viewportSize();
+  const sidebar=page.locator('#novaPlayerSidebar');
+  await sidebar.hover();
+  const drawer=await sidebar.boundingBox();
+  const viewport=await page.evaluate(()=>({width:window.innerWidth,height:window.innerHeight}));
+  assert.ok(drawer, 'Open playlist must have a visible bounding box');
   await page.mouse.move(drawer.x>viewport.width/3?20:viewport.width-20,viewport.height/2);
   await page.waitForFunction(()=>document.querySelector('#playerModal').classList.contains('nova-sidebar-collapsed'));
   assert.equal(await page.locator('.art-control-azure-cast button').getAttribute('aria-label'),'عرض على التلفزيون');
