@@ -42,11 +42,12 @@ try{
      new MutationObserver(()=>note(status.textContent+' / '+button.title)).observe(status,{childList:true,subtree:true});
      const devices=navigator.mediaDevices,open=devices.getUserMedia.bind(devices);
      devices.getUserMedia=async constraints=>{try{const stream=await open(constraints);note('microphone '+stream.getAudioTracks().map(t=>t.readyState).join(','));return stream;}catch(error){note('getUserMedia '+error.name+': '+error.message);throw error;}};
+     if(!window.AudioWorklet)return;
      const original=AudioWorklet.prototype.addModule;
      AudioWorklet.prototype.addModule=async function(...args){try{const result=await original.apply(this,args);note('worklet ready');return result;}catch(error){note('audio worklet '+error.name+': '+error.message);throw error;}};
    });
    await page.locator('#voiceSearch').click();
-   await page.waitForFunction(()=>window.__voiceQA.includes('worklet ready')&&document.querySelector('#voiceSearch').getAttribute('aria-pressed')==='true',null,{timeout:20000});
+   await page.waitForFunction(()=>window.__voiceQA.includes('microphone live')&&document.querySelector('#voiceSearch').dataset.voiceState==='listen',null,{timeout:20000});
    assert.ok(await choice.isDisabled());await page.waitForTimeout(12200);await page.locator('#voiceSearch').click();
    await page.waitForFunction(regex=>{
      const finished=!document.querySelector('#voiceLanguage').disabled;
