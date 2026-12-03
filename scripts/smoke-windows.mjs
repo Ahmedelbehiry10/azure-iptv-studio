@@ -35,7 +35,10 @@ try{
    await page.locator('#voiceSearch').click();
    await page.waitForFunction(()=>document.querySelector('#voiceSearch').title==='إنهاء التسجيل والبحث',null,{timeout:20000});
    assert.ok(await choice.isDisabled());await page.waitForTimeout(12200);await page.locator('#voiceSearch').click();
-   await page.waitForFunction(regex=>new RegExp(regex,'iu').test(document.querySelector('#searchInput').value),pattern,{timeout:150000});
+   await page.waitForFunction(regex=>{
+     const finished=!document.querySelector('#voiceLanguage').disabled;
+     return finished&&new RegExp(regex,'iu').test(document.querySelector('#searchInput').value);
+   },pattern,{timeout:150000});
    assert.ok(await choice.isEnabled());console.log('Verified microphone input, language '+language+' and Arabic interface.');
  }
  await checkSpeech('en','country|fellow americans');
