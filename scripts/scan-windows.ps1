@@ -4,8 +4,23 @@ $since = (Get-Date).AddSeconds(-2)
 $service = Get-Service -Name WinDefend
 if ($service.Status -ne 'Running') { Start-Service -Name WinDefend }
 Set-MpPreference -SubmitSamplesConsent NeverSend -PUAProtection Enabled -DisableRealtimeMonitoring $false -DisableArchiveScanning $false
-Update-MpSignature -UpdateSource MMPC
+# Hosted runners can lose contact with one Microsoft update endpoint.
+# Keep the scan mandatory and use Defender's own freshness state for installed intelligence.
+foreach ($source in 'MMPC','MicrosoftUpdateServer') {
+  try {
+    Update-MpSignature -UpdateSource $source -ErrorAction Stop
+    break
+  } catch {
+    Write-Warning ("Signature update from {0} failed: {1}" -f $source, $_.Exception.Message)
+    $installed = Get-MpComputerStatus
+    if ($installed.AntivirusSignatureLastUpdated -and $installed.AntivirusSignatureAge -le 1 -and $installed.DefenderSignaturesOutOfDate -eq $false) { break }
+  }
+}
 $status = Get-MpComputerStatus
+if (-not $status.AntivirusSignatureLastUpdated -or $status.DefenderSignaturesOutOfDate -ne $false) {
+  throw 'Microsoft Defender reports missing or outdated security intelligence'
+}
+Write-Output ("Signature update time (UTC): " + $status.AntivirusSignatureLastUpdated.ToUniversalTime().ToString('o'))
 Write-Output ("Defender mode " + $status.AMRunningMode + ", service enabled " + $status.AMServiceEnabled + ", real-time enabled " + $status.RealTimeProtectionEnabled)
 if (-not $status.AMServiceEnabled -or -not $status.AntivirusSignatureVersion) { throw 'The Defender scanner or its signatures are unavailable' }
 Write-Output ("Defender engine " + $status.AMEngineVersion + " definitions " + $status.AntivirusSignatureVersion)
