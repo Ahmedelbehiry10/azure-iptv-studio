@@ -26,8 +26,14 @@ jobs:
       - run: npm run verify:release
       - run: npm test
       - name: Build Windows x64
+        id: windows_build
         run: npm run build:win:dir
+      - name: Install UI test driver
+        run: npm install --no-save --ignore-scripts playwright-core@1.55.0
+      - name: Test the packaged player
+        run: node scripts/smoke-windows.mjs "dist/win-unpacked/Azure IPTV Studio.exe"
       - name: Package and scan the Windows download
+        if: ${{ !cancelled() && steps.windows_build.outcome == 'success' }}
         shell: pwsh
         run: |
           $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_5.13.0_Windows_x64.zip'
@@ -36,10 +42,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
           Pop-Location
           ./scripts/scan-windows.ps1 -Folder dist/win-unpacked -Archive $archive
-      - name: Install UI test driver
-        run: npm install --no-save --ignore-scripts playwright-core@1.55.0
-      - name: Test the packaged player
-        run: node scripts/smoke-windows.mjs "dist/win-unpacked/Azure IPTV Studio.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Azure-IPTV-Studio-Windows-x64
