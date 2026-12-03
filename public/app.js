@@ -2193,7 +2193,7 @@ installVoiceSearch({input:$('#searchInput'),button:$('#voiceSearch'),selector:$(
  const deadline=setTimeout(finish,8500);
  showGlobalResults(exclude,rows=>{latest=rows.filter(r=>['media','web','offline','episode'].includes(r.kind)).slice(0,8).map(r=>({title:String(r.name).slice(0,180),available:r.kind!=='web'}));if(latest.length&&!timer)timer=setTimeout(finish,350);}).finally(finish);
 })});
-$('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();const area=$('#globalResults');area.replaceChildren();area.hidden=false;$('#mainView').hidden=true;searchDelay=setTimeout(showGlobalResults,100);});
+$('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();const area=$('#globalResults');area.setAttribute('aria-busy','true');area.replaceChildren();area.hidden=false;$('#mainView').hidden=true;searchDelay=setTimeout(showGlobalResults,100);});
 document.addEventListener('input',ev=>{
   if(ev.target.id==='catalogSidebarSearch'){app.search=ev.target.value.trim();clearTimeout(searchDelay);searchDelay=setTimeout(()=>loadCatalog(app.view,app.category),180);}
   if(ev.target.id==='unifiedQuery'){app.search=ev.target.value;clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{await searchUnifiedLibrary();$('#unifiedQuery')?.focus();},250);}
@@ -3067,9 +3067,15 @@ document.addEventListener('change',ev=>{if(['offlineFolder','offlineKind'].inclu
 function offlineQueueRow(r){return {profile:'offline',type:'movie',id:r.id,ext:r.extension,item:{...r,offline:true},label:r.name};}
 function assignQueue(rows){return rows.map(r=>r.queueKey?r:{...r,queueKey:'q'+(++queueSequence),profile:r.profile||app.activeProfile});}
 let searchAbort;
+const recentWebCards = new Map();
+function discoveryCardCacheKey(query, meaning) {
+ if (!meaning) return '';
+ const {type, filters} = discoveryIntent(query);
+ return JSON.stringify([settings.language, meaning.mode, aliasKey(meaning.canonical), type, filters]);
+}
 function hideGlobalResults(){
  searchAbort?.abort();globalRevision++;globalChoices=[];globalCursor=-1;
- $('#globalResults').hidden=true;$('#mainView').hidden=false;$('#searchInput').removeAttribute('aria-activedescendant');
+ $('#globalResults').hidden=true;$('#globalResults').setAttribute('aria-busy','false');$('#mainView').hidden=false;$('#searchInput').removeAttribute('aria-activedescendant');
 }
 function cleanRows(rows){const seen=new Set();return rows.filter(r=>{if(seen.has(r.key))return false;seen.add(r.key);return true;});}
 async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>{}}={}){
@@ -3091,7 +3097,9 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  const intent=discoveryIntent(query);let personOnly=!mediaOnly&&intent.actor;
  const shortName=!mediaOnly&&!intent.actor&&!intent.recommend&&intent.type==='all'&&/^[\p{L}]+(?: [\p{L}]+){1,2}$/u.test(intent.text);
  let resolvingPerson=shortName&&!meaning;
- const groups={local:[],catalog:[],downloads:[],episodes:[],stories:[],web:[]};
+ const cacheKey=mediaOnly?'':discoveryCardCacheKey(original,meaning);
+ const cached=cacheKey&&recentWebCards.get(cacheKey);
+ const groups={local:[],catalog:[],downloads:[],episodes:[],stories:[],web:cached&&cached.expires>Date.now()?cached.cards:[]};
  const emit=()=>{const all=personOnly?[...groups.stories,...groups.web].filter(r=>r.data?.matchedCast):[...basic,...groups.stories,...groups.local,...groups.downloads,...groups.episodes,...groups.catalog,...groups.web].filter(r=>!resolvingPerson||r.data?.matchedCast||normalizeSearchText(r.name)===q);
    const rows=cleanRows(all),localTitles=new Set(rows.filter(r=>r.kind==='media').map(r=>normalizeSearchText(r.name)+':'+r.data.type));
    update(rows.filter(r=>r.kind!=='web'||!localTitles.has(normalizeSearchText(r.name)+':'+r.data.type)));
@@ -3102,7 +3110,13 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  if(!mediaOnly&&intent.text.length>=2){
   ops.push(request(makeUrl('/api/search/discover',{q:original,lang:settings.language}),{signal}).then(found=>{
     if(signal?.aborted)return;resolvingPerson=false;personOnly ||= found.actor;if(found.identity)terms.splice(0,terms.length,...found.identity.aliases.map(aliasKey));
-    groups.web=found.rows.map(r=>({kind:r.remote?'web':'media',name:r.name,data:r,key:r.remote?'web:'+r.type+':'+normalizeSearchText(r.name)+':'+r.year:['m',r.profile,r.type,r.id].join(':'),category:r.remote?'اقتراح من الإنترنت':'متاح في مكتبتك',snippet:r.matchedCast||r.plot}));emit();
+    groups.web=found.rows.map(r=>({kind:r.remote?'web':'media',name:r.name,data:r,key:r.remote?'web:'+r.type+':'+normalizeSearchText(r.name)+':'+r.year:['m',r.profile,r.type,r.id].join(':'),category:r.remote?'اقتراح من الإنترنت':'متاح في مكتبتك',snippet:r.matchedCast||r.plot}));
+    if(cacheKey){
+      recentWebCards.delete(cacheKey);
+      recentWebCards.set(cacheKey,{cards:groups.web.filter(row=>row.kind==='web'),expires:Date.now()+120000});
+      if(recentWebCards.size>48)recentWebCards.delete(recentWebCards.keys().next().value);
+    }
+    emit();
   }).catch(()=>{resolvingPerson=false;if(!signal?.aborted)emit();}));
  }
  if(!mediaOnly&&intent.text.length>=2&&app.profiles.length){
@@ -3142,7 +3156,7 @@ async function showGlobalResults(exclude=[],onResults=null){
  const excluded=new Set((Array.isArray(exclude)?exclude:[]).map(aliasKey));
  const input=$('#searchInput'),q=input.value.trim();if(!q){hideGlobalResults();return;}
  searchAbort?.abort();searchAbort=new AbortController();const rev=++globalRevision;globalCursor=-1;globalChoices=[];
- const box=$('#globalResults');box.hidden=false;$('#mainView').hidden=true;
+ const box=$('#globalResults');box.setAttribute('aria-busy','true');box.hidden=false;$('#mainView').hidden=true;
  let indexed='';const progress=s=>{indexed=s.pending?label('فهرسة النبذات')+' · '+number(s.ready)+' / '+number(s.total):'';};
  const pending=()=>`<p class="empty-note" role="status">${e(indexed||label('جاري البحث…'))}</p>`;
  box.innerHTML=pending();
@@ -3150,6 +3164,7 @@ async function showGlobalResults(exclude=[],onResults=null){
    const html=resultButtons(rows,'global-choice')+(busy?pending():'');if(html!==lastMarkup){const focused=focusKey;lastMarkup=html;box.innerHTML=html;if(focused){const i=rows.findIndex(r=>r.key===focused);if(i>=0)box.querySelector('[data-global-choice="'+i+'"]')?.focus({preventScroll:true});}}};
  try{const failed=await findEverything(q,rows=>draw(rows,true),{signal:searchAbort.signal,progress});if(rev===globalRevision){draw(globalChoices,false);if(!globalChoices.length)box.innerHTML=`<p class="empty-note" role="status">${e(label(failed?'تعذر البحث في بعض الاشتراكات':indexed?'فهرسة النبذات مستمرة':'لا توجد نتائج'))}</p>`;}}
  catch(err){if(rev===globalRevision)box.textContent=err.message;}
+ finally{if(rev===globalRevision)box.setAttribute('aria-busy','false');}
  if(rev===globalRevision&&app.profiles.some(p=>p.kind==='xtream'))box.insertAdjacentHTML('beforeend',`<button class="index-episodes" data-action="index-episodes">${icon('search')} ${e(label('فهرسة أسماء الحلقات'))}</button>`);
 
 }
