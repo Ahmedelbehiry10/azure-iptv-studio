@@ -21,11 +21,22 @@ import {createRatingsService} from '../desktop/ratings.mjs';
 import {transferMedia} from '../desktop/media-range.mjs';
 import {seekCache} from '../desktop/seek-cache.mjs';
 import {browserReceiver,classicAirPlay} from '../desktop/tv-receivers.mjs';
-async function temp(t){const path=await mkdtemp(join(tmpdir(),'azure-513-'));t.after(()=>rm(path,{force:true,recursive:true}));return path;}
+async function temp(t, closeResources) {
+ const path = await mkdtemp(join(tmpdir(), 'azure-513-'));
+ t.after(async () => {
+  try {
+   await closeResources?.();
+  } finally {
+   await rm(path, {force: true, recursive: true});
+  }
+ });
+ return path;
+}
 async function api(t,handler){const s=createServer((q,r)=>Promise.resolve(handler(q,r)).catch(()=>r.destroy()));await new Promise(ok=>s.listen(0,'127.0.0.1',ok));t.after(()=>new Promise(ok=>{s.closeAllConnections();s.close(ok);}));return 'http://127.0.0.1:'+s.address().port;}
 test('actor, title and topic requests from different scripts yield identical nonempty ordered catalog cards',async t=>{
- const dir=await temp(t),rows=[{id:'1',name:'النوم في العسل',cast:'Adel Emam'},{id:'2',name:'الإرهاب والكباب',cast:'عادل إمام'},{id:'3',name:'7 Dogs'},{id:'4',name:'Quest',genre:'outer space',plot:'Astronauts explore space together.'},{id:'5',name:'Unrelated',plot:'A comedy directed by حسن الإمام.'}];
- const index=storySearch({file:join(dir,'index'),profiles:()=>[{id:'p'}],catalog:async(_,type)=>type==='movie'?rows:[],describe:async()=>null,model:{encode:async items=>items.map(()=>Float32Array.from([0,0])),close:async()=>{}}});t.after(()=>index.close());await index.warm();
+ let index;
+ const dir=await temp(t,()=>index?.close()),rows=[{id:'1',name:'النوم في العسل',cast:'Adel Emam'},{id:'2',name:'الإرهاب والكباب',cast:'عادل إمام'},{id:'3',name:'7 Dogs'},{id:'4',name:'Quest',genre:'outer space',plot:'Astronauts explore space together.'},{id:'5',name:'Unrelated',plot:'A comedy directed by حسن الإمام.'}];
+ index=storySearch({file:join(dir,'index'),profiles:()=>[{id:'p'}],catalog:async(_,type)=>type==='movie'?rows:[],describe:async()=>null,model:{encode:async items=>items.map(()=>Float32Array.from([0,0])),close:async()=>{}}});await index.warm();
  for(const [queries,ids] of [[['عادل إمام','Adel Emam','هاتلي فيلم لعادل إمام'],['1','2']],[['7 Dogs','7 دوجز','٧ دوجز'],['3']],[['الفضاء','space','宇宙'],['4']]]){
   for(const q of queries){assert.ok(localMeaning(q));assert.deepEqual((await index.search(q)).rows.map(r=>r.id),ids,q);}
  }
@@ -82,10 +93,11 @@ test('spoken corrections replace the actor, refinements keep context, and a requ
  assert.equal(followUp('فيلم فضاء','بس يكون كوميدي').query,'فيلم فضاء بس يكون كوميدي');assert.deepEqual(followUp('space','other suggestions'),{query:'space',more:true});
 });
 test('published scores accept one TMDb vote, empty scores stay empty, IMDb import is atomic and coverage persists',async t=>{
- const dir=await temp(t);const html=r=>'<script type="application/ld+json">'+JSON.stringify({'@type':'Movie',aggregateRating:r})+'</script>';assert.equal(aggregate(html({ratingValue:7,bestRating:10,ratingCount:0})),null);assert.equal(aggregate(html({ratingValue:4,bestRating:5,ratingCount:2})).rating,8);
+ let db;
+ const dir=await temp(t,()=>db?.close());const html=r=>'<script type="application/ld+json">'+JSON.stringify({'@type':'Movie',aggregateRating:r})+'</script>';assert.equal(aggregate(html({ratingValue:7,bestRating:10,ratingCount:0})),null);assert.equal(aggregate(html({ratingValue:4,bestRating:5,ratingCount:2})).rating,8);
  const service=createRatingsService({tmdbKey:'a'.repeat(32),fetchImpl:async u=>{assert.ok(u.includes('api_key='));return Response.json({id:2,vote_count:1,vote_average:6.9});}});assert.equal((await service.lookup({title:'فيلم قديم',tmdb:'2'})).sources[0].rating,6.9);
  let invalid=false;const opts={file:join(dir,'r.sqlite'),identity:{resolve:async()=>null},byId:async()=>({}),lookup:async()=>({}),fetchImpl:async()=>new Response(gzipSync(invalid?'wrong\n':'tconst\taverageRating\tnumVotes\ntt1111111\t7.6\t19\n'))};
- const db=catalogRatings(opts);t.after(()=>db.close());db.seed('p','movie',[{name:'فيلم قديم',imdb:'tt1111111'},{name:'عنوان بلا تصويت'}]);assert.equal((await db.importIMDb()).count,1);invalid=true;await assert.rejects(db.importIMDb());assert.equal((await db.score({title:'فيلم قديم',type:'movie'}))[0].votes,19);
+ db=catalogRatings(opts);db.seed('p','movie',[{name:'فيلم قديم',imdb:'tt1111111'},{name:'عنوان بلا تصويت'}]);assert.equal((await db.importIMDb()).count,1);invalid=true;await assert.rejects(db.importIMDb());assert.equal((await db.score({title:'فيلم قديم',type:'movie'}))[0].votes,19);
  assert.deepEqual(await db.score({title:'عنوان بلا تصويت',type:'movie'}),[]);assert.deepEqual({...db.status()},{total:2,checked:2,rated:1});
 });
 test('range proxy returns requested bytes, suffix, HEAD and unsatisfiable status for a server ignoring Range',async t=>{
@@ -94,12 +106,14 @@ test('range proxy returns requested bytes, suffix, HEAD and unsatisfiable status
  const head=await fetch(url,{method:'HEAD',headers:{range:'bytes=4-8'}});assert.equal(head.headers.get('content-length'),'5');assert.equal(await head.text(),'');assert.equal((await fetch(url,{headers:{range:'bytes=77-'}})).status,416);
 });
 test('seeks made backwards and forwards reuse one single upstream download even when provider returns full file',async t=>{
- const dir=await temp(t),cache=seekCache({directory:dir}),data=Buffer.from('abcdefghijklmnopqrst');let requests=0;t.after(()=>cache.close());
+ let cache;
+ const dir=await temp(t,()=>cache?.close()),data=Buffer.from('abcdefghijklmnopqrst');cache=seekCache({directory:dir});let requests=0;
  const url=await api(t,async(q,r)=>{if(await cache.serve('movie',q,r))return;requests++;await cache.attach('movie',new Response(data,{headers:{'content-length':String(data.length)}}),new AbortController());await cache.serve('movie',q,r);});
  for(const [range,want] of [['bytes=10-14','klmno'],['bytes=2-6','cdefg'],['bytes=17-','rst']])assert.equal(await (await fetch(url,{headers:{range}})).text(),want);assert.equal(requests,1);
 });
 test('chunked origin without Content-Length supplies middle and suffix seeks',async t=>{
- const dir=await temp(t),cache=seekCache({directory:dir}),data=Buffer.from('movie-without-size');t.after(()=>cache.close());
+ let cache;
+ const dir=await temp(t,()=>cache?.close()),data=Buffer.from('movie-without-size');cache=seekCache({directory:dir});
  const url=await api(t,async(q,r)=>{if(await cache.serve('movie',q,r))return;await cache.attach('movie',new Response(data),new AbortController());await cache.serve('movie',q,r);});
  assert.equal(await(await fetch(url,{headers:{range:'bytes=6-12'}})).text(),data.subarray(6,13).toString());assert.equal(await(await fetch(url,{headers:{range:'bytes=-4'}})).text(),'size');
 });
