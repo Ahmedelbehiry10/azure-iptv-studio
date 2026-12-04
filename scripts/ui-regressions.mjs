@@ -151,6 +151,24 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
 
 async function miniRoundTrip(page){
   await page.waitForFunction(()=>document.querySelector('#video').currentTime>.1);
+  const video = page.locator('#video');
+  const picture = await video.boundingBox();
+  await page.mouse.move(picture.x+75,picture.y+75);
+  await page.mouse.move(picture.x+82,picture.y+82);
+  const slider = page.locator('.azure-volume-slider');
+  await slider.waitFor({state:'visible'});
+  const hit = await slider.evaluate(el=>{
+    const b=el.getBoundingClientRect(), v=document.querySelector('#video').getBoundingClientRect();
+    return b.top>=v.top && b.bottom<=v.bottom && b.left>=v.left && b.right<=v.right &&
+      document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el;
+  });
+  assert.ok(hit,'Volume slider is reachable inside the live or VOD picture');
+  await slider.focus();
+  await slider.press('Home');
+  await slider.press('ArrowRight');
+  await page.waitForFunction(()=>Math.abs(document.querySelector('#video').volume-.01)<.001);
+  await slider.press('End');
+  await slider.evaluate(el=>el.blur());
   const before=await page.evaluate(()=>{window.__qaVideo=document.querySelector('#video');return [innerWidth,innerHeight,window.__qaVideo.currentSrc];});
   await page.locator('.art-control-azure-pip button').evaluate(el=>el.click());
   await page.waitForFunction(()=>document.body.classList.contains('mini-playback')&&!document.querySelector('.app-shell').inert);

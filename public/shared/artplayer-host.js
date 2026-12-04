@@ -48,11 +48,9 @@ export function mountArtPlayer(video, actions, language) {
     throw error;
   }
   const shell=container.closest('#playerModal'),transport=container.querySelector('.art-bottom');
-  // The stock volume popover is clipped by the compact bottom dock and hidden
-  // at narrow widths. Use one inline, keyboard-accessible control for all media.
-  const left=transport.querySelector('.art-controls-left');
+  const surface = container.querySelector('.art-video-player');
   const volumeControl=document.createElement('div');
-  volumeControl.className='art-control art-control-azure-inline-volume';
+  volumeControl.className='art-control-azure-inline-volume';
   const mute=document.createElement('button');
   mute.type='button';mute.className='azure-art-button azure-volume-mute';
   const icon=document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -67,6 +65,7 @@ export function mountArtPlayer(video, actions, language) {
     const muted=video.muted||video.volume===0;
     const value=video.muted?0:Math.round(video.volume*100);
     slider.value=String(value);
+    level.textContent = value + '%';
     slider.setAttribute('aria-valuetext',value+'%');
     const title=translateLabel(muted?'إلغاء كتم الصوت':'كتم الصوت',language);
     mute.setAttribute('aria-label',title);mute.title=title;
@@ -78,9 +77,11 @@ export function mountArtPlayer(video, actions, language) {
   // Prevent player surface gestures from swallowing slider interactions.
   for(const event of ['pointerdown','pointerup','mousedown','mouseup','click','dblclick','keydown'])
     volumeControl.addEventListener(event,e=>e.stopPropagation());
-  volumeControl.append(mute,slider);
-  const play=left.querySelector('.art-control-play');
-  if(play)play.after(volumeControl);else left.prepend(volumeControl);
+  const level = document.createElement('span');
+  level.className = 'azure-volume-level';
+  level.setAttribute('aria-hidden', 'true');
+  volumeControl.append(mute, slider, level);
+  surface.append(volumeControl);
   shell.classList.add('azure-inline-volume-ready');
   video.addEventListener('volumechange',syncVolume);syncVolume();
   art.on('destroy',()=>{
