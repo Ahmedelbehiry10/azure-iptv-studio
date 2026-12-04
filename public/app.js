@@ -1,4 +1,5 @@
 import {aliasKey,localMeaning,canon} from './shared/multilingual.js';
+import {subscriptionChrome} from './shared/subscription-chrome.js';
 import {castNames} from './shared/cast-search.js';
 import {discoveryIntent} from './shared/discovery-intent.js';
 import {detailStory,detailScores} from './shared/story-view.js';
@@ -2099,8 +2100,28 @@ function closePlayer() {
   else if(['movie','series'].includes(app.view))renderCatalog();
   restoreLibraryFocus();
 }
-function endDate(p){return p?.expires?new Intl.DateTimeFormat(settings.language||'ar',{dateStyle:'medium'}).format(new Date(p.expires+'T12:00:00')):label(p?.unlimited?'بدون تاريخ انتهاء':'تاريخ الانتهاء غير متاح');}
-function showExpiry(){const p=app.profiles.find(x=>x.id===$('#profileSelect').value),out=$('#activeExpiry');out.hidden=!p;out.textContent=p?endDate(p):'';}
+function endDate(p){const {date}=subscriptionChrome(p);return date?new Intl.DateTimeFormat(settings.language||'ar',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z')):label(p?.unlimited?'بدون تاريخ انتهاء':'تاريخ الانتهاء غير متاح');}
+function showExpiry(){
+  const select=$('#profileSelect'),p=app.profiles.find(x=>x.id===select.value);
+  const card=select.closest('.azure-subscription-card'),out=$('#activeExpiry'),state=$('#activeSubscriptionState'),remaining=$('#activeRemaining');
+  const info=subscriptionChrome(p),lang=settings.language||'ar';
+  const words={
+    ar:{active:'نشط',soon:'ينتهي قريبًا',expired:'منتهي',inactive:'غير نشط',unknown:'غير مؤكد',dated:'',unlimited:'',end:'الانتهاء: ',day:'نهاري',night:'ليلي',today:'ينتهي اليوم'},
+    en:{active:'Active',soon:'Expiring',expired:'Expired',inactive:'Inactive',unknown:'Unverified',dated:'',unlimited:'',end:'Expires: ',day:'Day',night:'Night',today:'Expires today'},
+    fr:{active:'Actif',soon:'Expire bientôt',expired:'Expiré',inactive:'Inactif',unknown:'Non vérifié',dated:'',unlimited:'',end:'Expire : ',day:'Jour',night:'Nuit',today:'Expire aujourd’hui'},
+    it:{active:'Attivo',soon:'In scadenza',expired:'Scaduto',inactive:'Inattivo',unknown:'Non verificato',dated:'',unlimited:'',end:'Scade: ',day:'Giorno',night:'Notte',today:'Scade oggi'},
+    es:{active:'Activo',soon:'Por vencer',expired:'Vencido',inactive:'Inactivo',unknown:'Sin verificar',dated:'',unlimited:'',end:'Vence: ',day:'Día',night:'Noche',today:'Vence hoy'}
+  }[lang];
+  card.dataset.state=info.state;
+  select.title=p?.name||t('chooseSubscription');
+  out.hidden=!p;
+  out.textContent=p?(info.date?words.end+endDate(p):endDate(p)):'';
+  out.title=out.textContent;
+  state.textContent=words[info.state]||'';state.hidden=!state.textContent;
+  remaining.hidden=info.days===null;
+  remaining.textContent=info.days===null?'':info.days===0?words.today:new Intl.RelativeTimeFormat(lang,{numeric:'always'}).format(info.days,'day');
+  remaining.title=remaining.textContent;
+}
 function renderProfiles(){
  const act=(p,a,l)=>`<button type="button" class="btn btn-ghost" data-action="${a}" data-id="${e(p.id)}">${e(label(l))}</button>`;
  $('#profileList').innerHTML=app.profiles.map(p=>`<article class="existing-profile account-summary"><header><strong dir="auto">${e(p.name)}</strong> <span>${e(p.kind.toUpperCase())}</span></header><small dir="ltr">${e(p.host)}</small><dl><div><dt>${e(label('تاريخ الانتهاء'))}</dt><dd>${e(endDate(p))}</dd></div>${p.status?'<div><dt>'+e(label('الحالة'))+'</dt><dd>'+e(p.status)+'</dd></div>':''}${p.max!=null?'<div><dt>'+e(label('الاتصالات المستخدمة'))+'</dt><dd>'+e(p.active??'—')+' / '+e(p.max)+'</dd></div>':''}${p.created?'<div><dt>'+e(label('بدء الاشتراك'))+'</dt><dd>'+e(p.created)+'</dd></div>':''}</dl>${p.notes?'<p>'+e(p.notes)+'</p>':''}${p.failed?'<small>'+e(label('تعذر تحديث بيانات المزود'))+'</small>':''}<footer>${p.id!==app.activeProfile?act(p,'activate-account','تفعيل'):''}${p.kind==='xtream'?act(p,'refresh-account','تحديث بيانات المزود'):''}${act(p,'edit-profile','تعديل')}${act(p,'delete-profile','حذف الاشتراك')}</footer></article>`).join('')||label('لم تضف أي اشتراك بعد.');
@@ -2749,10 +2770,18 @@ document.addEventListener('keydown', ev => {
 });
 
 // NOVA Studio — configurable, offline-first user experience.
-$('#quickTheme').onclick=()=>{settings.theme=settings.theme==='light'?'midnight':'light';persistSettings();if(app.view==='settings')renderSettings();};
+$('#quickTheme').addEventListener('click',ev=>{const button=ev.target.closest('[data-theme-choice]');if(!button||button.dataset.themeChoice===settings.theme)return;settings.theme=button.dataset.themeChoice;persistSettings();if(app.view==='settings')renderSettings();});
+function syncThemeSegments(){
+  const words={ar:['نهاري','ليلي','تبديل المظهر'],en:['Day','Night','Appearance'],fr:['Jour','Nuit','Apparence'],it:['Giorno','Notte','Aspetto'],es:['Día','Noche','Apariencia']}[settings.language]||['Day','Night','Appearance'];
+  $('#quickTheme').setAttribute('aria-label',words[2]);
+  $('#quickTheme [data-theme-choice]').forEach((button,i)=>{
+    button.setAttribute('aria-pressed',String(button.dataset.themeChoice===settings.theme));
+    button.setAttribute('aria-label',words[i]);button.title=words[i];button.querySelector('span').textContent=words[i];
+  });
+}
 function persistSettings() { saveLocal('nova.studio.settings', settings); applySettings(); }
 function applySettings() {
-  document.documentElement.dataset.theme = settings.theme;$('#quickTheme').textContent=settings.theme==='light'?'☾':'☀';$('#quickTheme').title=$('#quickTheme').ariaLabel=label(settings.theme==='light'?'تفعيل المظهر الليلي':'تفعيل المظهر النهاري');
+  document.documentElement.dataset.theme = settings.theme;
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
   document.documentElement.dataset.poster = settings.posterSize;
@@ -2768,6 +2797,7 @@ function applySettings() {
   if (window.novaDesktop?.setAlwaysOnTop) window.novaDesktop.setAlwaysOnTop(settings.alwaysOnTop).catch(() => {});
   document.documentElement.style.setProperty('--subtitle-scale', settings.subtitleSize + '%');
   applyLanguageChrome();
+  syncThemeSegments();showExpiry();
 
 }
 const SETTINGS_GROUPS = [
