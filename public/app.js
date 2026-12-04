@@ -1445,7 +1445,8 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
       artPlayer = mountArtPlayer(video, {
         previous:()=>playCinemaQueueOffset(-1),next: () => playCinemaQueueOffset(1), queue: () => showNovaSidebar('queue', true),
         sources: () => {openChoiceMenu('sourceChoices');}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen, pip:togglePip, cast:openTelevisions,
-        captions: () => cinemaOpenAdvancedAt('#novaCaptionSelect'), quality: () => cinemaOpenAdvancedAt('#qualitySelect')
+        captions: () => cinemaOpenAdvancedAt('#novaCaptionSelect'), quality: () => cinemaOpenAdvancedAt('#qualitySelect'),
+        volume: setCinemaVolume, mute: toggleCinemaMute
       }, settings.language);
       artLanguage=settings.language;
       artPlayer.on('ready',updateQuickControls);
