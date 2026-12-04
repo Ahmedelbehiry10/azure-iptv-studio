@@ -3,9 +3,16 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.evaluate(async url=>{const res=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'xtream',name:'UI fixture',url,username:'test',password:'test'})});if(!res.ok)throw Error(await res.text());},provider.url);
   await page.reload();await page.waitForSelector('#mediaNavToggle');
   await page.waitForFunction(()=>/2032|٢٠٣٢/.test(document.querySelector('#activeExpiry').textContent));
-  const originalTheme=await page.locator('html').getAttribute('data-theme');await page.locator('#quickTheme').click();
-  await page.waitForFunction(v=>document.documentElement.dataset.theme!==v,originalTheme);await page.locator('#quickTheme').click();
-  await page.waitForFunction(v=>document.documentElement.dataset.theme===v,originalTheme);
+  const originalTheme = await page.locator('html').getAttribute('data-theme');
+  assert.ok(['light', 'midnight'].includes(originalTheme));
+  const otherTheme = originalTheme === 'light' ? 'midnight' : 'light';
+  for (const theme of [otherTheme, originalTheme]) {
+    const button = page.locator('#quickTheme [data-theme-choice="' + theme + '"]');
+    await button.click();
+    await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
+    assert.equal(await button.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('#quickTheme [aria-pressed="true"]').count(), 1);
+  }
   for(const [type,expected,old] of [['live','Live desk','Film shelf'],['movie','Film shelf','Live desk'],['series','Series shelf','Film shelf']]){
     await page.locator('#mediaNavToggle').click();await page.locator('#mediaNavPanel [data-view='+type+']').click();
     await page.waitForFunction(s=>document.querySelector('.catalog-sidebar')?.textContent.includes(s),expected);

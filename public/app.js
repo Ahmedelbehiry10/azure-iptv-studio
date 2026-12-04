@@ -2774,7 +2774,7 @@ $('#quickTheme').addEventListener('click',ev=>{const button=ev.target.closest('[
 function syncThemeSegments(){
   const words={ar:['نهاري','ليلي','تبديل المظهر'],en:['Day','Night','Appearance'],fr:['Jour','Nuit','Apparence'],it:['Giorno','Notte','Aspetto'],es:['Día','Noche','Apariencia']}[settings.language]||['Day','Night','Appearance'];
   $('#quickTheme').setAttribute('aria-label',words[2]);
-  $('#quickTheme [data-theme-choice]').forEach((button,i)=>{
+  $$('#quickTheme [data-theme-choice]').forEach((button,i)=>{
     button.setAttribute('aria-pressed',String(button.dataset.themeChoice===settings.theme));
     button.setAttribute('aria-label',words[i]);button.title=words[i];button.querySelector('span').textContent=words[i];
   });
