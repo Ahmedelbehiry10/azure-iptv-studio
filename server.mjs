@@ -1182,6 +1182,10 @@ async function startServer() {
       connected = true;
       break;
     } catch (error) {
+      if (process.platform === 'win32' && error?.code === 'EACCES') {
+        // Windows can reserve a whole range. Let the OS choose an available port.
+        break;
+      }
       if (error?.code !== 'EADDRINUSE') throw error;
       console.log(`Port ${candidate} is occupied, trying another port...`);
     }
