@@ -51,8 +51,16 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
     const article=ent.sitelinks?.arwiki?.title;
     const [cin,summary]=await Promise.allSettled([id?cinemaById(id,type):null,article?get('https://ar.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(article.replaceAll(' ','_'))):null]);
     const c=cin.value||{},wiki=summary.value;
+    let cast=c.cast||[];
+    if(!cast.length){
+      const ids=[...new Set(claim(ent,'P161').map(v=>v.id).filter(v=>/^Q\d+$/.test(v)))].slice(0,30);
+      if(ids.length){
+        const actors=await get('https://www.wikidata.org/w/api.php?'+new URLSearchParams({action:'wbgetentities',ids:ids.join('|'),props:'labels',languages:'ar|en',format:'json'})).catch(()=>null);
+        cast=ids.map(id=>actors?.entities?.[id]?.labels).map(labels=>labels?.ar?.value||labels?.en?.value).filter(Boolean);
+      }
+    }
     const intro=wiki&&wiki.type!=='disambiguation'?strip(wiki.extract):'';
-    return {cast:c.cast||[],sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
+    return {cast,sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
   }
   async function television(title,year){
     const rows=await get('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
@@ -61,17 +69,18 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
     const credits=await get('https://api.tvmaze.com/shows/'+Number(hit.id)+'/cast').catch(()=>[]);
     return {cast:castNames(Array.isArray(credits)?credits:[]),plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
   }
-  async function lookup({title,year,type,lang='ar'}){
+  async function lookup({title,year,type,lang='ar',imdb=''}){
     await loaded;
     const y=yearOf(year)||titleYear({name:title});
     let name=String(title).replace(/\s*[(\[](?:19|20)\d{2}[)\]]/g,'').replace(/(?:\s*[|·]\s*|\s+)(?:4k|uhd|fhd|hd|sd|1080p|720p|2160p)\b.*$/i,'').trim();
     if(type==='series')name=seasonParts(name).name;
     if(name.length<2)return {};
-    const key=JSON.stringify([type,cleanTitle(name),y,lang]),old=cache.get(key);
-    if(old&&Array.isArray(old.value?.cast)&&Date.now()-old.at<7*86400000)return old.value;
+    const trustedId=/^tt\d{7,10}$/.test(imdb)?imdb:'';
+    const key=JSON.stringify([type,cleanTitle(name),y,lang,trustedId]),old=cache.get(key);
+    if(old&&Array.isArray(old.value?.cast)&&Date.now()-old.at<(old.value.plot && old.value.cast.length && old.value.sources?.length ? 7*86400000 : 6*3600000))return old.value;
     if(inflight.has(key))return inflight.get(key);
     const task=(async()=>{
-      const replies=await Promise.allSettled([...(/[\u0600-\u06ff]/.test(name)?[arabic(name,y,type)]:[]),cinema(name,y,type),...(type==='series'?[television(name,y)]:[])]);
+      const replies=await Promise.allSettled([...(/[\u0600-\u06ff]/.test(name)?[arabic(name,y,type)]:[]),(trustedId?cinemaById(trustedId,type):cinema(name,y,type)),...(type==='series'?[television(name,y)]:[])]);
       const values=replies.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value);
       const described=values.find(x=>x.plot);
       const data={cast:castNames(values.flatMap(x=>x.cast||[])),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};

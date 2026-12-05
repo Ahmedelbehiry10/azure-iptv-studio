@@ -185,3 +185,12 @@ body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-center {
 #playerModal.azure-art-ready .art-controls-center :is(.art-control-azure-back, .art-control-azure-forward) {
   display: flex;
 }
+
+body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-left .art-control-azure-inline-volume {
+  background: transparent !important;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#playerModal #playerLoading { background: transparent !important; pointer-events: none; }
+#playerModal #playerLoading :is(.azure-loading-mark, p) { display: none !important; }

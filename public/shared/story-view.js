@@ -9,7 +9,7 @@ function inLanguage(text,lang,declared){
 export function detailStory({provider,rated,detail,lang,label,escape:e}){
   const options=[detail.story,rated?.plot?{...rated,lang:rated.plotLang}:null,provider?{plot:provider,credit:label('المزود')}:null].filter(s=>s?.plot);
   const best=options.filter(s=>inLanguage(s.plot,lang,s.lang)).sort((a,b)=>b.plot.length-a.plot.length)[0];
-  if(!best){const other=options[0];return '<div class="work-story"><p role="status">'+e(label(detail.storyPending?'جاري جلب النبذة…':'النبذة غير متاحة بهذه اللغة'))+'</p>'+(other?'<details><summary>'+e(label('عرض النبذة بلغتها الأصلية'))+'</summary><p dir="auto">'+e(other.plot)+'</p></details>':'')+'</div>';}
+  if(!best){const other=options[0];return '<div class="work-story"><p role="status">'+e(label(detail.storyPending?'جاري جلب النبذة…':'النبذة غير متاحة بهذه اللغة'))+'</p>'+(other?'<details open><summary>'+e(label('عرض النبذة بلغتها الأصلية'))+'</summary><p dir="auto">'+e(other.plot)+'</p></details>':'')+'</div>';}
   const text=String(best.plot).trim();
   const credit=best.url?'<a class="metadata-link" target="_blank" rel="noopener noreferrer" href="'+e(best.url)+'">'+e(best.credit)+'</a>':e(best.credit||'');
   return '<div class="work-story"><p class="cinema-description" dir="auto">'+e(text)+'</p>'+(credit?'<small class="metadata-credit">'+e(label('مصدر النبذة'))+' · '+credit+'</small>':'')+'</div>';
