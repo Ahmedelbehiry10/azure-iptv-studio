@@ -1421,7 +1421,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#azureQueueSearch').value='';
   if(app.currentPlayback?.casting)await request('/api/tv/session',{method:'DELETE'}).catch(()=>{});
   releaseLive(app.currentPlayback);app.currentPlayback = selected;
-  if(!Array.isArray(options.queue)||!options.queueKey){queueEdited=false;nextDetached=null;}
+  if(!Array.isArray(options.queue)||!options.queueKey){queueEdited=false;nextDetached=null;checkedQueueKeys.clear();}
   app.playerQueue=assignQueue(Array.isArray(options.queue)?options.queue:queueFromCatalog(type,item,id,episodeEntries,(app.view===type?app.items:(app.homeLists[type]||[]))).map(row=>({...row,profile:selected.profile,episodeEntries})));
   selected.queueKey=options.queueKey||app.playerQueue.find(row=>String(row.id)===String(id)&&row.profile===selected.profile&&row.type===type)?.queueKey;
   app.cinemaTab='queue';
@@ -1703,13 +1703,16 @@ function queueCursor(){
   }
   return cursorIndex;
 }
+const checkedQueueKeys = new Set();
+let draggedQueueKey = null;
 function queueRow(row,index,query,length,current){
   const active=(row.queueKey??row.id)===current;
   const detail=row.type==='series'&&row.season?'الموسم '+row.season+' · الحلقة '+row.episode:row.type==='live'?'قناة مباشرة':row.type==='series'?'حلقة':'فيلم';
-  return `<div class="cinema-queue-row ${active?'current':''}"><button type="button" class="cinema-queue-item" data-cinema-play="${index}" ${active?'aria-current="true"':''}><span class="cinema-queue-number">${active?'▶':index+1}</span><span><strong dir="auto">${e(row.label)}</strong><small>${e(detail)}</small></span></button><button class="cinema-queue-move" data-cinema-move="${index}" data-direction="-1" ${index===0||query?'disabled':''} aria-label="تحريك لأعلى">↑</button><button class="cinema-queue-move" data-cinema-move="${index}" data-direction="1" ${index===length-1||query?'disabled':''} aria-label="تحريك لأسفل">↓</button><button type="button" class="cinema-queue-move" data-cinema-remove="${index}" aria-label="${e(label('حذف من القائمة'))}">×</button></div>`;
+  return `<div class="cinema-queue-row editable-queue-row ${active?'current':''}" data-queue-key="${e(row.queueKey)}"><input type="checkbox" data-queue-check aria-label="${e(label('تحديد')+' · '+row.label)}" ${checkedQueueKeys.has(row.queueKey)?'checked':''}><button type="button" class="cinema-queue-item" data-cinema-play="${index}" ${active?'aria-current="true"':''}><span class="cinema-queue-number">${active?'▶':index+1}</span><span><strong dir="auto">${e(row.label)}</strong><small>${e(detail)}</small></span></button><button type="button" class="queue-grip" data-queue-grip draggable="true" aria-label="${e(label('ترتيب'))}" title="${e(label('ترتيب'))}">⠿</button><button type="button" class="cinema-queue-move" data-cinema-remove="${index}" aria-label="${e(label('حذف من القائمة'))}">×</button></div>`;
 }
 const queueView=createQueueView($('#cinemaQueueList'),queueRow);
 function renderCinemaQueue(){
+  updateCheckedQueue();
   updateQuickControls();
   if($('#cinemaQueue').classList.contains('hidden'))return;
   const query=($('#azureQueueSearch')?.value||'').trim().toLocaleLowerCase();
@@ -3293,8 +3296,68 @@ function searchQueuePicker(){
  const gen=++pickerGeneration,box=$('#queuePickerChoices');if(!box)return;
  findEverything($('#queuePickerQuery').value,rows=>{if(gen!==pickerGeneration||!box.isConnected)return;pickerChoices=rows;box.innerHTML=resultButtons(rows,'queue-choice')||`<p>${e(label('لا توجد نتائج'))}</p>`;},{mediaOnly:true});
 }
+function updateCheckedQueue(){
+ const button=$('#removeCheckedQueue');
+ button.hidden=!checkedQueueKeys.size;
+ button.textContent=label('حذف المحدد')+' ('+checkedQueueKeys.size+')';
+}
+const queueListElement=$('#cinemaQueueList');
+queueListElement.addEventListener('change',event=>{
+ if(!event.target.matches('[data-queue-check]'))return;
+ const key=event.target.closest('[data-queue-key]').dataset.queueKey;
+ if(event.target.checked)checkedQueueKeys.add(key);else checkedQueueKeys.delete(key);
+ updateCheckedQueue();
+});
+function moveQueueKey(key,to){
+ const from=app.playerQueue.findIndex(row=>row.queueKey===key);
+ if(from<0||to<0||to>=app.playerQueue.length||from===to)return;
+ app.playerQueue=shiftQueue(app.playerQueue,from,to);
+ queueEdited=true;
+ renderCinemaQueue();
+}
+queueListElement.addEventListener('keydown',event=>{
+ if(!event.target.matches('[data-queue-grip]')||!['ArrowDown','ArrowUp'].includes(event.key))return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const key=event.target.closest('[data-queue-key]').dataset.queueKey;
+ moveQueueKey(key,app.playerQueue.findIndex(row=>row.queueKey===key)+(event.key==='ArrowDown'?1:-1));
+ queueListElement.querySelector('[data-queue-key="'+CSS.escape(key)+'"] [data-queue-grip]')?.focus();
+},true);
+queueListElement.addEventListener('dragstart',event=>{
+ if(!event.target.matches('[data-queue-grip]'))return;
+ const row=event.target.closest('[data-queue-key]');
+ draggedQueueKey=row.dataset.queueKey;
+ event.dataTransfer.effectAllowed='move';
+ event.dataTransfer.setData('text/plain',draggedQueueKey);
+ event.dataTransfer.setDragImage(row,16,20);
+});
+function clearQueueTarget(){
+ queueListElement.querySelector('.queue-drop-target')?.classList.remove('queue-drop-target');
+}
+queueListElement.addEventListener('dragover',event=>{
+ const row=event.target.closest('[data-queue-key]');
+ if(!draggedQueueKey||!row)return;
+ event.preventDefault();event.dataTransfer.dropEffect='move';
+ clearQueueTarget();row.classList.add('queue-drop-target');
+});
+queueListElement.addEventListener('drop',event=>{
+ const target=event.target.closest('[data-queue-key]');
+ if(!draggedQueueKey||!target)return;
+ event.preventDefault();
+ moveQueueKey(draggedQueueKey,app.playerQueue.findIndex(row=>row.queueKey===target.dataset.queueKey));
+ draggedQueueKey=null;clearQueueTarget();
+});
+document.addEventListener('dragend',()=>{draggedQueueKey=null;clearQueueTarget();});
+$('#removeCheckedQueue').addEventListener('click',()=>{
+ const anchor=app.playerQueue.findIndex(row=>row.queueKey===app.currentPlayback?.queueKey||row.queueKey===nextDetached);
+ if(anchor>=0&&checkedQueueKeys.has(app.playerQueue[anchor].queueKey)){
+   nextDetached=app.playerQueue.slice(anchor+1).find(row=>!checkedQueueKeys.has(row.queueKey))?.queueKey||null;
+ }
+ app.playerQueue=app.playerQueue.filter(row=>!checkedQueueKeys.has(row.queueKey));
+ checkedQueueKeys.clear();queueEdited=true;renderCinemaQueue();
+});
 function removeQueueAt(i){
  const row=app.playerQueue[i];if(!row)return;
+ checkedQueueKeys.delete(row.queueKey);
  if(row.queueKey===app.currentPlayback?.queueKey||row.queueKey===nextDetached)nextDetached=app.playerQueue[i+1]?.queueKey||null;
  app.playerQueue=app.playerQueue.filter((_,n)=>i!==n);queueEdited=true;renderCinemaQueue();
 }
@@ -3342,7 +3405,7 @@ document.addEventListener('click',async ev=>{
   if(action==='index-episodes'){const state=await request('/api/episode-index',{method:'POST'});toast(label('فهرسة أسماء الحلقات')+' · '+state.done+'/'+state.total);return;}
   if(action==='studio-play')return await studioPlay();
   if(action==='queue-add')return openQueuePicker();
-  if(action==='queue-clear'){app.playerQueue=[];queueEdited=true;nextDetached=null;renderCinemaQueue();}
+  if(action==='queue-clear'){checkedQueueKeys.clear();app.playerQueue=[];queueEdited=true;nextDetached=null;renderCinemaQueue();}
  }catch(err){toast(err.message,true);}
 });
 

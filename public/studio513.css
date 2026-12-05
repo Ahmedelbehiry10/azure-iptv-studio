@@ -194,3 +194,10 @@ body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-left .art-co
 }
 #playerModal #playerLoading { background: transparent !important; pointer-events: none; }
 #playerModal #playerLoading :is(.azure-loading-mark, p) { display: none !important; }
+
+#playerModal #cinemaQueueList .editable-queue-row { display:grid!important;grid-template-columns:20px minmax(0,1fr) 28px 28px;gap:4px;align-items:center;padding-inline:6px; }
+#playerModal .editable-queue-row input {width:16px;height:16px;accent-color:var(--player-accent);cursor:pointer}
+#playerModal .editable-queue-row :is(.queue-grip,[data-cinema-remove]) {background:transparent!important;color:inherit;border:0;opacity:.8;min-width:24px;padding:0;height:30px}
+#playerModal .queue-grip {cursor:grab;font-size:20px}
+#playerModal .queue-drop-target {outline:2px solid var(--player-accent);outline-offset:-2px}
+#playerModal #removeCheckedQueue[hidden] {display:none!important}
