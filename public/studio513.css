@@ -112,6 +112,10 @@ body:not(.mini-playback) #playerModal.azure-art-ready #novaPlayerSidebar {
   backdrop-filter: blur(20px) saturate(1.12) !important;
   box-shadow: 0 8px 28px #0004 !important;
 }
+body:not(.mini-playback) #playerModal.azure-art-ready[data-queue-edge="right"] #novaPlayerSidebar {
+  left: auto !important;
+  right: 14px !important;
+}
 body:not(.mini-playback) #playerModal.azure-art-ready #novaPlayerSidebar :is(.nova-player-sidehead, #cinemaQueue, #cinemaQueueFooter, #cinemaQueueList, .cinema-queue-row) {
   background: transparent !important;
 }
@@ -161,8 +165,6 @@ body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-center {
   border: none;
   background: transparent !important;
 }
-#playerModal .azure-recent-frames { display: flex; gap: 3px; }
-#playerModal .azure-recent-frames canvas { width: clamp(26px, 3vw, 48px); height: auto; border-radius: 4px; }
 #playerModal .art-bottom > .art-control-time {
   align-self: flex-end;
   height: auto;
@@ -170,9 +172,6 @@ body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-center {
   color: white;
   background: #10171eba;
   border-radius: 5px;
-}
-@media (max-width: 850px) {
-  #playerModal .azure-recent-frames canvas:not(:last-child) { display: none; }
 }
 @media (max-width: 620px) {
   body:not(.mini-playback) #playerModal.azure-art-ready .art-bottom .art-controls {
