@@ -127,6 +127,16 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.ok(await prev.isDisabled());assert.ok(await next.isEnabled());await next.evaluate(el=>el.click());
   await page.waitForFunction(name=>document.querySelector('#watchTitle').textContent===name,second);assert.ok(await prev.isEnabled());
   await prev.evaluate(el=>el.click());await page.waitForFunction(name=>document.querySelector('#watchTitle').textContent===name,first);
+  await page.locator('.art-control-azure-queue button').evaluate(el=>el.click());
+  const queueRows=page.locator('#cinemaQueueList .editable-queue-row');
+  await queueRows.first().hover();
+  const initialKey=await queueRows.first().getAttribute('data-queue-key');
+  await queueRows.first().locator('[data-queue-grip]').dragTo(queueRows.nth(1));
+  assert.equal(await queueRows.nth(1).getAttribute('data-queue-key'),initialKey);
+  await queueRows.first().locator('[data-queue-check]').check();
+  await queueRows.nth(1).locator('[data-queue-check]').check();
+  await page.locator('#removeCheckedQueue').click();
+  assert.equal(await queueRows.count(),0);
   await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('[data-offline=folder]').click();await page.locator('#newFolderName').fill('Cinema');await page.locator('[data-offline=save-folder]').click();
   await page.locator('.offline-card [data-offline=organize]').first().click();await page.locator('#targetFolder').selectOption({label:'Cinema'});await page.locator('#targetKind').selectOption('movie');await page.locator('[data-offline=save-item]').click();await page.waitForFunction(()=>!document.querySelector('#libraryPicker').open);
