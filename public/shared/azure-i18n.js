@@ -893,10 +893,12 @@ rows.push(...[
   "Subida cancelada"
  ]
 ]);
+rows.push(...[["تحريك لأعلى","Move up","Déplacer vers le haut","Sposta su","Subir"],["تحريك لأسفل","Move down","Déplacer vers le bas","Sposta giù","Bajar"],["إخفاء اللوحة الجانبية","Hide sidebar","Masquer le panneau","Nascondi pannello","Ocultar panel"],["المظهر النهاري","Light theme","Thème clair","Tema chiaro","Tema claro"],["المظهر الليلي","Dark theme","Thème sombre","Tema scuro","Tema oscuro"],["البحث بالصوت","Voice search","Recherche vocale","Ricerca vocale","Búsqueda por voz"],["بحث في قائمة التشغيل","Search playlist","Rechercher dans la liste","Cerca nella playlist","Buscar en la lista"]]);
 const keys=['ar','en','fr','it','es'];
 export const TRANSLATIONS=Object.fromEntries(keys.map((lang,index)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[index]]))]));
 export function translateLabel(text, lang='ar'){return TRANSLATIONS[lang]?.[text]||text;}
 const textOrigins=new WeakMap();
+const attributeOrigins=new WeakMap();
 const avoid='[dir="auto"],.media-meta,.media-card,.episode-label,.media-grid,.nova-featured-content h2,.nova-unified-card,.nova-cinema-copy h2,.cinema-description,.profile-list,.nova-playback-sources';
 export function translateInterface(root,lang='ar'){
   if(!root||!keys.includes(lang))return;
@@ -913,6 +915,22 @@ export function translateInterface(root,lang='ar'){
     const translation=lookup[core]||core;
     const lead=raw.match(/^\s*/)?.[0]||'',tail=raw.match(/\s*$/)?.[0]||'';
     if(node.nodeValue!==lead+translation+tail)node.nodeValue=lead+translation+tail;
+  }
+  const selector='[aria-label],[title],[placeholder]';
+  const controls=[...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];
+  for(const el of controls){
+    for(const attr of ['aria-label','title','placeholder']){
+      const value=el.getAttribute(attr);
+      if(!value)continue;
+      let origins=attributeOrigins.get(el);
+      const previous=origins?.[attr];
+      const source=previous?.rendered===value?previous.source:value;
+      const rendered=lookup[source];
+      if(!rendered)continue;
+      if(!origins)attributeOrigins.set(el,origins={});
+      origins[attr]={source,rendered};
+      if(value!==rendered)el.setAttribute(attr,rendered);
+    }
   }
   root.querySelectorAll('[data-i18n-placeholder]').forEach(el=>{
     const original=el.dataset.i18nPlaceholder;
