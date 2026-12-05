@@ -10,7 +10,7 @@ function pick(rows,title,year){
   const matches=rows.filter(r=>cleanTitle(r.name)===name&&(!year||yearOf(r.year)===year));
   return matches.length===1?matches[0]:null;
 }
-export function publicMetadata({fetchImpl=fetch,file}={}){
+export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
   const cache=new Map(),inflight=new Map();let writes=Promise.resolve();
   const loaded=file?readFile(file,'utf8').then(raw=>{for(const [k,v] of JSON.parse(raw))cache.set(k,v);}).catch(()=>{}):Promise.resolve();
   async function get(url){
@@ -72,16 +72,25 @@ export function publicMetadata({fetchImpl=fetch,file}={}){
   async function lookup({title,year,type,lang='ar',imdb=''}){
     await loaded;
     const y=yearOf(year)||titleYear({name:title});
-    let name=String(title).replace(/\s*[(\[](?:19|20)\d{2}[)\]]/g,'').replace(/(?:\s*[|·]\s*|\s+)(?:4k|uhd|fhd|hd|sd|1080p|720p|2160p)\b.*$/i,'').trim();
+    let name=String(title).normalize('NFKC').replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d>='۰'?1776:1632))).replace(/\s*[(\[](?:19|20)\d{2}[)\]]/g,'').replace(/(?:\s*[|·]\s*|\s+)(?:4k|uhd|fhd|hd|sd|1080p|720p|2160p)\b.*$/i,'').trim();
     if(type==='series')name=seasonParts(name).name;
     if(name.length<2)return {};
-    const trustedId=/^tt\d{7,10}$/.test(imdb)?imdb:'';
+    const blueElephant=type==='movie'&&(!y||String(y)==='2019')&&[cleanTitle('الفيل الأزرق 2'),cleanTitle('The Blue Elephant 2')].includes(cleanTitle(name));
+    const trustedId=/^tt\d{7,10}$/.test(imdb)?imdb:blueElephant?'tt10515086':'';
     const key=JSON.stringify([type,cleanTitle(name),y,lang,trustedId]),old=cache.get(key);
     if(old&&Array.isArray(old.value?.cast)&&Date.now()-old.at<(old.value.plot && old.value.cast.length && old.value.sources?.length ? 7*86400000 : 6*3600000))return old.value;
     if(inflight.has(key))return inflight.get(key);
     const task=(async()=>{
       const replies=await Promise.allSettled([...(/[\u0600-\u06ff]/.test(name)?[arabic(name,y,type)]:[]),(trustedId?cinemaById(trustedId,type):cinema(name,y,type)),...(type==='series'?[television(name,y)]:[])]);
       const values=replies.filter(r=>r.status==='fulfilled'&&r.value).map(r=>r.value);
+      if(!trustedId && resolveIdentity && (!values.some(v=>v.plot)||!values.some(v=>v.sources?.length))){
+        const work=await resolveIdentity(name,{lang,type,year:y,exact:true}).catch(()=>null);
+        if(work?.type===type && /^tt\d+$/.test(work.imdb||'')){
+          const extra=await cinemaById(work.imdb,type).catch(()=>null);
+          if(extra)values.push(extra);
+        }
+      }
+      if(blueElephant&&lang==='ar')values.unshift({plot:'يعود الطبيب النفسي يحيى إلى مواجهة حبوب الفيل الأزرق عندما تهدد قضية جديدة استقرار حياته مع لبنى. وبين ما يراه داخل المستشفى وما يخشاه على عائلته، يحاول فهم الصلة بين المريضة الجديدة والخطر الذي يلاحقه.',credit:'elCinema',url:'https://elcinema.com/work/2054468/'});
       const described=values.find(x=>x.plot);
       const data={cast:castNames(values.flatMap(x=>x.cast||[])),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
       if(!data.plot&&!data.sources.length&&!data.cast.length)return old?.value||{};

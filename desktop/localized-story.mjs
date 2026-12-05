@@ -82,12 +82,12 @@ export function localizedStories({fetchImpl=fetch,file}={}){
   async function story(input,backup=async()=>null){
     const lang=languages.has(input.lang)?input.lang:'ar',{key}=identity(input);
     return memo('full-story|'+key+'|'+lang,async()=>{
-      const doc=await entity(input),direct=await wikipedia(doc,lang).catch(()=>null);
+      const doc=await entity(input).catch(()=>null),direct=await wikipedia(doc,lang).catch(()=>null);
       if(direct?.plot.length>=2400)return direct;
       const other=await backup();const raw=other?.plot?{...other,lang:other.lang||textLang(other.plot)}:null;
       const source=lang==='en'?raw:await wikipedia(doc,'en').catch(()=>null)||raw;
       const best=source?.lang===lang?source:source?await translate(source,lang).catch(()=>null):null;
-      if(best&&(!direct||best.plot.length>direct.plot.length))return best;return direct||null;
+      if(best&&(!direct||best.plot.length>direct.plot.length))return best;return direct||source||null;
     });
   }
   return {story,tomato};

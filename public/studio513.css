@@ -201,3 +201,35 @@ body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-left .art-co
 #playerModal .queue-grip {cursor:grab;font-size:20px}
 #playerModal .queue-drop-target {outline:2px solid var(--player-accent);outline-offset:-2px}
 #playerModal #removeCheckedQueue[hidden] {display:none!important}
+
+#playerModal #cinemaQueueList {overflow-x:hidden!important;min-width:0}
+#playerModal #cinemaQueueList .editable-queue-row {
+ display:grid!important; grid-template-columns:20px minmax(0,1fr) 28px 28px!important;
+ width:100%!important;box-sizing:border-box;min-width:0;align-items:center;direction:inherit;
+}
+#playerModal #cinemaQueueList .editable-queue-row > * {grid-column:auto!important;grid-row:1!important;position:static!important}
+#playerModal #cinemaQueueList .editable-queue-row .cinema-queue-item {
+ display:grid!important;grid-template-columns:24px minmax(0,1fr)!important;width:100%!important;min-width:0!important;
+ justify-self:stretch;align-items:center;text-align:start!important;padding-inline:2px!important;gap:5px;
+}
+#playerModal #cinemaQueueList .cinema-queue-item span:last-child {min-width:0;width:100%}
+#playerModal #cinemaQueueList .cinema-queue-item :is(strong,small) {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#playerModal #cinemaQueueList .editable-queue-row:has(input:checked) {background:#54bdd619!important}
+#playerModal.azure-art-ready #playerLoading:not(.hidden) {position:absolute!important;inset:50% auto auto 50%!important;transform:translate(-50%,-50%);width:48px!important;height:48px!important;min-height:0!important;padding:0!important;display:grid!important;place-items:center;border-radius:50%;background:#121921c9!important;z-index:8}
+#playerModal #playerLoading .spinner {display:block!important;width:26px!important;height:26px!important;border:2px solid #ffffff30!important;border-top-color:#86e5fa!important;border-radius:50%;animation:azure-load-turn .85s linear infinite}
+@keyframes azure-load-turn {to{transform:rotate(360deg)}}
+#playerModal:has(#playerLoading:not(.hidden)) :is(.art-loading,.art-state) {visibility:hidden!important}
+#playerModal .art-video-player .art-state .art-icon svg {width:clamp(60px,7vw,104px)!important;height:clamp(60px,7vw,104px)!important}
+#playerModal .art-video-player .art-state .art-icon {width:auto!important;height:auto!important}
+#playerModal.azure-art-ready.azure-live-player .art-controls-center :is(.art-control-azure-back,.art-control-azure-forward) {display:flex!important}
+#playerModal.azure-live-player .art-bottom .art-progress {display:block!important}
+#playerModal.azure-live-player .art-video-player:not(.art-control-show) .art-progress {pointer-events:none}
+.interface-language {position:relative;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:12px;width:38px;height:36px;color:var(--ink);background:var(--surface);flex:none}
+.interface-language svg {width:21px;height:21px}
+.interface-language select {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.interface-language:focus-within {outline:2px solid var(--control-accent)}
+
+#playerModal .art-video-player {--art-state-size:clamp(64px,8vw,106px)}
+#playerModal .art-video-player .art-mask .art-state svg {width:85%!important;height:85%!important;filter:drop-shadow(0 2px 7px #0009)}
+#playerModal.azure-live-player .art-bottom>.art-control-time {display:block;font-size:0}
+#playerModal.azure-live-player .art-bottom>.art-control-time::after {content:"LIVE";font:600 11px/1.5 system-ui;color:#a3edf3}

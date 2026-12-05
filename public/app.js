@@ -3,7 +3,6 @@ import {subscriptionChrome} from './shared/subscription-chrome.js';
 import {castNames} from './shared/cast-search.js';
 import {discoveryIntent} from './shared/discovery-intent.js';
 import {detailStory,detailScores} from './shared/story-view.js';
-import {installVoiceSearch} from './shared/voice-search.js';
 import {cardRatings,providerScore} from './shared/card-ratings.js';
 import {offlineBrowser} from './shared/offline-browser.js';
 import {seasonParts,groupSeasonCards} from './shared/series-seasons.js';
@@ -852,6 +851,7 @@ function episodeListMarkup(){
   if(total>result.length)result.push('<button type="button" class="btn btn-ghost episode-more" data-action="episode-more">'+e(label('عرض المزيد'))+' ('+number(total-result.length)+')</button>');
   return result.join('');
 }
+const detailSnippets=new Map();
 function renderDetails() {
   const content=$('#detailsContent'),scroller=$('#detailsModal .details-dialog'),focus=document.activeElement;
   const previousScroll=scroller.scrollTop;
@@ -893,6 +893,12 @@ function renderDetails() {
     $('#detailsContent').appendChild(el);
   }
   if(cover)content.querySelector('.nova-cinema-hero').style.setProperty('--poster-image','url('+JSON.stringify(cover)+')');
+  const snippetKey=JSON.stringify([app.activeProfile,type,String(item.id),settings.language]);
+  const detailPlot=content.querySelector('.work-story .cinema-description, .work-story details p')?.textContent;
+  if(detailPlot){
+    detailSnippets.set(snippetKey,detailPlot.slice(0,220));
+    if(detailSnippets.size>600)detailSnippets.delete(detailSnippets.keys().next().value);
+  }
   scroller.scrollTop=previousScroll;
   if(focusKey){
     const target=focusKey.id?content.querySelector('#'+CSS.escape(focusKey.id)):
@@ -2212,12 +2218,7 @@ async function deleteProfile(id) {
   } catch (err) { toast(err.message, true); }
 }
 let searchDelay;
-installVoiceSearch({input:$('#searchInput'),button:$('#voiceSearch'),selector:$('#voiceLanguage'),status:$('#voiceStatus'),label,language:()=>settings.language,search:(query,exclude)=>new Promise(resolve=>{
- $('#searchInput').value=query;let settled=false,timer,latest=[];
- const finish=()=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(deadline);resolve(latest);};
- const deadline=setTimeout(finish,8500);
- showGlobalResults(exclude,rows=>{latest=rows.filter(r=>['media','web','offline','episode'].includes(r.kind)).slice(0,8).map(r=>({title:String(r.name).slice(0,180),available:r.kind!=='web'}));if(latest.length&&!timer)timer=setTimeout(finish,350);}).finally(finish);
-})});
+
 $('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();$('#globalResults').hidden=true;searchDelay=setTimeout(showGlobalResults,180);});
 document.addEventListener('input',ev=>{
   if(ev.target.id==='catalogSidebarSearch'){app.search=ev.target.value.trim();clearTimeout(searchDelay);searchDelay=setTimeout(()=>loadCatalog(app.view,app.category),180);}
@@ -2773,6 +2774,11 @@ document.addEventListener('keydown', ev => {
 });
 
 // NOVA Studio — configurable, offline-first user experience.
+$('#interfaceLanguage').addEventListener('change',event=>{
+  settings.language=event.target.value;
+  persistSettings();
+  setView(app.view);
+});
 $('#quickTheme').addEventListener('click',ev=>{const button=ev.target.closest('[data-theme-choice]');if(!button||button.dataset.themeChoice===settings.theme)return;settings.theme=button.dataset.themeChoice;persistSettings();if(app.view==='settings')renderSettings();});
 function syncThemeSegments(){
   const words={ar:['نهاري','ليلي','تبديل المظهر'],en:['Day','Night','Appearance'],fr:['Jour','Nuit','Apparence'],it:['Giorno','Notte','Aspetto'],es:['Día','Noche','Apariencia']}[settings.language]||['Day','Night','Appearance'];
@@ -2784,6 +2790,7 @@ function syncThemeSegments(){
 }
 function persistSettings() { saveLocal('nova.studio.settings', settings); applySettings(); }
 function applySettings() {
+  $('#interfaceLanguage').value=settings.language;
   document.documentElement.dataset.theme = settings.theme;
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
@@ -3150,7 +3157,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  if(!mediaOnly&&intent.text.length>=2){
   ops.push(request(makeUrl('/api/search/discover',{q:original,lang:settings.language}),{signal}).then(found=>{
     if(signal?.aborted)return;resolvingPerson=false;personOnly ||= found.actor;if(found.identity)terms.splice(0,terms.length,...found.identity.aliases.map(aliasKey));
-    groups.web=found.rows.filter(r=>!r.remote).map(r=>({kind:r.remote?'web':'media',name:r.name,data:r,key:r.remote?'web:'+r.type+':'+normalizeSearchText(r.name)+':'+r.year:['m',r.profile,r.type,r.id].join(':'),category:r.remote?'اقتراح من الإنترنت':'متاح في مكتبتك',snippet:r.matchedCast||r.plot}));
+    groups.web=found.rows.filter(r=>!r.remote).map(r=>({kind:r.remote?'web':'media',name:r.name,data:r,key:r.remote?'web:'+r.type+':'+normalizeSearchText(r.name)+':'+r.year:['m',r.profile,r.type,r.id].join(':'),category:r.remote?'اقتراح من الإنترنت':'متاح في مكتبتك',snippet:r.matchedCast||detailSnippets.get(JSON.stringify([r.profile,r.type,String(r.id),settings.language]))||''}));
 
     emit();
   }).catch(()=>{resolvingPerson=false;if(!signal?.aborted)emit();}));
@@ -3159,7 +3166,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
    ops.push((async()=>{
      for(let attempt=0;attempt<18&&!signal?.aborted;attempt++){
        const found=await request(makeUrl('/api/search/story',{q:original}),{signal});if(signal?.aborted)return;
-       personOnly ||= found.actor;groups.stories=found.rows.map(r=>({kind:'media',name:r.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:r.matchedCast?'الممثلون':found.recommend?'ترشيح حسب القصة':'مطابقة للوصف',snippet:r.matchedCast||r.plot}));
+       personOnly ||= found.actor;groups.stories=found.rows.map(r=>({kind:'media',name:r.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:r.matchedCast?'الممثلون':found.recommend?'ترشيح حسب القصة':'مطابقة للوصف',snippet:r.matchedCast||detailSnippets.get(JSON.stringify([r.profile,r.type,String(r.id),settings.language]))||''}));
        progress(found);emit();if(!found.pending||found.modelAvailable===false||(!intent.descriptive&&!intent.actor)||groups.stories.length>=6)break;
        await new Promise(resolve=>setTimeout(resolve,1100));
      }
@@ -3311,7 +3318,13 @@ queueListElement.addEventListener('change',event=>{
 function moveQueueKey(key,to){
  const from=app.playerQueue.findIndex(row=>row.queueKey===key);
  if(from<0||to<0||to>=app.playerQueue.length||from===to)return;
- app.playerQueue=shiftQueue(app.playerQueue,from,to);
+ const target=app.playerQueue[to];
+ const moving=checkedQueueKeys.has(key)?checkedQueueKeys:new Set([key]);
+ if(moving.has(target.queueKey))return;
+ const block=app.playerQueue.filter(row=>moving.has(row.queueKey));
+ const rest=app.playerQueue.filter(row=>!moving.has(row.queueKey));
+ const insert=rest.indexOf(target)+(from<to?1:0);
+ app.playerQueue=[...rest.slice(0,insert),...block,...rest.slice(insert)];
  queueEdited=true;
  renderCinemaQueue();
 }

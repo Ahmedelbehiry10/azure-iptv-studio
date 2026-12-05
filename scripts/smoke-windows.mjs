@@ -31,36 +31,13 @@ try{
  const after=await state();assert.equal(after.src,first.src);assert.equal(after.title,first.title);assert.ok(after.open&&after.time>=first.time);
  await page.locator('#watchBack').evaluate(el=>el.click());assert.equal(await page.locator('#playerModal').isVisible(),false);
  provider=await testProvider(temp,path.resolve('tools','ffmpeg.exe'));await verifyCatalogAndPlayer(page,provider);
- async function checkSpeech(language,pattern){
-   const choice=page.locator('#voiceLanguage');await choice.selectOption(language);await page.reload();
-   assert.equal(await choice.inputValue(),language);assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
-   await page.bringToFront();
-   await page.evaluate(()=>{
-     const history=window.__voiceQA=[];
-     const note=(s)=>{if(history.at(-1)!==s&&history.length<40)history.push(s);};
-     const status=document.querySelector('#voiceStatus'),button=document.querySelector('#voiceSearch');
-     new MutationObserver(()=>note(status.textContent+' / '+button.title)).observe(status,{childList:true,subtree:true});
-     const devices=navigator.mediaDevices,open=devices.getUserMedia.bind(devices);
-     devices.getUserMedia=async constraints=>{try{const stream=await open(constraints);note('microphone '+stream.getAudioTracks().map(t=>t.readyState).join(','));return stream;}catch(error){note('getUserMedia '+error.name+': '+error.message);throw error;}};
-     if(!window.AudioWorklet)return;
-     const original=AudioWorklet.prototype.addModule;
-     AudioWorklet.prototype.addModule=async function(...args){try{const result=await original.apply(this,args);note('worklet ready');return result;}catch(error){note('audio worklet '+error.name+': '+error.message);throw error;}};
-   });
-   await page.locator('#voiceSearch').click();
-   await page.waitForFunction(()=>window.__voiceQA.includes('microphone live')&&document.querySelector('#voiceSearch').dataset.voiceState==='listen',null,{timeout:20000});
-   assert.ok(await choice.isDisabled());await page.waitForTimeout(12200);await page.locator('#voiceSearch').click();
-   await page.waitForFunction(regex=>{
-     const finished=!document.querySelector('#voiceLanguage').disabled;
-     return finished&&new RegExp(regex,'iu').test(document.querySelector('#searchInput').value);
-   },pattern,{timeout:150000});
-   assert.ok(await choice.isEnabled());console.log('Verified microphone input, language '+language+' and Arabic interface.');
- }
- await checkSpeech('en','country|fellow americans');
- await desktop.close();desktop=null;
- const arabic=path.join(temp,'arabic.wav');execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-i',path.resolve('tests/fixtures/fleurs-ar-eg-1993.flac'),'-ar','44100','-ac','2',arabic]);
- desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+arabic,'--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
- page=await desktop.firstWindow();await page.waitForLoadState();page.on('pageerror',err=>errors.push(err.message));
- await checkSpeech('ar','المحيط|الأطلسي|الاطلسي|عاصفة|الأعاصير');
+ assert.equal(await page.locator('#voiceSearch,#voiceLanguage').count(),0);
+ await page.locator('#interfaceLanguage').selectOption('en');
+ await page.waitForFunction(()=>document.documentElement.lang==='en' && document.documentElement.dir==='ltr');
+ await page.reload();
+ assert.equal(await page.locator('#interfaceLanguage').inputValue(),'en');
+ await page.locator('#interfaceLanguage').selectOption('ar');
+ await page.waitForFunction(()=>document.documentElement.dir==='rtl');
  assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
 }catch(error){
  if(page){const state=await page.evaluate(()=>({voice:window.__voiceQA,voiceTitle:document.querySelector('#voiceSearch')?.title,documentActive:document.visibilityState,desktopBridge:!!window.novaDesktop?.voiceArm,view:document.querySelector('.catalog-shell')?.dataset.type,viewport:[innerWidth,innerHeight],ratings:[...document.querySelectorAll('.score59')].slice(0,3).map(el=>[el.textContent,el.innerText,getComputedStyle(el).display,el.getBoundingClientRect().toJSON()]),notice:document.querySelector('#watchNotice')?.textContent,player:document.querySelector('#playerState')?.textContent})).catch(()=>null);console.log('Windows UI checkpoint',JSON.stringify(state));}throw error;

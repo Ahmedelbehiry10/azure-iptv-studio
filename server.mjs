@@ -77,7 +77,7 @@ const PROFILES_FILE = join(DATA_DIR, 'profiles.enc.json');
 const KEY_FILE = join(DATA_DIR, 'local.key');
 let metadataFetch=(...args)=>fetch(...args);
 export function useMetadataFetch(fn){metadataFetch=fn;}
-const enrichment=publicMetadata({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
+const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.resolve(name,options),fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
 const stories=localizedStories({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'stories-v1.json')});
 let discovery;
 function discoveries(){
@@ -866,7 +866,7 @@ async function route(req, res) {
       return json(res,{score:known||await stories.tomato(args)});
     }
     const story=await stories.story(args,async()=>{
-      const [a,b]=await Promise.all([ratings.lookup(args),enrichment.lookup(args)]);
+      const [a,b]=await Promise.all([ratings.lookup(args).catch(()=>({})),enrichment.lookup(args).catch(()=>({}))]);
       const candidates=[a,b].filter(s=>s.plot).map(s=>({...s,lang:s.plotLang||(/[\u0600-\u06ff]/.test(s.plot)?'ar':'en')})).sort((x,y)=>Number(y.lang===lang)-Number(x.lang===lang)||y.plot.length-x.plot.length);
       return candidates[0]||null;
     });
