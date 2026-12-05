@@ -2218,7 +2218,7 @@ installVoiceSearch({input:$('#searchInput'),button:$('#voiceSearch'),selector:$(
  const deadline=setTimeout(finish,8500);
  showGlobalResults(exclude,rows=>{latest=rows.filter(r=>['media','web','offline','episode'].includes(r.kind)).slice(0,8).map(r=>({title:String(r.name).slice(0,180),available:r.kind!=='web'}));if(latest.length&&!timer)timer=setTimeout(finish,350);}).finally(finish);
 })});
-$('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();searchDelay=setTimeout(showGlobalResults,180);});
+$('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();$('#globalResults').hidden=true;searchDelay=setTimeout(showGlobalResults,180);});
 document.addEventListener('input',ev=>{
   if(ev.target.id==='catalogSidebarSearch'){app.search=ev.target.value.trim();clearTimeout(searchDelay);searchDelay=setTimeout(()=>loadCatalog(app.view,app.category),180);}
   if(ev.target.id==='unifiedQuery'){app.search=ev.target.value;clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{await searchUnifiedLibrary();$('#unifiedQuery')?.focus();},250);}
@@ -3121,7 +3121,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
   for(const p of playlistProjects)add('project',p.name,p.id,'p:'+p.id,'استوديو البلايليست');
  }
  for(const r of [...Object.values(app.favorites||{}),...(Array.isArray(app.recent)?app.recent:[])]){
-  if(!r?.item)continue;const item={...r.item,profile:r.profile,type:r.type};
+  if(!r?.item)continue;const item={...r.item,profile:r.profile||app.activeProfile,type:r.type};
   add('media',item.name,item,['m',item.profile,item.type,item.id].join(':'),app.favorites[keyFor(r.type,item.id)]?'المفضلة':'شوهد مؤخرًا');
  }
  const addMedia=(item,type,profile)=>{if(item&&named(item.name))add('media',item.name,{...item,type,profile},['m',profile,type,item.id].join(':'),typeLabel(type));};
