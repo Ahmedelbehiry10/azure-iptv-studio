@@ -78,8 +78,17 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await transport.hover();
     const captions=page.locator('.art-control-azure-captions button').first();await captions.hover();const hint=page.locator('#playerHint');await hint.waitFor({state:'visible'});assert.equal(await hint.innerText(),await captions.getAttribute('aria-label'));
     assert.ok(await hint.evaluate(el=>{const b=el.getBoundingClientRect(),toolbar=document.querySelector('.art-bottom').getBoundingClientRect();const original=el.style.pointerEvents;el.style.pointerEvents='auto';const front=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el;el.style.pointerEvents=original;return front&&b.bottom<toolbar.bottom&&b.top>0;}),'Tooltip is legible above video');
-    const layout=await page.evaluate(()=>({v:document.querySelector('#video').getBoundingClientRect().bottom,d:document.querySelector('.art-bottom').getBoundingClientRect().top}));
-    assert.ok(layout.v<=layout.d+1,'Controls must not cover the bottom of the frame');
+    const layout = await page.evaluate(() => {
+      const video = document.querySelector('#video').getBoundingClientRect();
+      const dock = document.querySelector('.art-bottom').getBoundingClientRect();
+      const play = document.querySelector('.art-control-playAndPause').getBoundingClientRect();
+      return {
+        inside: dock.top >= video.top && dock.bottom <= video.bottom + 1,
+        centered: Math.abs(play.x + play.width / 2 - video.x - video.width / 2) <= 2
+      };
+    });
+    assert.ok(layout.inside, 'Floating controls stay inside the video viewport');
+    assert.ok(layout.centered, 'Play is centered on the video');
     assert.ok(await previous.evaluate(el=>{const box=el.getBoundingClientRect();return box.width>0&&el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));}),'Transport must receive pointer input');
     if(name.includes('H265')){await checkFrameColors(page);await snap(name);await page.locator('#watchBack').click();continue;}
     const clip={x:Math.floor(box.x+box.width*.55),y:Math.floor(box.y+box.height*.45),width:1,height:1};
