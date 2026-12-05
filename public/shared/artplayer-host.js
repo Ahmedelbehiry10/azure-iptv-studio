@@ -81,7 +81,45 @@ export function mountArtPlayer(video, actions, language) {
   level.className = 'azure-volume-level';
   level.setAttribute('aria-hidden', 'true');
   volumeControl.append(mute, slider, level);
-  surface.append(volumeControl);
+  const left = transport.querySelector('.art-controls-left');
+  const center = transport.querySelector('.art-controls-center');
+  const time = left.querySelector('.art-control-time');
+  transport.prepend(time);
+  for (const name of ['azure-previous', 'azure-back', 'playAndPause', 'azure-forward', 'azure-next']) {
+    center.append(left.querySelector('.art-control-' + name));
+  }
+  left.append(volumeControl);
+
+  // Sample decoded frames without seeking the playing video or fetching it again.
+  const frames = document.createElement('div');
+  frames.className = 'azure-recent-frames';
+  frames.setAttribute('aria-hidden', 'true');
+  volumeControl.prepend(frames);
+  let lastFrame = -Infinity;
+  function clearFrames() {
+    frames.replaceChildren();
+    lastFrame = -Infinity;
+  }
+  function captureFrame() {
+    if (!video.videoWidth || video.readyState < 2 || Math.abs(video.currentTime - lastFrame) < 8) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 54;
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    if (frames.childElementCount === 3) frames.firstElementChild.remove();
+    frames.append(canvas);
+    lastFrame = video.currentTime;
+  }
+  video.addEventListener('loadeddata', captureFrame);
+  video.addEventListener('timeupdate', captureFrame);
+  video.addEventListener('emptied', clearFrames);
+  art.on('destroy', () => {
+    video.removeEventListener('loadeddata', captureFrame);
+    video.removeEventListener('timeupdate', captureFrame);
+    video.removeEventListener('emptied', clearFrames);
+  });
   shell.classList.add('azure-inline-volume-ready');
   video.addEventListener('volumechange',syncVolume);syncVolume();
   art.on('destroy',()=>{
