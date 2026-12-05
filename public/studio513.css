@@ -64,3 +64,64 @@ html body #sidebar #quickTheme.azure-theme-segments{height:36px;gap:1px;border-r
 #sidebar #quickTheme [data-theme-choice]{border-radius:9px;min-width:32px;padding-inline:7px}
 #sidebar #quickTheme [data-theme-choice] span{display:none}
 @media(min-width:1051px){#sidebar #quickTheme [aria-pressed="true"] span{display:inline}}
+
+/* The glass surfaces float inside the playback viewport. Keep the mini window independent. */
+body:not(.mini-playback) #playerModal.azure-art-ready {
+  --player-glass: rgba(16, 23, 30, .74);
+  --player-rim: rgba(235, 247, 255, .31);
+  --player-accent: #84def4;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready #azureMediaController video#video {
+  height: 100% !important;
+  max-height: 100% !important;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready #azureMediaController .art-bottom {
+  background: transparent !important;
+  padding: 0 clamp(8px, 1.7vw, 28px) max(8px, env(safe-area-inset-bottom)) !important;
+  box-sizing: border-box;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready .art-video-player {
+  --art-theme: var(--player-accent) !important;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready :is(.art-controls-left, .art-controls-right, .art-control-azure-inline-volume, .watch-head-actions button) {
+  background: var(--player-glass) !important;
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--player-rim);
+  border-radius: 18px;
+  color: white;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready .art-controls {
+  justify-content: space-between;
+  gap: 4px;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-center:empty { display: none; }
+body:not(.mini-playback) #playerModal.azure-art-ready #novaPlayerLayout {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready #novaPlayerSidebar {
+  position: absolute !important;
+  inset: 64px auto calc(var(--transport-height, 68px) + 58px) 14px !important;
+  width: min(350px, calc(100% - 28px)) !important;
+  height: auto !important;
+  max-height: none !important;
+  z-index: 70;
+  border: 1px solid var(--player-rim) !important;
+  border-radius: 18px !important;
+  background: var(--player-glass) !important;
+  backdrop-filter: blur(20px) saturate(1.12) !important;
+  box-shadow: 0 8px 28px #0004 !important;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready #novaPlayerSidebar :is(.nova-player-sidehead, #cinemaQueue, #cinemaQueueFooter, #cinemaQueueList, .cinema-queue-row) {
+  background: transparent !important;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready #cinemaQueueList .cinema-queue-row.current {
+  background: rgba(75, 170, 192, .2) !important;
+  border-color: var(--player-accent) !important;
+}
+@media (max-height: 520px) {
+  body:not(.mini-playback) #playerModal.azure-art-ready #novaPlayerSidebar {
+    inset-block: 6px calc(var(--transport-height, 68px) + 54px) !important;
+    overflow-y: auto;
+  }
+}
