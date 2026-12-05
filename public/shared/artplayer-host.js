@@ -48,7 +48,6 @@ export function mountArtPlayer(video, actions, language) {
     throw error;
   }
   const shell=container.closest('#playerModal'),transport=container.querySelector('.art-bottom');
-  const surface = container.querySelector('.art-video-player');
   const volumeControl=document.createElement('div');
   volumeControl.className='art-control-azure-inline-volume';
   const mute=document.createElement('button');
@@ -90,35 +89,22 @@ export function mountArtPlayer(video, actions, language) {
   }
   left.append(volumeControl);
 
-  // Sample decoded frames without seeking the playing video or fetching it again.
-  const frames = document.createElement('div');
-  frames.className = 'azure-recent-frames';
-  frames.setAttribute('aria-hidden', 'true');
-  volumeControl.prepend(frames);
-  let lastFrame = -Infinity;
-  function clearFrames() {
-    frames.replaceChildren();
-    lastFrame = -Infinity;
+  const queueToggle = '.art-control-azure-queue, #azureSideHandle, #nativeQueueQuick';
+  function alignQueue(event) {
+    const toggle = event.target.closest(queueToggle);
+    if (!toggle) return;
+    const button = toggle.getBoundingClientRect();
+    const player = shell.getBoundingClientRect();
+    if (button.width && player.width) {
+      shell.dataset.queueEdge = button.left + button.width / 2 < player.left + player.width / 2 ? 'left' : 'right';
+    }
   }
-  function captureFrame() {
-    if (!video.videoWidth || video.readyState < 2 || Math.abs(video.currentTime - lastFrame) < 8) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 96;
-    canvas.height = 54;
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
-    if (frames.childElementCount === 3) frames.firstElementChild.remove();
-    frames.append(canvas);
-    lastFrame = video.currentTime;
-  }
-  video.addEventListener('loadeddata', captureFrame);
-  video.addEventListener('timeupdate', captureFrame);
-  video.addEventListener('emptied', clearFrames);
+  shell.addEventListener('click', alignQueue, true);
+  shell.addEventListener('pointerover', alignQueue);
   art.on('destroy', () => {
-    video.removeEventListener('loadeddata', captureFrame);
-    video.removeEventListener('timeupdate', captureFrame);
-    video.removeEventListener('emptied', clearFrames);
+    shell.removeEventListener('click', alignQueue, true);
+    shell.removeEventListener('pointerover', alignQueue);
+    delete shell.dataset.queueEdge;
   });
   shell.classList.add('azure-inline-volume-ready');
   video.addEventListener('volumechange',syncVolume);syncVolume();
