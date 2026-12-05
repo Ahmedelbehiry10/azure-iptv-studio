@@ -894,6 +894,7 @@ rows.push(...[
  ]
 ]);
 rows.push(...[["تحريك لأعلى","Move up","Déplacer vers le haut","Sposta su","Subir"],["تحريك لأسفل","Move down","Déplacer vers le bas","Sposta giù","Bajar"],["إخفاء اللوحة الجانبية","Hide sidebar","Masquer le panneau","Nascondi pannello","Ocultar panel"],["المظهر النهاري","Light theme","Thème clair","Tema chiaro","Tema claro"],["المظهر الليلي","Dark theme","Thème sombre","Tema scuro","Tema oscuro"],["البحث بالصوت","Voice search","Recherche vocale","Ricerca vocale","Búsqueda por voz"],["بحث في قائمة التشغيل","Search playlist","Rechercher dans la liste","Cerca nella playlist","Buscar en la lista"]]);
+rows.push(["تحديد","Select","Sélectionner","Seleziona","Seleccionar"],["ترتيب","Reorder","Réorganiser","Riordina","Reordenar"],["حذف المحدد","Remove selected","Supprimer la sélection","Rimuovi selezionati","Eliminar selección"]);
 const keys=['ar','en','fr','it','es'];
 export const TRANSLATIONS=Object.fromEntries(keys.map((lang,index)=>[lang,Object.fromEntries(rows.map(row=>[row[0],row[index]]))]));
 export function translateLabel(text, lang='ar'){return TRANSLATIONS[lang]?.[text]||text;}
