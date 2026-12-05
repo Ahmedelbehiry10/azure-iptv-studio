@@ -3210,6 +3210,33 @@ async function showGlobalResults(exclude=[],onResults=null){
  finally{if(rev===globalRevision)box.setAttribute('aria-busy','false');}
 
 
+ if(rev===globalRevision)fillVisibleSnippets(globalChoices,rev,searchAbort.signal);
+}
+async function fillVisibleSnippets(rows,revision,signal){
+ const candidates=rows.map((row,index)=>({row,index})).filter(({row})=>row.kind==='media'&&['movie','series'].includes(row.data?.type)&&!row.data.matchedCast&&row.data.profile).slice(0,8);
+ let next=0;
+ const language=settings.language;
+ async function worker(){
+   while(next<candidates.length&&!signal.aborted&&revision===globalRevision){
+     const {row,index}=candidates[next++],item=row.data;
+     const key=JSON.stringify([item.profile,item.type,String(item.id),language]);
+     let plot=detailSnippets.get(key);
+     if(!plot){
+       const result=await request(makeUrl('/api/info',{profile:item.profile,type:item.type,id:item.id,title:item.name}),{signal}).catch(()=>null);
+       if(signal.aborted||revision!==globalRevision)return;
+       plot=String(result?.info?.plot||result?.info?.description||'').trim().slice(0,220);
+       if(!plot)continue;
+       detailSnippets.set(key,plot);
+       if(detailSnippets.size>600)detailSnippets.delete(detailSnippets.keys().next().value);
+     }
+     const copy=document.querySelector('#global-choice-r-'+index+' .discovery-copy');
+     if(!copy||globalChoices[index]?.key!==row.key)continue;
+     let span=copy.querySelector('.discovery-snippet');
+     if(!span){span=document.createElement('span');span.className='discovery-snippet';span.dir='auto';copy.append(span);}
+     span.textContent=plot;
+   }
+ }
+ await Promise.all([worker(),worker()]);
 }
 function receiverPanel(result){
  const info=result.receiver;showPicker('عرض على التلفزيون',`<p>افتح العنوان من متصفح التلفزيون على نفس الشبكة، وأدخل الرمز.</p><p dir="ltr"><strong>${e(info.url)}</strong></p><p dir="ltr"><strong>${e(info.code)}</strong></p><p data-receiver-status role="status">في انتظار تشغيل الفيديو على التلفزيون…</p><button class="btn btn-secondary" data-tv-stop>إيقاف العرض</button>`);
