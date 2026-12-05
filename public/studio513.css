@@ -125,3 +125,64 @@ body:not(.mini-playback) #playerModal.azure-art-ready #cinemaQueueList .cinema-q
     overflow-y: auto;
   }
 }
+
+/* Equal side columns keep play exactly on the viewport centreline in RTL and LTR. */
+body:not(.mini-playback) #playerModal.azure-art-ready .art-bottom .art-controls {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  direction: ltr;
+  height: auto !important;
+  align-items: center;
+}
+body:not(.mini-playback) #playerModal.azure-art-ready .art-controls > div {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: none;
+  width: max-content;
+  max-width: 100%;
+}
+#playerModal.azure-art-ready .art-controls-left { justify-self: start; }
+#playerModal.azure-art-ready .art-controls-right { justify-self: end; }
+body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-center {
+  direction: ltr;
+  justify-self: center;
+  border: 1px solid var(--player-rim);
+  border-radius: 18px;
+  background: var(--player-glass);
+  backdrop-filter: blur(16px);
+}
+#playerModal .art-controls-left .art-control-azure-inline-volume {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: none;
+  background: transparent !important;
+}
+#playerModal .azure-recent-frames { display: flex; gap: 3px; }
+#playerModal .azure-recent-frames canvas { width: clamp(26px, 3vw, 48px); height: auto; border-radius: 4px; }
+#playerModal .art-bottom > .art-control-time {
+  align-self: flex-end;
+  height: auto;
+  padding: 2px 6px;
+  color: white;
+  background: #10171eba;
+  border-radius: 5px;
+}
+@media (max-width: 850px) {
+  #playerModal .azure-recent-frames canvas:not(:last-child) { display: none; }
+}
+@media (max-width: 620px) {
+  body:not(.mini-playback) #playerModal.azure-art-ready .art-bottom .art-controls {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 2px;
+  }
+  #playerModal .art-controls-center { grid-column: 1 / -1; grid-row: 1; }
+  #playerModal .art-controls-right { grid-column: 2; }
+  #playerModal .azure-volume-level { display: none; }
+}
+#playerModal.azure-art-ready .art-controls-center :is(.art-control-azure-back, .art-control-azure-forward) {
+  display: flex;
+}
