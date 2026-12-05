@@ -130,6 +130,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.art-control-azure-queue button').evaluate(el=>el.click());
   const queueRows=page.locator('#cinemaQueueList .editable-queue-row');
   await queueRows.first().hover();
+  const readable=await queueRows.first().evaluate(row=>{
+    const title=row.querySelector('strong').getBoundingClientRect(),box=row.getBoundingClientRect();
+    return title.width>80&&title.left>=box.left-1&&title.right<=box.right+1;
+  });
+  assert.ok(readable,'Queue title fills the space between the selection and action controls');
   const initialKey=await queueRows.first().getAttribute('data-queue-key');
   await queueRows.first().locator('[data-queue-grip]').dragTo(queueRows.nth(1));
   assert.equal(await queueRows.nth(1).getAttribute('data-queue-key'),initialKey);
