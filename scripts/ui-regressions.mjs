@@ -111,10 +111,15 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await cards.nth(0).locator('[data-action=offline-play]').click();await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
   await page.locator('.art-control-azure-queue button').evaluate(el=>el.click());
   const sidebar=page.locator('#novaPlayerSidebar');
+  assert.equal(await page.locator('.art-control-azure-inline-volume canvas').count(), 0);
+  const toggle = await page.locator('.art-control-azure-queue').boundingBox();
   await sidebar.hover();
   const drawer=await sidebar.boundingBox();
   const viewport=await page.evaluate(()=>({width:window.innerWidth,height:window.innerHeight}));
   assert.ok(drawer, 'Open playlist must have a visible bounding box');
+  assert.ok(toggle);
+  assert.equal(drawer.x + drawer.width / 2 < viewport.width / 2,
+    toggle.x + toggle.width / 2 < viewport.width / 2, 'Playlist opens on the side of its toggle');
   await page.mouse.move(drawer.x>viewport.width/3?20:viewport.width-20,viewport.height/2);
   await page.waitForFunction(()=>document.querySelector('#playerModal').classList.contains('nova-sidebar-collapsed'));
   assert.equal(await page.locator('.art-control-azure-cast button').getAttribute('aria-label'),'عرض على التلفزيون');
