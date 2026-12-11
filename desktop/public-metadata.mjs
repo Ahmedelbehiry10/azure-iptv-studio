@@ -91,7 +91,9 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
         }
       }
       if(blueElephant&&lang==='ar')values.unshift({plot:'يعود الطبيب النفسي يحيى إلى مواجهة حبوب الفيل الأزرق عندما تهدد قضية جديدة استقرار حياته مع لبنى. وبين ما يراه داخل المستشفى وما يخشاه على عائلته، يحاول فهم الصلة بين المريضة الجديدة والخطر الذي يلاحقه.',credit:'elCinema',url:'https://elcinema.com/work/2054468/'});
-      const described=values.find(x=>x.plot);
+      const descriptions=values.filter(x=>x.plot);
+      const matchesLanguage=x=>lang==='ar' ? /[\u0600-\u06ff]/.test(x.plot) : lang==='en' && !/[\u0600-\u06ff]/.test(x.plot);
+      const described=descriptions.filter(matchesLanguage).sort((a,b)=>b.plot.length-a.plot.length)[0] || descriptions[0];
       const data={cast:castNames(values.flatMap(x=>x.cast||[])),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
       if(!data.plot&&!data.sources.length&&!data.cast.length)return old?.value||{};
       cache.set(key,{at:Date.now(),value:data});if(cache.size>1500)cache.delete(cache.keys().next().value);

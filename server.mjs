@@ -888,8 +888,10 @@ async function route(req, res) {
     const lang=String(reqUrl.searchParams.get('lang')||'ar').slice(0,2);
     const args={title,year,type,lang,imdb:reqUrl.searchParams.get('imdb')||'',tmdb:reqUrl.searchParams.get('tmdb')||''};
     const [configured,publicData,extra]=await Promise.all([ratings.lookup(args).catch(()=>({sources:[]})),enrichment.lookup(args).catch(()=>({})),allRatings().score(args).catch(()=>[])]);
+    const usePublicPlot=Boolean(publicData.plot) && (!configured.plot || (lang==='ar' && /[\u0600-\u06ff]/.test(publicData.plot) && configured.plotLang!=='ar'));
+    const synopsis=usePublicPlot?publicData:configured;
     const sources=[...configured.sources];for(const row of [...extra,...(publicData.sources||[])])if(!sources.some(x=>x.name===row.name||(/IMDb|Internet Movie Database/i.test(x.name)&&/IMDb/i.test(row.name))))sources.push(row);
-    return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:configured.plot?configured.plotLang:(/[\u0600-\u06ff]/.test(publicData.plot||'')?'ar':'en'),plot:configured.plot||publicData.plot||'',credit:configured.plot?configured.credit:publicData.credit,url:configured.plot?configured.url:publicData.url,sources,average:sources[0]?.rating??null});
+    return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:usePublicPlot?(/[\u0600-\u06ff]/.test(publicData.plot)?'ar':'en'):configured.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
   if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.13.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){

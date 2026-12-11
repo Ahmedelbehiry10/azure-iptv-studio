@@ -10,9 +10,9 @@ export function cardRatings({request,makeUrl,escape:e,label,lang}){
   }
   function pump(){while(busy<3&&waiting.size){
     const node=waiting.values().next().value;waiting.delete(node);if(!node.isConnected)continue;
-    const {title,type,year,imdb,tmdb}=node.dataset,key=JSON.stringify([title,type,year,lang()]);
+    const {title,type,year,imdb,tmdb}=node.dataset,key=JSON.stringify([title,type,year,imdb,tmdb,lang()]);
     if(cache.has(key)){const [n,src]=cache.get(key);set(node,n,src);continue;}
-    let task=jobs.get(key);if(!task){busy++;task=request(makeUrl('/api/ratings',{title,type,year,imdb:imdb||'',tmdb:tmdb||'',lang:lang()})).then(data=>[number(data.average),data.sources?.[0]?.name||'']).catch(()=>[0,'']).then(value=>{cache.set(key,value);if(cache.size>1800)cache.delete(cache.keys().next().value);return value;}).finally(()=>{busy--;jobs.delete(key);pump();});jobs.set(key,task);}
+    let task=jobs.get(key);if(!task){busy++;task=request(makeUrl('/api/ratings',{title,type,year,imdb:imdb||'',tmdb:tmdb||'',lang:lang()})).then(data=>[number(data.average),data.sources?.[0]?.name||'']).catch(()=>[0,'']).then(value=>{if(value[0]>0)cache.set(key,value);if(cache.size>1800)cache.delete(cache.keys().next().value);return value;}).finally(()=>{busy--;jobs.delete(key);pump();});jobs.set(key,task);}
     task.then(([n,src])=>{if(node.isConnected)set(node,n,src);});
   }}
   const io=new IntersectionObserver(entries=>{for(const x of entries)if(x.isIntersecting){waiting.add(x.target);io.unobserve(x.target);}else waiting.delete(x.target);pump();},{rootMargin:'0px'});
@@ -29,7 +29,7 @@ export function cardRatings({request,makeUrl,escape:e,label,lang}){
   function badge(item,type){
     if(!['movie','series'].includes(type))return '';
     const n=providerScore(item),title=String(item.name||'').slice(0,150),a=n?label('تقييم المزود')+' · '+n.toFixed(1)+'/10':label('غير مُقيّم');
-    return `<span class="score59" dir="ltr" aria-label="${e(a)}" title="${e(a)}" ${!n&&title.length>=2?`data-title="${e(title)}" data-type="${type}" data-imdb="${e(item.imdb||'')}" data-tmdb="${e(item.tmdb||'')}" data-year="${e(item.year||'')}"`:''}>${n?'★ '+n.toFixed(1):'☆ —'}</span>${title.length>=2?'<span class="rt-score" dir="ltr" data-title="'+e(title)+'" data-year="'+e(item.year||'')+'" data-type="'+type+'"></span>':''}`;
+    return `<span class="score59" dir="ltr" aria-label="${e(a)}" title="${e(a)}" ${!n&&title.length>=2?`data-title="${e(title)}" data-type="${type}" data-imdb="${e(item.imdb||item.imdb_id||'')}" data-tmdb="${e(item.tmdb||item.tmdb_id||'')}" data-year="${e(item.year||'')}"`:''}>${n?'★ '+n.toFixed(1):'☆ —'}</span>${title.length>=2?'<span class="rt-score" dir="ltr" data-title="'+e(title)+'" data-year="'+e(item.year||'')+'" data-type="'+type+'"></span>':''}`;
   }
   return {badge};
 }

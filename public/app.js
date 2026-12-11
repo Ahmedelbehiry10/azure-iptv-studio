@@ -779,15 +779,28 @@ async function showDetails(item, type) {
       detail[key+'Pending']=false;if(app.currentDetail===detail&&settings.language===metadata.lang)renderDetails();
     });
   }
-  request(makeUrl('/api/ratings',{title:item.name,type,year:item.year||'',imdb:item.imdb||'',tmdb:item.tmdb||'',lang:settings.language})).then(external=>{
-    if(app.currentDetail===detail){app.currentRatings=external;renderDetails();}
-  }).catch(()=>{});
+  let lastRatingRequest = '';
+  function fetchDetailMetadata(info = {}) {
+    const imdb = [item.imdb, info.imdb_id, info.imdb, item.imdb_id].map(String).find(id => /^tt\d+$/.test(id)) || '';
+    const tmdb = [item.tmdb, info.tmdb_id, info.tmdb, item.tmdb_id].map(String).find(id => /^[1-9]\d*$/.test(id)) || '';
+    const url = makeUrl('/api/ratings', {...metadata, imdb, tmdb});
+    if (url === lastRatingRequest) return;
+    lastRatingRequest = url;
+    request(url).then(external => {
+      if (app.currentDetail === detail && url === lastRatingRequest) {
+        app.currentRatings = external;
+        renderDetails();
+      }
+    }).catch(()=>{});
+  }
+  fetchDetailMetadata();
   if(type==='series')request(makeUrl('/api/episode-ratings',{title:item.name,year:item.year||''})).then(data=>{if(app.currentDetail===detail){detail.episodeRatings=data;if($('.episode-list'))$('.episode-list').innerHTML=episodeListMarkup();}}).catch(()=>{});
   if(type==='series')findRelatedSeriesVariants(item).then(rows=>{if(app.currentDetail===detail&&rows.length){app.relatedSeries=rows;renderDetails();}}).catch(()=>{});
   try {
     const info = await request(makeUrl('/api/info', { profile: app.activeProfile, type, id: item.id,title:item.name,family:type==='series'?'1':'' }));
     if (app.currentDetail!==detail) return;
     app.currentInfo = info;
+    fetchDetailMetadata(info?.info || {});
     if(!item.genre&&info?.info?.genre)item.genre=String(info.info.genre).slice(0,160);
     if(type==='series'){
       const key=workIdentity(item,type);

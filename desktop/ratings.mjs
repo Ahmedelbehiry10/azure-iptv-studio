@@ -60,6 +60,15 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
         if(match?.overview){plot=String(match.overview).slice(0,16000);credit='TMDb';plotLang=lang;if(match.id)url='https://www.themoviedb.org/'+endpoint+'/'+Number(match.id);}
         const rating=normalizeRating(match?.vote_average);
         if(rating!==null&&Number(match?.vote_count)>0)sources.push({name:'TMDb',rating});
+        if(match?.id && !plot && lang!=='en'){
+          const fallbackParams=new URLSearchParams({language:'en'});
+          if(params.has('api_key'))fallbackParams.set('api_key',params.get('api_key'));
+          const fallback=await getJson('https://api.themoviedb.org/3/'+endpoint+'/'+match.id+'?'+fallbackParams,{headers},fetchImpl).catch(()=>null);
+          if(fallback?.id===match.id && fallback.overview){
+            plot=String(fallback.overview).slice(0,16000);plotLang='en';credit='TMDb';
+            url='https://www.themoviedb.org/'+endpoint+'/'+match.id;
+          }
+        }
         if(match?.id){
           const options=new URLSearchParams({language:params.get('language')});
           if(params.has('api_key'))options.set('api_key',params.get('api_key'));
@@ -80,7 +89,7 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
       }catch{/* no ratings returned if unavailable */}
     }
     const result={...ratingsSummary(sources),cast:[...cast],plot,credit,url,plotLang,configured:getKeys(),at:new Date().toISOString()};
-    cached.set(cacheKey,{value:result,until:Date.now()+ttlMs});
+    cached.set(cacheKey,{value:result,until:Date.now()+(sources.length&&plot?ttlMs:Math.min(ttlMs,300000))});
     if(cached.size>200)cached.delete(cached.keys().next().value);
     return result;
   }

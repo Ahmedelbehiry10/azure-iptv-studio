@@ -29,8 +29,9 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
  function seed(profile,kind,rows){if(closed)return;db.exec('BEGIN');try{db.prepare('DELETE FROM membership WHERE profile=? AND kind=?').run(profile,kind);const put=db.prepare('INSERT OR IGNORE INTO membership VALUES(?,?,?)');
    for(const r of rows){const a=norm({...r,type:kind});if(a.title.length<2)continue;const k=key(a);up.run(k,a.title,kind,a.year,a.imdb,a.tmdb,Number(Number(r.rating)>0));put.run(profile,kind,k);}db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}
  async function score(args){if(closed)return [];const a=norm(args),k=key(a),old=db.prepare('SELECT * FROM titles WHERE k=?').get(k);
-   a.imdb||=old?.imdb||'';a.tmdb||=old?.tmdb||'';if(old?.at&&Date.now()-old.at<(old.result==='[]'?day:7*day))return JSON.parse(old.result);if(jobs.has(k))return jobs.get(k);
-   const job=(async()=>{let ent;if(!a.imdb||/[\u0600-\u06ff]/.test(a.title))ent=await identity.resolve(a.title,{type:a.type,year:a.year,exact:true,lang:/[\u0600-\u06ff]/.test(a.title)?'ar':'en'});a.imdb||=ent?.imdb||'';
+   a.imdb||=old?.imdb||'';a.tmdb||=old?.tmdb||'';const betterId=(a.imdb && a.imdb!==old?.imdb)||(a.tmdb && a.tmdb!==old?.tmdb);
+   if(!betterId&&old?.at&&Date.now()-old.at<(old.result==='[]'?day:7*day))return JSON.parse(old.result);if(jobs.has(k))return jobs.get(k);
+   const job=(async()=>{let ent;if(!a.imdb||/[\u0600-\u06ff]/.test(a.title))ent=await identity.resolve(a.title,{type:a.type,year:a.year,exact:true,lang:/[\u0600-\u06ff]/.test(a.title)?'ar':'en'}).catch(()=>null);a.imdb||=ent?.imdb||'';
     const scores=[];const url='https://elcinema.com/work/'+(ent?.elcinema||'')+'/';const promises=[];
     if(a.imdb&&!closed){const val=db.prepare('SELECT r,v FROM imdb WHERE id=?').get(a.imdb);if(val)scores.push({name:'IMDb',rating:val.r,votes:val.v,url:'https://www.imdb.com/title/'+a.imdb+'/'});else promises.push(byId(a.imdb,a.type).then(x=>x?.sources||[]));}
     if(ent?.elcinema&&/^\d+$/.test(ent.elcinema))promises.push((async()=>{const r=await fetchImpl(url,{signal:AbortSignal.timeout(6000),redirect:'error'});if(!r.ok){await r.body?.cancel();return [];}const value=aggregate(await limitedText(r,1250000));return value?[{...value,name:'elCinema',url}]:[];})());
