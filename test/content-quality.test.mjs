@@ -28,3 +28,16 @@ test('prefer full story in selected language and retain credit',()=>{
  assert.equal(bestStory(rows,'en').plot,rows[2].plot);
  assert.equal(bestStory([{plot:'N/A'}],'ar').plot,undefined);
 });
+import {catalogRatings} from '../desktop/catalog-ratings.mjs';
+test('title aliases resolve uniquely and refreshing a profile drops stale aliases',async t=>{
+ const db=catalogRatings({file:':memory:',identity:{resolve:async()=>null},lookup:async()=>({}),byId:async id=>({sources:[{name:'IMDb',rating:id==='tt1234567'?7:9}]})});
+ t.after(()=>db.close());
+ const a=row('1',{imdb:'tt1234567'}),b=row('2',{imdb:'tt1234568'});
+ const q={title:'Echo',year:'2020',type:'movie'};
+ db.seed('p','movie',[a,b]);
+ assert.deepEqual(await db.score(q),[]);
+ db.seed('p','movie',[b]);
+ assert.equal((await db.score(q))[0].rating,9);
+ db.seed('p','movie',[a]);
+ assert.equal((await db.score(q))[0].rating,7);
+});

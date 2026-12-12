@@ -24,11 +24,20 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
  const db=new DatabaseSync(file);db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS titles(k TEXT PRIMARY KEY,title TEXT,type TEXT,year TEXT,imdb TEXT,tmdb TEXT,rated INTEGER,at INTEGER DEFAULT 0,result TEXT DEFAULT \'[]\'); CREATE TABLE IF NOT EXISTS membership(profile TEXT,kind TEXT,k TEXT,PRIMARY KEY(profile,kind,k)); CREATE INDEX IF NOT EXISTS rating_due ON titles(rated,at); CREATE TABLE IF NOT EXISTS imdb(id TEXT PRIMARY KEY,r REAL,v INTEGER);');
  const jobs=new Map();let timer,closed=false,importing,scanning;
  const norm=a=>({title:(a.type==='series'?seasonParts(a.title||a.name).name:String(a.title||a.name||'')).trim().slice(0,150),type:a.type,year:titleYear({name:a.title||a.name,year:a.year}),imdb:/^tt\d{5,12}$/.test(a.imdb)?a.imdb:'',tmdb:/^[1-9]\d{0,9}$/.test(a.tmdb)?a.tmdb:''});
- const key=a=>a.imdb||a.tmdb?JSON.stringify([a.type,a.imdb,a.tmdb]):JSON.stringify([a.type,a.title.normalize('NFKC').toLowerCase(),a.year]);
+ const alias=a=>JSON.stringify([a.type,a.title.normalize('NFKC').toLowerCase(),a.year]);
+ const key=a=>a.imdb||a.tmdb?JSON.stringify([a.type,a.imdb,a.tmdb]):alias(a);
+ db.exec('CREATE TABLE IF NOT EXISTS work_aliases(profile TEXT,kind TEXT,alias TEXT,k TEXT, PRIMARY KEY(alias,k,profile,kind)); CREATE INDEX IF NOT EXISTS work_alias_profile ON work_aliases(profile,kind)');
+ const link=db.prepare('INSERT OR IGNORE INTO work_aliases VALUES(?,?,?,?)');
+ const matches=db.prepare('SELECT DISTINCT k FROM work_aliases WHERE alias=? LIMIT 2');
+ function resolveKey(a){
+   if(a.imdb||a.tmdb)return key(a);
+   const rows=matches.all(alias(a));
+   return rows.length===1?rows[0].k:key(a);
+ }
  const up=db.prepare('INSERT INTO titles(k,title,type,year,imdb,tmdb,rated) VALUES(?,?,?,?,?,?,?) ON CONFLICT(k) DO UPDATE SET imdb=CASE WHEN excluded.imdb!=\'\' THEN excluded.imdb ELSE imdb END,tmdb=CASE WHEN excluded.tmdb!=\'\' THEN excluded.tmdb ELSE tmdb END,rated=MAX(rated,excluded.rated)');
- function seed(profile,kind,rows){if(closed)return;db.exec('BEGIN');try{db.prepare('DELETE FROM membership WHERE profile=? AND kind=?').run(profile,kind);const put=db.prepare('INSERT OR IGNORE INTO membership VALUES(?,?,?)');
-   for(const r of rows){const a=norm({...r,type:kind});if(a.title.length<2)continue;const k=key(a);up.run(k,a.title,kind,a.year,a.imdb,a.tmdb,Number(Number(r.rating)>0));put.run(profile,kind,k);}db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}
- async function score(args,storedKey){if(closed)return [];const a=norm(args),k=storedKey||key(a),old=db.prepare('SELECT * FROM titles WHERE k=?').get(k);
+ function seed(profile,kind,rows){if(closed)return;db.exec('BEGIN');try{db.prepare('DELETE FROM work_aliases WHERE profile=? AND kind=?').run(profile,kind);db.prepare('DELETE FROM membership WHERE profile=? AND kind=?').run(profile,kind);const put=db.prepare('INSERT OR IGNORE INTO membership VALUES(?,?,?)');
+   for(const r of rows){const a=norm({...r,type:kind});if(a.title.length<2)continue;const k=key(a);up.run(k,a.title,kind,a.year,a.imdb,a.tmdb,Number(Number(r.rating)>0));put.run(profile,kind,k);link.run(profile,kind,alias(a),k);}db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}}
+ async function score(args,storedKey){if(closed)return [];const a=norm(args),k=storedKey||resolveKey(a),old=db.prepare('SELECT * FROM titles WHERE k=?').get(k);
    a.imdb||=old?.imdb||'';a.tmdb||=old?.tmdb||'';const betterId=(a.imdb && a.imdb!==old?.imdb)||(a.tmdb && a.tmdb!==old?.tmdb);
    if(!betterId&&old?.at&&Date.now()-old.at<(old.result==='[]'?day:7*day))return JSON.parse(old.result);if(jobs.has(k))return jobs.get(k);
    const job=(async()=>{let ent;if(!a.imdb||/[\u0600-\u06ff]/.test(a.title))ent=await identity.resolve(a.title,{type:a.type,year:a.year,exact:true,lang:/[\u0600-\u06ff]/.test(a.title)?'ar':'en'}).catch(()=>null);if(ent&&((a.imdb&&ent.imdb&&a.imdb!==ent.imdb)||(a.tmdb&&ent.tmdb&&String(ent.tmdb)!==String(a.tmdb))))ent=null;
@@ -41,7 +50,7 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
     if(!closed){up.run(k,a.title,a.type,a.year,a.imdb,a.tmdb,0);db.prepare('UPDATE titles SET at=?,result=? WHERE k=?').run(Date.now(),JSON.stringify(scores),k);}return scores;})().finally(()=>jobs.delete(k));jobs.set(k,job);return job;
  }
  function schedule(delay=1800){if(closed||timer)return;timer=setTimeout(async()=>{timer=null;if(closed)return;try{const rows=db.prepare("SELECT * FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k) AND (at=0 OR at < ? OR result='[]' AND at < ?) ORDER BY rated,at LIMIT 2").all(Date.now()-7*day,Date.now()-day);if(rows.length)await Promise.allSettled(rows.map(row=>score(row,row.k)));if(!closed)schedule(rows.length?1900:300000);}catch{schedule(30000);}},delay);timer.unref?.();}
- function warm(profiles,catalog){if(scanning)return scanning;scanning=(async()=>{const ids=new Set(profiles.map(p=>p.id));for(const {profile} of db.prepare('SELECT DISTINCT profile FROM membership').all())if(!ids.has(profile))db.prepare('DELETE FROM membership WHERE profile=?').run(profile);
+ function warm(profiles,catalog){if(scanning)return scanning;scanning=(async()=>{const ids=new Set(profiles.map(p=>p.id));for(const {profile} of db.prepare('SELECT DISTINCT profile FROM membership').all())if(!ids.has(profile)){db.prepare('DELETE FROM membership WHERE profile=?').run(profile);db.prepare('DELETE FROM work_aliases WHERE profile=?').run(profile);}
    for(const p of profiles)for(const kind of ['movie','series']){if(closed)return;try{const rows=await catalog(p,kind,'');seed(p.id,kind,rows);}catch{}}
    schedule();})().finally(()=>{scanning=null;});return scanning;}
  function status(){return db.prepare("SELECT count(*) AS total,coalesce(sum(at>0),0) AS checked,coalesce(sum(rated=1 OR result!='[]'),0) AS rated FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k)").get();}
