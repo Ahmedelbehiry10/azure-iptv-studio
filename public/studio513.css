@@ -279,3 +279,11 @@ html[data-motion=off] .library-shelf :is(.media-card,.azure-home-work):is(:hover
 .quality-center .quality-rows small{color:var(--quiet)}
 .quality-center .quality-tools{padding-block:10px}
 .quality-center .quality-tools select{width:auto}
+
+.library-shelf video.hover-film{
+  position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;
+  pointer-events:none;opacity:0;transition:opacity .24s ease
+}
+.library-shelf video.hover-film.show{opacity:1}
+.library-shelf .poster:has(.hover-film) :is(.play-circle,.poster-favorite){z-index:4}
+.refine-context{grid-column:1/-1;color:var(--quiet);margin:0 0 .6rem}

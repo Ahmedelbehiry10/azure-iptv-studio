@@ -790,14 +790,69 @@ function historyArt(item) {
 function previewMarkup(item,type) {
   if (!settings.cardPreview || app.view!=='home' || !['movie','series'].includes(type)) return '';
   const plot = [item.plot,item.overview,item.description].find(v=>typeof v==='string' && v.trim()) || '';
-  return `<span class="home-preview" data-name="${e(item.name)}" data-kind="${e(type)}" data-year="${e(item.year||'')}" dir="auto">${e(plot)}</span>`;
+  return `<span class="home-preview" data-owner="${e(item.profile||app.activeProfile)}" data-work-id="${e(item.id)}" data-ext="${e(item.extension||'mp4')}" data-name="${e(item.name)}" data-kind="${e(type)}" data-year="${e(item.year||'')}" dir="auto">${e(plot)}</span>`;
 }
 const previewCache = new Map();
 let previewTimer;
+let clipSession;
+function stopClip(){
+  if(!clipSession)return;
+  const {video,timer,controller,observer}=clipSession;
+  clipSession=null;
+  clearTimeout(timer);
+  controller.abort();
+  observer.disconnect();
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  video.remove();
+}
+function scheduleClip(card,box){
+  stopClip();
+  if(!settings.motionPreview || !settings.animations || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const video=document.createElement('video');
+  video.muted=true;
+  video.playsInline=true;
+  video.className='hover-film';
+  video.setAttribute('aria-hidden','true');
+  const controller=new AbortController();
+  const observer=new MutationObserver(()=>{if(!card.isConnected)stopClip();});
+  observer.observe(document.body,{childList:true,subtree:true});
+  const session=clipSession={video,controller,observer};
+  card.addEventListener('pointerleave',stopClip,{once:true,signal:controller.signal});
+  const ready=()=>clipSession===session && card.isConnected && card.matches(':hover') &&
+    !document.hidden && !app.currentPlayback && !app.currentDetail && app.view==='home';
+  session.timer=setTimeout(async()=>{
+    if(!ready())return stopClip();
+    const {owner,kind,workId,ext}=box.dataset;
+    let id=workId,extension=ext;
+    try{
+      if(kind==='series' && app.profiles.find(p=>p.id===owner)?.kind!=='m3u'){
+        const data=await request(makeUrl('/api/info',{profile:owner,type:kind,id}),{signal:controller.signal});
+        const first=flattenEpisodes(data.episodes||{})[0];
+        if(!first)throw Error('No episode');
+        id=first.id;
+        extension=first.container_extension;
+      }
+      if(!ready()){if(clipSession===session)stopClip();return;}
+      video.onplaying=()=>video.classList.add('show');
+      video.ontimeupdate=()=>{if(video.currentTime>=12 && clipSession===session)stopClip();};
+      video.onended=video.onerror=()=>{if(clipSession===session)stopClip();};
+      video.src=makeUrl('/api/play',{profile:owner,type:kind,id,ext:extension||'mp4'});
+      box.before(video);
+      await video.play();
+    }catch{if(clipSession===session)stopClip();}
+  },2000);
+}
+document.addEventListener('pointerdown',stopClip,true);
+document.addEventListener('keydown',stopClip,true);
+document.addEventListener('visibilitychange',stopClip);
 function schedulePreview(event) {
   const card=event.target.closest('.media-card,.azure-home-work');
   const box=card?.querySelector('.home-preview');
-  if(!box || box.textContent || card.contains(event.relatedTarget)) return;
+  if(!box || card.contains(event.relatedTarget))return;
+  if(event.type==='pointerover' && event.pointerType==='mouse')scheduleClip(card,box);
+  if(box.textContent)return;
   clearTimeout(previewTimer);
   previewTimer=setTimeout(async()=>{
     if(!card.isConnected || !card.matches(':hover,:focus-within')) return;
@@ -819,19 +874,35 @@ document.addEventListener('pointerover',schedulePreview);
 document.addEventListener('focusin',schedulePreview);
 function homeWorkCard(g,i){
   const image=settings.images?safeImage(g.logo):'';
-  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small>'+e([g.year,g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
+  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small>'+e([g.year,g.reason?label('مقترحات لك')+' · '+g.reason:g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
 }
 async function loadHomeWorks(host,exclude){
-  const recent=[...app.recent,...Object.values(app.favorites)];
-  const seen=new Set(recent.map(x=>cleanTitle(x.item?.name)));
-  const genres=[...new Set(recent.flatMap(x=>String(x.item?.genre||'').split(/[,،/|]/)).map(x=>x.trim()).filter(Boolean))].slice(0,8);
+  const weights=new Map(),seen=new Set();
+  const genresOf=item=>String(item.genre||'').split(/[,،/|]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+  function record(row,weight){
+    if(!row.item || row.type==='live' || row.profile!==app.activeProfile)return;
+    seen.add(cleanTitle(row.item.name));
+    for(const genre of genresOf(row.item))weights.set(genre,(weights.get(genre)||0)+weight);
+  }
+  if(settings.personalPicks){
+    for(const row of Object.values(app.favorites))record(row,5);
+    app.recent.forEach((row,index)=>{
+      const state=row.type==='series'?app.seriesProgress[row.profile+':'+row.item?.id]:app.progressMeta[row.key];
+      const fraction=state?.duration?state.position/state.duration:0;
+      record(row,(state?.completed||fraction>.8?4:fraction>.2?2:0.25)/(1+index/15));
+    });
+  }
+  const genres=[...weights.keys()].sort((a,b)=>weights.get(b)-weights.get(a)).slice(0,8);
   try{
     if(app.profiles.length<2&&!genres.length)return;
     const args={type:'movie',limit:24};
-    const [library,rec]=await Promise.all([app.profiles.length>1?request(makeUrl('/api/library/works',args)):null,genres.length?request(makeUrl('/api/library/works',{...args,genres:genres.join(',')})):null]);
+    const [library,rec]=await Promise.all([app.profiles.length>1?request(makeUrl('/api/library/works',args)):null,genres.length?Promise.all(['movie','series'].map(type=>request(makeUrl('/api/library/works',{type,limit:96,genres:genres.join(',')})))).then(list=>({groups:list.flatMap(x=>x.groups)})):null]);
     if(!host.isConnected)return;
     const allowed=g=>Array.isArray(g.sources)&&g.sources.length&&!g.sources.some(s=>s.profile===app.activeProfile&&exclude.has(s.type+':'+s.id));
-    const picked=(rec?.groups||[]).filter(g=>allowed(g)&&!seen.has(cleanTitle(g.name))).slice(0,8);
+    const picked=(rec?.groups||[]).filter(g=>allowed(g)&&!seen.has(cleanTitle(g.name))).map(g=>{
+      const matches=genresOf(g.sources[0]).filter(x=>weights.has(x)).sort((a,b)=>weights.get(b)-weights.get(a));
+      return {...g,reason:matches[0],rank:matches.reduce((n,x)=>n+weights.get(x),0)};
+    }).filter(g=>g.rank>0).sort((a,b)=>b.rank-a.rank).slice(0,8);
     const shown=new Set(picked.map(g=>cleanTitle(g.name)));
     const all=(library?.groups||[]).filter(g=>app.profiles.length>1&&allowed(g)&&!shown.has(cleanTitle(g.name))).slice(0,10);app.homeWorks=[...picked,...all];
     host.innerHTML=homeShelf(label('مقترحات لك'),picked.map(homeWorkCard).join(''),'')+homeShelf(label('أفلام من كل الاشتراكات'),all.map((g,i)=>homeWorkCard(g,i+picked.length)).join(''),'unified');
@@ -3143,6 +3214,8 @@ const SETTINGS_GROUPS = [
     ['images','تحميل صور البوسترات','toggle','تعطيلها يوفر بيانات ويسرّع تصفح القوائم الضخمة'],
     ['animations','الانتقالات والحركة','toggle','تقليلها قد يحسّن الأداء على الأجهزة القديمة'],
     ['showBadges','إظهار شارات LIVE / MOVIE','toggle',''],
+    ['motionPreview','معاينة صامتة من بداية العمل بعد ثانيتين','toggle','تستخدم اتصالًا بالبث أثناء المعاينة'],
+    ['personalPicks','ترشيحات من سجل المشاهدة والمفضلة','toggle',''],
     ['cardPreview','معاينة الكروت عند الوقوف عليها','toggle',''],
     ['showHero','إظهار بانر الترحيب الكبير','toggle',''],
     ['posterShape','شكل بوستر القنوات','select',[['portrait','طولي'],['square','مربع']]]
@@ -3536,15 +3609,46 @@ function resultButtons(rows,attribute){
 
  return rows.slice(0,100).map((r,i)=>`<button type="button" role="option" id="${attribute}-r-${i}" data-${attribute}="${i}"><span>${icon(r.kind==='offline'?'download':r.kind==='view'?'menu':r.kind==='setting'?'sliders':'film')}</span><strong dir="auto">${e(r.name)}${r.snippet?'<span class="story-snippet">'+e(r.snippet)+'</span>':''}</strong><small>${e(label(r.category))}</small></button>`).join('');
 }
+let previousSearch=null;
+function refineSearch(query){
+  if(!previousSearch || previousSearch.owner!==app.activeProfile)return null;
+  const text=query.toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/^(طيب|طب|okay|ok)\s+/,'').trim();
+  const decade=text.match(/^(?:من |في |only )?(?:ال)?(ثمانينات|تمانينات|تسعينات|سبعينات|[12]\d{2}0s|80s|90s|70s)(?: بس| فقط| only)?$/);
+  let rows=previousSearch.rows.slice();
+  const year=r=>Number(titleYear(r.data||{})||String(r.year||r.data?.releaseDate||'').slice(0,4));
+  if(decade){
+    const d=decade[1];
+    const start=d.length===5&&/^\d/.test(d)?parseInt(d):/تسعين|90/.test(d)?1990:/سبعين|70/.test(d)?1970:1980;
+    rows=rows.filter(r=>year(r)>=start&&year(r)<start+10);
+  }else if(/^(?:الأحدث|الاحدث|أحدث|احدث|الأقدم|الاقدم|أقدم|اقدم|newer|older|newest|oldest)(?: شوية| بس)?$/.test(text)){
+    const sign=/قدم|old/.test(text)?1:-1;
+    rows=rows.filter(year).sort((a,b)=>sign*(year(a)-year(b)));
+  }else if(/^(?:افلام|أفلام|مسلسلات|movies|series) (?:بس|فقط|only)$/.test(text)){
+    rows=rows.filter(r=>r.data?.type===(/مسلسلات|series/.test(text)?'series':'movie'));
+  }else return null;
+  return rows;
+}
 async function showGlobalResults(exclude=[],onResults=null){
  const excluded=new Set((Array.isArray(exclude)?exclude:[]).map(aliasKey));
  const input=$('#searchInput'),q=input.value.trim();if(!q){hideGlobalResults();return;}
  searchAbort?.abort();searchAbort=new AbortController();const rev=++globalRevision;globalCursor=-1;globalChoices=[];
  const box=$('#globalResults');box.setAttribute('aria-busy','true');box.hidden=false;$('#mainView').hidden=true;
+ const narrowed=refineSearch(q);
+ if(narrowed){
+   globalChoices=narrowed;
+   box.innerHTML='<p class="refine-context">'+e(previousSearch.query)+' · '+e(q)+'</p>'+ (narrowed.length?resultButtons(narrowed,'global-choice'):'<p>'+e(label('لا توجد نتائج'))+'</p>');
+   box.setAttribute('aria-busy','false');
+   onResults?.(narrowed);
+   return;
+ }
  let indexed='';const progress=s=>{indexed=s.pending?label('فهرسة النبذات')+' · '+number(s.ready)+' / '+number(s.total):'';};
  const pending=()=>`<p class="empty-note" role="status">${e(indexed||label('جاري البحث…'))}</p>`;
  box.innerHTML=pending();
- let lastMarkup='';const draw=(rows,busy)=>{if(excluded.size)rows=rows.filter(r=>!excluded.has(aliasKey(r.name)));if(rev!==globalRevision||input.value.trim()!==q)return;const focusKey=box.contains(document.activeElement)?globalChoices[Number(document.activeElement.dataset.globalChoice)]?.key:null;globalChoices=rows;onResults?.(rows);
+ let lastMarkup='';const draw=(rows,busy)=>{if(excluded.size)rows=rows.filter(r=>!excluded.has(aliasKey(r.name)));if(rev!==globalRevision||input.value.trim()!==q)return;const focusKey=box.contains(document.activeElement)?globalChoices[Number(document.activeElement.dataset.globalChoice)]?.key:null;globalChoices=rows;
+   if(!busy && rows.length && !/^(طيب|طب|من |أحدث|احدث|التماني|التسعي|newer|older)/i.test(q)){
+     previousSearch={query:q,owner:app.activeProfile,rows:rows.filter(row=>row.data?.type==='movie'||row.data?.type==='series')};
+   }
+   onResults?.(rows);
    const html=resultButtons(rows,'global-choice')+(busy?pending():'');if(html!==lastMarkup){const focused=focusKey;lastMarkup=html;box.innerHTML=html;if(focused){const i=rows.findIndex(r=>r.key===focused);if(i>=0)box.querySelector('[data-global-choice="'+i+'"]')?.focus({preventScroll:true});}}};
  try{const failed=await findEverything(q,rows=>draw(rows,true),{signal:searchAbort.signal,progress});if(rev===globalRevision){draw(globalChoices,false);if(!globalChoices.length)box.innerHTML=`<p class="empty-note" role="status">${e(label(failed?'تعذر البحث في بعض الاشتراكات':indexed?'فهرسة النبذات مستمرة':'لا توجد نتائج'))}</p>`;}}
  catch(err){if(rev===globalRevision)box.textContent=err.message;}

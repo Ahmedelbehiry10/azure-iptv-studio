@@ -59,7 +59,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   for(const [ar,en,expected] of [['عادل إمام','Adel Emam','النوم في العسل'],['٧ دوجز','7 Dogs','7 Dogs'],['الفضاء','space','فيلم القمر']]){
     const first=await searchCards(ar,expected),second=await searchCards(en,expected);assert.deepEqual(first,second,'Rendered cards for '+ar+' / '+en);}
   await searchCards('هاتلي فيلم لعادل إمام','النوم في العسل');
-  await snap('actor-cards');await input.fill('توم هانكس');
+  await snap('actor-cards');
+  await input.fill('أفلام بس');
+  await page.locator('#globalResults .refine-context').waitFor();
+  await page.locator('#globalResults [data-global-choice]').filter({hasText:'النوم في العسل'}).first().waitFor();
+  await input.fill('توم هانكس');
   const actor=page.locator('#globalResults [data-global-choice]').filter({hasText:'Tom Hanks'}).first();await actor.click();
   const credit=page.locator('[data-action=cast-search]').filter({hasText:'Tom Hanks'});await credit.waitFor();
   await page.locator('[data-action=play-detail]').click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());
