@@ -17,7 +17,7 @@ import { playlistText } from './shared/playlist-export.js';
 import { quickPlaylistRequest, quickPlaylistFilename, validateQuickPlaylist } from './shared/quick-playlist.js';
 import { selectionKey, normalizeSelection, addSelection, removeSelection, moveSelection, shiftSelection, sortSelection, groupedSelections, restoreEntryOrder, customizeOrderedEntries, updateSelectionMetadata, setEpisodeOrder, normalizeEpisodeOrder, removeDuplicateNames } from './shared/playlist-order.js';
 import { searchCatalog } from './shared/nova-search.js';
-import { groupUnifiedResults } from './shared/unified-library.js';
+import {bestStory} from './shared/content-quality.js';
 import { matchingSources, nextVerifiedSource, sourceKey, findMatchingEpisode } from './shared/playback-sources.js';
 import { catalogCacheKey, readCachedCatalog, writeCachedCatalog, clearCachedCatalog } from './shared/catalog-cache.js';
 import { PLAYLIST_PROJECTS_KEY, normalizeProjects, upsertProject, removeProject, exportProject, importProject } from './shared/playlist-projects.js';
@@ -483,7 +483,7 @@ async function qualityCenter(){
         const meta=info.value?.info||{},data=external.value||{};
         if(info.status==='rejected'&&external.status==='rejected')errors++;
         const patch={};
-        const art=historyArt(meta), plot=data.plot||meta.plot||meta.description;
+        const art=historyArt(meta), plot=bestStory([data,{plot:meta.plot},{plot:meta.description}],settings.language).plot;
         const score=providerScore(meta)||Number(data.average);
         if(missing.includes('صورة')&&art){
           const url=new URL(art);
@@ -551,7 +551,7 @@ function renderUnifiedLibrary() {
   <div class="nova-unified-grid">${groups.map((group,idx)=>{
     const sources=group.sources.map(s=>corrected(s,s.type,s.profile));
     const art=settings.images?sources.map(historyArt).find(Boolean):'';
-    const primary=sources.find(s=>providerScore(s))||sources[0];
+    const primary=sources.find(s=>providerScore(s))||sources.find(s=>s.imdb||s.tmdb)||sources[0];
     return `<article class="nova-unified-card"><div class="nova-unified-poster">${coverScores.badge(primary,group.type)}${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p>${group.type==='movie'&&!group.tentative&&group.sources.length>1?`<button class="btn btn-primary" data-action="best-movie" data-group-index="${idx}">تشغيل أفضل نسخة</button>`:'' }<div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${advertisedHeight(s.name)?advertisedHeight(s.name)+'p':''} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
   }).join('')}</div>
   ${unified.next!=null&&!unified.loading?`<button class="btn btn-secondary load-more" data-action="unified-more">عرض المزيد (${unified.total-showing})</button>`:''}`;
@@ -1241,7 +1241,7 @@ function renderDetails() {
   const {item,type}=selected, data=app.currentInfo||{}, meta=data.info||{}, movie=data.movie_data||{};
   const cover=settings.images&&safeImage((item.corrected&&item.logo)||meta.movie_image||meta.cover_big||meta.cover||item.logo);
   if(content.querySelector('.story-continuation'))selected.expanded=content.querySelector('.story-continuation').open;
-  const providerPlot=String((item.corrected&&item.plot)||meta.plot||meta.description||item.plot||'');
+  const providerPlot=bestStory([meta.plot,meta.description,item.plot,item.description,item.overview].map(plot=>({plot})),settings.language).plot||'';
   const title=String(item.name||'');
   const year=(item.corrected&&item.year)||meta.releaseDate||meta.release_date||movie.releaseDate||item.year||'';
   const genre=meta.genre||meta.category||'';

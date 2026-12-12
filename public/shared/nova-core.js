@@ -16,7 +16,7 @@ export function normalizeXtreamItems(items, type) {
     categoryId: String(item.category_id ?? ''),
     logo: String(item.stream_icon || item.cover || item.cover_big || ''),
     rating: String(Number(item.rating)>0?item.rating:Number(item.rating_5based)>0?Math.min(10,Number(item.rating_5based)*2):''),
-    year: String(item.releaseDate || item.release_date || ''),
+    year: String(item.releaseDate || item.release_date || item.year || item.first_air_date || ''),
     genre: String(item.genre||'').slice(0,160), plot:String(item.plot||item.description||'').slice(0,16000), cast:castNames(item.cast||item.actors).join(', ').slice(0,1500),
     added: String(item.added || ''),
     extension: String(item.container_extension || (type === 'live' ? 'm3u8' : 'mp4')),

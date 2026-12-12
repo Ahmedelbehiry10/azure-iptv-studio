@@ -20,7 +20,7 @@ export function cardRatings({request,makeUrl,escape:e,label,lang}){
   const place=(node,data)=>{if(!node.isConnected||!data?.score?.display)return;node.textContent='RT '+data.score.display;node.title='Rotten Tomatoes · Tomatometer · '+data.score.display;node.setAttribute('aria-label',node.title);node.classList.add('known');};
   function nextTomato(){while(checking<2&&tomatoQueue.size){const n=tomatoQueue.values().next().value;tomatoQueue.delete(n);if(!n.isConnected)continue;
     const {title,type,year}=n.dataset,key=JSON.stringify([title,type,year]);if(tomatoes.has(key)){place(n,tomatoes.get(key));continue;}
-    let task=flights.get(key);if(!task){checking++;task=request(makeUrl('/api/tomatometer',{title,type,year})).catch(()=>null).then(data=>{tomatoes.set(key,data);if(tomatoes.size>2000)tomatoes.delete(tomatoes.keys().next().value);return data;}).finally(()=>{checking--;flights.delete(key);nextTomato();});flights.set(key,task);}task.then(data=>place(n,data));
+    let task=flights.get(key);if(!task){checking++;task=request(makeUrl('/api/tomatometer',{title,type,year})).catch(()=>null).then(data=>{if(data?.score?.display)tomatoes.set(key,data);if(tomatoes.size>2000)tomatoes.delete(tomatoes.keys().next().value);return data;}).finally(()=>{checking--;flights.delete(key);nextTomato();});flights.set(key,task);}task.then(data=>place(n,data));
   }}
   const rtIO=new IntersectionObserver(changes=>{for(const c of changes)if(c.isIntersecting){tomatoQueue.add(c.target);rtIO.unobserve(c.target);}else tomatoQueue.delete(c.target);nextTomato();});
   const watch=node=>node.matches('.rt-score')?rtIO.observe(node):io.observe(node);
