@@ -278,6 +278,7 @@ function itemById(type, id) {
 }
 const coverScores=cardRatings({request,makeUrl,escape:e,label,lang:()=>settings.language});
 function card(item, type) {
+  item=corrected(item,type);
   const src = settings.images ? safeImage(item.logo) : '';
   const isLive = type === 'live';
   const tag = label(isLive ? 'مباشر' : type==='series'?'مسلسل':'فيلم');
@@ -306,7 +307,7 @@ async function playLibraryItem(item,type,resume=false){
   }
   const owner=app.activeProfile,requestId=++playbackRequest;
   try{
-    const info=await request(makeUrl('/api/info',{profile:owner,type,id:item.id}));
+    const info=await request(makeUrl('/api/info',{profile:owner,type,id:item.id,family:'1',title:item.name}));
     if(owner!==app.activeProfile || requestId!==playbackRequest)return;
     const entries=flattenEpisodes(info.episodes||{});
     const saved=app.seriesProgress[owner+':'+item.id];
@@ -537,6 +538,111 @@ function openWorkSource(row,group){
   app.playbackSources=matchingSources(group?.sources||[],row);app.playbackSourceFailed=new Set();
   return row.type==='live'?play(row,'live',row.id,row.extension):showDetails(row,row.type);
 }
+const corrections = loadLocal('azure.workCorrections', {});
+function corrected(item,type,owner=app.activeProfile) {
+  const patch=corrections[owner+':'+type+':'+item.id];
+  return patch ? {...item,...patch,corrected:true,originalWork:item.originalWork||item} : item;
+}
+function editWork() {
+  const {item,type}=app.currentDetail;
+  const key=keyFor(type,item.id), owner=app.activeProfile;
+  const dialog=document.createElement('dialog');
+  dialog.className='work-editor';
+  dialog.innerHTML=`<form><h2>تصحيح بيانات العمل</h2>
+    <label>العنوان<input name="name" required maxlength="150"></label>
+    <label>سنة الإصدار<input name="year" pattern="[0-9]{4}" dir="ltr"></label>
+    <label>IMDb<input name="imdb" pattern="tt[0-9]{5,12}" dir="ltr"></label>
+    <label>رابط البوستر<input name="logo" type="url" dir="ltr"></label>
+    <label>النبذة<textarea name="plot" rows="3"></textarea></label>
+    <div><button type="button" class="btn btn-secondary" id="matchTitle">بحث في المكتبة</button>
+    <select aria-label="اختيار العمل" hidden></select></div>
+    <div><button class="btn btn-primary">حفظ</button><button class="btn btn-ghost" type="button" id="undoMatch">استعادة بيانات المزود</button><button class="btn btn-ghost" type="button" id="cancelMatch">إلغاء</button></div></form>`;
+  document.body.append(dialog);
+  const form=dialog.querySelector('form'), choices=form.querySelector('select');
+  function fill(row){
+    for(const field of ['name','year','imdb','logo','plot']){
+      form.elements.namedItem(field).value=row[field]||'';
+    }
+  }
+  fill(item);
+  form.querySelector('#matchTitle').onclick=async()=>{
+    const term=form.elements.namedItem('name').value.trim();
+    if(!term)return;
+    const rows=[];
+    try{
+      const data=await request(makeUrl('/api/library/works',{q:term,type,limit:60}));
+      for(const group of data.groups||[]){
+        if(group.type===type && cleanTitle(group.name).includes(cleanTitle(term))) rows.push({...group.sources[0],...group});
+      }
+    }catch{}
+    if(!rows.length){toast('لم تظهر مطابقة، يمكنك إدخال البيانات يدويًا');return;}
+    choices.replaceChildren(new Option('اختر العمل',''),...rows.map((row,i)=>new Option(row.name+' · '+(row.year||''),String(i))));
+    choices.hidden=false;
+    choices.onchange=()=>{if(choices.value!=='')fill(rows[Number(choices.value)]);};
+  };
+  const commit=patch=>{
+    if(owner!==app.activeProfile)return dialog.close();
+    const copy={...corrections};
+    if(patch)copy[key]=patch;else delete copy[key];
+    try{localStorage.setItem('azure.workCorrections',JSON.stringify(copy));}
+    catch{toast('تعذر حفظ التصحيح',true);return;}
+    if(patch)corrections[key]=patch;else delete corrections[key];
+    dialog.close();
+    if(app.view==='home')renderHome();
+    else if(app.view===type)renderCatalog();
+    showDetails(item.originalWork||item,type);
+  };
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const patch=Object.fromEntries(new FormData(form));
+    patch.name=patch.name.trim();
+    if(!patch.name || (patch.logo&&!safeImage(patch.logo)))return toast('راجع العنوان ورابط الصورة',true);
+    patch.tmdb='';patch.rating='';patch.rating_5based='';patch.vote_average='';
+    commit(patch);
+  };
+  form.querySelector('#cancelMatch').onclick=()=>dialog.close();
+  form.querySelector('#undoMatch').onclick=()=>commit(null);
+  dialog.onclose=()=>dialog.remove();
+  dialog.showModal();
+}
+function shelfLayout(){
+  const defaults=['continue','movie','series','live','more','recent'];
+  const saved=loadLocal('azure.layout.'+app.activeProfile,{});
+  const order=[...new Set([...(saved.order||[]),...defaults])].filter(k=>defaults.includes(k));
+  return {order,hidden:saved.hidden|| (settings.homeRecent?[]:['recent'])};
+}
+function configureHome(){
+  const layout=shelfLayout(),host=$('#homeLayout');
+  const titles={continue:t('continueWatching'),movie:typeLabel('movie'),series:typeLabel('series'),live:typeLabel('live'),more:label('مقترحات لك'),recent:t('navRecent')};
+  function move(from,to){
+    if(from<0||to<0||to>=layout.order.length)return;
+    layout.order.splice(to,0,layout.order.splice(from,1)[0]);
+    saveLocal('azure.layout.'+app.activeProfile,layout);draw();
+  }
+  function draw(){
+    host.replaceChildren();
+    layout.order.forEach((id,index)=>{
+      const row=document.createElement('div');
+      row.draggable=true;
+      row.innerHTML=`<label><input type="checkbox"> ${e(titles[id])}</label><button type="button" aria-label="لأعلى">↑</button><button type="button" aria-label="لأسفل">↓</button>`;
+      const input=row.querySelector('input');
+      input.checked=!layout.hidden.includes(id);
+      input.onchange=()=>{
+        layout.hidden=layout.hidden.filter(k=>k!==id);
+        if(!input.checked)layout.hidden.push(id);
+        saveLocal('azure.layout.'+app.activeProfile,layout);
+      };
+      row.ondragstart=ev=>ev.dataTransfer.setData('application/x-azure-shelf',id);
+      row.ondragover=ev=>ev.preventDefault();
+      row.ondrop=ev=>{ev.preventDefault();move(layout.order.indexOf(ev.dataTransfer.getData('application/x-azure-shelf')),index);};
+      const [up,down]=row.querySelectorAll('button');
+      up.disabled=index===0;down.disabled=index===layout.order.length-1;
+      up.onclick=()=>move(index,index-1);down.onclick=()=>move(index,index+1);
+      host.append(row);
+    });
+  }
+  draw();
+}
 function historyArt(item) {
   return [item.logo,item.cover,item.cover_big,item.movie_image,item.stream_icon,item.poster,...[].concat(item.backdrop_path || [])].map(safeImage).find(Boolean) || '';
 }
@@ -626,6 +732,8 @@ $('#mainView').addEventListener('click',ev=>{
 });
 function watchLine(state){
   const parts=[];
+  if(state.upNext)parts.push(label('الحلقة التالية'));
+  if(state.title)parts.push(state.title);
   if(state.season)parts.push(label('الموسم')+' '+number(state.season));
   if(state.episode)parts.push(label('الحلقة')+' '+number(state.episode));
   const min=Math.ceil((state.duration-state.position)/60);
@@ -634,14 +742,14 @@ function watchLine(state){
 }
 function resumeTile(row){
   const {item,type}=row, state=resumeRecord(row,app.progressMeta,app.seriesProgress);
-  const picture=settings.images?safeImage(item.logo):'',visual=progressVisual(state);
+  const picture=settings.images?(safeImage(state?.art)||safeImage(corrected(item,type).logo)):'',visual=progressVisual(state);
   return `<button class="resume-tile" data-action="card-play" data-resume="true" data-type="${e(type)}" data-id="${e(item.id)}"><span class="resume-art">${icon(TYPE_ICONS[type])}${picture?`<img loading="lazy" src="${e(picture)}" alt="" referrerpolicy="no-referrer">`:''}</span>
     <span class="resume-copy"><strong dir="auto">${e(item.name)}</strong><small>${e(watchLine(state))}</small><progress value="${visual.percent}" max="100" aria-label="${e(t('continueWatching'))}"></progress></span><span class="resume-play">${icon('play')}</span></button>`;
 }
 function homeSpotlight(chosen){
   if(!chosen)return '';
   const {item,type}=chosen, state=resumeRecord(chosen,app.progressMeta,app.seriesProgress);
-  const art=settings.images?safeImage(item.logo):'';
+  const art=settings.images?(safeImage(state?.art)||safeImage(item.logo)):'';
   const context=[type==='movie'?label('فيلم'):type==='series'?label('مسلسل'):label('مباشر'),item.year,item.genre].filter(Boolean).join(' · ');
   return `<section class="nova-featured library-feature ${art?'has-cover':'no-cover'}" aria-label="${e(state?t('continueWatching'):label('من مكتبتك'))}">
     ${art?`<div class="feature-image"><img src="${e(art)}" alt="" referrerpolicy="no-referrer" fetchpriority="high"></div>`:''}
@@ -668,14 +776,17 @@ function renderHome() {
   });
   const selection=homeSelection(app.homeLists,recent,app.progressMeta,app.seriesProgress,settings.showHero);
   app.featured=selection.feature;
-  const collections=types.map(type=>{
+  if(app.featured)app.featured.item=corrected(app.featured.item,app.featured.type);
+  const layout=shelfLayout();
+  const collections=Object.fromEntries(types.map(type=>{
     const items=(app.homeLists[type]||[]).filter(item=>!selection.exclude.has(type+':'+item.id)).slice(0,14);
-    return homeShelf(typeLabel(type),(type==='series'?groupSeasonCards(items):items).map(item=>card(item,type)).join(''),type);
-  }).join('');
-  const history=settings.homeRecent?homeShelf(t('navRecent'),selection.history.slice(0,8).map(x=>card(x.item,x.type)).join(''),'recent'):'';
+    return [type,homeShelf(typeLabel(type),(type==='series'?groupSeasonCards(items):items).map(item=>card(item,type)).join(''),type)];
+  }));
+  const history=homeShelf(t('navRecent'),selection.history.slice(0,8).map(x=>card(x.item,x.type)).join(''),'recent');
   const resume=homeShelf(t('continueWatching'),selection.continuing.slice(0,12).map(resumeTile).join(''),'recent',true);
-  $('#mainView').innerHTML=homeSpotlight(selection.feature)+resume+collections+'<div id="azureAllHome"></div>'+history;
-  if(!selection.feature&&!resume&&!collections&&!history)$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
+  const shelves={...collections,continue:resume,more:'<div id="azureAllHome"></div>',recent:history};
+  $('#mainView').innerHTML=homeSpotlight(selection.feature)+layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>shelves[id]).join('');
+  if(!selection.feature&&!resume&&!Object.values(collections).some(Boolean)&&!history)$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
   observeShelves();
   const shelf=$('#azureAllHome');if(shelf)void loadHomeWorks(shelf,selection.exclude);
 }
@@ -802,6 +913,7 @@ function showCollection() {
   $('#mainView').innerHTML = `<div class="section-heading"><div><h2>${isFavorite ? 'المفضلة' : 'شوهد مؤخرًا'}</h2><p>${filtered.length} عنصر</p></div></div>${filtered.length ? `<div class="media-grid">${filtered.slice(0, app.limit).map(x => card(x.item, x.type)).join('')}</div>${filtered.length > app.limit ? '<button class="btn btn-ghost load-more" data-action="more">عرض المزيد</button>' : ''}` : empty(isFavorite ? 'قائمتك المفضلة فاضية' : 'ما شاهدتش محتوى لسه', isFavorite ? 'اضغط على علامة القلب بجانب أي محتوى لإضافته هنا' : 'ابدأ تشغيل قناة أو فيلم وهيظهر هنا', isFavorite ? 'heart' : 'clock')}`;
 }
 async function showDetails(item, type) {
+  item=corrected(item,type);
   const wasOpen=!$('#detailsModal').classList.contains('hidden');
   const detail=app.currentDetail = { item, type, family:[], episodeQuery:'', episodeLimit:40, returnTo:wasOpen?app.currentDetail?.returnTo:document.activeElement };
   app.currentInfo = null;
@@ -840,7 +952,7 @@ async function showDetails(item, type) {
     const info = await request(makeUrl('/api/info', { profile: app.activeProfile, type, id: item.id,title:item.name,family:type==='series'?'1':'' }));
     if (app.currentDetail!==detail) return;
     app.currentInfo = info;
-    fetchDetailMetadata(info?.info || {});
+    if(!item.corrected)fetchDetailMetadata(info?.info || {});
     if(!item.genre&&info?.info?.genre)item.genre=String(info.info.genre).slice(0,160);
     if(type==='series'){
       const key=workIdentity(item,type);
@@ -882,6 +994,7 @@ function detailButtons(item,type,canDownload=true) {
    ${canDownload?`<button type="button" class="btn btn-secondary" data-action="download-detail">${icon('download')} ${e(label('تنزيل الفيديو'))}</button>`:''}
    <button type="button" class="btn btn-ghost" data-action="favorite-detail" aria-pressed="${fav}">${icon('heart')} ${e(label(fav?'في المفضلة':'أضف للمفضلة'))}</button>
    <button type="button" class="btn btn-secondary detail-playlist" data-action="detail-to-list" title="${e(label('إضافة إلى البلايليست'))}" aria-label="${e(label('إضافة إلى البلايليست'))}">${icon('list')} <span>${e(label('إضافة إلى البلايليست'))}</span></button>
+   <button type="button" class="btn btn-ghost" data-action="correct-work">تصحيح بيانات العمل</button>
    <button type="button" class="btn btn-ghost" data-action="quick-playlist-all">${icon('download')} M3U</button>
    ${isShow?`<button class="btn btn-ghost" data-action="download-all">${icon('download')} تنزيل المسلسل</button>`:''}</div>`;
 }
@@ -913,9 +1026,9 @@ function renderDetails() {
   const selected=app.currentDetail;
   if (!selected) return;
   const {item,type}=selected, data=app.currentInfo||{}, meta=data.info||{}, movie=data.movie_data||{};
-  const cover=settings.images&&safeImage(meta.movie_image||meta.cover_big||meta.cover||item.logo);
+  const cover=settings.images&&safeImage((item.corrected&&item.logo)||meta.movie_image||meta.cover_big||meta.cover||item.logo);
   if(content.querySelector('.story-continuation'))selected.expanded=content.querySelector('.story-continuation').open;
-  const providerPlot=String(meta.plot||meta.description||item.plot||'');
+  const providerPlot=String((item.corrected&&item.plot)||meta.plot||meta.description||item.plot||'');
   const title=String(item.name||'');
   const year=meta.releaseDate||meta.release_date||movie.releaseDate||item.year||'';
   const genre=meta.genre||meta.category||'';
@@ -2042,8 +2155,14 @@ function saveSeriesPlaybackState(p,position,duration,{completed=false}={}){
   const safePosition=visual.complete?duration:Math.min(position,duration);
   const episodeId=String(p.id);
   episodes[episodeId]={position:safePosition,duration,completed:visual.complete,season:String(ep.season||ep.season_number||''),episode:String(ep.episode||ep.episode_num||''),title:String(ep.title||'').slice(0,140),updated:Date.now()};
+  const next=p.nextEpisode;
   app.seriesProgress[key]={
     ...previous,
+    art:historyArt(ep.info||{})||historyArt(ep),
+    upcoming:visual.complete && next ? {
+      title:String(next.title||''),season:next.season,episode:next.episode_num||next.episode,
+      art:historyArt(next.info||{})||historyArt(next),upNext:true,position:0,duration:0
+    } : null,
     episodeId,
     ext:p.ext,
     season:String(ep.season||ep.season_number||''),
@@ -2671,6 +2790,7 @@ document.addEventListener('click', async ev => {
     if (action === 'profiles') return openProfiles();
     if (action === 'unified-search') return searchUnifiedLibrary();
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}
+    if(action==='correct-work'){editWork();return;}
     if(action==='ratings-edit'||action==='ratings-cancel'){
       const editor=node.closest('[data-key-row]').querySelector('.key-editor');
       editor.hidden=action==='ratings-cancel';editor.querySelector('input').value='';
@@ -2881,7 +3001,6 @@ const SETTINGS_GROUPS = [
     ['animations','الانتقالات والحركة','toggle','تقليلها قد يحسّن الأداء على الأجهزة القديمة'],
     ['showBadges','إظهار شارات LIVE / MOVIE','toggle',''],
     ['cardPreview','معاينة الكروت عند الوقوف عليها','toggle',''],
-    ['homeRecent','إظهار شوهد مؤخرًا بالرئيسية','toggle',''],
     ['showHero','إظهار بانر الترحيب الكبير','toggle',''],
     ['posterShape','شكل بوستر القنوات','select',[['portrait','طولي'],['square','مربع']]]
   ] },
@@ -2931,10 +3050,12 @@ function renderSettings() {
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('shield')}</span><div><h2>البيانات والخصوصية</h2><p>إدارة الإعدادات وبيانات المشاهدة المحلية — بدون تصدير كلمات مرور الاشتراكات.</p></div></div><div class="studio-tools">
       <button class="btn btn-secondary" data-action="settings-export">${icon('download')} تصدير الإعدادات</button><button class="btn btn-ghost" data-action="settings-import">استيراد الإعدادات</button><input type="file" id="settingsImport" accept="application/json,.json" class="hidden">
       <button class="btn btn-ghost" data-action="cache-clear">${icon('refresh')} مسح ذاكرة القوائم</button><button class="btn btn-ghost" data-action="history-clear">حذف سجل المشاهدة</button><button class="btn btn-ghost" data-action="progress-clear">مسح نقاط الاستكمال</button><button class="btn btn-ghost" data-action="settings-reset">استعادة الإعدادات</button></div></section>
+    <section class="studio-section"><h2>ترتيب الرئيسية</h2><div id="homeLayout"></div></section>
     <section class="studio-section" id="speechOptions"><div class="studio-section-head"><span class="studio-section-icon">${icon('sliders')}</span><div><h2>${e(label('التعرّف على الصوت'))}</h2><p>${e(label('الوضع المحلي يعمل على جهازك. عند اختيار Microsoft Speech تُرسل مقاطع البحث الصوتي إلى مورد Azure الخاص بك.'))}</p></div></div><div class="settings-fields"><label>${e(label('محرك الصوت'))}<select id="speechEngine"><option value="local">${e(label('محلي'))} · Whisper</option><option value="cloud">Microsoft Speech · ${e(label('العربية المصرية'))}</option><option value="realtime">OpenAI · محادثة صوتية مباشرة</option></select></label><label>مفتاح OpenAI<input id="realtimeKey" type="password" dir="ltr" autocomplete="new-password"><small>عند تفعيل المحادثة يتصل الميكروفون بخدمة OpenAI ويُحسب الاستخدام على حسابك.</small></label><label>${e(label('اسم مورد Azure'))}<input id="speechResource" dir="ltr" autocomplete="off"></label><label>${e(label('مفتاح الصوت'))}<input id="speechKey" type="password" dir="ltr" autocomplete="new-password"></label></div><div class="studio-tools"><button class="btn btn-secondary" data-action="speech-save">${e(label('حفظ'))}</button><button class="btn btn-ghost" data-action="speech-remove">${e(label('مسح مفتاح الصوت'))}</button><button class="btn btn-ghost" data-action="speech-clear-realtime">مسح مفتاح OpenAI</button><small id="speechState" role="status"></small></div></section>
     <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>مدير مفاتيح التقييمات</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form">${[['TMDb','tmdbKey','azureTmdbToken'],['OMDb','omdbKey','azureOmdbKey']].map(([name,key,id])=>`<div class="rating-key-row" data-key-row="${key}"><strong>${name}</strong><span data-key-status></span><button class="btn btn-secondary" data-action="ratings-edit" data-field="${key}">إضافة أو تعديل</button><button class="btn btn-ghost" data-action="ratings-remove" data-field="${key}" hidden>حذف</button><div class="key-editor" hidden><label>${name}<input type="password" dir="ltr" autocomplete="new-password" id="${id}"></label><button class="btn btn-primary" data-action="ratings-save" data-field="${key}">حفظ</button><button class="btn btn-ghost" data-action="ratings-cancel">إلغاء</button></div></div>`).join('')}<span id="azureRatingsStatus" role="status"></span></div><p class="footnote"><a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer">إعداد TMDb</a> · <a href="https://www.omdbapi.com/" target="_blank" rel="noreferrer">OMDb</a></p></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('activity')}</span><div><h2>حالة فهرسة المكتبة</h2><p id="novaIndexStatus" role="status">جار التحقق من دعم الفهرسة المحلية…</p></div></div><p class="footnote">يُحفظ فهرس العناوين على الجهاز لتسريع التصفح.</p></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
+  configureHome();
   const nav=$('.settings-jump');
   for(const [i,section] of [...document.querySelectorAll('.studio-groups > section')].entries()){
     section.id ||= 'control-section-'+i;
@@ -3208,7 +3329,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
   if(!r?.item)continue;const item={...r.item,profile:r.profile||app.activeProfile,type:r.type};
   add('media',item.name,item,['m',item.profile,item.type,item.id].join(':'),app.favorites[keyFor(r.type,item.id)]?'المفضلة':'شوهد مؤخرًا');
  }
- const addMedia=(item,type,profile)=>{if(item&&named(item.name))add('media',item.name,{...item,type,profile},['m',profile,type,item.id].join(':'),typeLabel(type));};
+ const addMedia=(item,type,profile)=>{if(item)item=corrected(item,type,profile);if(item&&named(item.name))add('media',item.name,{...item,type,profile},['m',profile,type,item.id].join(':'),typeLabel(type));};
  if(q){
    const lists=['live','movie','series'].map(type=>[type,app.homeLists[type]||[]]);
    if(['live','movie','series'].includes(app.view))lists.push([app.view,app.items]);

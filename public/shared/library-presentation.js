@@ -3,6 +3,7 @@ import {progressVisual} from './azure-watch-resume.js';
 export function resumeRecord(row, progress, series) {
   if (!row?.item || row.type === 'live') return null;
   const state = row.type === 'series' ? series[row.profile + ':' + row.item.id] : progress[row.key];
+  if(row.type==='series' && state?.completed && state.upcoming)return state.upcoming;
   const visual = progressVisual(state);
   return visual.visible && !visual.complete && !state.completed ? state : null;
 }
