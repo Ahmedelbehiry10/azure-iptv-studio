@@ -287,3 +287,31 @@ html[data-motion=off] .library-shelf :is(.media-card,.azure-home-work):is(:hover
 .library-shelf video.hover-film.show{opacity:1}
 .library-shelf .poster:has(.hover-film) :is(.play-circle,.poster-favorite){z-index:4}
 .refine-context{grid-column:1/-1;color:var(--quiet);margin:0 0 .6rem}
+
+html[data-theme=midnight]{--canvas:#0d1017;--surface:#181d27;--elevated:#232a36;--ink:#faf9fb;--quiet:#bbc3d0;--border:#37404e;--control-accent:#ff8693;--control-fill:#b72240;--selection:#442135;--focus:#ff8d99}
+html[data-theme=light]{--canvas:#f6f6f9;--surface:#ffffff;--elevated:#eeeff4;--ink:#171d2a;--quiet:#49566b;--border:#cdd2dc;--control-accent:#a31533;--control-fill:#ab1737;--selection:#ffe6eb;--focus:#a31533}
+html[data-theme] #mainView .library-feature.has-cover{background:#111520!important;border-radius:22px!important;border:1px solid #ffffff24!important}
+html[data-theme] #mainView .library-feature.has-cover::before{background:linear-gradient(270deg,#0c111de8 12%,#101522b8 52%,#10152233),linear-gradient(0deg,#0b101a80,transparent)!important;z-index:-1}
+#mainView .library-feature .feature-atmosphere{position:absolute;inset:-6%;width:112%;height:112%;max-width:none;object-fit:cover;object-position:center 30%;filter:blur(20px) saturate(1.35);opacity:.76;z-index:-2;pointer-events:none}
+#mainView .library-feature .feature-image img{max-height:clamp(184px,26vh,300px);border-radius:12px;box-shadow:0 12px 33px #0007}
+#mainView .feature-intro{color:#edeef4;max-width:55ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0;line-height:1.7}
+html[data-theme] #mainView .library-feature .feature-actions .btn-primary{background:#bf1b3a!important;color:white!important;border-color:#dd4663!important;border-radius:12px!important}
+#mainView .library-shelf .section-heading h2{display:flex;align-items:center;gap:10px}
+#mainView .library-shelf .section-heading h2::before{content:"";width:4px;height:1em;background:var(--control-fill);border-radius:4px}
+#mainView .library-shelf :is(.poster,.home-work-poster,.resume-art){border-radius:12px!important;overflow:hidden}
+#mainView .library-shelf :is(.media-card,.azure-home-work,.resume-tile){border-radius:14px!important;background:var(--surface);color:var(--ink)}
+#mainView .library-shelf .nova-home-shelf{padding:10px 7px!important}
+html[data-motion=on] #mainView .library-shelf :is(.poster,.home-work-poster)>img{transition:scale .38s ease}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=on][data-home-preview=on] #mainView .library-shelf :is(.poster,.home-work-poster):hover>img{scale:1.055}
+}
+#sidebar #tvModeButton{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;min-width:38px;min-height:36px;padding:6px 9px;border-radius:11px;flex:none}
+#sidebar #tvModeButton svg{width:20px;height:20px}
+html[data-tv=true] #sidebar #tvModeButton{background:var(--control-fill)!important;color:white!important}
+html[data-tv=true] #mainView .library-shelf:not(.resume-shelf) .nova-home-shelf{grid-auto-columns:clamp(185px,19vw,350px)!important}
+html[data-tv=true] #mainView .resume-shelf .nova-home-shelf{grid-auto-columns:clamp(300px,32vw,490px)!important}
+html[data-tv=true] :is(#mainView,#detailsContent,#globalResults) :is(.media-meta strong,.azure-home-work strong,.resume-copy strong,.btn,.episode-title,.discovery-copy strong){font-size:clamp(18px,1.4vw,27px)!important;line-height:1.55!important}
+html[data-tv=true] :is(#sidebar,#mainView,#detailsContent) button{min-height:44px}
+html[data-tv=true] :is(.app-shell,#detailsModal,#profileModal) :focus{outline:4px solid var(--focus)!important;outline-offset:2px!important;scroll-margin:12px}
+html[data-tv=true] #mainView .library-shelf .media-card:focus{transform:none!important}
+@media(max-width:1200px){#tvModeButton span{display:none}}

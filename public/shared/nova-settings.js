@@ -1,6 +1,6 @@
 // NOVA Studio preferences: explicit schema and safe local-only storage.
 export const DEFAULT_SETTINGS = Object.freeze({
-  theme: 'midnight', density: 'comfortable', posterSize: 'medium',
+  tvMode: false, theme: 'midnight', density: 'comfortable', posterSize: 'medium',
   language: 'ar',
   images: true, animations: true, cardPreview: true, motionPreview: true, personalPicks: true, showBadges: true, homeRecent: true,
   showHero: true, showCategories: true, favoriteFirst: false, posterShape: 'portrait',

@@ -15,6 +15,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   }
   const preview=page.locator('.library-shelf .media-card:has(.home-preview)').first();
   await preview.waitFor();
+  await page.locator('#tvModeButton').click();
+  assert.equal(await page.locator('html').getAttribute('data-tv'),'true');
+  await preview.focus();
+  await page.keyboard.press('ArrowUp');
+  assert.ok(!await preview.evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('html').getAttribute('data-tv'),'false');
   await preview.hover();
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('.library-shelf .media-card:hover')).some(el=>getComputedStyle(el,'::after').getPropertyValue('--preview-angle').trim()==='360deg'));
   assert.ok(await preview.evaluate(el=>el.offsetWidth>0));

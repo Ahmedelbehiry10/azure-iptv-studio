@@ -964,9 +964,10 @@ function homeSpotlight(chosen){
   const art=settings.images?(safeImage(state?.art)||safeImage(item.logo)):'';
   const context=[type==='movie'?label('فيلم'):type==='series'?label('مسلسل'):label('مباشر'),item.year,item.genre].filter(Boolean).join(' · ');
   return `<section class="nova-featured library-feature ${art?'has-cover':'no-cover'}" aria-label="${e(state?t('continueWatching'):label('من مكتبتك'))}">
-    ${art?`<div class="feature-image"><img src="${e(art)}" alt="" referrerpolicy="no-referrer" fetchpriority="high"></div>`:''}
+    ${art?`<img class="feature-atmosphere" aria-hidden="true" alt="" referrerpolicy="no-referrer" src="${e(art)}"><div class="feature-image"><img src="${e(art)}" alt="" referrerpolicy="no-referrer" fetchpriority="high"></div>`:''}
     <div class="feature-copy"><div class="feature-context">${icon(state?'clock':TYPE_ICONS[type])}<span>${e(state?t('continueWatching'):label('من مكتبتك'))}</span></div>
     <h1 dir="auto">${e(item.name)}</h1><p class="feature-meta">${e(context)}</p>
+    ${item.plot?`<p class="feature-intro" dir="auto">${e(String(item.plot).slice(0,380))}</p>`:''}
     ${state?`<div class="feature-progress"><progress value="${progressVisual(state).percent}" max="100" aria-label="${e(t('continueWatching'))}"></progress><small>${e(watchLine(state))}</small></div>`:''}
     <div class="feature-actions"><button type="button" class="btn btn-primary" data-action="featured-play">${icon('play')}${e(label(state?'استكمال المشاهدة':'تشغيل الآن'))}</button>
     ${type!=='live'?`<button type="button" class="btn btn-ghost" data-action="featured-open">${icon('info')}${e(label('التفاصيل'))}</button>`:''}</div></div></section>`;
@@ -3183,7 +3184,73 @@ function syncThemeSegments(){
   });
 }
 function persistSettings() { saveLocal('nova.studio.settings', settings); applySettings(); }
+function tvLabel(){
+  const words={
+    ar:['وضع التلفزيون','الخروج من وضع التلفزيون'],en:['TV mode','Exit TV mode'],
+    fr:['Mode TV','Quitter le mode TV'],es:['Modo TV','Salir del modo TV'],it:['Modalità TV','Esci dalla modalità TV']
+  };
+  return (words[settings.language]||words.en)[Number(settings.tvMode)];
+}
+function toggleTv(){
+  settings.tvMode=!settings.tvMode;
+  persistSettings();
+  if(app.view==='settings')renderSettings();
+  $('#tvModeButton').focus();
+}
+function tvNavigation(event){
+  if(!settings.tvMode || event.ctrlKey || event.metaKey || event.altKey)return;
+  if(!$('#playerModal').classList.contains('hidden') || document.querySelector('dialog[open]'))return;
+  const current=document.activeElement;
+  if(current.matches('input,textarea,select,[contenteditable=true]'))return;
+  const modal=document.querySelector('#detailsModal:not(.hidden), #profileModal:not(.hidden)');
+  if(['Escape','BrowserBack','Backspace'].includes(event.key)){
+    if(modal || !$('#globalResults').hidden || document.querySelector(':popover-open'))return;
+    event.preventDefault();event.stopImmediatePropagation();toggleTv();return;
+  }
+  if(event.key==='Enter' && current.matches('.media-card')){
+    event.preventDefault();event.stopImmediatePropagation();current.click();return;
+  }
+  const axis={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+  if(!axis)return;
+  const root=modal||document.querySelector('.app-shell');
+  const origin=current.getBoundingClientRect();
+  const [dx,dy]=axis;
+  let best=null,lowest=Infinity;
+  for(const el of root.querySelectorAll('button:enabled,a[href],input:enabled,select:enabled,[tabindex="0"]')){
+    if(el===current || el.closest('[inert],[hidden],.hidden') || el.matches('.nova-home-shelf') || !el.checkVisibility({opacityProperty:true,visibilityProperty:true}))continue;
+    if(el.closest('.media-card') && !el.matches('.media-card'))continue;
+    const rect=el.getBoundingClientRect();
+    if(!rect.width || !rect.height)continue;
+    if(!root.contains(current)){best=el;break;}
+    const x=rect.left+rect.width/2-origin.left-origin.width/2;
+    const y=rect.top+rect.height/2-origin.top-origin.height/2;
+    const forward=x*dx+y*dy;
+    if(forward<2)continue;
+    const distance=forward+Math.abs(x*dy-y*dx)*3;
+    if(distance<lowest){best=el;lowest=distance;}
+  }
+  if(best){
+    event.preventDefault();event.stopImmediatePropagation();
+    best.focus({preventScroll:true});
+    best.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+}
+document.addEventListener('keydown',tvNavigation,true);
 function applySettings() {
+  document.documentElement.dataset.tv=String(settings.tvMode);
+  let tvButton=$('#tvModeButton');
+  if(!tvButton){
+    tvButton=document.createElement('button');
+    tvButton.id='tvModeButton';
+    tvButton.type='button';
+    tvButton.className='btn btn-ghost';
+    tvButton.onclick=toggleTv;
+    $('#quickTheme').after(tvButton);
+  }
+  tvButton.title=tvLabel();
+  tvButton.setAttribute('aria-label',tvLabel());
+  tvButton.setAttribute('aria-pressed',String(settings.tvMode));
+  tvButton.innerHTML=icon('tv')+(settings.tvMode?'<span>'+e(tvLabel())+'</span>':'');
   $('#interfaceLanguage').value=settings.language;
   document.documentElement.dataset.theme = settings.theme;
   delete document.documentElement.dataset.accent;
@@ -3216,6 +3283,7 @@ const SETTINGS_GROUPS = [
     ['showBadges','إظهار شارات LIVE / MOVIE','toggle',''],
     ['motionPreview','معاينة صامتة من بداية العمل بعد ثانيتين','toggle','تستخدم اتصالًا بالبث أثناء المعاينة'],
     ['personalPicks','ترشيحات من سجل المشاهدة والمفضلة','toggle',''],
+    ['tvMode','وضع التلفزيون','toggle','التنقل بالأسهم والاختيار بزر Enter والخروج بزر Esc'],
     ['cardPreview','معاينة الكروت عند الوقوف عليها','toggle',''],
     ['showHero','إظهار بانر الترحيب الكبير','toggle',''],
     ['posterShape','شكل بوستر القنوات','select',[['portrait','طولي'],['square','مربع']]]
