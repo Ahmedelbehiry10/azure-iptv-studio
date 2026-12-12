@@ -250,7 +250,7 @@ function scrubLegacyLocalPlaybackUrls(){
 function saved(type, id) { return !!app.favorites[keyFor(type, id)]; }
 function remember(type, item) {
   const k = keyFor(type, item.id);
-  app.recent = [{ key: k, profile: app.activeProfile, type, item:safeSavedItem(item), ts: Date.now() }, ...app.recent.filter(x => x.key !== k)].slice(0, 100);
+  app.recent = [{ key: k, profile: app.activeProfile, type, item:safeSavedItem({...item,logo:historyArt(item)||(app.currentDetail?.type===type && String(app.currentDetail.item.id)===String(item.id)?historyArt(app.currentInfo?.info||{}):'')}), ts: Date.now() }, ...app.recent.filter(x => x.key !== k)].slice(0, 100);
   persistPlaybackProgress();
 }
 function toggleFavorite(type, item) {
@@ -295,7 +295,7 @@ function card(item, type) {
     : `تمت مشاهدة ${visual.percent}%`;
   const progressBar = visual.visible ? `<div class="poster-watch-progress ${visual.complete?'complete':''}" role="progressbar" aria-label="${e(progressTitle)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${visual.percent}" title="${e(progressTitle)}"><progress class="azure-watch" value="${visual.percent}" max="100" aria-hidden="true"></progress></div>` : '';
   return `<article class="media-card" tabindex="0" data-type="${e(type)}" data-id="${e(item.id)}" aria-label="${e(item.name)}">
-    <div class="poster tone-${tone}">${coverScores.badge(item,type)}<div class="poster-fallback" aria-hidden="true"><b dir="auto">${e(item.name)}</b>${icon(TYPE_ICONS[type])}</div>${src ? `<img loading="lazy" decoding="async" alt="" referrerpolicy="no-referrer" src="${e(src)}">` : ''}${settings.showBadges ? `<span class="poster-tag">${tag}</span>` : ''}<button type="button" aria-pressed="${fav}" aria-label="${e(label(fav?'إزالة من المفضلة':'إضافة للمفضلة'))}" class="poster-favorite ${fav ? 'saved' : ''}" data-action="favorite" data-type="${e(type)}" data-id="${e(item.id)}">${icon('heart')}</button><button type="button" class="play-circle" data-action="card-play" data-type="${e(type)}" data-id="${e(item.id)}" aria-label="تشغيل ${e(item.name)}">${icon('play')}</button>${progressBar}</div>
+    <div class="poster tone-${tone}">${coverScores.badge(item,type)}<div class="poster-fallback" aria-hidden="true"><b dir="auto">${e(item.name)}</b>${icon(TYPE_ICONS[type])}</div>${src ? `<img loading="lazy" decoding="async" alt="" referrerpolicy="no-referrer" src="${e(src)}">` : ''}${settings.showBadges ? `<span class="poster-tag">${tag}</span>` : ''}<button type="button" aria-pressed="${fav}" aria-label="${e(label(fav?'إزالة من المفضلة':'إضافة للمفضلة'))}" class="poster-favorite ${fav ? 'saved' : ''}" data-action="favorite" data-type="${e(type)}" data-id="${e(item.id)}">${icon('heart')}</button><button type="button" class="play-circle" data-action="card-play" data-type="${e(type)}" data-id="${e(item.id)}" aria-label="تشغيل ${e(item.name)}">${icon('play')}</button>${progressBar}${previewMarkup(item,type)}</div>
     <div class="media-meta"><strong dir="auto" title="${e(item.name)}">${e(item.name)}</strong>${detail.length?`<small dir="auto">${e(detail.join(' · '))}</small>`:''}</div></article>`;
 }
 async function playLibraryItem(item,type,resume=false){
@@ -537,9 +537,42 @@ function openWorkSource(row,group){
   app.playbackSources=matchingSources(group?.sources||[],row);app.playbackSourceFailed=new Set();
   return row.type==='live'?play(row,'live',row.id,row.extension):showDetails(row,row.type);
 }
+function historyArt(item) {
+  return [item.logo,item.cover,item.cover_big,item.movie_image,item.stream_icon,item.poster,...[].concat(item.backdrop_path || [])].map(safeImage).find(Boolean) || '';
+}
+function previewMarkup(item,type) {
+  if (!settings.cardPreview || app.view!=='home' || !['movie','series'].includes(type)) return '';
+  const plot = [item.plot,item.overview,item.description].find(v=>typeof v==='string' && v.trim()) || '';
+  return `<span class="home-preview" data-name="${e(item.name)}" data-kind="${e(type)}" data-year="${e(item.year||'')}" dir="auto">${e(plot)}</span>`;
+}
+const previewCache = new Map();
+let previewTimer;
+function schedulePreview(event) {
+  const card=event.target.closest('.media-card,.azure-home-work');
+  const box=card?.querySelector('.home-preview');
+  if(!box || box.textContent || card.contains(event.relatedTarget)) return;
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(async()=>{
+    if(!card.isConnected || !card.matches(':hover,:focus-within')) return;
+    const args={title:box.dataset.name,type:box.dataset.kind,year:box.dataset.year,lang:settings.language};
+    const key=JSON.stringify(args);
+    try {
+      let plot=previewCache.get(key);
+      if(!plot){
+        const result=await request(makeUrl('/api/story',args));
+        plot=result.story?.plot;
+        if(!plot)plot=(await request(makeUrl('/api/ratings',args))).plot;
+        if(plot){previewCache.set(key,plot);if(previewCache.size>200)previewCache.delete(previewCache.keys().next().value);}
+      }
+      if(box.isConnected && plot)box.textContent=plot;
+    }catch{}
+  },350);
+}
+document.addEventListener('pointerover',schedulePreview);
+document.addEventListener('focusin',schedulePreview);
 function homeWorkCard(g,i){
   const image=settings.images?safeImage(g.logo):'';
-  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+'</div><strong dir="auto">'+e(g.name)+'</strong><small>'+e([g.year,g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
+  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small>'+e([g.year,g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
 }
 async function loadHomeWorks(host,exclude){
   const recent=[...app.recent,...Object.values(app.favorites)];
@@ -625,7 +658,14 @@ function renderHome() {
     const matches=types.flatMap(type=>searchCatalog(app.homeLists[type]||[],q,80).map(item=>({type,item})));
     $('#mainView').innerHTML=`<div class="section-heading"><h2>${e(t('search'))}</h2><span>${number(matches.length)}</span></div>${matches.length?`<div class="media-grid">${matches.map(x=>card(x.item,x.type)).join('')}</div>`:empty('لا توجد نتائج','جرّب كلمة أخرى','search')}`;return;
   }
-  const recent=app.recent.filter(x=>x.profile===app.activeProfile&&x.item);
+  const recent=app.recent.filter(x=>x.profile===app.activeProfile&&x.item).map(row=>{
+    let art=historyArt(row.item);
+    if(!art){
+      const current=app.homeLists[row.type]?.find(x=>String(x.id)===String(row.item.id));
+      art=current && historyArt(current);
+    }
+    return art?{...row,item:{...row.item,logo:art}}:row;
+  });
   const selection=homeSelection(app.homeLists,recent,app.progressMeta,app.seriesProgress,settings.showHero);
   app.featured=selection.feature;
   const collections=types.map(type=>{
@@ -759,7 +799,7 @@ function showCollection() {
   const isFavorite = app.view === 'favorites';
   const items = isFavorite ? Object.values(app.favorites).filter(x => x.profile === app.activeProfile) : app.recent.filter(x => x.profile === app.activeProfile);
   const filtered = app.search ? items.filter(x => searchCatalog([x.item],app.search).length>0) : items;
-  $('#mainView').innerHTML = `<div class="section-heading"><div><span class="eyebrow">YOUR LIBRARY</span><h2>${isFavorite ? 'المفضلة' : 'شوهد مؤخرًا'}</h2><p>${filtered.length} عنصر</p></div></div>${filtered.length ? `<div class="media-grid">${filtered.slice(0, app.limit).map(x => card(x.item, x.type)).join('')}</div>${filtered.length > app.limit ? '<button class="btn btn-ghost load-more" data-action="more">عرض المزيد</button>' : ''}` : empty(isFavorite ? 'قائمتك المفضلة فاضية' : 'ما شاهدتش محتوى لسه', isFavorite ? 'اضغط على علامة القلب بجانب أي محتوى لإضافته هنا' : 'ابدأ تشغيل قناة أو فيلم وهيظهر هنا', isFavorite ? 'heart' : 'clock')}`;
+  $('#mainView').innerHTML = `<div class="section-heading"><div><h2>${isFavorite ? 'المفضلة' : 'شوهد مؤخرًا'}</h2><p>${filtered.length} عنصر</p></div></div>${filtered.length ? `<div class="media-grid">${filtered.slice(0, app.limit).map(x => card(x.item, x.type)).join('')}</div>${filtered.length > app.limit ? '<button class="btn btn-ghost load-more" data-action="more">عرض المزيد</button>' : ''}` : empty(isFavorite ? 'قائمتك المفضلة فاضية' : 'ما شاهدتش محتوى لسه', isFavorite ? 'اضغط على علامة القلب بجانب أي محتوى لإضافته هنا' : 'ابدأ تشغيل قناة أو فيلم وهيظهر هنا', isFavorite ? 'heart' : 'clock')}`;
 }
 async function showDetails(item, type) {
   const wasOpen=!$('#detailsModal').classList.contains('hidden');
@@ -2631,11 +2671,16 @@ document.addEventListener('click', async ev => {
     if (action === 'profiles') return openProfiles();
     if (action === 'unified-search') return searchUnifiedLibrary();
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}
+    if(action==='ratings-edit'||action==='ratings-cancel'){
+      const editor=node.closest('[data-key-row]').querySelector('.key-editor');
+      editor.hidden=action==='ratings-cancel';editor.querySelector('input').value='';
+      if(!editor.hidden)editor.querySelector('input').focus();return;
+    }
     if(action==='ratings-remove'){
       const field=node.dataset.field;
       if(!['tmdbKey','omdbKey'].includes(field))return;
       const s=await request('/api/ratings/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({remove:field})});
-      $('#azureRatingsStatus').textContent='TMDb '+(s.tmdbConfigured?'✓':'—')+' · OMDb '+(s.omdbConfigured?'✓':'—');toast(label('تم حذف المفتاح المحدد'));return;
+      updateRatingKeyRows(s,node.closest('[data-key-row]'));toast(label('تم حذف المفتاح المحدد'));return;
     }
     if(action==='cast-search'){const name=node.dataset.name;closeDetails();const field=$('#searchInput');field.value=name;field.focus();field.dispatchEvent(new Event('input',{bubbles:true}));return;}
     if(action==='family-source'){const row=app.currentDetail?.family?.[Number(node.dataset.work)];return openWorkSource(row);}
@@ -2709,10 +2754,12 @@ document.addEventListener('click', async ev => {
     if (action === 'playlist-preview') {await previewExtractCandidates();return;}
     if (action === 'playlist-export') {await exportPlaylist();return;}
     if (action === 'ratings-save'){
-      const tmdbKey=$('#azureTmdbToken')?.value.trim()||'';
-      const omdbKey=$('#azureOmdbKey')?.value.trim()||'';
-      if(!tmdbKey&&!omdbKey){toast(label('أدخل المفتاح الذي تريد إضافته أو تعديله'));return;}
-      try{const status=await request('/api/ratings/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tmdbKey,omdbKey})});$('#azureTmdbToken').value='';$('#azureOmdbKey').value='';$('#azureRatingsStatus').textContent=`TMDb: ${status.tmdbConfigured?'مفعّل':'غير مفعّل'} · OMDb: ${status.omdbConfigured?'مفعّل':'غير مفعّل'}`;toast('تم تحديث مصادر التقييمات بأمان');}catch(error){toast(error.message,true);}return;
+      const row=node.closest('[data-key-row]'), input=row.querySelector('input');
+      if(!input.value.trim()){input.focus();return;}
+      try{
+        const status=await request('/api/ratings/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[row.dataset.keyRow]:input.value.trim()})});
+        updateRatingKeyRows(status,row);toast(label('تم تحديث المفتاح'));
+      }catch(error){toast(error.message,true);}return;
     }
     if (action === 'settings-reset') { if (confirm('إعادة ضبط إعدادات واجهة Azure فقط؟')) { Object.assign(settings, DEFAULT_SETTINGS); persistSettings(); renderSettings(); toast('تمت استعادة الإعدادات'); } return; }
     if (action === 'history-clear') { if (confirm('هل تريد حذف سجل المشاهدة المحلي؟')) { app.recent = []; persistPlaybackProgress(); toast('تم حذف سجل المشاهدة'); renderSettings(); } return; }
@@ -2808,6 +2855,7 @@ function applySettings() {
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
   document.documentElement.dataset.poster = settings.posterSize;
+  document.documentElement.dataset.homePreview = settings.cardPreview ? 'on' : 'off';
   document.documentElement.dataset.motion = settings.animations ? 'on' : 'off';
   document.documentElement.dataset.images=settings.images?'on':'off';
   $('#playerModal').dir=LANG_DIR[settings.language]||'rtl';
@@ -2832,6 +2880,7 @@ const SETTINGS_GROUPS = [
     ['images','تحميل صور البوسترات','toggle','تعطيلها يوفر بيانات ويسرّع تصفح القوائم الضخمة'],
     ['animations','الانتقالات والحركة','toggle','تقليلها قد يحسّن الأداء على الأجهزة القديمة'],
     ['showBadges','إظهار شارات LIVE / MOVIE','toggle',''],
+    ['cardPreview','معاينة الكروت عند الوقوف عليها','toggle',''],
     ['homeRecent','إظهار شوهد مؤخرًا بالرئيسية','toggle',''],
     ['showHero','إظهار بانر الترحيب الكبير','toggle',''],
     ['posterShape','شكل بوستر القنوات','select',[['portrait','طولي'],['square','مربع']]]
@@ -2865,24 +2914,40 @@ const SETTINGS_GROUPS = [
 function sortOptions(selected) {
   return SETTINGS_GROUPS[1].fields[0][3].map(([v,label]) => `<option value="${e(v)}" ${v === selected ? 'selected' : ''}>${e(label)}</option>`).join('');
 }
+function updateRatingKeyRows(status,changed){
+  for(const row of document.querySelectorAll('[data-key-row]')){
+    const active=row.dataset.keyRow==='tmdbKey'?status.tmdbConfigured:status.omdbConfigured;
+    row.querySelector('[data-key-status]').textContent=label(active?'مفعّل':'غير مفعّل');
+    row.querySelector('[data-action="ratings-edit"]').textContent=label(active?'تعديل':'إضافة');
+    row.querySelector('[data-action="ratings-remove"]').hidden=!active;
+    if(row===changed){row.querySelector('.key-editor').hidden=true;row.querySelector('input').value='';}
+  }
+}
 function renderSettings() {
   const field = ([key,title,kind,opts]) => `<label class="setting-row"><span class="setting-copy"><strong>${e(label(title))}</strong>${kind === 'toggle' && opts ? `<small>${e(label(opts))}</small>` : ''}</span>${kind === 'toggle' ?
     `<input class="studio-switch" type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}>` :
     `<select class="studio-select" data-setting="${key}">${opts.map(([v,text]) => `<option value="${e(v)}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${e(label(text))}</option>`).join('')}</select>`}</label>`;
-  $('#mainView').innerHTML = `<div class="studio-heading"><div><span class="eyebrow">AZURE CONTROL CENTER</span><h1>مركز التحكم</h1><p>خصص المظهر، والمكتبة، وتجربة المشاهدة. الإعدادات محفوظة على الجهاز.</p></div><div class="settings-mark">${icon('sliders')}</div></div>
-    <div hidden class="settings-summary"><div><strong>2</strong><small>أنماط مظهر</small></div><div><strong>5</strong><small>ألوان وهويات</small></div><div><strong>34</strong><small>خيار مخصص</small></div><div><strong>5</strong><small>لغات واجهة</small></div></div>
-    <div class="studio-groups">${SETTINGS_GROUPS.map(g => `<section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon(g.icon)}</span><div><h2>${e(g.title)}</h2><p>${e(g.description)}</p></div></div><div class="settings-fields">${g.fields.map(field).join('')}</div></section>`).join('')}
+  $('#mainView').innerHTML = `<div class="studio-heading"><div><h1>مركز التحكم</h1><p>خصص المظهر، والمكتبة، وتجربة المشاهدة. الإعدادات محفوظة على الجهاز.</p></div><div class="settings-mark">${icon('sliders')}</div></div>
+    <nav class="settings-jump" aria-label="أقسام مركز التحكم"></nav><div class="studio-groups">${SETTINGS_GROUPS.map(g => `<section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon(g.icon)}</span><div><h2>${e(g.title)}</h2><p>${e(g.description)}</p></div></div><div class="settings-fields">${g.fields.map(field).join('')}</div></section>`).join('')}
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('shield')}</span><div><h2>البيانات والخصوصية</h2><p>إدارة الإعدادات وبيانات المشاهدة المحلية — بدون تصدير كلمات مرور الاشتراكات.</p></div></div><div class="studio-tools">
       <button class="btn btn-secondary" data-action="settings-export">${icon('download')} تصدير الإعدادات</button><button class="btn btn-ghost" data-action="settings-import">استيراد الإعدادات</button><input type="file" id="settingsImport" accept="application/json,.json" class="hidden">
       <button class="btn btn-ghost" data-action="cache-clear">${icon('refresh')} مسح ذاكرة القوائم</button><button class="btn btn-ghost" data-action="history-clear">حذف سجل المشاهدة</button><button class="btn btn-ghost" data-action="progress-clear">مسح نقاط الاستكمال</button><button class="btn btn-ghost" data-action="settings-reset">استعادة الإعدادات</button></div></section>
     <section class="studio-section" id="speechOptions"><div class="studio-section-head"><span class="studio-section-icon">${icon('sliders')}</span><div><h2>${e(label('التعرّف على الصوت'))}</h2><p>${e(label('الوضع المحلي يعمل على جهازك. عند اختيار Microsoft Speech تُرسل مقاطع البحث الصوتي إلى مورد Azure الخاص بك.'))}</p></div></div><div class="settings-fields"><label>${e(label('محرك الصوت'))}<select id="speechEngine"><option value="local">${e(label('محلي'))} · Whisper</option><option value="cloud">Microsoft Speech · ${e(label('العربية المصرية'))}</option><option value="realtime">OpenAI · محادثة صوتية مباشرة</option></select></label><label>مفتاح OpenAI<input id="realtimeKey" type="password" dir="ltr" autocomplete="new-password"><small>عند تفعيل المحادثة يتصل الميكروفون بخدمة OpenAI ويُحسب الاستخدام على حسابك.</small></label><label>${e(label('اسم مورد Azure'))}<input id="speechResource" dir="ltr" autocomplete="off"></label><label>${e(label('مفتاح الصوت'))}<input id="speechKey" type="password" dir="ltr" autocomplete="new-password"></label></div><div class="studio-tools"><button class="btn btn-secondary" data-action="speech-save">${e(label('حفظ'))}</button><button class="btn btn-ghost" data-action="speech-remove">${e(label('مسح مفتاح الصوت'))}</button><button class="btn btn-ghost" data-action="speech-clear-realtime">مسح مفتاح OpenAI</button><small id="speechState" role="status"></small></div></section>
-    <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>تقييمات الأفلام والمسلسلات الخارجية</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form"><label>TMDb Read Access Token<input id="azureTmdbToken" type="password" autocomplete="off" placeholder="TMDb Bearer token (اختياري)"><button type="button" class="btn btn-ghost" data-action="ratings-remove" data-field="tmdbKey">مسح مفتاح TMDb</button></label><label>OMDb API key<input id="azureOmdbKey" type="password" autocomplete="off" placeholder="OMDb key (اختياري)"><button type="button" class="btn btn-ghost" data-action="ratings-remove" data-field="omdbKey">مسح مفتاح OMDb</button></label><button class="btn btn-primary" data-action="ratings-save">حفظ مفاتيح التقييمات</button><span id="azureRatingsStatus" role="status">جار التحقق من المصادر…</span></div><p class="footnote">تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية. <a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer">إعداد TMDb</a> · <a href="https://www.omdbapi.com/" target="_blank" rel="noreferrer">OMDb</a></p></section>
+    <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>مدير مفاتيح التقييمات</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form">${[['TMDb','tmdbKey','azureTmdbToken'],['OMDb','omdbKey','azureOmdbKey']].map(([name,key,id])=>`<div class="rating-key-row" data-key-row="${key}"><strong>${name}</strong><span data-key-status></span><button class="btn btn-secondary" data-action="ratings-edit" data-field="${key}">إضافة أو تعديل</button><button class="btn btn-ghost" data-action="ratings-remove" data-field="${key}" hidden>حذف</button><div class="key-editor" hidden><label>${name}<input type="password" dir="ltr" autocomplete="new-password" id="${id}"></label><button class="btn btn-primary" data-action="ratings-save" data-field="${key}">حفظ</button><button class="btn btn-ghost" data-action="ratings-cancel">إلغاء</button></div></div>`).join('')}<span id="azureRatingsStatus" role="status"></span></div><p class="footnote"><a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer">إعداد TMDb</a> · <a href="https://www.omdbapi.com/" target="_blank" rel="noreferrer">OMDb</a></p></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('activity')}</span><div><h2>حالة فهرسة المكتبة</h2><p id="novaIndexStatus" role="status">جار التحقق من دعم الفهرسة المحلية…</p></div></div><p class="footnote">يُحفظ فهرس العناوين على الجهاز لتسريع التصفح.</p></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2><p>لتجربة سريعة بدون القوائم.</p></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
+  const nav=$('.settings-jump');
+  for(const [i,section] of [...document.querySelectorAll('.studio-groups > section')].entries()){
+    section.id ||= 'control-section-'+i;
+    const button=document.createElement('button');
+    button.type='button';button.textContent=section.querySelector('h2').textContent;
+    button.onclick=()=>{section.scrollIntoView({block:'start'});section.querySelector('input,select,button')?.focus({preventScroll:true});};
+    nav.append(button);
+  }
   $('#settingsImport')?.addEventListener('change', importSettings);
   request('/api/speech/options').then(x=>{if($('#speechEngine')){$('#speechEngine').value=x.mode||(x.enabled?'cloud':'local');$('#speechResource').value=x.resource;$('#speechState').textContent=label(x.mode==='realtime'?'محادثة صوتية مباشرة':x.enabled?'العربية المصرية':'محلي');}}).catch(()=>{});
   const coverage=()=>request('/api/ratings/coverage').then(x=>{const target=$('#coverageState');if(target)target.textContent=label('عناوين المكتبة')+' '+number(x.total)+' · '+label('تم فحص')+' '+number(x.checked)+' · '+label('بتقييم منشور')+' '+number(x.rated);});coverage().catch(()=>{});
-  request('/api/ratings/config').then(x=>{const el=$('#azureRatingsStatus');if(el)el.textContent=`TMDb: ${label(x.tmdbConfigured?'مفعّل':'غير مفعّل')} · OMDb: ${label(x.omdbConfigured?'مفعّل':'غير مفعّل')}`;}).catch(()=>{});
+  request('/api/ratings/config').then(updateRatingKeyRows).catch(()=>{});
   request('/api/status').then(status=>{const el=$('#novaIndexStatus');if(el)el.textContent=status.indexedCatalog?'SQLite جاهز — تحميل تدريجي وفهرسة محلية':'SQLite غير متاح — الوضع التوافقي مفعل';}).catch(()=>{const el=$('#novaIndexStatus');if(el)el.textContent='تعذر التحقق من حالة الفهرسة';});
 }
 function exportSettings() {

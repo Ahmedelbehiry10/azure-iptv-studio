@@ -2,7 +2,7 @@
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'midnight', density: 'comfortable', posterSize: 'medium',
   language: 'ar',
-  images: true, animations: true, showBadges: true, homeRecent: true,
+  images: true, animations: true, cardPreview: true, showBadges: true, homeRecent: true,
   showHero: true, showCategories: true, favoriteFirst: false, posterShape: 'portrait',
   sort: 'default', pageSize: 60, catalogCacheMinutes: 5,
   autoplay: true, autoNext: true, resume: true, volume: 85,

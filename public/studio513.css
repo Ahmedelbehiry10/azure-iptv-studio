@@ -233,3 +233,33 @@ body:not(.mini-playback) #playerModal.azure-art-ready .art-controls-left .art-co
 #playerModal .art-video-player .art-mask .art-state svg {width:85%!important;height:85%!important;filter:drop-shadow(0 2px 7px #0009)}
 #playerModal.azure-live-player .art-bottom>.art-control-time {display:block;font-size:0}
 #playerModal.azure-live-player .art-bottom>.art-control-time::after {content:"LIVE";font:600 11px/1.5 system-ui;color:#a3edf3}
+
+/* Preview remains inside the poster so shelf rows and play targets stay stable. */
+@property --preview-angle {syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes home-ring {from{--preview-angle:0deg}to{--preview-angle:360deg}}
+.home-preview{display:none;pointer-events:none}
+html[data-home-preview=on] .library-shelf :is(.media-card,.azure-home-work){position:relative;transform-origin:center;transition:transform .22s ease,box-shadow .22s ease}
+html[data-home-preview=on] .library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within){transform:scale(1.035);z-index:3;box-shadow:0 5px 16px #0004}
+html[data-home-preview=on] .library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within)::after{
+  content:"";position:absolute;inset:0;z-index:8;padding:2px;border-radius:inherit;pointer-events:none;
+  background:conic-gradient(from -90deg,var(--control-accent) var(--preview-angle),transparent 0);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;
+  animation:home-ring .8s ease-out both
+}
+.library-shelf .home-work-poster{position:relative}
+.library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within) .home-preview:not(:empty){
+  position:absolute;inset:auto 0 0;z-index:2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;
+  overflow:hidden;color:#fff;background:#111923ed;padding:5px 9px;font:500 .83rem/1.45 var(--ui-font,system-ui);text-align:start
+}
+.library-shelf .nova-home-shelf{padding-block:8px}
+html[data-motion=off] .library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within){transform:none;transition:none}
+html[data-motion=off] .library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within)::after{animation:none;--preview-angle:360deg}
+@media(prefers-reduced-motion:reduce){html[data-home-preview] .library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within){transform:none;transition:none}html[data-home-preview] .library-shelf :is(.media-card,.azure-home-work):is(:hover,:focus-within)::after{animation:none;--preview-angle:360deg}}
+.settings-jump,.rating-key-row,.key-editor{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
+.settings-jump{padding-block:.75rem;margin-bottom:.8rem;border-block:1px solid var(--border)}
+.settings-jump button{font:inherit;padding:.35rem .8rem;border:1px solid var(--border);border-radius:99px;background:var(--surface);color:var(--ink);cursor:pointer}
+.settings-jump button:hover,.settings-jump button:focus-visible{border-color:var(--control-accent);color:var(--control-accent)}
+#azureRatingsSettings .azure-ratings-form{display:grid;grid-template-columns:1fr;gap:.6rem}
+.rating-key-row{padding:.7rem;background:var(--elevated);border-radius:.65rem}
+.rating-key-row strong{direction:ltr}.rating-key-row [data-key-status]{margin-inline-end:auto;color:var(--quiet)}
+.key-editor{flex-basis:100%}.rating-key-row [hidden]{display:none!important}
