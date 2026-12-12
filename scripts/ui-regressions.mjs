@@ -13,6 +13,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#quickTheme [aria-pressed="true"]').count(), 1);
   }
+  const preview=page.locator('.library-shelf .media-card:has(.home-preview)').first();
+  await preview.waitFor();
+  await preview.hover();
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.library-shelf .media-card:hover')).some(el=>getComputedStyle(el,'::after').getPropertyValue('--preview-angle').trim()==='360deg'));
+  assert.ok(await preview.evaluate(el=>el.offsetWidth>0));
   for(const [type,expected,old] of [['live','Live desk','Film shelf'],['movie','Film shelf','Live desk'],['series','Series shelf','Film shelf']]){
     await page.locator('#mediaNavToggle').click();await page.locator('#mediaNavPanel [data-view='+type+']').click();
     await page.waitForFunction(s=>document.querySelector('.catalog-sidebar')?.textContent.includes(s),expected);
@@ -170,6 +175,19 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.offline-card [data-offline=remove]').first().click();await page.locator('[data-offline=remove-confirm]').click();
   await page.waitForFunction(()=>!document.querySelector('.offline-card'));
   await page.locator('#sidebar [data-view=settings]').click();
+  const keyRow=page.locator('[data-key-row="omdbKey"]');
+  await keyRow.locator('[data-action="ratings-edit"]').click();
+  await keyRow.locator('input').fill('fixture-only-for-credential-editor');
+  await keyRow.locator('[data-action="ratings-save"]').click();
+  await keyRow.locator('[data-action="ratings-remove"]').waitFor();
+  assert.equal(await keyRow.locator('input').inputValue(),'');
+  await keyRow.locator('[data-action="ratings-edit"]').click();
+  await keyRow.locator('input').fill('fixture-replacement');
+  await keyRow.locator('[data-action="ratings-save"]').click();
+  await keyRow.locator('.key-editor').waitFor({state:'hidden'});
+  await keyRow.locator('[data-action="ratings-remove"]').click();
+  await keyRow.locator('[data-action="ratings-remove"]').waitFor({state:'hidden'});
+  assert.ok(await page.locator('.settings-jump button').count()>=4);
   const theme=page.locator('[data-setting=theme]');assert.deepEqual(await theme.locator('option').evaluateAll(rows=>rows.map(o=>o.value)),['midnight','light']);
   for(const name of ['light','midnight']){
     await theme.selectOption(name);await page.waitForFunction(v=>document.documentElement.dataset.theme===v,name);
