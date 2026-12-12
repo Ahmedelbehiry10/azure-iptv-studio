@@ -28,7 +28,7 @@ export function cardRatings({request,makeUrl,escape:e,label,lang}){
   new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches(selector))watch(n);n.querySelectorAll(selector).forEach(watch);}}).observe(document.body,{childList:true,subtree:true});
   function badge(item,type){
     if(!['movie','series'].includes(type))return '';
-    const n=providerScore(item),title=String(item.name||'').slice(0,150),a=n?label('تقييم المزود')+' · '+n.toFixed(1)+'/10':label('غير مُقيّم');
+    const n=providerScore(item),title=String(item.name||'').slice(0,150),a=n?(item.ratingCredit||label('تقييم المزود'))+' · '+n.toFixed(1)+'/10':label('غير مُقيّم');
     return `<span class="score59" dir="ltr" aria-label="${e(a)}" title="${e(a)}" ${!n&&title.length>=2?`data-title="${e(title)}" data-type="${type}" data-imdb="${e(item.imdb||item.imdb_id||'')}" data-tmdb="${e(item.tmdb||item.tmdb_id||'')}" data-year="${e(item.year||'')}"`:''}>${n?'★ '+n.toFixed(1):'☆ —'}</span>${title.length>=2?'<span class="rt-score" dir="ltr" data-title="'+e(title)+'" data-year="'+e(item.year||'')+'" data-type="'+type+'"></span>':''}`;
   }
   return {badge};

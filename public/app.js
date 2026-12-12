@@ -400,6 +400,141 @@ async function setView(view) {
 function unifiedScopeRows() {
   return app.profiles.map(p=>`<label class="nova-unified-source"><input type="checkbox" data-unified-profile="${e(p.id)}" ${unified.selectedProfiles.has(p.id)?'checked':''}><span>${e(p.name)}</span><small>${e(p.kind.toUpperCase())}</small></label>`).join('');
 }
+async function qualityCenter(){
+  const scope=[...unified.selectedProfiles];
+  if(!scope.length)return toast('اختر اشتراكًا أولًا');
+  showPicker('جودة المكتبة','<p role="status">جاري فحص بيانات الأفلام والمسلسلات…</p>');
+  const root=$('#pickerBody');
+  const session=document.createElement('section');
+  session.className='quality-center';
+  root.append(session);
+  const active=()=>session.isConnected && $('#libraryPicker').open;
+  const rows=[];
+  let failed=0;
+  for(const owner of scope){
+    for(const type of ['movie','series']){
+      if(!active())return;
+      try{
+        const items=await getCatalog(type,'',owner);
+        for(const item of items){
+          const work=corrected(item,type,owner);
+          const missing=[];
+          if(!historyArt(work))missing.push('صورة');
+          if(!providerScore(work))missing.push('تقييم');
+          if(!String(work.plot||work.description||work.overview||'').trim())missing.push('نبذة');
+          if(missing.length)rows.push({owner,type,item,work,missing});
+        }
+      }catch{failed++;}
+    }
+  }
+  if(!active())return;
+  root.querySelector('p').remove();
+  let page=0,filter='',running=false;
+  const selected=new Set();
+  const batchSize=24;
+  function draw(){
+    const pending=rows.filter(row=>row.missing.length && (!filter||row.missing.includes(filter)));
+    page=Math.min(page,Math.max(0,Math.ceil(pending.length/batchSize)-1));
+    const visible=pending.slice(page*batchSize,(page+1)*batchSize);
+    session.innerHTML=`<p>نواقص بيانات الكتالوج · ${pending.length} عمل · ${failed} مصادر تعذّر فحصها</p>
+      <div class="quality-tools"><select class="studio-select">${['','صورة','تقييم','نبذة'].map(k=>'<option value="'+k+'" '+(filter===k?'selected':'')+'>'+(k||'كل النواقص')+'</option>').join('')}</select>
+      <button class="btn btn-secondary" id="selectBatch">تحديد الصفحة</button>
+      <button class="btn btn-primary" id="repairBatch">استكمال المحدد (${selected.size})</button></div>
+      <p role="status"></p><div class="quality-rows"></div>
+      <div class="quality-tools"><button id="prevBatch" class="btn btn-ghost">السابق</button>${page+1}<button id="nextBatch" class="btn btn-ghost">التالي</button></div>`;
+    const repair=session.querySelector('#repairBatch');
+    repair.disabled=!selected.size;
+    for(const row of visible){
+      const line=document.createElement('label');
+      line.innerHTML=`<input type="checkbox"><span dir="auto">${e(row.work.name)} · ${e(app.profiles.find(p=>p.id===row.owner)?.name||'')}</span><small>${e(row.missing.join(' · '))}</small>`;
+      const input=line.querySelector('input');
+      input.checked=selected.has(row);
+      input.onchange=()=>{
+        if(input.checked)selected.add(row);else selected.delete(row);
+        repair.disabled=!selected.size;
+        repair.textContent='استكمال المحدد ('+selected.size+')';
+      };
+      session.querySelector('.quality-rows').append(line);
+    }
+    session.querySelector('select').onchange=ev=>{filter=ev.target.value;page=0;selected.clear();draw();};
+    session.querySelector('#selectBatch').onclick=()=>{
+      const all=visible.every(row=>selected.has(row));
+      for(const row of visible)if(all)selected.delete(row);else selected.add(row);
+      draw();
+    };
+    const prev=session.querySelector('#prevBatch'),next=session.querySelector('#nextBatch');
+    prev.disabled=!page;next.disabled=(page+1)*batchSize>=pending.length;
+    prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};
+    repair.onclick=async()=>{
+      if(running)return;
+      running=true;
+      session.querySelectorAll('button,select,input').forEach(el=>el.disabled=true);
+      let done=0,changed=0,errors=0;
+      for(const row of selected){
+        if(!active())break;
+        const {work,owner,type,item,missing}=row;
+        const key=owner+':'+type+':'+item.id;
+        session.querySelector('[role=status]').textContent=(++done)+' / '+selected.size+' · '+work.name;
+        const [info,external]=await Promise.allSettled([
+          request(makeUrl('/api/info',{profile:owner,type,id:item.id,title:item.name})),
+          request(makeUrl('/api/ratings',{title:work.name.slice(0,150),year:work.year||'',type,lang:settings.language,imdb:work.imdb||'',tmdb:work.tmdb||''}))
+        ]);
+        if(!active())break;
+        const meta=info.value?.info||{},data=external.value||{};
+        if(info.status==='rejected'&&external.status==='rejected')errors++;
+        const patch={};
+        const art=historyArt(meta), plot=data.plot||meta.plot||meta.description;
+        const score=providerScore(meta)||Number(data.average);
+        if(missing.includes('صورة')&&art){
+          const url=new URL(art);
+          if(!url.username&&!url.password&&!url.search)patch.logo=art;
+        }
+        if(missing.includes('نبذة')&&plot)patch.plot=String(plot).trim().slice(0,16000);
+        if(missing.includes('تقييم')&&score>0&&score<=10){
+          patch.rating=score;
+          patch.ratingCredit=providerScore(meta)?'المزود':data.sources?.[0]?.name;
+        }
+        if(!Object.keys(patch).length)continue;
+        const next={...repairs,[key]:{...repairs[key],...patch}};
+        try{localStorage.setItem('azure.libraryRepairs',JSON.stringify(next));}
+        catch{errors++;break;}
+        repairs[key]=next[key];
+        row.missing=missing.filter(k=>!patch[{'صورة':'logo','نبذة':'plot','تقييم':'rating'}[k]]);
+        changed++;
+      }
+      running=false;selected.clear();
+      if(active()){
+        draw();
+        session.querySelector('[role=status]').textContent='تم تحديث '+changed+' من '+done+' · أخطاء '+errors;
+        if(app.view==='unified'&&libraryMode==='online')renderUnifiedLibrary();
+      }
+    };
+  }
+  draw();
+}
+async function playBestMovie(node){
+  const group=unified.groups[Number(node.dataset.groupIndex)];
+  if(!group||group.tentative||group.type!=='movie')return;
+  node.disabled=true;
+  const available=[];
+  try{
+    for(const source of group.sources){
+      if(!node.isConnected)return;
+      try{
+        const probe=await request('/api/library/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:source.profile,type:'movie',id:source.id,ext:source.extension||'mp4'})});
+        if(probe.ok)available.push({source,height:probe.height||advertisedHeight(source.name),ms:probe.ms});
+      }catch{}
+    }
+    if(!node.isConnected)return;
+    available.sort((a,b)=>b.height-a.height||a.ms-b.ms);
+    const best=available[0]?.source;
+    if(!best)return toast('تعذر التحقق من المصادر، اختر مصدرًا يدويًا',true);
+    selectSourceProfile(best.profile);showExpiry();
+    app.playbackSources=matchingSources(group.sources,best);
+    app.playbackSourceFailed=new Set();
+    await playLibraryItem(best,'movie',true);
+  }finally{node.disabled=false;}
+}
 function renderUnifiedLibrary() {
   if(app.view!=='unified'||libraryMode==='offline')return;
   const q=app.search.trim();
@@ -407,15 +542,17 @@ function renderUnifiedLibrary() {
   const errors=unified.sources.filter(s=>s.error);
   const showing=groups.length;
   $('#mainView').innerHTML=`${libraryTabs()}<div class="nova-unified-hero"><h1>المكتبة الموحدة</h1><p>دوّر في كل اشتراكاتك مرة واحدة. النتائج المتشابهة بتتجمع وتقدر تختار المصدر قبل التشغيل.</p><div class="nova-unified-stats"><span>${unified.rawTotal||0} نتيجة من المصادر</span><span>${unified.total||0} عنوان في المكتبة</span><span>${app.profiles.length} اشتراك</span></div></div>
-  <section class="nova-unified-panel"><div class="nova-unified-top"><h2>خيارات البحث</h2><button class="btn btn-secondary" data-action="unified-search">${icon('search')} بحث الآن</button></div>
+  <section class="nova-unified-panel"><div class="nova-unified-top"><h2>خيارات البحث</h2><button class="btn btn-secondary" data-action="library-quality">جودة المكتبة</button><button class="btn btn-secondary" data-action="unified-search">${icon('search')} بحث الآن</button></div>
   <div class="nova-unified-options"><label>البحث في المكتبة<input type="search" class="studio-select" id="unifiedQuery" value="${e(app.search)}"></label><label>نوع المحتوى<select class="studio-select" id="unifiedType"><option value="all" ${unified.type==='all'?'selected':''}>الكل</option><option value="movie" ${unified.type==='movie'?'selected':''}>أفلام</option><option value="series" ${unified.type==='series'?'selected':''}>مسلسلات</option><option value="live" ${unified.type==='live'?'selected':''}>قنوات</option></select></label>
   <label class="nova-unified-check"><input id="unifiedCollapse" type="checkbox" ${unified.collapse?'checked':''}> تجميع العناوين المتشابهة</label></div>
   <div class="nova-unified-sources">${unifiedScopeRows()}</div></section>
   <div class="nova-unified-message" role="status">${unified.loading?'جار البحث في الاشتراكات المختارة…':unified.groups.length?'عرض '+showing+' من '+unified.total+' عنوانًا':'مافيش نتائج مطابقة حتى الآن.'}</div>
   ${errors.length?`<div class="nova-unified-errors">بعض المصادر ما ردّتش: ${errors.map(x=>e(x.name+' ('+TYPE_NAMES[x.type]+')')).join('، ')}. النتائج الأخرى متاحة.</div>`:''}
   <div class="nova-unified-grid">${groups.map((group,idx)=>{
-    const art=settings.images?safeImage(group.logo):'';
-    return `<article class="nova-unified-card"><div class="nova-unified-poster">${coverScores.badge({...group.sources[0],...group},group.type)}${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p><div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
+    const sources=group.sources.map(s=>corrected(s,s.type,s.profile));
+    const art=settings.images?sources.map(historyArt).find(Boolean):'';
+    const primary=sources.find(s=>providerScore(s))||sources[0];
+    return `<article class="nova-unified-card"><div class="nova-unified-poster">${coverScores.badge(primary,group.type)}${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p>${group.type==='movie'&&!group.tentative&&group.sources.length>1?`<button class="btn btn-primary" data-action="best-movie" data-group-index="${idx}">تشغيل أفضل نسخة</button>`:'' }<div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${advertisedHeight(s.name)?advertisedHeight(s.name)+'p':''} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
   }).join('')}</div>
   ${unified.next!=null&&!unified.loading?`<button class="btn btn-secondary load-more" data-action="unified-more">عرض المزيد (${unified.total-showing})</button>`:''}`;
 }
@@ -538,9 +675,13 @@ function openWorkSource(row,group){
   app.playbackSources=matchingSources(group?.sources||[],row);app.playbackSourceFailed=new Set();
   return row.type==='live'?play(row,'live',row.id,row.extension):showDetails(row,row.type);
 }
+const repairs=loadLocal('azure.libraryRepairs',{});
 const corrections = loadLocal('azure.workCorrections', {});
 function corrected(item,type,owner=app.activeProfile) {
-  const patch=corrections[owner+':'+type+':'+item.id];
+  const key=owner+':'+type+':'+item.id;
+  const patch=corrections[key];
+  const repair=repairs[key];
+  if(repair)item={...item,...repair,...(providerScore(item)?{rating:providerScore(item),ratingCredit:item.ratingCredit}:{}),...(item.plot?{plot:item.plot}:{}),...(item.logo?{logo:item.logo}:{})};
   return patch ? {...item,...patch,corrected:true,originalWork:item.originalWork||item} : item;
 }
 function editWork() {
@@ -2805,6 +2946,8 @@ document.addEventListener('click', async ev => {
     if(action==='cast-search'){const name=node.dataset.name;closeDetails();const field=$('#searchInput');field.value=name;field.focus();field.dispatchEvent(new Event('input',{bubbles:true}));return;}
     if(action==='family-source'){const row=app.currentDetail?.family?.[Number(node.dataset.work)];return openWorkSource(row);}
     if(action==='home-work'){const g=app.homeWorks?.[Number(node.dataset.work)];return openWorkSource(g?.sources[0],g);}
+    if(action==='library-quality')return qualityCenter();
+    if(action==='best-movie')return playBestMovie(node);
     if (action === 'unified-open') return openUnifiedResult(node.dataset.groupIndex,node.dataset.sourceIndex);
     if(action==='studio-import-open'){$('#studioImportStatus').textContent='';$('#studioImportDialog').showModal();return;}
     if(action==='studio-import-close'){$('#studioImportDialog').close();return;}

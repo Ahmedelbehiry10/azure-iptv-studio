@@ -117,7 +117,10 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForFunction(first=>{const v=document.querySelector('#video');return v.currentSrc&&v.currentSrc!==first&&v.currentTime>.1;},firstLive,{timeout:35000});
   assert.equal(await page.locator('#watchTitle').textContent(),'Interrupted live');
   await page.locator('#watchBack').evaluate(el=>el.click());
-  await page.locator('#sidebar [data-view=unified]').click();await page.locator('[data-mode=offline]').click();
+  await page.locator('#sidebar [data-view=unified]').click();await page.locator('[data-action="library-quality"]').click();
+  await page.locator('.quality-center #selectBatch').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('[data-mode=offline]').click();
   await page.waitForSelector('.offline-still.ready');
   const cards=page.locator('.offline-card'),first=await cards.nth(0).locator('.offline-caption strong').innerText(),second=await cards.nth(1).locator('.offline-caption strong').innerText();
   await cards.nth(0).locator('[data-action=offline-play]').click();await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
