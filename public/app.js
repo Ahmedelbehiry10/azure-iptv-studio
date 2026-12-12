@@ -240,7 +240,7 @@ function empty(title, body, iconName = 'tv', action = '') {
 }
 function profile() { return app.profiles.find(p => p.id === app.activeProfile); }
 function keyFor(type, id) { return `${app.activeProfile}:${type}:${id}`; }
-function safeSavedItem(item){if(!item||typeof item!=='object')return item;const {url,referer, ...safe}=item;return safe;}
+function safeSavedItem(item){if(!item||typeof item!=='object')return item;const {url,referer,originalWork, ...safe}=item;return safe;}
 function scrubLegacyLocalPlaybackUrls(){
  let changed=false;
  for(const entry of Object.values(app.favorites))if(entry?.item?.url){entry.item=safeSavedItem(entry.item);changed=true;}
@@ -564,7 +564,7 @@ function editWork() {
       form.elements.namedItem(field).value=row[field]||'';
     }
   }
-  fill(item);
+  fill({...item,year:String(item.year||'').match(/\d{4}/)?.[0]||'',logo:safeImage(item.logo)});
   form.querySelector('#matchTitle').onclick=async()=>{
     const term=form.elements.namedItem('name').value.trim();
     if(!term)return;
@@ -741,8 +741,8 @@ function watchLine(state){
   return parts.join(' · ');
 }
 function resumeTile(row){
-  const {item,type}=row, state=resumeRecord(row,app.progressMeta,app.seriesProgress);
-  const picture=settings.images?(safeImage(state?.art)||safeImage(corrected(item,type).logo)):'',visual=progressVisual(state);
+  const {type}=row, item=corrected(row.item,type), state=resumeRecord(row,app.progressMeta,app.seriesProgress);
+  const picture=settings.images?(safeImage(state?.art)||safeImage(item.logo)):'',visual=progressVisual(state);
   return `<button class="resume-tile" data-action="card-play" data-resume="true" data-type="${e(type)}" data-id="${e(item.id)}"><span class="resume-art">${icon(TYPE_ICONS[type])}${picture?`<img loading="lazy" src="${e(picture)}" alt="" referrerpolicy="no-referrer">`:''}</span>
     <span class="resume-copy"><strong dir="auto">${e(item.name)}</strong><small>${e(watchLine(state))}</small><progress value="${visual.percent}" max="100" aria-label="${e(t('continueWatching'))}"></progress></span><span class="resume-play">${icon('play')}</span></button>`;
 }
@@ -1030,7 +1030,7 @@ function renderDetails() {
   if(content.querySelector('.story-continuation'))selected.expanded=content.querySelector('.story-continuation').open;
   const providerPlot=String((item.corrected&&item.plot)||meta.plot||meta.description||item.plot||'');
   const title=String(item.name||'');
-  const year=meta.releaseDate||meta.release_date||movie.releaseDate||item.year||'';
+  const year=(item.corrected&&item.year)||meta.releaseDate||meta.release_date||movie.releaseDate||item.year||'';
   const genre=meta.genre||meta.category||'';
   const length=meta.duration||(Number(meta.duration_secs)>0?prettyTime(Number(meta.duration_secs)):'');
   const rated=app.currentRatings;
@@ -1047,7 +1047,7 @@ function renderDetails() {
     <div class="nova-cinema-poster">${cover?`<img src="${e(cover)}" alt="" referrerpolicy="no-referrer">`:icon(type==='movie'?'film':'series')}</div>
     <div class="nova-cinema-copy"><div class="cinema-kicker">${type==='movie'?'فيلم':'مسلسل'} <span>•</span> ${e(profile()?.name||'')}</div>
     <h2 dir="auto">${e(title)}</h2><div class="cinema-stats">${stats.map(([v,label])=>`<span title="${label}">${e(String(v))}</span>`).join('')}</div>
-    ${detailStory({provider:providerPlot,rated,detail:selected,lang:settings.language,label,escape:e})}${detailScores(rated,selected,label,e)}${cast.length?'<div class="cast-chips"><strong>'+e(label('الممثلون'))+'</strong>'+cast.map(name=>'<button type="button" dir="auto" data-action="cast-search" data-name="'+e(name)+'">'+e(name)+'</button>').join('')+'</div>':''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}
+    ${item.corrected&&item.plot?`<div class="work-story"><p class="cinema-description" dir="auto">${e(item.plot)}</p></div>`:detailStory({provider:providerPlot,rated,detail:selected,lang:settings.language,label,escape:e})}${detailScores(rated,selected,label,e)}${cast.length?'<div class="cast-chips"><strong>'+e(label('الممثلون'))+'</strong>'+cast.map(name=>'<button type="button" dir="auto" data-action="cast-search" data-name="'+e(name)+'">'+e(name)+'</button>').join('')+'</div>':''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}
     </div></div></div><div class="nova-cinema-body" ${type==='movie'&&!metaList.length?'hidden':''}><div class="cinema-section-heading"><div><h3>${type==='movie'?'تفاصيل الفيلم':'المواسم والحلقات'}</h3></div></div>
     ${type==='series' ? `${(data.familyCombined?'':relatedSeasonsMarkup(app.relatedSeries,item.id))}${seasons.length?`<div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${!data.familyCombined&&app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
   if(data.unavailableSeasons?.length){

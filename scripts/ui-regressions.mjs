@@ -29,6 +29,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.media-card').first().click();await page.waitForSelector('.episode-score');
   assert.match(await page.locator('.episode-score').first().innerText(),/8\.3/);
   assert.deepEqual(await page.locator('#seasonSelect option').evaluateAll(rows=>rows.map(o=>o.value)),['1','2']);
+  await page.locator('[data-action="correct-work"]').click();
+  const editor=page.locator('.work-editor');
+  await editor.locator('textarea').fill('اختبار حفظ نبذة العمل');
+  await editor.locator('button.btn-primary').click();
+  await page.locator('.work-story').filter({hasText:'اختبار حفظ نبذة العمل'}).waitFor();
+  await page.locator('[data-action="correct-work"]').click();
+  await page.locator('#undoMatch').click();
   await page.locator('#seasonSelect').selectOption('2');await page.getByText('Next Season Episode',{exact:false}).first().waitFor();
   const episode=page.locator('[data-action=episode]').first();
   if(await episode.count()){await episode.click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());await page.locator('.catalog-shell[data-type=series] .media-card').first().click();await page.locator('#seasonSelect').waitFor();}
@@ -175,6 +182,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.offline-card [data-offline=remove]').first().click();await page.locator('[data-offline=remove-confirm]').click();
   await page.waitForFunction(()=>!document.querySelector('.offline-card'));
   await page.locator('#sidebar [data-view=settings]').click();
+  const layout=page.locator('#homeLayout > div');
+  const firstShelf=await layout.first().locator('label').innerText();
+  await layout.first().locator('button').last().click();
+  assert.equal(await layout.nth(1).locator('label').innerText(),firstShelf);
+  await layout.nth(1).locator('button').first().click();
   const keyRow=page.locator('[data-key-row="omdbKey"]');
   await keyRow.locator('[data-action="ratings-edit"]').click();
   await keyRow.locator('input').fill('fixture-only-for-credential-editor');
