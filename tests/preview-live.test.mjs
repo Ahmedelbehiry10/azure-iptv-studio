@@ -46,7 +46,7 @@ test('leaving a card cancels story lookup before fallback',async()=>{
 });
 function live(){
  const c=clock(),deleted=[],attached=[],opens=[],selected={type:'live'},app={currentPlayback:selected};
- const ctx={...c,selected,app,type:'live',liveRequest:()=>new Promise((resolve,reject)=>opens.push({resolve,reject})),
+ const ctx={...c,selected,app,AbortController,type:'live',liveRequest:signal=>new Promise((resolve,reject)=>opens.push({resolve,reject,signal})),
  request:async url=>deleted.push(url),attach:url=>attached.push(url),$:()=>({paused:false,currentTime:2}),performance};
  vm.runInNewContext(part('function releaseLive(', 'async function recoverLive(')+part('async function connect(){','  selected.connectLive=connect;')+part('function monitorLive()', 'for(const ev of'),ctx);
  return {...ctx,deleted,attached,opens};
@@ -54,6 +54,7 @@ function live(){
 test('late live session is closed when casting starts and ends during open',async()=>{
  const l=live(),first=l.connect();
  l.selected.casting=true;await l.releaseLive(l.selected);l.selected.casting=false;
+ assert.ok(l.opens[0].signal.aborted);
  const second=l.connect();l.opens[1].resolve({key:'b',url:'new'});await second;
  l.opens[0].resolve({key:'a',url:'old'});await first;
  assert.deepEqual(l.attached,['new']);assert.deepEqual(l.deleted,['/api/live/a']);

@@ -9,12 +9,16 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
   const sessions=new Map();
   function close(key){const s=sessions.get(key);if(!s)return;sessions.delete(key);clearTimeout(s.timer);s.cancel.abort();s.child?.kill();s.decoder?.close();s.reader?.cancel().catch(()=>{});}
   function touch(s,ms){clearTimeout(s.timer);s.timer=setTimeout(()=>close(s.key),ms);s.timer.unref?.();}
-  async function open(provider,id,ext,compatible=false){
+  async function open(provider,id,ext,compatible=false,openingSignal){
     const formats=provider.kind==='xtream'?[...new Set([ext==='ts'?'ts':'m3u8','ts','m3u8','direct','short'])]:[ext];
     for(const [i,format] of formats.entries()){
+      openingSignal?.throwIfAborted();
       const cancel=new AbortController(),timer=setTimeout(()=>cancel.abort(),20000);
+      const stop=()=>cancel.abort();
+      openingSignal?.addEventListener('abort',stop,{once:true});
       try{
         const remote=await resolveSource(provider,'live',id,format);
+        openingSignal?.throwIfAborted();
         const headers={Referer:provider.referer||new URL(provider.url).origin+'/', 'User-Agent':provider.userAgent||'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AzureStudio/5.9'};
         const {response,url}=await fetchSource(provider,remote,{signal:cancel.signal,headers});
         if(!response.ok)throw problem('مزود القناة · HTTP '+response.status,response.status);
@@ -25,18 +29,20 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
         const hls=first.subarray(0,256).toString().replace(/^\uFEFF/,'').trimStart().startsWith('#EXTM3U');
         if(!hls&&!(first.length&&(/video\/(mp2t|mpegts)/i.test(mime)||first[0]===0x47||first[4]===0x47||first.toString('ascii',4,8)==='ftyp')))throw problem('لم يرسل المزود قائمة HLS أو بث فيديو صالحًا',415);
         if(!url)throw problem('رابط استجابة المزود غير صالح',502);
+        openingSignal?.throwIfAborted();
         const key=randomBytes(18).toString('hex'),s={key,provider,id,cancel,entry:remote,url,headers,reader,first,format:hls?'hls':'video'};
         if(hls){
           while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>4000000)throw problem('قائمة القناة كبيرة جدًا',413);parts.push(Buffer.from(part.value));}
+          openingSignal?.throwIfAborted();
           const raw=Buffer.concat(parts,size).toString();s.manifest=rewrite(raw,url,provider);s.reader=null;s.first=null;
           if(createDecoderInput){s.decoder=createDecoderInput(provider,id,url,raw);if(compatible||/CODECS="[^"]*(?:hev1|hvc1|dvhe|dvh1)/i.test(raw))s.format='converted';}
         }
         if(sessions.size>=12)close(sessions.keys().next().value);
         sessions.set(key,s);touch(s,90000);
         return {key,format:s.format,url:'/api/live/'+key+(s.format==='hls'?'/index.m3u8':'/stream.mp4')};
-      }catch(err){cancel.abort();if(i+1<formats.length&&[404,405,406,410,415,422,500].includes(err.status))continue;
+      }catch(err){cancel.abort();openingSignal?.throwIfAborted();if(i+1<formats.length&&[404,405,406,410,415,422,500].includes(err.status))continue;
         if(err.name==='AbortError')throw problem('لم يرسل المزود بيانات القناة في المهلة المحددة',504);throw err;
-      }finally{clearTimeout(timer);}
+      }finally{clearTimeout(timer);openingSignal?.removeEventListener('abort',stop);}
     }
   }
   async function serve(key,req,res){

@@ -43,7 +43,7 @@ jobs:
         if: ${{ !cancelled() && steps.windows_build.outcome == 'success' }}
         shell: pwsh
         run: |
-          $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_6.5.0_Windows_x64.zip'
+          $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_6.5.1_Windows_x64.zip'
           Push-Location dist/win-unpacked
           7z a -tzip -mx=5 $archive .
           if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
@@ -54,7 +54,7 @@ jobs:
         continue-on-error: true
         with:
           name: Azure-IPTV-Studio-Windows-x64
-          path: dist/Azure_IPTV_Studio_6.5.0_Windows_x64.zip
+          path: dist/Azure_IPTV_Studio_6.5.1_Windows_x64.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -65,5 +65,5 @@ jobs:
         shell: pwsh
         run: |
           $tag = "windows-build-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          gh release create $tag dist/Azure_IPTV_Studio_6.5.0_Windows_x64.zip --target $env:GITHUB_SHA --title "Azure IPTV Studio · Windows build $env:GITHUB_RUN_NUMBER" --notes "Windows x64 build verified in GitHub Actions." --prerelease
+          gh release create $tag dist/Azure_IPTV_Studio_6.5.1_Windows_x64.zip --target $env:GITHUB_SHA --title "Azure IPTV Studio · Windows build $env:GITHUB_RUN_NUMBER" --notes "Windows x64 build verified in GitHub Actions." --prerelease
           if ($LASTEXITCODE -ne 0) { throw 'Could not publish the verified download' }

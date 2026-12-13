@@ -801,7 +801,23 @@ async function route(req, res) {
   if (!authenticated(req) || !checkSameOrigin(req)) return fail(res, 'Unauthorized local request', 403);
   if(req.method==='POST'&&path==='/api/live/open'){
     const body=await readJson(req);const p=findProfile(body.profile);const id=String(body.id||'');
-    if(p.kind==='xtream')vId(id);return json(res,await livePlayer.open(await mediaProvider(p,id),id,body.ext,body.compatible===true));
+    if(p.kind==='xtream')vId(id);
+    if(res.destroyed)return;
+    const opening=new AbortController();
+    let session;
+    res.once('close',()=>{
+      if(res.writableFinished)return;
+      opening.abort();
+      if(session)livePlayer.close(session.key);
+    });
+    try{
+      session=await livePlayer.open(await mediaProvider(p,id),id,body.ext,body.compatible===true,opening.signal);
+      if(opening.signal.aborted||res.destroyed)return livePlayer.close(session.key);
+      return json(res,session);
+    }catch(error){
+      if(!opening.signal.aborted&&!res.destroyed)throw error;
+      return;
+    }
   }
   const liveRoute=/^\/api\/live\/([a-f0-9]{36})(?:\/(?:index\.m3u8|stream\.mp4))?$/.exec(path);
   if(liveRoute&&req.method==='DELETE'){livePlayer.close(liveRoute[1]);return json(res,{ok:true});}
@@ -904,7 +920,7 @@ async function route(req, res) {
     const sources=mergeScores(configured.sources,extra,publicData.sources);
     return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.1-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);

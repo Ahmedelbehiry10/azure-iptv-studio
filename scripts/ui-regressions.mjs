@@ -177,6 +177,22 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForFunction(first=>{const v=document.querySelector('#video');return v.currentSrc&&v.currentSrc!==first&&v.currentTime>.1;},firstLive,{timeout:35000});
   assert.equal(await page.locator('#watchTitle').textContent(),'Interrupted live');
   await page.locator('#watchBack').evaluate(el=>el.click());
+  const beforeOpen=provider.counts.delayedStarted||0,beforeCancel=provider.counts.delayedCancelled||0;
+  async function waitForProvider(key,previous){
+    const until=Date.now()+5000;
+    while(!(provider.counts[key]>previous)&&Date.now()<until)await new Promise(resolve=>setTimeout(resolve,50));
+    assert.ok(provider.counts[key]>previous,key);
+  }
+  await page.locator('.media-card').filter({hasText:'Delayed channel'}).first().click();
+  if(await liveAction.isVisible())await liveAction.click();
+  await waitForProvider('delayedStarted',beforeOpen);
+  await page.locator('#watchBack').evaluate(el=>el.click());
+  await waitForProvider('delayedCancelled',beforeCancel);
+  await page.locator('.media-card').filter({hasText:'White HLS'}).first().click();
+  if(await liveAction.isVisible())await liveAction.click();
+  await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='White HLS'&&document.querySelector('#video').currentTime>.1,null,{timeout:35000});
+  console.log('Delayed channel cancelled at provider and next HLS channel playing.');
+  await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
   assert.equal(await page.locator('#tool-moods').isVisible(),false);
   const query64=page.locator('#unifiedQuery');

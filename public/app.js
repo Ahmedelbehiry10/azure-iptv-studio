@@ -38,7 +38,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.5.0';
+const AZURE_UI_RELEASE = '6.5.1';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -2171,14 +2171,15 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#volumeSlider').value = String(settings.volume);
   $('#volumeText').textContent = settings.volume + '%';
   if(selected.profile!=='offline')remember(type,item);
-  const liveRequest=()=>request('/api/live/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:selected.profile,id:selected.id,ext:selected.ext,compatible:selected.compatActive||/h[ ._-]?265|hevc|x265|10[ -]?bit/i.test(item.name||'')})});
+  const liveRequest=signal=>request('/api/live/open',{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:selected.profile,id:selected.id,ext:selected.ext,compatible:selected.compatActive||/h[ ._-]?265|hevc|x265|10[ -]?bit/i.test(item.name||'')})});
   async function connect(){
     if(type!=='live'){attach(url,/^m3u8?$/i.test(selected.ext));return;}
     if(app.currentPlayback!==selected||selected.casting)return;
-    const ticket=selected.liveTicket=Symbol();
+    selected.liveTicket?.abort();
+    const ticket=selected.liveTicket=new AbortController();
     const stale=()=>app.currentPlayback!==selected||selected.casting||selected.liveTicket!==ticket;
     let live;
-    try{live=await liveRequest();}catch(error){if(stale())return;throw error;}
+    try{live=await liveRequest(ticket.signal);}catch(error){if(stale())return;throw error;}
     if(stale()){request('/api/live/'+live.key,{method:'DELETE'}).catch(()=>{});return;}
     selected.liveKey=live.key;selected.compatActive=live.format==='converted';
     attach(live.url,live.format==='hls');
@@ -2699,7 +2700,7 @@ function saveCurrentPlaybackProgress(){
 }
 function releaseLive(p){
   if(!p)return;
-  p.liveTicket=null;p.stallPosition=null;
+  p.liveTicket?.abort();p.liveTicket=null;p.stallPosition=null;
   if(p.casting)p.reopening=false;
   clearTimeout(p.codecTimer);clearTimeout(p.reconnectTimer);clearTimeout(p.stallTimer);clearTimeout(p.stableTimer);
   if(p.liveKey){const key=p.liveKey;p.liveKey='';return request('/api/live/'+key,{method:'DELETE'}).catch(()=>{});}
