@@ -27,3 +27,11 @@ test('buffer adapts only to distinct main segments and recovers after four fast 
  for(let i=3;i<=6;i++)sample(i,2000);
  assert.equal(s.reserve,false);assert.equal(downgradeAllowed(s,p),false);
 });
+test('separate bitrate categories require the same family and matching declared rates',()=>{
+ const items=['HQ 4M','SD 2M','H265 POWER 8M','LOW 1M','MINI 512K'].map((q,i)=>({name:'Arena 1 '+q,id:i+1,categoryId:String(i)}));
+ const categories=['Arena HQ 4M','Arena SD 2M','Arena POWER 8M','Region LOW 1M','Arena MINI 1M'].map((name,id)=>({id,name}));
+ const rows=channelOptions(items,1,categories);
+ assert.deepEqual(rows.map(x=>x.item.id),[3,1,2]);
+ assert.equal(lowerChannel(rows,1).label,'SD 2M');
+ assert.equal(channelOptions(items,1).length,1);
+});

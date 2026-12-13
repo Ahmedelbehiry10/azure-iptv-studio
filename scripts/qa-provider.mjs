@@ -15,8 +15,9 @@ export async function testProvider(folder,ffmpeg){
     const send=(value,status=200,type='application/json')=>{res.writeHead(status,{'Content-Type':type});res.end(type==='application/json'?JSON.stringify(value):value);};
     const names={get_live_categories:'Live desk',get_vod_categories:'Film shelf',get_series_categories:'Series shelf'};
     if(u.pathname==='/player_api.php'){
+      if(action==='get_live_categories')return send([{category_id:7,category_name:'Live desk'},{category_id:8,category_name:'Arena HQ 4M'},{category_id:9,category_name:'Arena SD 2M'}]);
       if(names[action])return send([{category_id:7,category_name:names[action]}]);
-      if(action==='get_live_streams')return send([{stream_id:10,name:'White HLS',category_id:7},{stream_id:11,name:'White transport',category_id:7},{stream_id:12,name:'Forbidden sample',category_id:7},{stream_id:15,name:'Interrupted live',category_id:7},{stream_id:14,name:'QA Sports H265',category_id:7},{stream_id:16,name:'Delayed channel',category_id:7},{stream_id:17,name:'Arena 1 HQ 4M',category_id:7},{stream_id:18,name:'Arena 1 SD 2M',category_id:7}]);
+      if(action==='get_live_streams')return send([{stream_id:10,name:'White HLS',category_id:7},{stream_id:11,name:'White transport',category_id:7},{stream_id:12,name:'Forbidden sample',category_id:7},{stream_id:15,name:'Interrupted live',category_id:7},{stream_id:14,name:'QA Sports H265',category_id:7},{stream_id:16,name:'Delayed channel',category_id:7},{stream_id:17,name:'Arena 1 HQ 4M',category_id:8},{stream_id:18,name:'Arena 1 SD 2M',category_id:9}]);
       if(action==='get_vod_streams')return send([{stream_id:128,name:'7 Dogs',cast:'ممثل تجريبي',category_id:7,container_extension:'mp4'},{stream_id:118,genre:'Comedy',duration_secs:5400,name:'النوم في العسل',cast:'Adel Emam',plot:'فيلم من بطولة عادل إمام.',year:'1996',category_id:7,container_extension:'mp4'},{stream_id:119,name:'ظلموني الناس',cast:'شادية',plot:'فيلم من إخراج حسن الإمام.',category_id:7,container_extension:'mp4'},{stream_id:120,name:'Trust Game',plot:'A woman tries to control the future.',category_id:7,container_extension:'mp4'},{stream_id:10,name:'فيلم القمر',cast:'Tom Hanks, Ahmed Helmy',plot:'A group of astronauts leaves the dying Earth and searches distant planets for a new home to save humanity.',category_id:7,rating_5based:4.25,container_extension:'mp4'},{stream_id:13,name:'Another Film',plot:'An Italian chef opens a small restaurant and teaches his daughter to make traditional pasta.',category_id:7,rating:7.1}]);
       if(action==='get_series')return send([{series_id:10,name:'Moon Series S01',category_id:7,rating:7.5},{series_id:20,name:'Moon Series | الموسم الثاني',category_id:8}]);
       if(action==='get_series_info'&&u.searchParams.get('series_id')==='20')return send({info:{name:'Moon Series S02'},episodes:{1:[{id:'201',title:'Next Season Episode',episode_num:1,season:1,container_extension:'mp4'}]}});
@@ -38,6 +39,16 @@ export async function testProvider(folder,ffmpeg){
       return;
     }
     if(u.pathname.endsWith('/15.m3u8')||u.pathname.endsWith('/15.ts'))return send(await readFile(path.join(folder,counts[u.pathname]===1?'short.ts':'video.ts')),200,'video/mp2t');
+    if(counts.simulateSlow&&u.pathname.endsWith('/17.m3u8')){
+      const manifest=await readFile(path.join(folder,'test.m3u8'),'utf8');
+      return send(manifest.replaceAll('part','slowpart'),200,'application/vnd.apple.mpegurl');
+    }
+    const slow=u.pathname.match(/[/]slowpart([0-9]+)[.]ts$/);
+    if(slow){
+      if(Number(slow[1])>=2)await new Promise(resolve=>setTimeout(resolve,3400));
+      if(!res.destroyed)return send(await readFile(path.join(folder,'part'+slow[1]+'.ts')),200,'video/mp2t');
+      return;
+    }
     if(/[/](10|17|18)[.]m3u8$/.test(u.pathname))return send(await readFile(path.join(folder,'test.m3u8')),200,'text/plain');
     if(u.pathname.endsWith('/11.ts'))return send(await readFile(path.join(folder,'video.ts')),200,'application/octet-stream');
     if(/^part\d+\.ts$/.test(path.basename(u.pathname)))return send(await readFile(path.join(folder,path.basename(u.pathname))),200,'video/mp2t');

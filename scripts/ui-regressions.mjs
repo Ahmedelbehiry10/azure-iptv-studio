@@ -202,6 +202,14 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 1 SD 2M'&&document.querySelector('#video').currentTime>.1&&document.querySelector('#channelVariant').value==='18',null,{timeout:35000});
   console.log('Verified provider quality menu and playback after manual downshift.');
   await page.locator('#watchBack').evaluate(el=>el.click());
+  provider.counts.simulateSlow=true;
+  await page.locator('.media-card').filter({hasText:'Arena 1 HQ 4M'}).first().click();
+  if(await liveAction.isVisible())await liveAction.click();
+  await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 1 HQ 4M'&&document.querySelector('#video').currentTime>.1);
+  await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 1 SD 2M'&&document.querySelector('#video').currentTime>.1&&document.querySelector('#channelVariant').value==='auto',null,{timeout:40000});
+  provider.counts.simulateSlow=false;
+  console.log('Verified automatic downshift and resumed playback under slow segment delivery.');
+  await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
   assert.equal(await page.locator('#tool-moods').isVisible(),false);
   const query64=page.locator('#unifiedQuery');

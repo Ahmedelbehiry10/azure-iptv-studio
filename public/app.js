@@ -39,7 +39,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.5.2';
+const AZURE_UI_RELEASE = '6.5.3';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -2041,9 +2041,9 @@ async function loadChannelQuality(p){
   syncChannelQuality(null);
   if(p.type!=='live'||!liveLabel(p.item.name))return;
   try{
-    const list=await getCatalog('live','',p.profile);
+    const [list,categories]=await Promise.all([getCatalog('live','',p.profile),getCategories('live',p.profile).catch(()=>[])]);
     if(app.currentPlayback!==p)return;
-    p.variants=channelOptions(list,p.id);
+    p.variants=channelOptions(list,p.id,categories);
     syncChannelQuality(p);updateQuickControls();
   }catch{/* Playback does not depend on the optional channel list. */}
 }
