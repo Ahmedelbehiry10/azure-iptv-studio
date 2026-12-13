@@ -374,6 +374,7 @@ function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), mov
 async function setView(view) {
   const valid = ['home', 'live', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'unified'].includes(view);
   if (!valid) return;
+  stopStory();stopClip();
   clearTimeout(searchDelay);shelfObserver?.disconnect();
   if(app.view==='unified'){libraryAbort?.abort();unified.seq++;unified.loading=false;}
   app.search='';$('#searchInput').value='';hideGlobalResults();
@@ -868,7 +869,12 @@ function previewMarkup(item,type) {
   return `<span class="home-preview" data-owner="${e(item.profile||app.activeProfile)}" data-work-id="${e(item.id)}" data-ext="${e(item.extension||'mp4')}" data-name="${e(item.name)}" data-kind="${e(type)}" data-year="${e(item.year||'')}" dir="auto">${e(plot)}</span>`;
 }
 const previewCache = new Map();
-let previewTimer;
+let previewTimer,previewController;
+function stopStory(){
+  clearTimeout(previewTimer);
+  previewController?.abort();
+  previewController=null;
+}
 let clipSession;
 function stopClip(){
   if(!clipSession)return;
@@ -876,7 +882,8 @@ function stopClip(){
   clipSession=null;
   clearTimeout(timer);
   controller.abort();
-  observer.disconnect();
+  observer?.disconnect();
+  if(!video)return;
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -885,20 +892,18 @@ function stopClip(){
 function scheduleClip(card,box){
   stopClip();
   if(!settings.motionPreview || !settings.animations || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  const video=document.createElement('video');
-  video.muted=true;
-  video.playsInline=true;
-  video.className='hover-film';
-  video.setAttribute('aria-hidden','true');
   const controller=new AbortController();
-  const observer=new MutationObserver(()=>{if(!card.isConnected)stopClip();});
-  observer.observe(document.body,{childList:true,subtree:true});
-  const session=clipSession={video,controller,observer};
+  const session=clipSession={controller};
   card.addEventListener('pointerleave',stopClip,{once:true,signal:controller.signal});
   const ready=()=>clipSession===session && card.isConnected && card.matches(':hover') &&
     !document.hidden && !app.currentPlayback && !app.currentDetail && app.view==='home';
   session.timer=setTimeout(async()=>{
+    if(clipSession!==session)return;
     if(!ready())return stopClip();
+    session.observer=new MutationObserver(()=>{
+      if(clipSession===session && !card.isConnected)stopClip();
+    });
+    session.observer.observe($('#mainView'),{childList:true,subtree:true});
     const {owner,kind,workId,ext}=box.dataset;
     let id=workId,extension=ext;
     try{
@@ -910,6 +915,11 @@ function scheduleClip(card,box){
         extension=first.container_extension;
       }
       if(!ready()){if(clipSession===session)stopClip();return;}
+      const video=session.video=document.createElement('video');
+      video.muted=true;
+      video.playsInline=true;
+      video.className='hover-film';
+      video.setAttribute('aria-hidden','true');
       video.onplaying=()=>video.classList.add('show');
       video.ontimeupdate=()=>{if(video.currentTime>=12 && clipSession===session)stopClip();};
       video.onended=video.onerror=()=>{if(clipSession===session)stopClip();};
@@ -921,35 +931,42 @@ function scheduleClip(card,box){
 }
 document.addEventListener('pointerdown',stopClip,true);
 document.addEventListener('keydown',stopClip,true);
-document.addEventListener('visibilitychange',stopClip);
+document.addEventListener('visibilitychange',()=>{stopStory();stopClip();});
+window.addEventListener('blur',()=>{stopStory();stopClip();});
 function schedulePreview(event) {
   const card=event.target.closest('.media-card,.azure-home-work');
   const box=card?.querySelector('.home-preview');
   if(!box || card.contains(event.relatedTarget))return;
   if(event.type==='pointerover' && event.pointerType==='mouse')scheduleClip(card,box);
+  stopStory();
   if(box.textContent)return;
-  clearTimeout(previewTimer);
+  const controller=previewController=new AbortController();
+  const {signal}=controller;
+  const leave=()=>{if(controller===previewController)stopStory();};
+  if(event.type==='pointerover')card.addEventListener('pointerleave',leave,{once:true,signal});
+  else card.addEventListener('focusout',ev=>{if(!card.contains(ev.relatedTarget))leave();},{signal});
   previewTimer=setTimeout(async()=>{
-    if(!card.isConnected || !card.matches(':hover,:focus-within')) return;
+    if(signal.aborted || !card.isConnected || !card.matches(':hover,:focus-within'))return leave();
     const args={title:box.dataset.name,type:box.dataset.kind,year:box.dataset.year,lang:settings.language};
     const key=JSON.stringify(args);
     try {
       let plot=previewCache.get(key);
       if(!plot){
-        const result=await request(makeUrl('/api/story',args));
+        const result=await request(makeUrl('/api/story',args),{signal});
         plot=result.story?.plot;
-        if(!plot)plot=(await request(makeUrl('/api/ratings',args))).plot;
+        if(signal.aborted||!box.isConnected)return;
+        if(!plot)plot=(await request(makeUrl('/api/ratings',args),{signal})).plot;
         if(plot){previewCache.set(key,plot);if(previewCache.size>200)previewCache.delete(previewCache.keys().next().value);}
       }
-      if(box.isConnected && plot)box.textContent=plot;
-    }catch{}
+      if(!signal.aborted && box.isConnected && plot)box.textContent=plot;
+    }catch{}finally{leave();}
   },350);
 }
 document.addEventListener('pointerover',schedulePreview);
 document.addEventListener('focusin',schedulePreview);
 function homeWorkCard(g,i){
   const image=settings.images?safeImage(g.logo):'';
-  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small class="'+(g.reason?'taste-why':'')+'" title="'+e(g.reason||'')+'">'+e([g.year,g.reason||g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
+  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small class="'+(g.reason?'taste-why':'')+'" title="'+e(g.reason||'')+'">'+e([g.year,g.reason||g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
 }
 const hiddenTaste=()=> 'azure.hiddenPicks.v1.'+app.activeProfile;
 const pickKey=g=>JSON.stringify([g.type,cleanTitle(g.name),String(g.year||'')]);
@@ -1028,9 +1045,10 @@ function refreshShelf(shelf) {
   if(!paging)return;
   const available=shelf.scrollWidth-shelf.clientWidth;
   const at=Math.abs(shelf.scrollLeft);
-  paging.hidden=available<=3;
-  paging.firstElementChild.disabled=at<=2;
-  paging.lastElementChild.disabled=at>=available-2;
+  if(paging.hidden!==(available<=3))paging.hidden=available<=3;
+  const prev=paging.firstElementChild,next=paging.lastElementChild;
+  if(prev.disabled!==(at<=2))prev.disabled=at<=2;
+  if(next.disabled!==(at>=available-2))next.disabled=at>=available-2;
 }
 let shelfObserver;
 function observeShelves(){
@@ -1040,7 +1058,18 @@ function observeShelves(){
     refreshShelf(shelf);shelfObserver?.observe(shelf);
   });
 }
-$('#mainView').addEventListener('scroll',ev=>{if(ev.target.matches?.('.nova-home-shelf'))refreshShelf(ev.target);},true);
+const pendingShelves=new WeakSet();
+function scheduleShelfRefresh(shelf){
+  if(pendingShelves.has(shelf))return;
+  pendingShelves.add(shelf);
+  requestAnimationFrame(()=>{
+    pendingShelves.delete(shelf);
+    if(shelf.isConnected)refreshShelf(shelf);
+  });
+}
+$('#mainView').addEventListener('scroll',ev=>{
+  if(ev.target.matches?.('.nova-home-shelf'))scheduleShelfRefresh(ev.target);
+},{capture:true,passive:true});
 $('#mainView').addEventListener('click',ev=>{
   const button=ev.target.closest('[data-shelf-step]');if(!button)return;
   const shelf=button.closest('.library-shelf').querySelector('.nova-home-shelf');
@@ -1061,7 +1090,7 @@ function watchLine(state){
 function resumeTile(row){
   const {type}=row, item=corrected(row.item,type), state=resumeRecord(row,app.progressMeta,app.seriesProgress);
   const picture=settings.images?(safeImage(state?.art)||historyArt(item)):'',visual=progressVisual(state);
-  return `<button class="resume-tile" data-action="card-play" data-resume="true" data-type="${e(type)}" data-id="${e(item.id)}"><span class="resume-art">${icon(TYPE_ICONS[type])}${picture?`<img loading="lazy" src="${e(picture)}" alt="" referrerpolicy="no-referrer">`:''}</span>
+  return `<button class="resume-tile" data-action="card-play" data-resume="true" data-type="${e(type)}" data-id="${e(item.id)}"><span class="resume-art">${icon(TYPE_ICONS[type])}${picture?`<img loading="lazy" decoding="async" src="${e(picture)}" alt="" referrerpolicy="no-referrer">`:''}</span>
     <span class="resume-copy"><strong dir="auto">${e(item.name)}</strong><small>${e(watchLine(state))}</small><progress value="${visual.percent}" max="100" aria-label="${e(t('continueWatching'))}"></progress></span><span class="resume-play">${icon('play')}</span></button>`;
 }
 function homeWords(){
@@ -2017,6 +2046,7 @@ $('#mediaNavPanel').addEventListener('click',ev=>{if(ev.target.closest('#manageB
 $('#noticeSources').addEventListener('click',()=>cinemaOpenAdvancedAt('#novaPlaybackSources'));
 
 async function play(item, type, id = item.id, ext = item.extension, options = {}) {
+  stopStory();stopClip();
   const requestId=++playbackRequest;
   $('#watchNextUp').hidden=true;
   if(!app.currentPlayback){
@@ -2126,8 +2156,12 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   const liveRequest=()=>request('/api/live/open',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:selected.profile,id:selected.id,ext:selected.ext,compatible:selected.compatActive||/h[ ._-]?265|hevc|x265|10[ -]?bit/i.test(item.name||'')})});
   async function connect(){
     if(type!=='live'){attach(url,/^m3u8?$/i.test(selected.ext));return;}
-    const live=await liveRequest();
-    if(app.currentPlayback!==selected){request('/api/live/'+live.key,{method:'DELETE'}).catch(()=>{});return;}
+    if(app.currentPlayback!==selected||selected.casting)return;
+    const ticket=selected.liveTicket=Symbol();
+    const stale=()=>app.currentPlayback!==selected||selected.casting||selected.liveTicket!==ticket;
+    let live;
+    try{live=await liveRequest();}catch(error){if(stale())return;throw error;}
+    if(stale()){request('/api/live/'+live.key,{method:'DELETE'}).catch(()=>{});return;}
     selected.liveKey=live.key;selected.compatActive=live.format==='converted';
     attach(live.url,live.format==='hls');
   }
@@ -2159,8 +2193,8 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
     });
     hls.on(Hls.Events.LEVEL_SWITCHED,()=>{if(app.hls===hls)updateQuickControls();});
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      if(app.hls!==hls||app.currentPlayback!==selected)return;
       if(type==='live'&&settings.autoplay&&!selected.pauseWhenReady){clearTimeout(selected.codecTimer);selected.codecTimer=setTimeout(()=>{if(app.currentPlayback===selected&&app.hls===hls&&!video.videoWidth&&video.readyState<3)decodeLive();},12000);}
-      if(app.hls!==hls)return;
       const qualities = $('#qualitySelect');
       const levels = hls.levels || [];
       if (levels.length > 1) {
@@ -2175,7 +2209,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
       updateQuickControls();
       $('#playerState').textContent = 'تم تحميل البث';
       $('#cinemaEngineBadge').textContent='HLS';
-      if (settings.autoplay && !selected.pauseWhenReady) video.play().catch(() => { $('#playerState').textContent = 'اضغط تشغيل لبدء الفيديو'; });
+      if (settings.autoplay && !selected.pauseWhenReady) video.play().catch(() => { if(app.currentPlayback!==selected||app.hls!==hls)return; $('#playerState').textContent = 'اضغط تشغيل لبدء الفيديو'; });
       else { $('#playerLoading').classList.add('hidden'); $('#playerState').textContent = 'جاهز — اضغط تشغيل'; }
     });
     let goodFragments=0;
@@ -2190,7 +2224,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
       const attempt=isNetwork?++networkRetries:++mediaRetries;
       const status=Number(data.response?.code||data.networkDetails?.status)||0;
       if(type==='live'&&(!isNetwork||data.details==='manifestIncompatibleCodecsError')&&decodeLive())return;
-      if(type==='live'&&isNetwork){recoverLive(selected,status?'HTTP '+status:label('انقطع نقل الفيديو'));return;}
+      if(type==='live'&&isNetwork){recoverLive(selected,status?'HTTP '+status:label('انقطع نقل الفيديو'),status);return;}
       const delay=[401,403,404,410].includes(status)?null:retryDelay(attempt,isNetwork?'network':'media');
       if(delay!==null) {
         $('#playerState').textContent = isNetwork?`انقطاع في الاتصال — المحاولة ${attempt}/3`:'جاري إصلاح ترميز الفيديو…';
@@ -2211,7 +2245,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   } else {
     $('#cinemaEngineBadge').textContent='HTML5';
     video.src = url;
-    if (settings.autoplay && !selected.pauseWhenReady) video.play().catch(() => { $('#playerState').textContent = 'اضغط تشغيل أو جرّب صيغة متوافقة مع متصفحك'; });
+    if (settings.autoplay && !selected.pauseWhenReady) video.play().catch(() => { if(app.currentPlayback!==selected||selected.casting||selected.reopening)return; $('#playerState').textContent = 'اضغط تشغيل أو جرّب صيغة متوافقة مع متصفحك'; });
     else { $('#playerLoading').classList.add('hidden'); $('#playerState').textContent = 'جاهز — اضغط تشغيل'; }
     if (isHls && !video.canPlayType('application/vnd.apple.mpegurl')) {
       $('#playerState').textContent = 'تعذر تحميل مكوّن HLS المرفق بالمشغّل';
@@ -2647,6 +2681,8 @@ function saveCurrentPlaybackProgress(){
 }
 function releaseLive(p){
   if(!p)return;
+  p.liveTicket=null;p.stallPosition=null;
+  if(p.casting)p.reopening=false;
   clearTimeout(p.codecTimer);clearTimeout(p.reconnectTimer);clearTimeout(p.stallTimer);clearTimeout(p.stableTimer);
   if(p.liveKey){const key=p.liveKey;p.liveKey='';return request('/api/live/'+key,{method:'DELETE'}).catch(()=>{});}
 }
@@ -2662,20 +2698,23 @@ async function recoverLive(p,message,status=0){
   showPlaybackNotice(notice,false);$('#playerState').textContent=notice;
   const prev=app.hls;app.hls=null;prev?.destroy();video.pause();video.removeAttribute('src');video.load();
   await releaseLive(p);
-  if(app.currentPlayback!==p)return;
+  if(app.currentPlayback!==p||p.casting||!p.reopening)return;
   p.reconnectTimer=setTimeout(async()=>{
-    if(app.currentPlayback!==p)return;
+    if(app.currentPlayback!==p||p.casting||!p.reopening)return;
     p.reopening=false;
     try{await p.connectLive();}catch(error){if(app.currentPlayback===p)recoverLive(p,error.message,error.status);}
   },1000*2**(p.liveAttempts-1));
 }
 function monitorLive(){
   const p=app.currentPlayback,v=$('#video');
-  if(p?.type!=='live'||p.reopening||p.liveFailed||v.paused)return;
+  if(p?.type!=='live'||p.casting||p.reopening||p.liveFailed||v.paused)return;
   if(!p.stableFrom)p.stableFrom=performance.now();
   if(performance.now()-p.stableFrom>35000)p.liveAttempts=0;
-  const position=v.currentTime;clearTimeout(p.stallTimer);
-  p.stallTimer=setTimeout(()=>{if(app.currentPlayback===p&&!v.paused&&Math.abs(v.currentTime-position)<.1)recoverLive(p,label('انقطع نقل الفيديو'));},16000);
+  const position=v.currentTime;
+  if(p.stallPosition!=null&&Math.abs(position-p.stallPosition)<.1)return;
+  p.stallPosition=position;
+  clearTimeout(p.stallTimer);
+  p.stallTimer=setTimeout(()=>{p.stallPosition=null;if(app.currentPlayback===p&&!v.paused&&Math.abs(v.currentTime-position)<.1)recoverLive(p,label('انقطع نقل الفيديو'));},16000);
 }
 for(const ev of ['playing','timeupdate','waiting','stalled'])$('#video').addEventListener(ev,monitorLive);
 
@@ -3052,7 +3091,15 @@ function updatePlayerHealth(){
   const health=`المخزون: ${Number.isFinite(ahead)?Math.round(ahead)+'ث':'غير متاح'} · ${prettyTime(cinemaPosition())} / ${prettyTime(cinemaDuration())}`;
   if(label.textContent!==health)label.textContent=health;
 }
-$('#video').addEventListener('pause',()=>{if(!app.nativeActive)recordStall(app.currentPlayback,false);});
+$('#video').addEventListener('pause',()=>{
+  const p=app.currentPlayback;
+  if(p?.type==='live'&&$('#video').paused){
+    clearTimeout(p.stallTimer);
+    p.stallPosition=null;
+    p.stableFrom=0;
+  }
+  if(!app.nativeActive)recordStall(p,false);
+});
 $('#video').addEventListener('progress',updatePlayerHealth);
 $('#video').addEventListener('timeupdate',updatePlayerHealth);
 $('#video').addEventListener('playing', () => {
@@ -3913,7 +3960,7 @@ function resultButtons(rows,attribute){
  if(attribute==='global-choice')return rows.slice(0,100).map((r,i)=>{
    const poster=settings.images?safeImage(r.data?.logo||r.data?.cover):'';
    const glyph=r.kind==='view'?'menu':r.kind==='setting'?'sliders':r.data?.type==='live'?'tv':'film';
-   return `<button type="button" id="global-choice-r-${i}" data-global-choice="${i}" class="discovery-card"><span class="discovery-art">${poster?`<img src="${e(poster)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:icon(glyph)}</span><span class="discovery-copy"><strong dir="auto">${e(r.name)}</strong><small>${e(label(r.category))}${r.data?.year?' · '+e(r.data.year):''}</small>${r.snippet?`<span class="discovery-snippet" dir="auto">${e(r.snippet)}</span>`:''}</span></button>`;
+   return `<button type="button" id="global-choice-r-${i}" data-global-choice="${i}" class="discovery-card"><span class="discovery-art">${poster?`<img src="${e(poster)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:icon(glyph)}</span><span class="discovery-copy"><strong dir="auto">${e(r.name)}</strong><small>${e(label(r.category))}${r.data?.year?' · '+e(r.data.year):''}</small>${r.snippet?`<span class="discovery-snippet" dir="auto">${e(r.snippet)}</span>`:''}</span></button>`;
  }).join('');
 
  return rows.slice(0,100).map((r,i)=>`<button type="button" role="option" id="${attribute}-r-${i}" data-${attribute}="${i}"><span>${icon(r.kind==='offline'?'download':r.kind==='view'?'menu':r.kind==='setting'?'sliders':'film')}</span><strong dir="auto">${e(r.name)}${r.snippet?'<span class="story-snippet">'+e(r.snippet)+'</span>':''}</strong><small>${e(label(r.category))}</small></button>`).join('');
