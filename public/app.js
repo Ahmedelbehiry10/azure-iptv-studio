@@ -377,10 +377,6 @@ async function setView(view) {
   clearTimeout(searchDelay);shelfObserver?.disconnect();
   if(app.view==='unified'){libraryAbort?.abort();unified.seq++;unified.loading=false;}
   app.search='';$('#searchInput').value='';hideGlobalResults();
-  if(app.view==='downloads' || view==='downloads'){
-    app.search='';$('#searchInput').value='';
-  }
-  if(['playlist','settings'].includes(view)){$('#searchInput').value='';app.search='';}
   if($('#mediaNavPanel').matches(':popover-open'))$('#mediaNavPanel').hidePopover();
   app.view = view;
   updateMediaNav();
@@ -1185,23 +1181,52 @@ function renderHome() {
     return art?{...row,item:{...row.item,logo:art}}:row;
   });
   const selection=homeSelection(app.homeLists,recent,app.progressMeta,app.seriesProgress,settings.showHero);
-  app.spotlights=suggestions(selection.feature,app.homeLists,selection.exclude);
+  const layout=shelfLayout();
+  const visible=layout.order.filter(id=>!layout.hidden.includes(id));
+  const history=visible.includes('recent')?selection.history.slice(0,8):[];
+  const used=new Set();
+  if(selection.feature)used.add(selection.feature.type+':'+selection.feature.item.id);
+  const continuing=visible.includes('continue')?selection.continuing.slice(0,12):[];
+  for(const row of continuing)used.add(row.type+':'+row.item.id);
+  for(const row of history)used.add(row.type+':'+row.item.id);
+  app.spotlights=suggestions(selection.feature,app.homeLists,used);
   for(const row of app.spotlights.slice(1))row.item=corrected(row.item,row.type);
   app.featured=selection.feature;
   if(app.featured)app.featured.item=corrected(app.featured.item,app.featured.type);
-  const layout=shelfLayout();
-  const collections=Object.fromEntries(types.map(type=>{
-    const items=(app.homeLists[type]||[]).filter(item=>!selection.exclude.has(type+':'+item.id)).slice(0,14);
-    return [type,homeShelf(typeLabel(type),(type==='series'?groupSeasonCards(items):items).map(item=>card(item,type)).join(''),type)];
-  }));
-  const history=homeShelf(t('navRecent'),selection.history.slice(0,8).map(x=>card(x.item,x.type)).join(''),'recent');
-  const resume=homeShelf(t('continueWatching'),selection.continuing.slice(0,12).map(resumeTile).join(''),'recent',true);
-  const latest=layout.hidden.includes('latest')?'':homeShelf(homeWords()[0],latestAdditions(app.homeLists,selection.exclude).map(({item,type})=>card(item,type)).join(''),'');
-  const shelves={...collections,latest,continue:resume,more:moodPanel(true)+'<div id="azureAllHome"></div>',recent:history};
-  $('#mainView').innerHTML=homeSpotlight(selection.feature)+'<section id="followShelf">'+followShelf()+'</section>'+layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>shelves[id]).join('');
-  if(!selection.feature&&!resume&&!Object.values(collections).some(Boolean)&&!history)$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
+  const shelves={};
+  for(const type of visible){
+    if(type==='more'){
+      shelves.more=moodPanel(true)+'<div id="azureAllHome"></div>';
+    }else if(type==='recent'){
+      shelves.recent=homeShelf(t('navRecent'),history.map(x=>card(x.item,x.type)).join(''),'recent');
+    }else if(type==='continue'){
+      shelves.continue=homeShelf(t('continueWatching'),continuing.map(resumeTile).join(''),'recent',true);
+    }else if(type==='latest'){
+      const cards=[];
+      for(const row of latestAdditions(app.homeLists,used)){
+        const key=row.type+':'+row.item.id;
+        if(used.has(key))continue;
+        used.add(key);
+        cards.push(card(row.item,row.type));
+      }
+      shelves.latest=homeShelf(homeWords()[0],cards.join(''),'');
+    }else if(types.includes(type)){
+      const items=[];
+      for(const item of app.homeLists[type]||[]){
+        const key=type+':'+item.id;
+        if(used.has(key))continue;
+        used.add(key);
+        items.push(item);
+        if(items.length===14)break;
+      }
+      const rows=type==='series'?groupSeasonCards(items):items;
+      shelves[type]=homeShelf(typeLabel(type),rows.map(item=>card(item,type)).join(''),type);
+    }
+  }
+  $('#mainView').innerHTML=homeSpotlight(selection.feature)+'<section id="followShelf">'+followShelf()+'</section>'+visible.map(id=>shelves[id]).join('');
+  if(!selection.feature&&!recent.length&&!types.some(type=>app.homeLists[type]?.length))$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
   observeShelves();
-  const shelf=$('#azureAllHome');if(shelf)void loadHomeWorks(shelf,selection.exclude);
+  const shelf=$('#azureAllHome');if(shelf)void loadHomeWorks(shelf,used);
 }
 async function loadIndexedPage(type,category,{offset=0,refresh=false,requestNumber=app.requestNo}={}){
   const params={profile:app.activeProfile,type,category,q:app.search,sort:settings.sort,
@@ -2797,9 +2822,9 @@ async function deleteProfile(id) {
     toast('تم حذف الاشتراك');
   } catch (err) { toast(err.message, true); }
 }
-let searchDelay;
+let searchDelay,globalDelay,queueDelay;
 
-$('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();$('#globalResults').hidden=true;searchDelay=setTimeout(showGlobalResults,180);});
+$('#searchInput').addEventListener('input',()=>{clearTimeout(globalDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();$('#globalResults').hidden=true;globalDelay=setTimeout(showGlobalResults,180);});
 document.addEventListener('input',ev=>{
   if(ev.target.id==='catalogSidebarSearch'){app.search=ev.target.value.trim();clearTimeout(searchDelay);searchDelay=setTimeout(()=>loadCatalog(app.view,app.category),180);}
   if(ev.target.id==='unifiedQuery'){
@@ -3022,8 +3047,10 @@ $('#video').addEventListener('timeupdate', () => {
 function updatePlayerHealth(){
   const v=$('#video'),bar=$('#novaBufferFill'),label=$('#novaBufferLabel');if(!bar||!label)return;
   const ahead=app.nativeActive?app.nativeState?.buffer:currentBuffer(v.buffered,v.currentTime);
-  bar.style.width=`${Math.min(100,Math.max(0,(ahead||0)*2.5))}%`;
-  label.textContent=`المخزون: ${Number.isFinite(ahead)?Math.round(ahead)+'ث':'غير متاح'} · ${prettyTime(cinemaPosition())} / ${prettyTime(cinemaDuration())}`;
+  const width=Math.min(100,Math.max(0,Math.round((ahead||0)*25)/10))+'%';
+  if(bar.style.width!==width)bar.style.width=width;
+  const health=`المخزون: ${Number.isFinite(ahead)?Math.round(ahead)+'ث':'غير متاح'} · ${prettyTime(cinemaPosition())} / ${prettyTime(cinemaDuration())}`;
+  if(label.textContent!==health)label.textContent=health;
 }
 $('#video').addEventListener('pause',()=>{if(!app.nativeActive)recordStall(app.currentPlayback,false);});
 $('#video').addEventListener('progress',updatePlayerHealth);
@@ -3485,6 +3512,7 @@ function applySettings() {
   syncThemeSegments();showExpiry();
 
 }
+const deleteConfirmation=['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''];
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sparkles', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
     ['theme','المظهر العام','select',[['midnight','Azure Night — ليلي غامق'],['light','Azure Day — نهاري فاتح']]],
@@ -3522,7 +3550,6 @@ const SETTINGS_GROUPS = [
     ['playerFit','ملاءمة الفيديو للشاشة','select',[['contain','كامل الإطار بدون قص'],['cover','ملء الإطار مع قص الأطراف'],['fill','تمديد الصورة']]],
     ['pauseOnBlur','إيقاف الفيديو عند تصغير النافذة','toggle',''],
     ['playerTips','إظهار تعليمات الاختصارات أسفل المشغل','toggle',''],
-    ['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''],
     ['alwaysOnTop','إبقاء نافذة Azure فوق البرامج الأخرى','toggle','Windows EXE فقط']
   ] }
 ];
@@ -3544,7 +3571,7 @@ function renderSettings() {
     `<select class="studio-select" data-setting="${key}">${opts.map(([v,text]) => `<option value="${e(v)}" ${String(settings[key]) === String(v) ? 'selected' : ''}>${e(label(text))}</option>`).join('')}</select>`}</label>`;
   $('#mainView').innerHTML = `<div class="studio-heading"><div><h1>مركز التحكم</h1><p>خصص المظهر، والمكتبة، وتجربة المشاهدة. الإعدادات محفوظة على الجهاز.</p></div><div class="settings-mark">${icon('sliders')}</div></div>
     <nav class="settings-jump" aria-label="أقسام مركز التحكم"></nav><div class="studio-groups">${SETTINGS_GROUPS.map(g => `<section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon(g.icon)}</span><div><h2>${e(g.title)}</h2><p>${e(g.description)}</p></div></div><div class="settings-fields">${g.fields.map(field).join('')}</div></section>`).join('')}
-    <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('shield')}</span><div><h2>البيانات والخصوصية</h2><p>إدارة الإعدادات وبيانات المشاهدة المحلية — بدون تصدير كلمات مرور الاشتراكات.</p></div></div><div class="studio-tools">
+    <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('shield')}</span><div><h2>البيانات والخصوصية</h2><p>إدارة الإعدادات وبيانات المشاهدة المحلية — بدون تصدير كلمات مرور الاشتراكات.</p></div></div>${field(deleteConfirmation)}<div class="studio-tools">
       <button class="btn btn-secondary" data-action="settings-export">${icon('download')} تصدير الإعدادات</button><button class="btn btn-ghost" data-action="settings-import">استيراد الإعدادات</button><input type="file" id="settingsImport" accept="application/json,.json" class="hidden">
       <button class="btn btn-ghost" data-action="cache-clear">${icon('refresh')} مسح ذاكرة القوائم</button><button class="btn btn-ghost" data-action="history-clear">حذف سجل المشاهدة</button><button class="btn btn-ghost" data-action="progress-clear">مسح نقاط الاستكمال</button><button class="btn btn-ghost" data-action="settings-reset">استعادة الإعدادات</button></div></section>
     <section class="studio-section"><h2>ترتيب الرئيسية</h2><div id="homeLayout"></div></section>
@@ -3804,6 +3831,7 @@ function offlineQueueRow(r){return {profile:'offline',type:'movie',id:r.id,ext:r
 function assignQueue(rows){return rows.map(r=>r.queueKey?r:{...r,queueKey:'q'+(++queueSequence),profile:r.profile||app.activeProfile});}
 let searchAbort;
 function hideGlobalResults(){
+ clearTimeout(globalDelay);
  searchAbort?.abort();globalRevision++;globalChoices=[];globalCursor=-1;
  $('#globalResults').hidden=true;$('#globalResults').setAttribute('aria-busy','false');$('#mainView').hidden=false;$('#searchInput').removeAttribute('aria-activedescendant');
 }
@@ -3818,7 +3846,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  const basic=[];const add=(kind,name,data,key,category)=>{if(name&&named(name))basic.push({kind,name,data,key,category});};
  if(!mediaOnly){
   for(const [view,title] of sections)add('view',label(title),view,'v:'+view,'الأقسام');
-  for(const [key,title] of SETTINGS_GROUPS.flatMap(x=>x.fields))add('setting',label(title),key,'s:'+key,'مركز التحكم');
+  for(const [key,title] of [...SETTINGS_GROUPS.flatMap(x=>x.fields),deleteConfirmation])add('setting',label(title),key,'s:'+key,'مركز التحكم');
   for(const p of app.profiles)add('account',p.name,p.id,'a:'+p.id,'الاشتراكات');
   for(const p of playlistProjects)add('project',p.name,p.id,'p:'+p.id,'استوديو البلايليست');
  }
@@ -4015,7 +4043,7 @@ async function chooseSearch(r){
  return openWorkSource(r.data);
 }
 $('#searchInput').addEventListener('keydown',ev=>{
- if(ev.key==='Escape'&&!$('#globalResults').hidden){ev.preventDefault();ev.stopPropagation();$('#searchInput').value='';hideGlobalResults();return;}
+ if(ev.key==='Escape'&&(!$('#globalResults').hidden||$('#searchInput').value)){ev.preventDefault();ev.stopPropagation();$('#searchInput').value='';hideGlobalResults();return;}
  if(!globalChoices.length)return;
  if(ev.key==='Enter'){ev.preventDefault();chooseSearch(globalChoices[Math.max(0,globalCursor)]).catch(err=>toast(err.message,true));return;}
  if(!['ArrowDown','ArrowUp'].includes(ev.key))return;
@@ -4055,6 +4083,7 @@ function openQueuePicker(){
  searchQueuePicker();
 }
 function searchQueuePicker(){
+ clearTimeout(queueDelay);
  const gen=++pickerGeneration,box=$('#queuePickerChoices');if(!box)return;
  findEverything($('#queuePickerQuery').value,rows=>{if(gen!==pickerGeneration||!box.isConnected)return;pickerChoices=rows;box.innerHTML=resultButtons(rows,'queue-choice')||`<p>${e(label('لا توجد نتائج'))}</p>`;},{mediaOnly:true});
 }
@@ -4132,7 +4161,7 @@ function removeQueueAt(i){
 document.addEventListener('change',ev=>{if(ev.target.id==='targetProject')$('#targetNameLabel').hidden=Boolean(ev.target.value);});
 document.addEventListener('input',ev=>{
  if(ev.target.id==='offlineQuery'){offlineLimit=80;offlineQuery=ev.target.value;paintOffline();}
- if(ev.target.id==='queuePickerQuery'){clearTimeout(searchDelay);searchDelay=setTimeout(searchQueuePicker,160);}
+ if(ev.target.id==='queuePickerQuery'){clearTimeout(queueDelay);queueDelay=setTimeout(searchQueuePicker,160);}
 });
 document.addEventListener('click',async ev=>{
  const citation=ev.target.closest('a.metadata-link');if(citation&&window.novaDesktop?.metadataSource){ev.preventDefault();window.novaDesktop.metadataSource(citation.href).catch(err=>toast(err.message,true));return;}
