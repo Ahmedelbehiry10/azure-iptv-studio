@@ -1,3 +1,4 @@
+import {CatalogMemory} from './shared/catalog-memory.js';
 import {probeSource,bestSource,measureCandidates} from './shared/source-probes.js';
 import {fetchRepair} from './shared/library-repair.js';
 import {createCardReconciler} from './shared/search-cards.js';
@@ -33,7 +34,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.20.0';
+const AZURE_UI_RELEASE = '5.21.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -61,7 +62,7 @@ const settings = normalizeSettings(azureSavedSettings);
 const app = {
   profiles: [], activeProfile: localStorage.getItem('nova.activeProfile') || '',
   view: 'home', category: '', search: '', limit: 72, items: [], categories: [],
-  catalogCache: new Map(), inflight: new Map(), homeLists: {}, requestNo: 0, hls: null, subtitleBlob: null, sleepTimer: null,
+  catalogCache: new CatalogMemory(), inflight: new Map(), homeLists: {}, requestNo: 0, hls: null, subtitleBlob: null, sleepTimer: null,
   currentPlayback: null, currentDetail: null, currentInfo: null, relatedSeries: [], activeSeason: '', playerQueue: [], cinemaTab: 'queue', nativeActive: false, nativeState: null, nativeSwitchPending: false,
   playbackSources: [], playbackSourceLookupPending: false, playbackSourceFailed: new Set(), playbackAutoFallback: loadLocal('nova.player.autoFallback', true), sourceFailurePending: false,
   indexedPage: null, indexedRequestNo: 0,
@@ -335,7 +336,6 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
     try {
       const items=await request(makeUrl('/api/catalog',{profile:profileId,type,category}));
       app.catalogCache.set(k,{items,at:Date.now()});
-      if(app.catalogCache.size>30)app.catalogCache.delete(app.catalogCache.keys().next().value);
       if(useDisk)void writeCachedCatalog(cacheKey,items);
       return items;
     }catch(err){
@@ -2378,7 +2378,7 @@ function saveCurrentPlaybackProgress(){
 }
 function releaseLive(p){
   if(!p)return;
-  clearTimeout(p.codecTimer);clearTimeout(p.reconnectTimer);clearTimeout(p.stallTimer);
+  clearTimeout(p.codecTimer);clearTimeout(p.reconnectTimer);clearTimeout(p.stallTimer);clearTimeout(p.stableTimer);
   if(p.liveKey){const key=p.liveKey;p.liveKey='';return request('/api/live/'+key,{method:'DELETE'}).catch(()=>{});}
 }
 async function recoverLive(p,message,status=0){

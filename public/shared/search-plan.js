@@ -34,7 +34,7 @@ export function compileSearch(raw){
  }
  function match(row,type=row.type){
    if(!row||!words.length)return null;
-   const name=title(row);
+   const name=actor?null:title(row);
    if(!actor&&!meaning&&name===words.join(' '))return {score:110};
    if(!accepts(row,type))return null;
    if(actor){
@@ -58,12 +58,25 @@ export function compileSearch(raw){
    return null;
  }
  function search(rows,type,limit=Infinity){
-   const hits=[];
+   // Scores are discrete. Retain only the first N per tier in catalog order.
+   if(limit===0)return [];
+   const cap=Number.isFinite(limit)&&limit>0?Math.trunc(limit):Infinity;
+   const tiers=new Map();
    for(const row of rows){
      const hit=match(row,type);
-     if(hit)hits.push({row,...hit});
+     if(!hit)continue;
+     let tier=tiers.get(hit.score);
+     if(!tier){tier=[];tiers.set(hit.score,tier);}
+     if(tier.length<cap)tier.push({row,...hit});
    }
-   return hits.sort((a,b)=>b.score-a.score).slice(0,limit);
+   const hits=[];
+   for(const score of [...tiers.keys()].sort((a,b)=>b-a)){
+     for(const hit of tiers.get(score)){
+       hits.push(hit);
+       if(hits.length===cap)return hits;
+     }
+   }
+   return hits.slice(0,limit);
  }
  return {match,search,actor,accepts,meaning,intent};
 }

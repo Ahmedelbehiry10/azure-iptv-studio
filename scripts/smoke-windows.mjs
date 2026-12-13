@@ -1,3 +1,4 @@
+import {exercisePlayback} from './windows-stability.mjs';
 import { _electron as electron } from 'playwright-core';
 import {testProvider} from './qa-provider.mjs';
 import {verifyCatalogAndPlayer} from './ui-regressions.mjs';
@@ -38,6 +39,7 @@ try{
  assert.equal(await page.locator('#interfaceLanguage').inputValue(),'en');
  await page.locator('#interfaceLanguage').selectOption('ar');
  await page.waitForFunction(()=>document.documentElement.dir==='rtl');
+ await exercisePlayback(page,desktop);
  assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
 }catch(error){
  if(page){const state=await page.evaluate(()=>({voice:window.__voiceQA,voiceTitle:document.querySelector('#voiceSearch')?.title,documentActive:document.visibilityState,desktopBridge:!!window.novaDesktop?.voiceArm,view:document.querySelector('.catalog-shell')?.dataset.type,viewport:[innerWidth,innerHeight],ratings:[...document.querySelectorAll('.score59')].slice(0,3).map(el=>[el.textContent,el.innerText,getComputedStyle(el).display,el.getBoundingClientRect().toJSON()]),notice:document.querySelector('#watchNotice')?.textContent,player:document.querySelector('#playerState')?.textContent})).catch(()=>null);console.log('Windows UI checkpoint',JSON.stringify(state));}throw error;
