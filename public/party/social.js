@@ -1,6 +1,26 @@
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[];
+ let audioSeq=0,moderator=0,paused=false,vote=null,pollId=0;
+ function voice(data,person){
+  const time=now();
+  const users=[host,...admitted()];
+  for(const u of users)u.frames=(u.frames||[]).filter(f=>time-f.at<1200);
+  const blocks=data.blocks;
+  if(!person.blocked&&Array.isArray(blocks)&&blocks.length<=3){
+   for(const pcm of blocks){
+    if(typeof pcm!=='string'||pcm.length!==8536||!/^[A-Za-z0-9+/]{8534}==$/.test(pcm))continue;
+    person.credit=Math.min(3,(person.credit??3)+(time-(person.lastAudio??time))/200);
+    person.lastAudio=time;
+    if(person.credit<1)break;
+    person.credit--;
+    person.frames.push({at:time,seq:++audioSeq,pcm,number:person.number||0});
+   }
+  }
+  const after=Math.max(person.audioSince||0,Number(data.after)||0);
+  const frames=users.filter(u=>u!==person&&!u.blocked).flatMap(u=>u.frames.filter(f=>f.seq>after)).sort((a,b)=>a.seq-b.seq);
+  return {frames,after:audioSeq,blocked:!!person.blocked};
+ }
  let phase='live',deadline=0,sequence=0,serial=0;
  function admitted(){
   return [...guests.values()].filter(g=>g.admitted);
@@ -12,31 +32,58 @@ export function socialRoom(guests,now=Date.now){
  }
  function admit(g){
   if(!g||g.admitted)return;
-  g.admitted=true;g.number=++serial;g.since=sequence;g.ready=false;
+  g.admitted=true;g.number=++serial;g.audioSince=audioSeq;g.since=sequence;g.ready=false;
  }
  function view(g){
   tick();
   if(g&&!g.admitted)return {pending:true};
   const people=admitted();
+  if(!people.some(p=>p.number===moderator))moderator=0;
+  const self=g||host;
+  const votes=vote&&{id:vote.id,closed:vote.closed,options:vote.options.map((text,index)=>({
+   text,count:vote.totals?.[index]??[host,...people].filter(p=>p.ballot===vote.id&&p.choice===index).length,
+   mine:self.ballot===vote.id&&self.choice===index
+  }))};
   return {
+   moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,canStart:phase==='lobby'&&people.length>0&&people.every(p=>p.ready),
-   people:people.map(p=>({number:p.number,name:p.name,ready:p.ready,self:p===g})),
+   people:people.map(p=>({number:p.number,name:p.name,blocked:!!p.blocked,ready:p.ready,self:p===g})),
    messages:messages.filter(m=>m.seq>(g?.since||0))
   };
  }
  function act(data,g){
   tick();
   const {op,id,text}=data;
-  if(!g){
-   if(op==='lobby'&&!guests.size&&!serial)phase='lobby';
-   if(op==='admit'&&phase!=='countdown')admit(guests.get(id));
+  if(g&&!g.admitted)return {pending:true};
+  const author=g||host;
+  if(op==='voice')return voice(data,author);
+  const target=admitted().find(p=>p.number===data.number);
+  if(!g&&op==='delegate')moderator=target?.number||0;
+  if(!g||g.number===moderator){
+   if(op==='restrict'&&target&&target!==g){
+    target.blocked=data.blocked===true;target.frames=[];
+   }
+   if(op==='break'&&phase==='live')paused=data.paused===true;
+   if(op==='openVote'&&Array.isArray(data.options)&&data.options.length<=5){
+    const options=[...new Set(data.options.filter(x=>typeof x==='string').map(x=>x.trim()).filter(x=>x&&x.length<=80))];
+    if(options.length>=2)vote={options,id:++pollId,closed:false};
+   }
+   if(op==='closeVote'&&vote&&!vote.closed&&vote.id===data.vote){
+    vote.totals=view().votes.options.map(o=>o.count);
+    vote.closed=true;
+   }
    if(op==='start'&&view().canStart){phase='countdown';deadline=now()+5000}
    if(op==='cancel'&&phase==='countdown')phase='lobby';
   }
-  if(g&&!g.admitted)return {pending:true};
+  if(op==='vote'&&vote&&!vote.closed&&data.vote===vote.id&&Number.isInteger(data.choice)&&vote.options[data.choice]){
+   author.ballot=vote.id;author.choice=data.choice;
+  }
+  if(!g){
+   if(op==='lobby'&&!guests.size&&!serial)phase='lobby';
+   if(op==='admit'&&phase!=='countdown')admit(guests.get(id));
+  }
   if(op==='ready'&&g&&phase==='lobby')g.ready=data.ready===true;
-  const author=g||host;
   if(op==='chat'||op==='react'){
    const value=typeof text==='string'?text.trim():'';
    if(!value||value.length>240||(op==='react'&&!['❤️','😂','👏','🔥','😮'].includes(value)))return {...view(g),error:'الرسالة غير صالحة'};

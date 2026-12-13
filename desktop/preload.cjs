@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
   wirelessDisplay:()=>ipcRenderer.invoke('azure:wirelessDisplay'),
   voiceOffer:(sdp,lang)=>ipcRenderer.invoke('nova:voiceOffer',sdp,lang),
+  partyMic:on=>ipcRenderer.invoke('azure:partyMic',on===true),
   voiceArm:()=>ipcRenderer.invoke('nova:voiceArm'),
   voiceTranscribe:(data,lang,partial=false)=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang,partial),
   voiceCancel:()=>ipcRenderer.invoke('nova:voiceCancel'),

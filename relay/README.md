@@ -19,3 +19,11 @@ From repository root run `node --test tests/party.test.mjs tests/relay.test.mjs`
 ## Lobby and group chat
 
 Select the optional waiting room before creating a room. On-demand video with a finite duration pauses at room creation. Live sources continue at the host. Guests must be admitted before they can see attendance, chat or react. Only messages since admission are shown (up to 40 in memory, 240 characters per message). Participants joining mid-show need host approval. The host can start a five-second countdown when all admitted guests are ready or cancel it during those five seconds. The countdown gates media release; device buffering and connection setup may delay the first frame. Chat shares the same trust boundary as the room. Run `node --test tests/social.test.mjs` for the membership and media gate checks.
+
+## Moderation, break, votes and experimental voice
+
+The host may delegate one moderator and revoke the role. A moderator may manage readiness, start or cancel a countdown, pause or resume the host player, manage polls and restrict guest microphones. Only the host can approve or remove participants, delegate, close the room or supply the media. A break acts on the host player, so live channels may jump on resume. Guests may revise their vote while a poll is open. Only present participants count. Closing freezes the result.
+
+Voice requires the Internet mode with a trusted HTTPS endpoint and a compatible browser. It is off by default. Listening and speaking are separate actions. Microphone audio is separate from the movie. The relay can access it. PCM16 mono at 16 kHz, sent in 200 ms blocks with a silence threshold, adds bandwidth and latency. Audio requests return only recent packets to admitted participants. No voice is sent over the LAN signaling service. Hiding the page, closing the host dialog or losing the voice connection stops the mic. Removing a restriction does not start capture. Local volume reduction can be turned off.
+
+Run node --test tests/party-extras.test.mjs for the synthetic worklet, HTTP relay, voting and moderation checks. The checks do not validate microphone permissions or audiovisual quality on physical devices.

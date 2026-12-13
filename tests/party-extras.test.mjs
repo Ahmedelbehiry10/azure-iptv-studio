@@ -1,0 +1,118 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {socialRoom} from '../public/party/social.js';
+import {ducking} from '../public/party/voice.js';
+import {relay} from '../relay/server.mjs';
+import {createParty} from '../desktop/party.mjs';
+const pcm=Buffer.alloc(6400,1).toString('base64');
+function room(){
+ const a={name:'A'},b={name:'B'},guests=new Map([['a',a],['b',b]]);
+ let time=100;
+ const s=socialRoom(guests,()=>time);
+ s.admit(a);s.admit(b);
+ return {a,b,s,guests,advance:ms=>time+=ms};
+}
+test('delegation is revocable, excludes admission and never hands out host keys',()=>{
+ const {a,b,s,guests}=room();
+ const pause={op:'break',paused:true};
+ assert.equal(s.act(pause,a).paused,false);
+ s.act({op:'delegate',number:1});
+ assert.equal(s.act(pause,a).paused,true);
+ assert.equal(s.act({op:'delegate',number:2},a).moderator,1);
+ guests.set('new',{name:'C'});
+ s.act({op:'admit',id:'new'},a);
+ assert.equal(s.view(guests.get('new')).pending,true);
+ s.act({op:'delegate',number:0});
+ s.act({op:'break',paused:false});
+ assert.equal(s.act(pause,a).paused,false);
+ s.act({op:'delegate',number:2});guests.delete('b');
+ assert.equal(s.view().moderator,0);
+});
+test('one vote per person, change choice, prevent stale or closed ballots',()=>{
+ const {a,b,s,guests}=room();
+ const open={op:'openVote',options:['أ','ب','أ']};
+ assert.equal(s.act(open,a).votes,null);
+ const id=s.act(open).votes.id;
+ const vote={op:'vote',vote:id,choice:1};
+ s.act(vote,a);s.act(vote,a);s.act(vote,b);s.act({...vote,choice:0},b);
+ assert.deepEqual(s.view().votes.options.map(o=>o.count),[1,1]);
+ s.act({op:'closeVote',vote:id});s.act(vote);
+ guests.delete('a');assert.equal(s.view().votes.options[1].count,1);
+ s.act(open);s.act(vote,a);
+ assert.equal(s.view().votes.options[1].count,0);
+});
+test('voice excludes self, previous history, stale packets, invalid blocks and blocked senders',()=>{
+ const {a,b,s,advance,guests}=room();
+ const push={op:'voice',blocks:[pcm]},read={op:'voice'};
+ assert.equal(s.act(push,a).frames.length,0);
+ assert.equal(s.act(read,b).frames[0].pcm,pcm);
+ const c={name:'C'};guests.set('c',c);s.admit(c);
+ assert.equal(s.act(read,c).frames.length,0);
+ s.act({op:'restrict',number:1,blocked:true},b);
+ assert.equal(s.view(a).blocked,false);
+ s.act({op:'restrict',number:1,blocked:true});
+ assert.equal(s.act(push,a).blocked,true);
+ assert.equal(s.act(read,b).frames.length,0);
+ s.act({op:'restrict',number:1,blocked:false});
+ s.act({op:'voice',blocks:['not audio']},a);
+ assert.equal(s.act(read,b).frames.length,0);
+ s.act(push,a);advance(1300);
+ assert.equal(s.act(read,b).frames.length,0);
+ assert.ok(!JSON.stringify(s.view()).includes(pcm));
+});
+test('audio worklet emits one 200 ms packet for a tone and no packets for silence',()=>{
+ let Worklet;
+ runInNewContext(readFileSync(new URL('../public/party/mic.js',import.meta.url),'utf8'),{
+  AudioWorkletProcessor:class{},registerProcessor:(_,c)=>Worklet=c
+ });
+ const worker=new Worklet(),blocks=[];
+ worker.port={postMessage:data=>blocks.push(data.slice())};
+ const push=buf=>worker.process([[buf]]);
+ push(new Float32Array(3200));assert.equal(blocks.length,0);
+ for(let i=0;i<25;i++)push(Float32Array.from({length:128},(_,j)=>0.4*Math.sin(2*Math.PI*500*(i*128+j)/16000)));
+ assert.equal(blocks.length,1);
+ assert.equal(blocks[0].byteLength,6400);
+ assert.ok(Math.abs(blocks[0][8]-13107)<2);
+});
+test('ducking restores original volume and respects manual changes',()=>{
+ const video={volume:0.75},duck=ducking(video);
+ duck.lower(500);duck.lower(500);assert.equal(video.volume,0.24);
+ duck.restore();assert.equal(video.volume,0.75);
+ duck.lower(500);video.volume=0.5;duck.restore();assert.equal(video.volume,0.5);
+});
+test('voice HTTP relay gates listeners and senders by approval and removal',async t=>{
+ const secret=randomBytes(32).toString('hex'),r=relay(secret);
+ await new Promise(ok=>r.listen(0,'127.0.0.1',ok));
+ t.after(()=>r.close());
+ const origin='http://127.0.0.1:'+r.address().port;
+ const send=(path,token,data={})=>fetch(origin+'/'+path,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(data)});
+ const {owner,invite}=await (await send('create',secret)).json();
+ const {id}=await (await send('join',invite,{name:'Test'})).json();
+ const act=async(token,data)=>(await send('social',token,{data})).json();
+ const read={op:'voice'},push={op:'voice',blocks:[pcm,pcm,pcm]};
+ assert.deepEqual(await act(id,push),{pending:true});
+ await act(owner,{op:'admit',id});
+ await act(id,push);
+ const out=await act(owner,read);
+ assert.deepEqual(out.frames.map(f=>f.pcm),push.blocks);
+ assert.equal((await act(owner,{...read,after:out.after})).frames.length,0);
+ await act(owner,{op:'restrict',number:1,blocked:true});
+ assert.equal((await act(id,push)).blocked,true);
+ await send('remove',owner,{id});
+ assert.equal((await send('social',id,{data:read})).status,403);
+ for(const f of ['mic.js','voice.js'])assert.equal((await fetch(origin+'/'+f)).status,200);
+});
+test('LAN mode does not transport microphone packets',async t=>{
+ const r=await createParty('127.0.0.1');
+ t.after(()=>r.handle({token:r.owner,action:'stop'}));
+ const {origin,hash}=new URL(r.url);
+ const send=body=>fetch(origin+'/signal',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const {id}=await (await send({token:hash.slice(1),action:'join'})).json();
+ r.handle({token:r.owner,action:'social',data:{op:'admit',id}});
+ const data={op:'voice',blocks:[pcm]};
+ assert.equal((await send({token:id,action:'social',data})).status,403);
+ assert.throws(()=>r.handle({token:r.owner,action:'social',data}),/HTTPS/);
+});

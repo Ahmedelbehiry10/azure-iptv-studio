@@ -42,6 +42,7 @@ export async function createParty(ip=lanIP()){
    if(action==='leave'){guests.delete(token);return reply(200)}
    if(action==='answer'&&g.offer&&!g.answer&&typeof sdp==='string')g.answer=sdp;
    g.last=Date.now();
+   if(action==='social'&&data?.op==='voice')return reply(403);
    if(action==='social')return reply(200,social.act(data||{},g));
    reply(200,{offer:g.offer});
   }catch{if(!res.headersSent)reply(400)}
@@ -61,6 +62,7 @@ export async function createParty(ip=lanIP()){
    if(closed||token!==owner)throw Error('الغرفة غير متاحة');
    last=Date.now();
    if(action==='stop'){close();return {}}
+   if(action==='social'&&data?.op==='voice')throw Error('HTTPS only');
    if(action==='social')return social.act(data||{});
    if(action==='remove')guests.delete(id);
    if(action==='offer'&&guests.has(id)&&typeof sdp==='string'&&social.live()){social.admit(guests.get(id));guests.get(id).offer=sdp;}

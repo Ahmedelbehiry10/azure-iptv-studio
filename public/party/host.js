@@ -19,7 +19,7 @@ const status=text=>panel.querySelector('[role=status]').textContent=text;
 let room;
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
 internet.onchange=()=>{mode.querySelector('div').hidden=!internet.checked;mode.lastElementChild.hidden=internet.checked};
-panel.addEventListener('close',()=>{password.value=''});
+panel.addEventListener('close',()=>{password.value='';room?.chat?.silence()});
 const api=async(action,token,data={})=>{
  const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(8000)});
  if(!res.ok)throw Error('تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
@@ -44,6 +44,7 @@ $('#partyCopy').onclick=async()=>{
  catch{link.select();status('انسخ الرابط المحدد')}
 };
 for(const ev of ['emptied','ended','error','loadstart'])video.addEventListener(ev,()=>stop());
+video.addEventListener('play',()=>{if(room?.onBreak)video.pause()});
 window.addEventListener('pagehide',()=>stop());
 new MutationObserver(()=>{if($('#playerModal').classList.contains('hidden'))stop()}).observe($('#playerModal'),{attributes:true,attributeFilter:['class']});
 async function accept(r,id){
@@ -60,6 +61,12 @@ async function poll(r){
   const {members,social}=await r.api('poll',r.owner);
   if(r!==room)return;
   r.chat.render(social);
+  if(social.paused&&!r.onBreak){
+   r.onBreak=true;r.resume=!video.paused;video.pause();
+  }else if(!social.paused&&r.onBreak){
+   r.onBreak=false;
+   if(r.resume)video.play().catch(()=>status('اضغط تشغيل لاستئناف العرض'));
+  }
   if(r.waiting&&social.phase==='live'){
    r.waiting=false;
    if(r.paused)video.play().catch(()=>status('اضغط تشغيل لبدء الفيديو'));
@@ -129,7 +136,7 @@ start.onclick=async()=>{
    if(room!==r)return;
    if(Number.isFinite(video.duration)){video.pause();r.paused=true}
   }
-  r.chat=lounge(panel.querySelector('article'),data=>r.api('social',owner,{data}));
+  r.chat=lounge(panel.querySelector('article'),data=>r.api('social',owner,{data}),true,!!r.online);
   link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('#partyMode').hidden=panel.querySelector('#partyConsent').hidden=true;
   status(stream.getAudioTracks().length?'في انتظار الضيوف':'هذا المصدر يرسل صورة فقط');poll(r);
  }catch(err){if(room===r)stop(err.message)}

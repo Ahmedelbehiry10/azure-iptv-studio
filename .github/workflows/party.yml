@@ -15,6 +15,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test tests/party.test.mjs tests/relay.test.mjs tests/social.test.mjs
+      - run: node --test tests/party.test.mjs tests/relay.test.mjs tests/social.test.mjs tests/party-extras.test.mjs
       - run: npm install --no-save --ignore-scripts --omit=dev playwright-core@1.55.0
       - run: node scripts/check-party.mjs

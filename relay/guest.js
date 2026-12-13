@@ -67,7 +67,7 @@ form.onsubmit=async e=>{
    const state=await (await send('social',{data})).json();
    if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
    return state;
-  });
+  },false,true);
   
   await receive();
  }catch{if(form.hidden)close('انقطع الاتصال، افتح الدعوة مجددًا');else{button.disabled=false;message.textContent='تعذّر الاتصال'}}

@@ -15,3 +15,9 @@
 .azureLounge [role=alert]{color:#ffa8ac}
 #partyPanel{max-height:88vh;overflow:auto}
 @media(prefers-reduced-motion:no-preference){.azureLounge .reaction bdi:last-child{display:inline-block;animation:partyPop .4s ease-out}@keyframes partyPop{50%{transform:scale(1.55)}}}
+.azureLounge .voteChoices,.azureLounge .voiceBar,.azureLounge .roomActions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-block:8px}
+.azureLounge .voteChoices button{overflow-wrap:anywhere}
+.azureLounge .pollEditor textarea{display:block;box-sizing:border-box;width:100%;font:inherit;background:#0b1424;color:white;padding:8px;border-radius:10px;margin-block:8px}
+.azureLounge .voiceBar button[aria-pressed=true],#partyPanel .azureLounge .voiceBar button[aria-pressed=true]{background:#ab2949;color:white}
+.azureLounge .voiceBar output{font-size:13px;color:#ffd6ad}
+.azureLounge .attendance button,#partyPanel .azureLounge .attendance button{font-size:12px;padding:4px 7px}

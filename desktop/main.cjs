@@ -89,6 +89,11 @@ ipcMain.handle('azure:metadataSource',(event,value)=>{
   if(u.protocol!=='https:'||u.username||u.password||!['www.imdb.com','www.tvmaze.com','ar.wikipedia.org','en.wikipedia.org','fr.wikipedia.org','it.wikipedia.org','es.wikipedia.org','www.rottentomatoes.com','www.wikidata.org','elcinema.com','www.themoviedb.org','www.omdbapi.com'].includes(u.hostname))throw Error('Invalid metadata source');
   return shell.openExternal(u.href);
 });
+let partyConsentUntil=0;
+ipcMain.handle('azure:partyMic',(event,on)=>{
+ assertSender(event);
+ partyConsentUntil=on===true?Date.now()+10000:0;
+});
 let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null,speech;
 const recognizer=()=>speech??=import('./speech-session.mjs').then(m=>m.speechSession());
 function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
@@ -234,14 +239,14 @@ async function createWindow() {
       if (!address.startsWith(origin + '/')) event.preventDefault();
     });
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    const trustedMic=(wc,permission,url)=>permission==='media'&&wc===window?.webContents&&Date.now()<voiceConsentUntil&&typeof url==='string'&&(url===origin||url.startsWith(origin+'/'));
+    const trustedMic=(wc,permission,url)=>permission==='media'&&wc===window?.webContents&&(Date.now()<voiceConsentUntil||Date.now()<partyConsentUntil)&&typeof url==='string'&&(url===origin||url.startsWith(origin+'/'));
     session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
     session.defaultSession.setPermissionRequestHandler((wc,permission,answer,detail)=>{
       answer(trustedMic(wc,permission,detail.requestingUrl)&&detail.mediaTypes?.length===1&&detail.mediaTypes[0]==='audio');
     });
     window.webContents.on('will-attach-webview', event => event.preventDefault());
     await window.loadURL(origin + '/');
-    window.on('closed', () => { cancelVoice();window = null; });
+    window.on('closed', () => { partyConsentUntil=0;cancelVoice();window = null; });
   } finally { openingWindow = false; }
 }
 app.whenReady().then(async () => { if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();await createWindow(); })
