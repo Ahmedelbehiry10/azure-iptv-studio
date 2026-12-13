@@ -411,3 +411,15 @@ html[data-theme] #detailsContent :is(.nova-detail-actions,.season-rail,.cast-chi
 .mood-panel{margin-block:16px;padding:16px 18px;background:var(--surface);color:var(--ink);border-radius:16px;border:1px solid color-mix(in srgb,currentColor 16%,transparent)}
 .mood-panel p,.mood-panel [data-action=discover-check]{margin-block:10px 0}
 .mood-panel .smart-list .btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+#mainView .compact-library{padding:12px 16px;border-radius:16px;background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.compact-library .library-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.compact-library .library-bar+.library-bar,.compact-library #tool-providers{margin-block-start:10px}
+.compact-library #unifiedQuery{flex:1 1 230px;min-width:0}
+.compact-library #unifiedType{width:auto;max-width:100%}
+.compact-library [data-pane][aria-expanded=true]{background:#145799;color:#fff;border-color:#145799}
+.compact-library .smart-panel{margin:12px 0 0;padding:12px 0 0;border:none;border-radius:0;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+.compact-library :is(button,select,input):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#mainView .compact-library [hidden],#mainView .nova-unified-errors[hidden],#mainView [data-action=unified-more][hidden]{display:none!important}
+#mainView .nova-unified-grid[aria-busy=true]:empty{min-height:20vh}
+#mainView .nova-unified-card{content-visibility:auto;contain-intrinsic-size:auto 360px}

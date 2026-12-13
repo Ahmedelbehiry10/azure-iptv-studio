@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {browseWorks,clearUnified,rememberFilm} from '../desktop/unified-catalog.mjs';
+test('page cache follows provider identity, enrichment and clear',async()=>{
+  clearUnified();
+  const p={id:'qa64',kind:'xtream',name:'fixture'};
+  let calls=0;
+  const load=async()=>{calls++;return Array.from({length:60},(_,i)=>({name:'Movie '+i,id:String(i+1)}));};
+  const page=(provider,i)=>browseWorks([provider],new URLSearchParams('type=movie&collapse=0&limit=48&offset='+i),load);
+  const a=await page(p,0),b=await page(p,a.next);
+  assert.equal(b.groups.length,12);
+  assert.equal(b.next,null);
+  assert.equal(b.groups[0].sources[0].id,'49');
+  assert.equal(calls,1);
+  rememberFilm(p,'49',{info:{duration_secs:3600}});
+  assert.equal((await page(p,48)).groups[0].sources[0].minutes,60);
+  await page(p,0);
+  assert.equal((await page({...p},48)).groups[0].sources[0].minutes,undefined);
+  clearUnified();
+  await page(p,48);
+  assert.equal(calls,3);
+});

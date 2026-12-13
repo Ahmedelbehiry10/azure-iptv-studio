@@ -38,7 +38,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.3.0';
+const AZURE_UI_RELEASE = '6.4.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -75,7 +75,7 @@ const app = {
 let artPlayer = null;
 let artLanguage = '';
 const localDownloads = new Map();
-const unified={type:'all',selectedProfiles:new Set(),results:[],groups:[],sources:[],limited:false,collapse:true,page:48,seq:0,loading:false};
+const unified={type:'all',selectedProfiles:new Set(),groups:[],sources:[],collapse:true,seq:0,loading:false};
 let playerIssueEvents=[];
 let extractQueue = normalizeSelection(loadLocal('nova.playlist.queue.v1', []));
 let playlistProjects = normalizeProjects(loadLocal(PLAYLIST_PROJECTS_KEY, []));
@@ -375,6 +375,7 @@ async function setView(view) {
   const valid = ['home', 'live', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'unified'].includes(view);
   if (!valid) return;
   clearTimeout(searchDelay);shelfObserver?.disconnect();
+  if(app.view==='unified'){libraryAbort?.abort();unified.seq++;unified.loading=false;}
   app.search='';$('#searchInput').value='';hideGlobalResults();
   if(app.view==='downloads' || view==='downloads'){
     app.search='';$('#searchInput').value='';
@@ -608,44 +609,105 @@ function smartAction(action,node){
   else return;
   try{localStorage.setItem(smartKey,JSON.stringify(rules));}
   catch{return toast(followText('تعذّر الحفظ','Could not save'),true);}
-  return searchUnifiedLibrary();
+  if(action==='smart-save')$('#smartName').value='';
+  if(unified.loading)return searchUnifiedLibrary();
+  renderUnifiedLibrary(unified.groups.length);
 }
-function renderUnifiedLibrary() {
-  if(app.view!=='unified'||libraryMode==='offline')return;
-  const q=app.search.trim();
-  const groups=unified.groups;
-  const errors=unified.sources.filter(s=>s.error);
-  const showing=groups.length;
-  $('#mainView').innerHTML=`${libraryTabs()}<div class="nova-unified-hero"><h1>المكتبة الموحدة</h1><p>دوّر في كل اشتراكاتك مرة واحدة. النتائج المتشابهة بتتجمع وتقدر تختار المصدر قبل التشغيل.</p><div class="nova-unified-stats"><span>${unified.rawTotal||0} نتيجة من المصادر</span><span>${unified.total||0} عنوان في المكتبة</span><span>${app.profiles.length} اشتراك</span></div></div>
-  <section class="nova-unified-panel"><div class="nova-unified-top"><h2>خيارات البحث</h2><button class="btn btn-secondary" data-action="library-quality">جودة المكتبة</button><button class="btn btn-secondary" data-action="unified-search">${icon('search')} بحث الآن</button></div>
-  <div class="nova-unified-options"><label>البحث في المكتبة<input type="search" class="studio-select" id="unifiedQuery" value="${e(app.search)}"></label><label>نوع المحتوى<select class="studio-select" id="unifiedType"><option value="all" ${unified.type==='all'?'selected':''}>الكل</option><option value="movie" ${unified.type==='movie'?'selected':''}>أفلام</option><option value="series" ${unified.type==='series'?'selected':''}>مسلسلات</option><option value="live" ${unified.type==='live'?'selected':''}>قنوات</option></select></label>
-  <label class="nova-unified-check"><input id="unifiedCollapse" type="checkbox" ${unified.collapse?'checked':''}> تجميع العناوين المتشابهة</label></div>
-  <div class="nova-unified-sources">${unifiedScopeRows()}</div></section>
-  ${moodPanel()}${smartPanel()}
-  <div class="nova-unified-message" role="status">${unified.loading?'جار البحث في الاشتراكات المختارة…':unified.groups.length?'عرض '+showing+' من '+unified.total+' عنوانًا':'مافيش نتائج مطابقة حتى الآن.'}</div>
-  ${errors.length?`<div class="nova-unified-errors">بعض المصادر ما ردّتش: ${errors.map(x=>e(x.name+' ('+TYPE_NAMES[x.type]+')')).join('، ')}. النتائج الأخرى متاحة.</div>`:''}
-  <div class="nova-unified-grid">${groups.map((group,idx)=>{
+function libraryCard(group,idx){
     const sources=group.sources.map(s=>corrected(s,s.type,s.profile));
     const art=settings.images?sources.map(historyArt).find(Boolean):'';
     const primary=sources.find(s=>providerScore(s))||sources.find(s=>s.imdb||s.tmdb)||sources[0];
     return `<article class="nova-unified-card"><div class="nova-unified-poster">${coverScores.badge(primary,group.type)}${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p>${group.type==='movie'&&!group.tentative&&group.sources.length>1?`<button class="btn btn-primary" data-action="best-movie" data-group-index="${idx}">تشغيل أفضل نسخة</button>`:'' }<div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${s.minutes?' · '+number(s.minutes)+followText(' د',' min'):''} ${advertisedHeight(s.name)?advertisedHeight(s.name)+'p':''} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
-  }).join('')}</div>
-  ${unified.next!=null&&!unified.loading?`<button class="btn btn-secondary load-more" data-action="unified-more">عرض المزيد (${unified.total-showing})</button>`:''}`;
 }
+function libraryTools(){
+  const title=followText('البحث في المكتبة','Search library');
+  return libraryTabs()+'<section class="compact-library"><div class="library-bar"><input type="search" class="studio-select" id="unifiedQuery" aria-label="'+title+'" placeholder="'+title+'" value="'+e(app.search)+'">'+
+    '<select class="studio-select" id="unifiedType" aria-label="'+followText('نوع المحتوى','Content type')+'">'+['all','movie','series','live'].map(k=>'<option value="'+k+'">'+(k==='all'?followText('كل الأنواع','All types'):e(typeLabel(k)))+'</option>').join('')+'</select>'+
+    '<button class="btn btn-secondary" data-action="library-quality">'+followText('جودة المكتبة','Library quality')+'</button></div>'+
+    '<div class="library-bar">'+[['moods',followText('المزاج والوقت','Mood & time')],['groups',followText('المجموعات','Collections')],['providers',followText('المصادر','Sources')]].map(([k,s])=>'<button class="btn btn-secondary" data-action="library-tool" data-pane="'+k+'" aria-controls="tool-'+k+'" aria-expanded="false">'+s+'</button>').join('')+
+    '<button class="btn btn-secondary" data-action="library-reset" hidden>'+followText('مسح الفلاتر','Reset filters')+'</button></div>'+
+    '<div id="tool-moods" hidden></div><div id="tool-groups" hidden></div><div id="tool-providers" hidden><label class="nova-unified-check"><input id="unifiedCollapse" type="checkbox"> '+followText('تجميع العناوين المتشابهة','Group similar titles')+'</label><div class="nova-unified-sources">'+unifiedScopeRows()+'</div></div></section>'+
+    '<div class="nova-unified-message" role="status"></div><div class="nova-unified-errors" hidden></div><div class="nova-unified-grid"></div><button class="btn btn-secondary load-more" data-action="unified-more" hidden></button>';
+}
+function toggleTools(key){
+  for(const btn of document.querySelectorAll('.compact-library [data-pane]')){
+    const open=key===btn.dataset.pane;
+    btn.setAttribute('aria-expanded',String(open));
+    const panel=$('#tool-'+btn.dataset.pane);
+    panel.hidden=!open;
+    if(open&&!panel.childElementCount)panel.innerHTML=key==='groups'?smartPanel():moodPanel();
+  }
+}
+function librarySummary(){
+  const mood=moods[unified.mood],collection=smartLabels[unified.collection];
+  return [mood&&followText(...mood),unified.minutes&&unified.minutes+followText(' دقيقة',' min'),collection&&followText(...collection),
+    unified.selectedProfiles.size!==app.profiles.length&&unified.selectedProfiles.size+'/'+app.profiles.length+followText(' مصادر',' sources'),
+    !unified.collapse&&followText('بدون تجميع','Ungrouped')].filter(Boolean).join(' · ');
+}
+function renderUnifiedLibrary(appendFrom=0) {
+  if(app.view!=='unified'||libraryMode==='offline')return;
+  const root=$('#mainView');
+  if(!root.querySelector('.compact-library')){
+    root.innerHTML=libraryTools();
+    if(unified.mood||unified.minutes)toggleTools('moods');
+    appendFrom=0;
+  }
+  const grid=root.querySelector('.nova-unified-grid'),status=root.querySelector('.nova-unified-message'),more=root.querySelector('[data-action="unified-more"]');
+  const showing=unified.groups.length;
+  $('#unifiedType').value=unified.type;
+  if($('#unifiedQuery').value!==app.search)$('#unifiedQuery').value=app.search;
+  $('#unifiedCollapse').checked=unified.collapse;
+  root.querySelectorAll('[data-unified-profile]').forEach(b=>b.checked=unified.selectedProfiles.has(b.dataset.unifiedProfile));
+  const summary=librarySummary();
+  root.querySelector('[data-action="library-reset"]').hidden=!(summary||app.search||unified.type!=='all');
+  const msg=unified.loading?followText('جار البحث…','Searching…'):!unified.selectedProfiles.size?followText('اختار اشتراك من المصادر','Select a source'):showing?showing+' / '+unified.total+followText(' عنوان',' titles'):followText('مفيش نتائج مطابقة','No results');
+  status.textContent=[summary,msg].filter(Boolean).join(' · ');
+  grid.setAttribute('aria-busy',String(unified.loading));
+  more.disabled=unified.loading;
+  more.hidden=unified.next==null;
+  if(unified.loading){
+    if(!showing){grid.replaceChildren();root.querySelector('.nova-unified-errors').hidden=true;}
+    return;
+  }
+  for(const [id,build] of [['groups',smartPanel],['moods',moodPanel]]){
+    const panel=$('#tool-'+id);
+    const draft=panel.querySelector('#smartName')?.value||'';
+    const focus=panel.contains(document.activeElement)?document.activeElement:null;
+    if(panel.hidden)panel.replaceChildren();
+    else {
+      panel.innerHTML=build();
+      if(draft&&id==='groups')$('#smartName').value=draft;
+      if(focus){
+        const target=focus.id?document.getElementById(focus.id):[...panel.querySelectorAll('button')].find(b=>b.dataset.action===focus.dataset.action&&b.dataset.choice===focus.dataset.choice&&b.dataset.filter===focus.dataset.filter&&b.dataset.rule===focus.dataset.rule);
+        target?.focus({preventScroll:true});
+      }
+    }
+  }
+  const errors=unified.sources.filter(s=>s.error),notice=root.querySelector('.nova-unified-errors');
+  notice.hidden=!errors.length;
+  notice.textContent=followText('تعذّر تحميل ','Unavailable ')+errors.map(x=>x.name+' ('+typeLabel(x.type)+')').join('، ');
+  if(appendFrom&&grid.childElementCount===appendFrom)grid.insertAdjacentHTML('beforeend',unified.groups.slice(appendFrom).map((g,i)=>libraryCard(g,i+appendFrom)).join(''));
+  else grid.innerHTML=unified.groups.map(libraryCard).join('');
+  more.textContent=followText('عرض المزيد','Show more')+' ('+(unified.total-showing)+')';
+}
+let libraryAbort;
 async function searchUnifiedLibrary(more=false) {
-  if(app.view!=='unified')return;
+  if(app.view!=='unified'||libraryMode!=='online'||(more&&(unified.loading||unified.next==null)))return;
+  clearTimeout(searchDelay);
+  libraryAbort?.abort();
+  libraryAbort=new AbortController();
   const seq=++unified.seq,offset=more?unified.next:0;
-  if(more&&offset==null)return;
-  if(!more){unified.unchecked=[];unified.counts={};unified.results=[];unified.groups=[];unified.total=0;unified.rawTotal=0;unified.next=null;}
-  if(!unified.selectedProfiles.size){unified.sources=[];unified.loading=false;renderUnifiedLibrary();return;}
+  if(!more){unified.unchecked=[];unified.counts={};unified.groups=[];unified.sources=[];unified.total=0;unified.next=null;}
+  if(!unified.selectedProfiles.size){unified.loading=false;renderUnifiedLibrary();return;}
   unified.loading=true;renderUnifiedLibrary();
   try{
-    const data=await request(makeUrl('/api/library/works',{mood:unified.mood||'',minutes:unified.minutes||'',collection:unified.collection||'',q:app.search.trim(),type:unified.type,profiles:[...unified.selectedProfiles].join(','),limit:48,offset,collapse:unified.collapse?'1':'0'}));
+    const data=await request(makeUrl('/api/library/works',{mood:unified.mood||'',minutes:unified.minutes||'',collection:unified.collection||'',q:app.search.trim(),type:unified.type,profiles:[...unified.selectedProfiles].join(','),limit:48,offset,collapse:unified.collapse?'1':'0'}),{signal:libraryAbort.signal});
     if(app.view!=='unified'||unified.seq!==seq)return;
-    unified.unchecked=data.unchecked||[];unified.counts=data.counts;unified.groups=more?unified.groups.concat(data.groups):data.groups;unified.results=unified.groups.flatMap(g=>g.sources);
-    unified.sources=data.sources;unified.total=data.total;unified.rawTotal=data.rawTotal;unified.next=data.next;unified.page=unified.groups.length;
-  }catch(err){if(seq===unified.seq)toast(err.message,true);}
-  finally{if(app.view==='unified'&&seq===unified.seq){unified.loading=false;renderUnifiedLibrary();}}
+    unified.unchecked=data.unchecked||[];unified.counts=data.counts;
+    if(more)unified.groups.push(...data.groups);else unified.groups=data.groups;
+    unified.sources=data.sources;unified.total=data.total;unified.next=data.next;
+  }catch(err){if(seq===unified.seq&&!libraryAbort.signal.aborted)toast(err.message,true);}
+  finally{if(app.view==='unified'&&seq===unified.seq){unified.loading=false;renderUnifiedLibrary(offset);}}
 }
 
 function openUnifiedResult(groupIndex,sourceIndex) {
@@ -2740,7 +2802,10 @@ let searchDelay;
 $('#searchInput').addEventListener('input',()=>{clearTimeout(searchDelay);searchAbort?.abort();globalRevision++;globalChoices=[];if(!$('#searchInput').value.trim())return hideGlobalResults();$('#globalResults').hidden=true;searchDelay=setTimeout(showGlobalResults,180);});
 document.addEventListener('input',ev=>{
   if(ev.target.id==='catalogSidebarSearch'){app.search=ev.target.value.trim();clearTimeout(searchDelay);searchDelay=setTimeout(()=>loadCatalog(app.view,app.category),180);}
-  if(ev.target.id==='unifiedQuery'){app.search=ev.target.value;clearTimeout(searchDelay);searchDelay=setTimeout(async()=>{await searchUnifiedLibrary();$('#unifiedQuery')?.focus();},250);}
+  if(ev.target.id==='unifiedQuery'){
+    app.search=ev.target.value;clearTimeout(searchDelay);libraryAbort?.abort();unified.seq++;
+    searchDelay=setTimeout(()=>searchUnifiedLibrary(),250);
+  }
   if(ev.target.id==='downloadFilterText'){downloadQuery=ev.target.value;renderDownloads();$('#downloadFilterText')?.focus();}
 });
 $('#profileSelect').addEventListener('change', ev => {showExpiry();
@@ -3111,9 +3176,15 @@ document.addEventListener('click', async ev => {
     const { action, id, type } = node.dataset;
     if(node.closest('#mediaNavPanel'))$('#mediaNavPanel').hidePopover();
     if (action === 'profiles') return openProfiles();
+    if(action==='library-tool')return toggleTools(node.getAttribute('aria-expanded')==='true'?'':node.dataset.pane);
+    if(action==='library-reset'){
+      unified.type='all';unified.collection='';unified.mood='';unified.minutes='';unified.collapse=true;
+      unified.selectedProfiles=new Set(app.profiles.map(p=>p.id));app.search='';$('#searchInput').value='';
+      toggleTools('');return searchUnifiedLibrary();
+    }
     if(action.startsWith('discover-'))return discoverAction(action,node);
     if(action.startsWith('smart-'))return smartAction(action,node);
-    if (action === 'unified-search') return searchUnifiedLibrary();
+
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}
     if(action==='correct-work'){editWork();return;}
     if(action==='ratings-edit'||action==='ratings-cancel'){

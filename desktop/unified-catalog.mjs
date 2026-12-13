@@ -1,6 +1,13 @@
 import {fitsMood,filmMinutes} from '../public/shared/mood.js';
 const details=new WeakMap();
+let lastPage,revision=0;
+function invalidatePage(){lastPage=null;revision++;}
+function pageOf(result,offset,limit){
+  const {groups,...rest}=result,page=groups.slice(offset,offset+limit);
+  return {...rest,groups:page,total:groups.length,next:offset+page.length<groups.length?offset+page.length:null};
+}
 export function rememberFilm(provider,id,data){
+  invalidatePage();
   if(!details.has(provider))details.set(provider,new Map());
   const map=details.get(provider);
   const info=data?.info||{},movie=data?.movie_data||{};
@@ -17,6 +24,7 @@ import {queryTerms,cleanTitle,familyKey} from '../public/shared/media-identity.j
 
 const cache=new Map();
 export function clearUnified(profileId){
+  invalidatePage();
   for(const [k,v] of cache)if(!profileId||v.profile===profileId)cache.delete(k);
 }
 function sourceCatalog(p,type,load){
@@ -37,6 +45,12 @@ export async function browseWorks(profiles,params,load){
   if(!['all','movie','series','live'].includes(type))throw Error('نوع المحتوى غير صالح');
   const mood=params.get('mood')||'',budget=Math.min(1440,Math.max(0,Number(params.get('minutes'))||0)),unchecked=[];
   const selected=profiles.filter(p=>!scope||scope.includes(p.id));
+  const offset=Math.max(0,Math.trunc(Number(params.get('offset'))||0)),limit=Math.min(96,Math.max(1,Math.trunc(Number(params.get('limit'))||48)));
+  const stamp=revision,base=new URLSearchParams(params);
+  base.delete('offset');base.delete('limit');
+  const key=base.toString(),hit=lastPage;
+  if(offset&&hit&&hit.key===key&&hit.until>Date.now()&&hit.load===load&&selected.length===hit.selected.length&&selected.every((p,i)=>p===hit.selected[i]))return pageOf(hit.result,offset,limit);
+  if(!offset&&hit?.key===key)lastPage=null;
   const work=selected.flatMap(p=>(type==='all'?['movie','series','live']:[type]).filter(t=>budget?t==='movie':!mood||t!=='live').map(t=>({p,t})));
   const query=String(params.get('q')||'').slice(0,160),terms=queryTerms(query),plan=compileSearch(query);
   const exact=params.get('exact'),family=params.get('family');
@@ -86,7 +100,10 @@ export async function browseWorks(profiles,params,load){
     const scores=new Map(groups.map(g=>[g,matchTaste(g.sources,taste).score]));
     groups.sort((a,b)=>scores.get(b)-scores.get(a));
   }
-  const offset=Math.max(0,Math.trunc(Number(params.get('offset'))||0)),limit=Math.min(96,Math.max(1,Math.trunc(Number(params.get('limit'))||48)));
-  const page=groups.slice(offset,offset+limit);
-  return {unchecked,counts,groups:page,total:groups.length,rawTotal:matches.length,sources,next:offset+page.length<groups.length?offset+page.length:null};
+
+  const result={unchecked,counts,groups,rawTotal:matches.length,sources};
+  if(!offset&&stamp===revision&&!taste.size&&groups.length>limit&&matches.length<=12000&&!sources.some(s=>s.error)){
+    lastPage={key,selected,load,until:Date.now()+30000,result};
+  }
+  return pageOf(result,offset,limit);
 }
