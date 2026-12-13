@@ -1,3 +1,4 @@
+import {reconcile} from './shared/follow.js';
 import {CatalogMemory} from './shared/catalog-memory.js';
 import {probeSource,bestSource,measureCandidates} from './shared/source-probes.js';
 import {fetchRepair} from './shared/library-repair.js';
@@ -34,7 +35,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.21.0';
+const AZURE_UI_RELEASE = '6.0.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -924,7 +925,75 @@ function homeSpotlight(chosen){
     <div class="feature-actions"><button type="button" class="btn btn-primary" data-action="featured-play">${icon('play')}${e(label(state?'استكمال المشاهدة':'تشغيل الآن'))}</button>
     ${type!=='live'?`<button type="button" class="btn btn-ghost" data-action="featured-open">${icon('info')}${e(label('التفاصيل'))}</button>`:''}</div>${spotlightTabs(chosen)}</div></section>`;
 }
+const followText=(ar,en)=>settings.language==='en'?en:ar;
+const followKey=owner=>'azure.follow.v1.'+owner;
+const follows=owner=>loadLocal(followKey(owner),[]);
+const watching=id=>follows(app.activeProfile).find(r=>r.id===String(id));
+function saveFollow(owner,id,row){
+  const list=follows(owner).filter(r=>r.id!==String(id));
+  if(row)list.unshift(row);
+  localStorage.setItem(followKey(owner),JSON.stringify(list));
+  if(owner===app.activeProfile&&$('#followShelf'))$('#followShelf').innerHTML=followShelf();
+}
+function pendingEpisodes(r){
+  return r.rows.filter(x=>!progressVisual(app.progressMeta[watchKey(app.activeProfile,'series',x.id)]).complete);
+}
+function followTools(item,episodes){
+  if(!Object.values(episodes).some(x=>x?.length))return '';
+  const r=watching(item.id);
+  return '<div class="follow-tools"><button class="btn" data-action="follow-toggle" aria-pressed="'+!!r+'">'+(r?followText('إلغاء المتابعة','Unfollow'):followText('متابعة المسلسل','Follow series'))+'</button>'+
+    (r?'<span>'+pendingEpisodes(r).length+' '+followText('لم تُشاهد','unwatched')+'</span><button class="btn" data-action="follow-auto" aria-pressed="'+r.auto+'">'+followText('تنزيل الحلقات الجديدة','Download future episodes')+' · '+(r.auto?followText('مفعّل','On'):followText('متوقف','Off'))+'</button>':'')+'</div>';
+}
+function followShelf(){
+  const list=follows(app.activeProfile);
+  if(!list.length)return '';
+  const cards=list.map(r=>{
+    const pending=pendingEpisodes(r), fresh=new Set(r.fresh), news=pending.filter(x=>fresh.has(x.key));
+    return {count:news.length,html:'<button class="btn" data-action="follow-open" data-series="'+e(r.id)+'"><strong dir="auto">'+e(r.name)+'</strong><span>'+pending.length+' '+followText('لم تُشاهد','unwatched')+'</span>'+(news.length?'<b>'+news.length+' '+followText('جديدة','new')+' · '+followText('موسم ','Season ')+e([...new Set(news.map(x=>x.season))].join(', '))+'</b>':'')+'</button>'};
+  });
+  return '<div class="follow-tools"><h2>'+followText('مسلسلات أتابعها','Following')+'</h2><button class="btn" data-action="follow-refresh">'+followText('تحديث الحلقات','Check episodes')+'</button></div><div class="follow-row">'+cards.sort((a,b)=>b.count-a.count).map(x=>x.html).join('')+'</div>';
+}
+const followBusy=new Set(), followChecked=new Map();
+async function checkFollows(manual=false){
+  const owner=app.activeProfile,list=follows(owner);
+  if(!owner||!list.length||followBusy.has(owner)||(!manual&&Date.now()-(followChecked.get(owner)||0)<900000))return;
+  followBusy.add(owner);followChecked.set(owner,Date.now());
+  let added=0,seasons=0,failed=0,downloadsFailed=0;
+  try{
+    for(const original of list){
+      if(owner!==app.activeProfile)return;
+      try{
+        const data=await request(makeUrl('/api/info',{profile:owner,type:'series',id:original.id,title:original.name,family:'1'}),{signal:AbortSignal.timeout(30000)});
+        if(owner!==app.activeProfile)return;
+        const prior=watching(original.id);
+        if(!prior||prior.token!==original.token)continue;
+        const diff=reconcile(prior,data.episodes);
+        saveFollow(owner,prior.id,diff.record);
+        added+=diff.added.length;seasons+=diff.newSeasons.length;
+        if(!original.auto||!prior.auto)continue;
+        for(const ep of diff.added){
+          const valid=()=>owner===app.activeProfile&&watching(prior.id)?.token===prior.token&&watching(prior.id)?.auto;
+          if(!valid())break;
+          try{
+            const link=await request('/api/download-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:owner,type:'series',id:ep.id,ext:ep.ext,name:prior.name+' S'+ep.season+' E'+ep.num})});
+            if(!valid())break;
+            await window.novaDesktop.startBatchDownload({links:[link],followEpisodes:true});
+          }catch{downloadsFailed++;}
+        }
+      }catch{failed++;}
+    }
+    if(owner===app.activeProfile&&(manual||added||failed))toast([
+      followText('حلقات جديدة ','New episodes ')+added,
+      seasons?followText('مواسم جديدة ','New seasons ')+seasons:'',
+      failed?followText('تعذّر تحديث ','Update failed ')+failed:'',
+      downloadsFailed?followText('تعذّر تنزيل ','Download failed ')+downloadsFailed:''
+    ].filter(Boolean).join(' · '),!!(failed||downloadsFailed));
+  }finally{followBusy.delete(owner);}
+}
+setInterval(()=>checkFollows(),60000);
+
 function renderHome() {
+  queueMicrotask(()=>checkFollows());
   if (!profile()) return renderNoProfile();
   const types=['movie','series','live'],q=app.search.trim();
   if(q){
@@ -954,7 +1023,7 @@ function renderHome() {
   const resume=homeShelf(t('continueWatching'),selection.continuing.slice(0,12).map(resumeTile).join(''),'recent',true);
   const latest=layout.hidden.includes('latest')?'':homeShelf(homeWords()[0],latestAdditions(app.homeLists,selection.exclude).map(({item,type})=>card(item,type)).join(''),'');
   const shelves={...collections,latest,continue:resume,more:'<div id="azureAllHome"></div>',recent:history};
-  $('#mainView').innerHTML=homeSpotlight(selection.feature)+layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>shelves[id]).join('');
+  $('#mainView').innerHTML=homeSpotlight(selection.feature)+'<section id="followShelf">'+followShelf()+'</section>'+layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>shelves[id]).join('');
   if(!selection.feature&&!resume&&!Object.values(collections).some(Boolean)&&!history)$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
   observeShelves();
   const shelf=$('#azureAllHome');if(shelf)void loadHomeWorks(shelf,selection.exclude);
@@ -1230,7 +1299,7 @@ function renderDetails() {
     <div class="nova-cinema-poster">${cover?`<img src="${e(cover)}" alt="" referrerpolicy="no-referrer">`:icon(type==='movie'?'film':'series')}</div>
     <div class="nova-cinema-copy"><div class="cinema-kicker">${type==='movie'?'فيلم':'مسلسل'} <span>•</span> ${e(profile()?.name||'')}</div>
     <h2 dir="auto">${e(title)}</h2><div class="cinema-stats">${stats.map(([v,label])=>`<span title="${label}">${e(String(v))}</span>`).join('')}</div>
-    ${item.corrected&&item.plot?`<div class="work-story"><p class="cinema-description" dir="auto">${e(item.plot)}</p></div>`:detailStory({provider:providerPlot,rated,detail:selected,lang:settings.language,label,escape:e})}${detailScores(rated,selected,label,e)}${cast.length?'<div class="cast-chips"><strong>'+e(label('الممثلون'))+'</strong>'+cast.map(name=>'<button type="button" dir="auto" data-action="cast-search" data-name="'+e(name)+'">'+e(name)+'</button>').join('')+'</div>':''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}
+    ${item.corrected&&item.plot?`<div class="work-story"><p class="cinema-description" dir="auto">${e(item.plot)}</p></div>`:detailStory({provider:providerPlot,rated,detail:selected,lang:settings.language,label,escape:e})}${detailScores(rated,selected,label,e)}${cast.length?'<div class="cast-chips"><strong>'+e(label('الممثلون'))+'</strong>'+cast.map(name=>'<button type="button" dir="auto" data-action="cast-search" data-name="'+e(name)+'">'+e(name)+'</button>').join('')+'</div>':''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}${type==='series'&&profile()?.kind!=='m3u'?followTools(item,episodes):''}
     </div></div></div><div class="nova-cinema-body" ${type==='movie'&&!metaList.length?'hidden':''}><div class="cinema-section-heading"><div><h3>${type==='movie'?'تفاصيل الفيلم':'المواسم والحلقات'}</h3></div></div>
     ${type==='series' ? `${(data.familyCombined?'':relatedSeasonsMarkup(app.relatedSeries,item.id))}${seasons.length?`<div class="season-rail">${rail}</div><div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${!data.familyCombined&&app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
   if(data.unavailableSeasons?.length){
@@ -3032,6 +3101,25 @@ document.addEventListener('click', async ev => {
     if (action === 'settings-import') return $('#settingsImport').click();
     if (action === 'go') { if (!$('#detailsModal').classList.contains('hidden')) closeDetails(); return setView(node.dataset.view); }
     if (action === 'favorite') { ev.stopPropagation(); const item = itemById(type, id); if (item) toggleFavorite(type, item); return; }
+    if(action==='follow-refresh')return checkFollows(true);
+    if(action==='follow-open'){
+      const r=watching(node.dataset.series);
+      if(r)return showDetails({name:r.name,id:r.id,logo:r.logo},'series');
+      return;
+    }
+    if(action==='follow-toggle'||action==='follow-auto'){
+      const {item,type}=app.currentDetail||{};
+      if(type!=='series')return;
+      const r=watching(item.id);
+      if(action==='follow-auto'){
+        if(!r)return;
+        saveFollow(app.activeProfile,item.id,{...r,auto:!r.auto});
+        if(!r.auto)toast(followText('مجلد التنزيلات','Downloads')+' / Azure IPTV Studio / Episodes');
+      }else{
+        saveFollow(app.activeProfile,item.id,r?null:{...reconcile(null,app.currentInfo.episodes).record,id:String(item.id),name:item.name,logo:item.logo,token:crypto.randomUUID(),auto:false});
+      }
+      renderDetails();return;
+    }
     if (action === 'favorite-detail') { const { item, type } = app.currentDetail || {}; if (item) { toggleFavorite(type, item); renderDetails(); } return; }
     if (action === 'resume-series') {
       const {item,type}=app.currentDetail||{}; if(!item||type!=='series')return;

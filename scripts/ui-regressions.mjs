@@ -83,6 +83,11 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await visualSample('series');
   assert.ok(await page.locator('.nova-detail-actions').evaluate(el=>Array.from(el.querySelectorAll('button')).every(b=>!b.clientWidth||b.scrollWidth<=b.clientWidth+2)));
   assert.equal(await page.locator('#detailsContent h2').first().evaluate(el=>getComputedStyle(el).textAlign),'right');
+  const follow=page.locator('[data-action="follow-toggle"]');
+  await follow.click({timeout:5000});
+  assert.equal(await page.locator('[data-action="follow-auto"]').getAttribute('aria-pressed',{timeout:5000}),'false');
+  await follow.click();
+  assert.equal(await page.locator('[data-action="follow-auto"]').count(),0);
   await page.locator('[data-season-jump="2"]').click();
   assert.equal(await page.locator('#seasonSelect').inputValue(),'2');
   await page.locator('[data-season-jump="1"]').click();

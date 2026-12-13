@@ -140,7 +140,10 @@ ipcMain.handle('nova:downloadBatch', async (event,payload) => {
     ffmpeg = await findFfmpeg(savedFfmpegPath);
     if (!ffmpeg) throw new Error('ثبّت FFmpeg أو حمّل حلقات MP4/MKV المباشرة منفردة');
   }
-  const folder = await dialog.showOpenDialog(window,{title:'اختر مجلد حفظ الفيديوهات',properties:['openDirectory','createDirectory']});
+  const automatic=payload.followEpisodes===true;
+  const target=path.join(app.getPath('downloads'),'Azure IPTV Studio','Episodes');
+  if(automatic)await fs.mkdir(target,{recursive:true});
+  const folder = automatic?{filePaths:[target]}:await dialog.showOpenDialog(window,{title:'اختر مجلد حفظ الفيديوهات',properties:['openDirectory','createDirectory']});
   if (folder.canceled || !folder.filePaths?.length) return {cancelled:true};
   if(downloads.tasks.size+links.length>3000)throw new Error('الطابور ممتلئ؛ امسح المكتمل ثم أعد المحاولة.');
   const used = new Set(downloads.list().filter(x=>!['cancelled','completed'].includes(x.status)).map(x=>x.name.toLowerCase()));
