@@ -26,6 +26,7 @@ try{
  });
  await host.click('#partyEntry');
  await host.check('#partyConsent input');
+ await host.check('#partyWait');
  await host.click('#partyStart');
  await host.waitForFunction(()=>!!document.querySelector('#partyPanel input[readonly]').value);
  await guest.goto(await host.inputValue('#partyPanel input[readonly]'));
@@ -34,6 +35,15 @@ try{
  await host.waitForSelector('#partyMembers button');
  assert.equal(await guest.evaluate(()=>!!document.querySelector('video').srcObject),false);
  await host.click('#partyMembers button:first-of-type');
+ await guest.waitForSelector('.azureLounge header button');
+ await guest.fill('.azureLounge input','Hello room');
+ await guest.click('.azureLounge form button');
+ await host.waitForFunction(()=>document.querySelector('.azureLounge [role=log]').textContent.includes('Hello room'));
+ assert.equal(await host.isDisabled('.azureLounge header button'),true);
+ await guest.click('.azureLounge header button');
+ await host.click('.azureLounge header button');
+ await guest.waitForFunction(()=>document.querySelector('.azureLounge strong').textContent.includes('يبدأ'));
+ assert.equal(await guest.evaluate(()=>!!document.querySelector('video').srcObject),false);
  await guest.waitForFunction(()=>document.querySelector('video').currentTime>0.5);
  const result=await guest.evaluate(()=>{
   const v=document.querySelector('video');

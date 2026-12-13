@@ -1,3 +1,5 @@
+import {lounge} from './lounge.js';
+let chat;
 const video=document.querySelector('video'),form=document.querySelector('form'),message=document.querySelector('p'),exit=document.querySelector('#exit');
 const mime='video/webm;codecs="vp8,opus"';
 let token=location.hash.slice(1),generation=0,seq=0,done=false,buffer,url;
@@ -16,7 +18,7 @@ function send(path,data={}){
 }
 function close(text){
  if(done)return;
- done=true;send('leave').catch(()=>{});video.pause();video.removeAttribute('src');video.load();
+ done=true;chat?.dispose();send('leave').catch(()=>{});video.pause();video.removeAttribute('src');video.load();
  if(url)URL.revokeObjectURL(url);
  video.hidden=exit.hidden=true;message.textContent=text;
 }
@@ -61,6 +63,12 @@ form.onsubmit=async e=>{
   if(!res.ok){message.textContent=res.status===409?'الغرفة ممتلئة':'الدعوة غير متاحة';button.disabled=false;return}
   token=(await res.json()).id;
   form.hidden=true;exit.hidden=false;message.textContent='في انتظار موافقة المضيف';
+  chat=lounge(document.querySelector('main'),async data=>{
+   const state=await (await send('social',{data})).json();
+   if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
+   return state;
+  });
+  
   await receive();
  }catch{if(form.hidden)close('انقطع الاتصال، افتح الدعوة مجددًا');else{button.disabled=false;message.textContent='تعذّر الاتصال'}}
 };

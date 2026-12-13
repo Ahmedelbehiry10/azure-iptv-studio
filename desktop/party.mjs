@@ -1,3 +1,4 @@
+import {socialRoom} from '../public/party/social.js';
 import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {networkInterfaces} from 'node:os';
@@ -9,9 +10,10 @@ export function lanIP(){
 }
 export async function createParty(ip=lanIP()){
  if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
- const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js'].map(async f=>
+ const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','lounge.js','lounge.css'].map(async f=>
   [f==='guest.html'?'/':'/'+f,await readFile(new URL('../public/party/'+f,import.meta.url))])));
  const guests=new Map(),invite=key(),owner=key(),expires=Date.now()+4*3600000;
+ const social=socialRoom(guests);
  let origin,last=Date.now(),closed=false;
  const server=http.createServer(async(req,res)=>{
   const reply=(status,data={})=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
@@ -21,14 +23,14 @@ export async function createParty(ip=lanIP()){
   try{
    if(closed||'http://'+req.headers.host!==origin)return reply(403);
    if(req.method==='GET'&&files.has(req.url)){
-    res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
+    res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css':'text/javascript; charset=utf-8');
     return res.end(files.get(req.url));
    }
    if(req.method!=='POST'||req.url!=='/signal'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return reply(403);
    let raw='';
    req.setEncoding('utf8');
    for await(const chunk of req){raw+=chunk;if(raw.length>65536)return reply(413)}
-   const {token,action,name,sdp}=JSON.parse(raw);
+   const {token,action,name,sdp,data}=JSON.parse(raw);
    if(action==='join'&&token===invite){
     if(guests.size>=4)return reply(409);
     const id=key();
@@ -40,6 +42,7 @@ export async function createParty(ip=lanIP()){
    if(action==='leave'){guests.delete(token);return reply(200)}
    if(action==='answer'&&g.offer&&!g.answer&&typeof sdp==='string')g.answer=sdp;
    g.last=Date.now();
+   if(action==='social')return reply(200,social.act(data||{},g));
    reply(200,{offer:g.offer});
   }catch{if(!res.headersSent)reply(400)}
  });
@@ -54,12 +57,13 @@ export async function createParty(ip=lanIP()){
   for(const [id,g] of guests)if(now-g.last>25000)guests.delete(id);
  },1000);
  return {owner,url:origin+'/#'+invite,expires,get closed(){return closed},
-  handle({token,action,id,sdp}){
+  handle({token,action,id,sdp,data}){
    if(closed||token!==owner)throw Error('الغرفة غير متاحة');
    last=Date.now();
    if(action==='stop'){close();return {}}
+   if(action==='social')return social.act(data||{});
    if(action==='remove')guests.delete(id);
-   if(action==='offer'&&guests.has(id)&&typeof sdp==='string')guests.get(id).offer=sdp;
-   return {members:Array.from(guests,([id,{name,answer}])=>({id,name,answer}))};
+   if(action==='offer'&&guests.has(id)&&typeof sdp==='string'&&social.live()){social.admit(guests.get(id));guests.get(id).offer=sdp;}
+   return {social:social.view(),members:Array.from(guests,([id,{name,answer,admitted}])=>({id,name,answer,admitted}))};
   }};
 }

@@ -1,0 +1,10 @@
+**
+!relay/
+!relay/server.mjs
+!relay/guest.html
+!relay/guest.js
+!public/
+!public/party/
+!public/party/social.js
+!public/party/lounge.js
+!public/party/lounge.css

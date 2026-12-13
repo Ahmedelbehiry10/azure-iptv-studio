@@ -4,7 +4,7 @@ This service is optional. LAN WebRTC still works without it. Use only with conte
 
 ## Running the service
 
-Use Node 24. Set PARTY_KEY to a private random value, for example the output of `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep this value out of Git, URLs and guest messages. Run `node relay/server.mjs` from the repository root. Defaults to loopback port 8080. For a container build use `docker build -t azure-party relay` and pass PARTY_KEY at runtime. Only the relay directory belongs on the server.
+Use Node 24. Set PARTY_KEY to a private random value, for example the output of `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep this value out of Git, URLs and guest messages. Run `node relay/server.mjs` from the repository root. Defaults to loopback port 8080. For a container build use `docker build -f relay/Dockerfile -t azure-party .` and pass PARTY_KEY at runtime. Run the build from the repository root. The image includes the relay and the three shared room files only.
 
 Use one instance behind a trusted HTTPS proxy at the domain root. Forward Authorization and X-Generation / X-Sequence. Disable caching and request body logging. Limit requests and body sizes at the edge (2 MiB per part). Health check GET /health. Never expose the desktop API. Replacing the instance ends the room. No public deployment is needed to run tests.
 
@@ -15,3 +15,7 @@ Open the player, choose Watch Party, enable Internet and enter the HTTPS origin 
 ## Local checks
 
 From repository root run `node --test tests/party.test.mjs tests/relay.test.mjs`. To check real media supply PARTY_SAMPLE pointing to a synthetic WebM file larger than 25 bytes and PARTY_OUTPUT pointing to a temporary file prefix. The relay test compares both reassembled downloads byte for byte. This tests HTTP transport, not browser decoding or actual WAN latency.
+
+## Lobby and group chat
+
+Select the optional waiting room before creating a room. On-demand video with a finite duration pauses at room creation. Live sources continue at the host. Guests must be admitted before they can see attendance, chat or react. Only messages since admission are shown (up to 40 in memory, 240 characters per message). Participants joining mid-show need host approval. The host can start a five-second countdown when all admitted guests are ready or cancel it during those five seconds. The countdown gates media release; device buffering and connection setup may delay the first frame. Chat shares the same trust boundary as the room. Run `node --test tests/social.test.mjs` for the membership and media gate checks.

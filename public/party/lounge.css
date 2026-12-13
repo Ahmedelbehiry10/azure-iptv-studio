@@ -1,0 +1,17 @@
+.azureLounge{direction:rtl;text-align:right;font:15px/1.5 system-ui;background:#101e32;color:#eaf6ff;padding:14px;margin:12px auto;border-radius:18px;max-width:660px;border:1px solid #29445b;box-sizing:border-box}
+.azureLounge header,.azureLounge form,.azureLounge .attendance,.azureLounge .moods{display:flex;align-items:center;gap:6px;float:none!important}
+.azureLounge header{justify-content:space-between;color:#7de4d5}
+.azureLounge .attendance{flex-wrap:wrap;margin-block:10px;font-size:13px}
+.azureLounge .attendance bdi{background:#203851;padding:4px 9px;border-radius:20px;overflow-wrap:anywhere}
+.azureLounge summary{cursor:pointer;padding-block:6px}
+.azureLounge [role=log]{max-height:155px;overflow:auto;overflow-wrap:anywhere}
+.azureLounge [role=log]>div{padding:4px 0}
+.azureLounge [role=log] bdi:first-child{color:#77d9d1;font-weight:bold}
+.azureLounge button,#partyPanel .azureLounge button{border-radius:12px;background:#25435d;color:white;padding:7px 10px;margin:0;font:inherit;border:0;cursor:pointer}
+.azureLounge button:disabled{opacity:.55;cursor:default}
+.azureLounge [hidden]{display:none!important}
+.azureLounge form input{flex:1;min-width:0;background:#091326;color:white;border:1px solid #3b5972;border-radius:12px;margin:0;padding:9px;font-size:16px}
+.azureLounge .moods{margin:8px 0;flex-wrap:wrap}
+.azureLounge [role=alert]{color:#ffa8ac}
+#partyPanel{max-height:88vh;overflow:auto}
+@media(prefers-reduced-motion:no-preference){.azureLounge .reaction bdi:last-child{display:inline-block;animation:partyPop .4s ease-out}@keyframes partyPop{50%{transform:scale(1.55)}}}

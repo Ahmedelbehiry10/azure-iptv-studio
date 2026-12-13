@@ -1,9 +1,11 @@
+import {socialRoom} from '../public/party/social.js';
 import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const key=()=>randomBytes(32).toString('hex');
 const assets=new Map(['guest.html','guest.js'].map(f=>[f==='guest.html'?'/':'/'+f,readFileSync(new URL(f,import.meta.url))]));
+for(const f of ['lounge.js','lounge.css'])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
 const maxPart=2*1024*1024;
 export function relay(secret,now=Date.now){
  if(typeof secret!=='string'||secret.trim().length<32)throw Error('Set a random PARTY_KEY of at least 32 characters');
@@ -36,7 +38,7 @@ export function relay(secret,now=Date.now){
    if(req.method==='OPTIONS'&&local)return send(204);
    if(req.method==='GET'&&path==='/health')return send(200,{ok:true});
    if(req.method==='GET'&&assets.has(path)){
-    res.setHeader('Content-Type',path==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
+    res.setHeader('Content-Type',path==='/'?'text/html; charset=utf-8':path.endsWith('.css')?'text/css':'text/javascript; charset=utf-8');
     return res.end(assets.get(path));
    }
    if(req.method!=='POST')return send(404);
@@ -47,6 +49,7 @@ export function relay(secret,now=Date.now){
     if(room)return send(409);
     const owner=key(),invite=key();
     room={owner,invite,expires:now()+14400000,last:now(),guests:new Map(),gen:0,next:0,chunks:new Map()};
+    room.social=socialRoom(room.guests,now);
     return send(200,{owner,invite});
    }
    const r=room;
@@ -58,7 +61,7 @@ export function relay(secret,now=Date.now){
    const chunks=[];let size=0;
    for await(const c of req){
     size+=c.length;
-    if(size>(upload?maxPart:1024))return send(413);
+    if(size>(upload?maxPart:2048))return send(413);
     chunks.push(c);
    }
    sweep();
@@ -67,11 +70,14 @@ export function relay(secret,now=Date.now){
    if(token===r.owner){
     r.last=now();
     if(path==='/stop'){room=null;return send(200)}
-    if(path==='/poll')return send(200,{members:[...r.guests].map(([id,g])=>({id,name:g.name,approved:g.approved}))});
+    if(path==='/social')return send(200,r.social.act(body.data||{}));
+    if(path==='/poll')return send(200,{social:r.social.view(),members:[...r.guests].map(([id,g])=>({id,name:g.name,approved:g.approved,admitted:g.admitted}))});
     if(path==='/remove'){r.guests.delete(body.id);return send(200)}
     if(path==='/approve'){
      const g=r.guests.get(body.id);
      if(!g)return send(404);
+     if(!r.social.live())return send(409);
+     r.social.admit(g);
      g.approved=true;g.gen=++r.gen;
      r.next=0;r.chunks.clear();
      return send(200,{generation:g.gen});
@@ -94,6 +100,7 @@ export function relay(secret,now=Date.now){
    if(!guest)return send(403);
    guest.last=now();
    if(path==='/leave'){r.guests.delete(token);return send(200)}
+   if(path==='/social')return send(200,r.social.act(body.data||{},guest));
    if(path!=='/read')return send(403);
    if(!guest.approved||r.gen<guest.gen||!r.next)return send(204);
    if(body.generation!==r.gen)return send(200,{generation:r.gen});

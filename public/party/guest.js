@@ -1,3 +1,5 @@
+import {lounge} from './lounge.js';
+let chat;
 import {description} from './rtc.js';
 const $=s=>document.querySelector(s),video=$('video'),form=$('form'),msg=$('p');
 let token=location.hash.slice(1),pc,timer,done=false;
@@ -8,7 +10,7 @@ const send=async(action,extra={})=>{
 };
 function end(message){
  if(done)return;
- done=true;clearTimeout(timer);pc?.close();video.srcObject=null;video.hidden=true;$('#exit').hidden=true;
+ done=true;chat?.dispose();clearTimeout(timer);pc?.close();video.srcObject=null;video.hidden=true;$('#exit').hidden=true;
  msg.textContent=message;
 }
 function leave(){if(!done&&form.hidden)send('leave').catch(()=>{});end('غادرت الغرفة')}
@@ -34,6 +36,12 @@ form.onsubmit=async e=>{
  e.preventDefault();$('form button').disabled=true;
  try{
   token=(await send('join',{name:$('input').value.trim()})).id;
-  form.hidden=true;$('#exit').hidden=false;msg.textContent='في انتظار موافقة المضيف';poll();
+  form.hidden=true;$('#exit').hidden=false;msg.textContent='في انتظار موافقة المضيف';
+  chat=lounge(document.querySelector('main'),async data=>{
+   const state=await send('social',{data});
+   if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
+   return state;
+  });
+  poll();
  }catch(err){msg.textContent=err.message;$('form button').disabled=false}
 };

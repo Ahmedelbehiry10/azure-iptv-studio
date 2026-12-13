@@ -1,6 +1,7 @@
 FROM node:24-alpine
-WORKDIR /app
-COPY server.mjs guest.html guest.js ./
+WORKDIR /app/relay
+COPY relay/server.mjs relay/guest.html relay/guest.js ./
+COPY public/party/social.js public/party/lounge.js public/party/lounge.css /app/public/party/
 USER node
 ENV BIND=0.0.0.0
 EXPOSE 8080

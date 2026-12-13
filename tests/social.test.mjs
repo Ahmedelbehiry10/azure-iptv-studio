@@ -1,0 +1,104 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {socialRoom} from '../public/party/social.js';
+import {createParty} from '../desktop/party.mjs';
+import {relay} from '../relay/server.mjs';
+import {randomBytes} from 'node:crypto';
+
+test('lobby readiness, host-only countdown, cancellation and server clock',()=>{
+ let time=10;
+ const group=new Map(),room=socialRoom(group,()=>time);
+ room.act({op:'lobby'});
+ const a={name:'A'},b={name:'B'};
+ group.set('a',a);group.set('b',b);
+ room.act({op:'admit',id:'a'});
+ room.act({op:'admit',id:'b'},a);
+ assert.deepEqual(room.view(b),{pending:true});
+ room.act({op:'admit',id:'b'});
+ room.act({op:'ready',ready:true},a);
+ assert.equal(room.act({op:'start'}).phase,'lobby');
+ room.act({op:'ready',ready:true},b);
+ assert.equal(room.act({op:'start'},b).phase,'lobby');
+ assert.equal(room.act({op:'start'}).remaining,5000);
+ time+=2000;
+ assert.equal(room.act({op:'cancel'},a).remaining,3000);
+ assert.equal(room.act({op:'cancel'}).phase,'lobby');
+ room.act({op:'start'});time+=4999;
+ assert.equal(room.live(),false);
+ time++;
+ assert.equal(room.live(),true);
+});
+
+test('chat limit, throttling, reactions and no history before admission',()=>{
+ let time=10;
+ const a={name:'مضيف مزيف'},b={name:'ضيف'};
+ const room=socialRoom(new Map([['a',a],['b',b]]),()=>time);
+ room.admit(a);
+ room.act({op:'chat',text:'early'});
+ room.admit(b);
+ assert.deepEqual(room.view(b).messages,[]);
+ assert.ok(room.act({op:'react',text:'other'},a).error);
+ assert.ok(room.act({op:'chat',text:'x'.repeat(241)},a).error);
+ room.act({op:'react',text:'😂'},a);
+ assert.ok(room.act({op:'chat',text:'spam'},a).error);
+ assert.equal(room.view(b).messages[0].number,1);
+ for(let i=0;i<45;i++){time+=1000;room.act({op:'chat',text:String(i)},a)}
+ const recent=room.view(b).messages;
+ assert.equal(recent.length,40);
+ assert.equal(recent[0].text,'5');
+ assert.equal(recent.at(-1).text,'44');
+});
+
+for(const mode of ['LAN','relay'])test(mode+' guest isolation, membership, readiness and media gate over HTTP',async t=>{
+ const local=mode==='LAN',secret=randomBytes(32).toString('hex');
+ let host,origin,invite,owner,base;
+ if(local){
+  const r=await createParty('127.0.0.1');
+  t.after(()=>r.handle({token:r.owner,action:'stop'}));
+  base=new URL(r.url);origin=base.origin;invite=base.hash.slice(1);owner=r.owner;
+  host=async(action,args={})=>r.handle({action,token:owner,...args});
+ }else{
+  const s=relay(secret);
+  await new Promise(ok=>s.listen(0,'127.0.0.1',ok));t.after(()=>s.close());
+  origin='http://127.0.0.1:'+s.address().port;
+  ({owner,invite}=await (await send('create',secret)).json());
+  host=async(action,args={})=>(await send(action,owner,args)).json();
+ }
+ function send(action,token,args={}){
+  const path=local?'signal':action;
+  return fetch(origin+'/'+path,{method:'POST',headers:{origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,token,...args})});
+ }
+ for(const path of ['/lounge.css','/lounge.js']){
+  const res=await fetch(origin+path);assert.equal(res.status,200);
+  assert.match(res.headers.get('content-type'),path.endsWith('css')?/css/:/javascript/);
+ }
+ const admin=data=>host('social',{data});
+ const client=async(token,data)=>(await send('social',token,{data})).json();
+ await admin({op:'lobby'});
+ const join=async name=>(await (await send('join',invite,{name})).json()).id;
+ const a=await join('A'),b=await join('B');
+ await admin({op:'admit',id:a});
+ await client(a,{op:'chat',text:'first'});
+ assert.deepEqual(await client(b,{op:'view'}),{pending:true});
+ assert.deepEqual(await client(b,{op:'chat',text:'blocked'}),{pending:true});
+ assert.equal((await host('poll')).social.messages.length,1);
+ const state=await client(a,{op:'view'});
+ assert.equal(state.people.length,1);
+ for(const privateKey of [a,b,owner,invite])assert.ok(!JSON.stringify(state).includes(privateKey));
+ await admin({op:'admit',id:b});
+ assert.equal((await client(b,{op:'view'})).messages.length,0);
+ await client(b,{op:'react',text:'❤️'});
+ assert.equal((await client(a,{op:'view'})).messages.at(-1).text,'❤️');
+ await client(a,{op:'ready',ready:true});
+ await client(b,{op:'ready',ready:true});
+ assert.equal((await admin({op:'start'})).phase,'countdown');
+ if(local){
+  await host('offer',{id:a,sdp:'early'});
+  assert.deepEqual(await (await send('poll',a)).json(),{});
+ }else assert.equal((await send('approve',owner,{id:a})).status,409);
+ await host('remove',{id:b});
+ assert.equal((await send('social',b,{data:{op:'view'}})).status,403);
+ assert.equal((await client(a,{op:'view'})).people.length,1);
+ await host('remove',{id:a});
+ assert.equal((await host('poll')).social.phase,'lobby');
+});
