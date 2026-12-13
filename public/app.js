@@ -3783,12 +3783,38 @@ async function showGlobalResults(exclude=[],onResults=null){
  let indexed='';const progress=s=>{indexed=s.pending?label('فهرسة النبذات')+' · '+number(s.ready)+' / '+number(s.total):'';};
  const pending=()=>`<p class="empty-note" role="status">${e(indexed||label('جاري البحث…'))}</p>`;
  box.innerHTML=pending();
+ // Preserve hit targets and keyboard focus as independent providers finish.
+ const cardsByKey=new Map();
+ function reconcile(rows,busy,markup){
+   const template=document.createElement('template');
+   template.innerHTML=markup;
+   const next=new Map();
+   const buttons=Array.from(template.content.children);
+   for(let i=0;i<buttons.length;i++){
+     const fresh=buttons[i],key=rows[i].key;
+     const current=cardsByKey.get(key)||fresh;
+     if(current!==fresh){
+       current.dataset.globalChoice=String(i);
+       current.id=fresh.id;
+       for(const selector of ['.discovery-art','.discovery-copy']){
+         const old=current.querySelector(selector),updated=fresh.querySelector(selector);
+         if(!old.isEqualNode(updated))old.replaceWith(updated);
+       }
+     }
+     if(box.children[i]!==current)box.insertBefore(current,box.children[i]||null);
+     next.set(key,current);
+   }
+   while(box.children.length>buttons.length)box.lastElementChild.remove();
+   if(busy)box.insertAdjacentHTML('beforeend',pending());
+   cardsByKey.clear();
+   for(const [key,el] of next)cardsByKey.set(key,el);
+ }
  let lastMarkup='';const draw=(rows,busy)=>{if(excluded.size)rows=rows.filter(r=>!excluded.has(aliasKey(r.name)));if(rev!==globalRevision||input.value.trim()!==q)return;const focusKey=box.contains(document.activeElement)?globalChoices[Number(document.activeElement.dataset.globalChoice)]?.key:null;globalChoices=rows;
    if(!busy && rows.length && !/^(طيب|طب|من |أحدث|احدث|التماني|التسعي|newer|older)/i.test(q)){
      previousSearch={query:q,owner:app.activeProfile,rows:rows.filter(row=>row.data?.type==='movie'||row.data?.type==='series')};
    }
    onResults?.(rows);
-   const html=resultButtons(rows,'global-choice')+(busy?pending():'');if(html!==lastMarkup){const focused=focusKey;lastMarkup=html;box.innerHTML=html;if(focused){const i=rows.findIndex(r=>r.key===focused);if(i>=0)box.querySelector('[data-global-choice="'+i+'"]')?.focus({preventScroll:true});}}};
+   const markup=resultButtons(rows,'global-choice'),html=markup+(busy?pending():'');if(html!==lastMarkup){const focused=focusKey;lastMarkup=html;reconcile(rows,busy,markup);if(focused){const i=rows.findIndex(r=>r.key===focused);if(i>=0)box.querySelector('[data-global-choice="'+i+'"]')?.focus({preventScroll:true});}}};
  try{const failed=await findEverything(q,rows=>draw(rows,true),{signal:searchAbort.signal,progress});if(rev===globalRevision){draw(globalChoices,false);if(!globalChoices.length)box.innerHTML=`<p class="empty-note" role="status">${e(label(failed?'تعذر البحث في بعض الاشتراكات':indexed?'فهرسة النبذات مستمرة':'لا توجد نتائج'))}</p>`;}}
  catch(err){if(rev===globalRevision)box.textContent=err.message;}
  finally{if(rev===globalRevision)box.setAttribute('aria-busy','false');}
