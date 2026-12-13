@@ -216,6 +216,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 2 H265 HQ 1M'&&document.querySelector('#video').currentSrc.endsWith('/stream.mp4')&&document.querySelector('#video').currentTime>.1&&document.querySelector('#channelVariant').value==='auto',null,{timeout:50000});
   console.log('Verified FFmpeg HEVC downshift from 2M to 1M and resumed playback.');
   await page.locator('#watchBack').evaluate(el=>el.click());
+  provider.counts.testCold=true;
+  await page.locator('.media-card').filter({hasText:'Arena 2 H265 HD 2M'}).first().click();
+  if(await liveAction.isVisible())await liveAction.click();
+  await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 2 H265 HD 2M'&&document.querySelector('#video').currentSrc.endsWith('/stream.mp4'));
+  await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 2 H265 HQ 1M'&&document.querySelector('#video').currentSrc.endsWith('/stream.mp4')&&document.querySelector('#video').currentTime>.1&&document.querySelector('#channelVariant').value==='auto',null,{timeout:45000});
+  console.log('Verified delayed HEVC startup recovery on lower rate.');
+  await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
   assert.equal(await page.locator('#tool-moods').isVisible(),false);
   const query64=page.locator('#unifiedQuery');

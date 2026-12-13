@@ -10,6 +10,7 @@ export async function testProvider(folder,ffmpeg){
   execFileSync(ffmpeg,['-hide_banner','-loglevel','error','-f','lavfi','-i','smptebars=size=320x180:rate=12','-t','12','-c:v','libx265','-x265-params','pools=1:frame-threads=1:log-level=error','-threads','1','-pix_fmt','yuv420p','-g','12','-f','hls','-hls_time','1','-hls_list_size','0','-hls_segment_filename',path.join(folder,'hevc%d.ts'),'-y',path.join(folder,'hevc.m3u8')]);
   execFileSync(ffmpeg,['-v','error','-i',path.join(folder,'video.ts'),'-c','copy','-movflags','+faststart','-y',path.join(folder,'fixture.mp4')]);
   execFileSync(ffmpeg,['-v','error','-i',path.join(folder,'video.ts'),'-t','2','-c','copy','-f','mpegts','-y',path.join(folder,'short.ts')]);
+  execFileSync(ffmpeg,['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=480x270:rate=24','-t','16','-c:v','libx265','-preset','ultrafast','-x265-params','pools=1:frame-threads=1:log-level=error','-threads','1','-pix_fmt','yuv420p','-g','24','-f','hls','-hls_time','1','-hls_list_size','0','-hls_segment_filename',path.join(folder,'moving%d.ts'),'-y',path.join(folder,'moving.m3u8')]);
   const server=http.createServer(async(req,res)=>{
     const u=new URL(req.url,'http://localhost'),action=u.searchParams.get('action')||'';counts[u.pathname]=(counts[u.pathname]||0)+1;
     const send=(value,status=200,type='application/json')=>{res.writeHead(status,{'Content-Type':type});res.end(type==='application/json'?JSON.stringify(value):value);};
@@ -25,13 +26,22 @@ export async function testProvider(folder,ffmpeg){
       if(action==='get_vod_info')return send({info:{},movie_data:{}});return send({user_info:{auth:1,exp_date:'2032-11-09',active_cons:'0',max_connections:'2',allowed_output_formats:['ts','m3u8']}});
     }
     if(/^\/(movie|series)\/test\/test\/\d+\.mp4$/.test(u.pathname))return send(await readFile(path.join(folder,'fixture.mp4')),200,'video/mp4');
+    if(u.pathname.endsWith('/19.m3u8')&&!counts.testCold){
+      return send(await readFile(path.join(folder,'moving.m3u8')),200,'application/vnd.apple.mpegurl');
+    }
+    const moving=u.pathname.match(/[/]moving([0-9]+)[.]ts$/);
+    if(moving){
+      if(Number(moving[1])>=6)await new Promise(resolve=>setTimeout(resolve,3900));
+      if(!res.destroyed)return send(await readFile(path.join(folder,'moving'+moving[1]+'.ts')),200,'video/mp2t');
+      return;
+    }
     if(u.pathname.endsWith('/19.m3u8')||u.pathname.endsWith('/20.m3u8')){
       const manifest=await readFile(path.join(folder,'hevc.m3u8'),'utf8');
       return send(u.pathname.endsWith('/19.m3u8')?manifest.replaceAll('hevc','slowhevc'):manifest,200,'application/vnd.apple.mpegurl');
     }
     const delayedHevc=u.pathname.match(/[/]slowhevc([0-9]+)[.]ts$/);
     if(delayedHevc){
-      if(Number(delayedHevc[1])>=5)await new Promise(resolve=>setTimeout(resolve,4100));
+      await new Promise(resolve=>setTimeout(resolve,4100));
       if(!res.destroyed)return send(await readFile(path.join(folder,'hevc'+delayedHevc[1]+'.ts')),200,'video/mp2t');
       return;
     }

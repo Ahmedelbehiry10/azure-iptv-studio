@@ -51,5 +51,6 @@ export function fragmentSample(state,frag){
 }
 export function downgradeAllowed(state,prefs){
   return Boolean(prefs.enabled&&!prefs.manual&&!prefs.paused&&!prefs.casting&&!prefs.reopening&&
-    prefs.played&&prefs.singleLevel&&state.slow>=2&&prefs.waitingMs>=1500&&prefs.buffer<1);
+    prefs.singleLevel&&state.slow>=2&&prefs.buffer<1&&
+    (prefs.played?prefs.waitingMs>=1500:prefs.decoderStart&&prefs.waitingMs>=8000));
 }

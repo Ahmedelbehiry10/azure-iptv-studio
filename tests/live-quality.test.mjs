@@ -35,3 +35,10 @@ test('separate bitrate categories require the same family and matching declared 
  assert.equal(lowerChannel(rows,1).label,'SD 2M');
  assert.equal(channelOptions(items,1).length,1);
 });
+test('slow decoder startup requires two slow samples and eight seconds without playable frames',()=>{
+ const s={slow:2},p={played:false,enabled:true,singleLevel:true,decoderStart:true,waitingMs:8050,buffer:0};
+ assert.ok(downgradeAllowed(s,p));
+ assert.ok(!downgradeAllowed({slow:1},p));
+ for(const change of [{manual:true},{paused:true},{casting:true},{decoderStart:false},{waitingMs:7900},{buffer:1}])
+   assert.equal(downgradeAllowed(s,{...p,...change}),false);
+});

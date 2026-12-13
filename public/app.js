@@ -2044,6 +2044,7 @@ async function loadChannelQuality(p){
     const [list,categories]=await Promise.all([getCatalog('live','',p.profile),getCategories('live',p.profile).catch(()=>[])]);
     if(app.currentPlayback!==p)return;
     p.variants=channelOptions(list,p.id,categories);
+    if(!$('#video').paused)armDecoderStart(p);
     syncChannelQuality(p);updateQuickControls();
   }catch{/* Playback does not depend on the optional channel list. */}
 }
@@ -2072,10 +2073,17 @@ $('#channelVariant').addEventListener('change',ev=>{
   }
   void changeRate(p,p.variants.find(x=>String(x.item.id)===ev.target.value),true);
 });
+function armDecoderStart(p){
+  if(p?.type!=='live'||!p.compatActive||p.firstPlaybackMs!=null||p.casting||p.reopening||p.manualRate)return;
+  p.stallAt??=performance.now();
+  clearTimeout(p.rateTimer);
+  p.rateTimer=setTimeout(()=>checkLiveBuffer(p),Math.max(0,8050-(performance.now()-p.stallAt)));
+}
 async function checkLiveBuffer(p){
   if(app.currentPlayback!==p||p.casting||p.reopening||p.stallAt==null||p.liveFailed)return;
   if(app.hls)return assessChannel(p);
-  if(!p.compatActive||!p.liveKey||p.qualityPending||!p.variants?.length||p.manualRate)return;
+  if(!p.compatActive||!p.liveKey||p.qualityPending||p.manualRate||$('#video').paused)return;
+  if(!p.variants?.length||!lowerChannel(p.variants,p.id))return;
   const key=p.liveKey,stall=p.stallAt;
   p.qualityPending=true;
   try{
@@ -2096,7 +2104,7 @@ function assessChannel(p){
   const v=$('#video');
   if(!p?.network||app.currentPlayback!==p||(!app.hls&&!p.compatActive)||p.liveFailed||p.changingRate||p.stallAt==null)return;
   if(!downgradeAllowed(p.network,{enabled:p.rateOptIn||app.playbackAutoFallback,manual:p.manualRate||(!p.rateOptIn&&settings.hlsQuality!=='auto'),
-    played:p.firstPlaybackMs!=null,paused:v.paused,casting:p.casting,reopening:p.reopening,
+    played:p.firstPlaybackMs!=null,decoderStart:p.compatActive&&v.readyState<3,paused:v.paused,casting:p.casting,reopening:p.reopening,
     singleLevel:app.hls?app.hls.levels?.length===1:p.compatActive,waitingMs:performance.now()-p.stallAt,buffer:currentBuffer(v.buffered,v.currentTime)}))return;
   const lower=lowerChannel(p.variants||[],p.id);
   if(lower)void changeRate(p,lower,false);
@@ -2121,6 +2129,7 @@ $('#playerModal').addEventListener('pointermove',revealWatchHeader,{passive:true
 $('#playerModal').addEventListener('focusin',revealWatchHeader);
 $('#video').addEventListener('play',()=>{
   const p=app.currentPlayback;
+  armDecoderStart(p);
   if(p?.finished&&!app.nativeActive&&!app.nativeSwitchPending&&$('#video').currentTime<cinemaDuration()-2){
     p.finished=false;p.dismissNextUp=false;clearPlaybackNotice();updateNextUp();
   }
@@ -3232,7 +3241,8 @@ $('#video').addEventListener('progress',updatePlayerHealth);
 $('#video').addEventListener('timeupdate',updatePlayerHealth);
 $('#video').addEventListener('playing', () => {
   if(app.nativeActive || !app.currentPlayback)return;
-  const playing=app.currentPlayback;clearTimeout(playing.rateTimer);clearTimeout(playing.stableTimer);playing.stableTimer=setTimeout(()=>{if(app.currentPlayback===playing&&!seekVideo.paused&&seekVideo.readyState>=3)playing.webRetries=0;},10000);
+  const playing=app.currentPlayback;clearTimeout(playing.rateTimer);
+  if(playing.firstPlaybackMs==null)playing.stallAt=null;clearTimeout(playing.stableTimer);playing.stableTimer=setTimeout(()=>{if(app.currentPlayback===playing&&!seekVideo.paused&&seekVideo.readyState>=3)playing.webRetries=0;},10000);
   playbackStarted(app.currentPlayback);app.currentPlayback.wasPlaying=true;
   $('#playerLoading').classList.add('hidden');$('#playerState').textContent='يعمل الآن';
   clearPlaybackNotice();updatePlayerHealth();updateQuickControls();
@@ -3240,8 +3250,8 @@ $('#video').addEventListener('playing', () => {
 $('#video').addEventListener('waiting', () => {
   if(app.nativeActive || !app.currentPlayback || !$('#video').currentSrc)return;
   const current=app.currentPlayback;
-  if(!$('#video').seeking)recordStall(current,true);
-  if(current.type==='live'&&current.stallAt!=null){
+  if(!$('#video').seeking){recordStall(current,true);armDecoderStart(current);}
+  if(current.type==='live'&&current.firstPlaybackMs!=null&&current.stallAt!=null){
     clearTimeout(current.rateTimer);
     current.rateTimer=setTimeout(()=>checkLiveBuffer(current),Math.max(0,1550-(performance.now()-current.stallAt)));
   }
