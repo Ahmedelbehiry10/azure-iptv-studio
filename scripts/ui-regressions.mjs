@@ -193,6 +193,15 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='White HLS'&&document.querySelector('#video').currentTime>.1,null,{timeout:35000});
   console.log('Delayed channel cancelled at provider and next HLS channel playing.');
   await page.locator('#watchBack').evaluate(el=>el.click());
+  await page.locator('.media-card').filter({hasText:'Arena 1 HQ 4M'}).first().click();
+  if(await liveAction.isVisible())await liveAction.click();
+  await page.waitForFunction(()=>document.querySelector('#channelVariant').options.length===3&&document.querySelector('#video').currentTime>.1,null,{timeout:35000});
+  await page.locator('.art-control-azure-quality button').first().evaluate(el=>el.click());
+  assert.ok(await page.locator('#channelVariant').isVisible());
+  await page.locator('#channelVariant').selectOption('18');
+  await page.waitForFunction(()=>document.querySelector('#watchTitle').textContent==='Arena 1 SD 2M'&&document.querySelector('#video').currentTime>.1&&document.querySelector('#channelVariant').value==='18',null,{timeout:35000});
+  console.log('Verified provider quality menu and playback after manual downshift.');
+  await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
   assert.equal(await page.locator('#tool-moods').isVisible(),false);
   const query64=page.locator('#unifiedQuery');

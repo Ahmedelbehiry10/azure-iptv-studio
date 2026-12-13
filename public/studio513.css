@@ -432,3 +432,6 @@ html[data-theme] body #mainView :is(.compact-library,.smart-list) :is(button,inp
   outline:2px solid var(--focus)!important;
   outline-offset:3px;
 }
+
+#qualityChoices label[hidden]{display:none!important}
+#qualityChoices #channelRate{color:inherit;opacity:.9}
