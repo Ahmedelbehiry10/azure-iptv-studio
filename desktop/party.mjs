@@ -1,0 +1,65 @@
+import http from 'node:http';
+import {randomBytes} from 'node:crypto';
+import {networkInterfaces} from 'node:os';
+import {readFile} from 'node:fs/promises';
+
+const key=()=>randomBytes(24).toString('hex');
+export function lanIP(){
+ return Object.values(networkInterfaces()).flat().find(x=>x.family==='IPv4'&&!x.internal&&/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address))?.address;
+}
+export async function createParty(ip=lanIP()){
+ if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
+ const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js'].map(async f=>
+  [f==='guest.html'?'/':'/'+f,await readFile(new URL('../public/party/'+f,import.meta.url))])));
+ const guests=new Map(),invite=key(),owner=key(),expires=Date.now()+4*3600000;
+ let origin,last=Date.now(),closed=false;
+ const server=http.createServer(async(req,res)=>{
+  const reply=(status,data={})=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
+  res.setHeader('Cache-Control','no-store');
+  res.setHeader('Referrer-Policy','no-referrer');
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
+  try{
+   if(closed||'http://'+req.headers.host!==origin)return reply(403);
+   if(req.method==='GET'&&files.has(req.url)){
+    res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':'text/javascript; charset=utf-8');
+    return res.end(files.get(req.url));
+   }
+   if(req.method!=='POST'||req.url!=='/signal'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return reply(403);
+   let raw='';
+   req.setEncoding('utf8');
+   for await(const chunk of req){raw+=chunk;if(raw.length>65536)return reply(413)}
+   const {token,action,name,sdp}=JSON.parse(raw);
+   if(action==='join'&&token===invite){
+    if(guests.size>=4)return reply(409);
+    const id=key();
+    guests.set(id,{name:String(name||'ضيف').slice(0,32),last:Date.now()});
+    return reply(200,{id});
+   }
+   const g=guests.get(token);
+   if(!g)return reply(403);
+   if(action==='leave'){guests.delete(token);return reply(200)}
+   if(action==='answer'&&g.offer&&!g.answer&&typeof sdp==='string')g.answer=sdp;
+   g.last=Date.now();
+   reply(200,{offer:g.offer});
+  }catch{if(!res.headersSent)reply(400)}
+ });
+ server.maxConnections=24;
+ server.requestTimeout=10000;
+ await new Promise((ok,no)=>server.once('error',no).listen(0,ip,ok));
+ origin='http://'+ip+':'+server.address().port;
+ function close(){closed=true;clearInterval(timer);guests.clear();server.close();server.closeAllConnections()}
+ const timer=setInterval(()=>{
+  const now=Date.now();
+  if(now>expires||now-last>30000)return close();
+  for(const [id,g] of guests)if(now-g.last>25000)guests.delete(id);
+ },1000);
+ return {owner,url:origin+'/#'+invite,expires,get closed(){return closed},
+  handle({token,action,id,sdp}){
+   if(closed||token!==owner)throw Error('الغرفة غير متاحة');
+   last=Date.now();
+   if(action==='stop'){close();return {}}
+   if(action==='remove')guests.delete(id);
+   if(action==='offer'&&guests.has(id)&&typeof sdp==='string')guests.get(id).offer=sdp;
+   return {members:Array.from(guests,([id,{name,answer}])=>({id,name,answer}))};
+  }};
+}

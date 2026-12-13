@@ -1,0 +1,98 @@
+import {description} from './rtc.js';
+const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElement('dialog');
+panel.id='partyPanel';
+panel.dir='rtl';
+panel.innerHTML=`<form method="dialog"><button aria-label="إغلاق">×</button></form>
+<small>AZURE • WATCH PARTY</small><h2>مشاهدة جماعية</h2>
+<p>على شبكة محلية موثوقة فقط. الدعوة عبر HTTP، والصوت والصورة باتصال مباشر لكل ضيف. تأكد من هوية الضيف قبل القبول.</p>
+<section><label><input type="checkbox"> لدي إذن بمشاركة المحتوى</label>
+<button id="partyStart">إنشاء غرفة</button></section>
+<article hidden><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy">نسخ الدعوة</button>
+<p>حتى ٤ ضيوف • تنتهي بعد ٤ ساعات أو عند إغلاق الفيديو</p>
+<div id="partyMembers"></div><button id="partyStop">إنهاء البث</button></article>
+<p role="status"></p>`;
+document.body.append(panel);
+const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[readonly]'),consent=panel.querySelector('[type=checkbox]');
+const status=text=>panel.querySelector('[role=status]').textContent=text;
+let room;
+const api=async(action,token,data={})=>{
+ const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(8000)});
+ if(!res.ok)throw Error('تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
+ return res.json();
+};
+entry.onclick=()=>{entry.closest('[popover]')?.hidePopover();panel.showModal()};
+panel.addEventListener('keydown',e=>e.stopPropagation());
+function stop(message='تم إنهاء الغرفة'){
+ const r=room;if(!r)return;
+ room=null;clearTimeout(r.timer);
+ for(const pc of r.peers.values())pc.close();
+ r.stream.getTracks().forEach(t=>t.stop());
+ if(r.owner)api('stop',r.owner).catch(()=>{});
+ panel.querySelector('article').hidden=true;panel.querySelector('section').hidden=false;
+ consent.checked=false;start.disabled=false;link.value='';$('#partyMembers').replaceChildren();
+ entry.textContent='مشاهدة جماعية';status(message);
+}
+$('#partyStop').onclick=()=>stop();
+$('#partyCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(link.value);status('تم نسخ الدعوة')}
+ catch{link.select();status('انسخ الرابط المحدد')}
+};
+for(const ev of ['emptied','ended','error','loadstart'])video.addEventListener(ev,()=>stop());
+window.addEventListener('pagehide',()=>stop());
+new MutationObserver(()=>{if($('#playerModal').classList.contains('hidden'))stop()}).observe($('#playerModal'),{attributes:true,attributeFilter:['class']});
+async function accept(r,id){
+ if(room!==r||r.peers.has(id))return;
+ const pc=new RTCPeerConnection();r.peers.set(id,pc);
+ try{
+  for(const track of r.stream.getTracks())pc.addTrack(track,r.stream);
+  const sdp=await description(pc);
+  if(room===r&&r.peers.has(id))await api('offer',r.owner,{id,sdp});
+ }catch{pc.close();r.peers.delete(id);status('تعذر توصيل الضيف')}
+}
+async function poll(r){
+ try{
+  const {members}=await api('poll',r.owner);
+  if(r!==room)return;
+  for(const [id,pc] of r.peers)if(!members.some(g=>g.id===id)){pc.close();r.peers.delete(id)}
+  const box=$('#partyMembers');
+  for(const el of [...box.children])if(!members.some(g=>g.id===el.dataset.id))el.remove();
+  entry.textContent='● إدارة البث ('+members.length+')';
+  for(const {id,name,answer} of members){
+   let row=[...box.children].find(el=>el.dataset.id===id);
+   if(!row){
+    row=document.createElement('div');row.dataset.id=id;
+    row.innerHTML='<bdi></bdi><button>قبول</button><button>إزالة</button>';
+    row.firstChild.textContent=name;
+    row.children[1].onclick=()=>accept(r,id);
+    row.lastChild.onclick=()=>{
+     r.peers.get(id)?.close();r.peers.delete(id);
+     api('remove',r.owner,{id}).catch(()=>status('تعذرت الإزالة'));
+    };
+    box.append(row);
+   }
+   const pc=r.peers.get(id);
+   if(answer&&pc&&!pc.remoteDescription){
+    try{await pc.setRemoteDescription({type:'answer',sdp:answer})}
+    catch{pc.close();r.peers.delete(id);await api('remove',r.owner,{id});continue}
+   }
+   const btn=row.children[1];btn.disabled=!!pc;
+   btn.textContent=!pc?'قبول':pc.connectionState==='connected'?'متصل':pc.connectionState==='failed'?'تعذر الاتصال':'جارٍ الربط';
+  }
+  if(room===r)r.timer=setTimeout(()=>poll(r),1000);
+ }catch{if(room===r)stop('انتهت الغرفة أو انقطع الاتصال')}
+}
+start.onclick=async()=>{
+ if(!consent.checked)return status('أكد إذن المشاركة أولاً');
+ if(!video.videoWidth||video.paused||!video.captureStream||video.mediaKeys)return status('شغّل فيديو متوافقًا غير محمي أولاً');
+ let stream;
+ try{stream=video.captureStream()}catch{return status('التقاط هذا المصدر غير متاح')}
+ if(!stream.getVideoTracks().length){stream.getTracks().forEach(t=>t.stop());return status('الفيديو غير قابل للمشاركة')}
+ const r=room={peers:new Map(),stream};start.disabled=true;
+ stream.getVideoTracks()[0].onended=()=>{if(room===r)stop()};
+ try{
+  const {owner,url}=await api('create');
+  if(room!==r){await api('stop',owner);return}
+  r.owner=owner;link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('section').hidden=true;
+  status(stream.getAudioTracks().length?'في انتظار الضيوف':'هذا المصدر يرسل صورة فقط');poll(r);
+ }catch(err){if(room===r)stop(err.message)}
+};

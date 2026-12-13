@@ -1,0 +1,20 @@
+name: Watch Party browser check
+on:
+  push:
+    branches: [feature/watch-party-lan]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/party.test.mjs
+      - run: npm install --no-save --ignore-scripts --omit=dev playwright-core@1.55.0
+      - run: node scripts/check-party.mjs

@@ -1,0 +1,11 @@
+#partyPanel{margin:auto;width:min(430px,90vw);padding:24px;background:#101d31;color:#f3f6ff;border:1px solid #384e69;border-radius:20px;font:15px/1.65 system-ui}
+#partyPanel::backdrop{background:#020815bd}
+#partyPanel small,#partyPanel [role=status]{color:#70e3d5}
+#partyPanel form{float:left}
+#partyPanel p{color:#c3d0e3}
+#partyPanel button,#partyEntry{background:#263c56;color:white;border-radius:12px;border:0;padding:9px 14px;margin:4px;cursor:pointer;font:inherit}
+#partyPanel #partyStart,#partyPanel #partyCopy{background:#66e1d4;color:#102337;font-weight:bold}
+#partyPanel #partyStop{background:#be3049}
+#partyPanel input[readonly]{width:100%;box-sizing:border-box;padding:10px;background:#071420;border:1px solid #40526f;color:white;border-radius:8px}
+#partyMembers div{display:flex;align-items:center}
+#partyMembers bdi{flex:1;overflow-wrap:anywhere}

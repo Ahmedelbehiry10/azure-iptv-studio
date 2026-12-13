@@ -1,3 +1,5 @@
+import {createParty} from './desktop/party.mjs';
+let party, openingParty=false;
 import {decoderTiming} from './desktop/decoder-timing.mjs';
 import {openWorkStore} from './desktop/work-store.mjs';
 import {compileSearch} from './public/shared/search-plan.js';
@@ -806,6 +808,20 @@ async function route(req, res) {
     return streamToClient(req, res, p, await resolveItemRemote(p, g.type, g.id, g.ext), true, g.filename);
   }
   if (!authenticated(req) || !checkSameOrigin(req)) return fail(res, 'Unauthorized local request', 403);
+  if(path==='/api/party'&&req.method==='POST'){
+    const body=await readJson(req,65536);
+    if(body.action==='create'){
+      if(openingParty||(party&&!party.closed))return fail(res,'غرفة قائمة بالفعل',409);
+      openingParty=true;
+      try{
+        party=await createParty();
+        const {url,owner,expires}=party;
+        return json(res,{url,owner,expires});
+      }finally{openingParty=false}
+    }
+    if(!party||party.closed)return fail(res,'انتهت الغرفة',410);
+    return json(res,party.handle(body));
+  }
   if(req.method==='POST'&&path==='/api/live/open'){
     const body=await readJson(req);const p=findProfile(body.profile);const id=String(body.id||'');
     if(p.kind==='xtream')vId(id);
@@ -1248,6 +1264,7 @@ async function startServer() {
     if (closing) return closing;
     closing = (async () => {
       try {
+        if(party&&!party.closed)party.handle({token:party.owner,action:'stop'});
         await television.stop().catch(()=>{});
         await new Promise((resolveClose, rejectClose) => {
           server.close(err => err && err.code !== 'ERR_SERVER_NOT_RUNNING' ? rejectClose(err) : resolveClose());

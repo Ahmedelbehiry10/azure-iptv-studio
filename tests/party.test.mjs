@@ -1,0 +1,25 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createParty} from '../desktop/party.mjs';
+test('private invitations, isolation, capacity, removal and shutdown',async t=>{
+ const r=await createParty('127.0.0.1');
+ const host=(action,id,sdp)=>r.handle({token:r.owner,action,id,sdp});
+ t.after(()=>{if(!r.closed)host('stop')});
+ const {origin,hash}=new URL(r.url);
+ const send=(token,action='join',from=origin)=>fetch(origin+'/signal',{method:'POST',headers:{origin:from,'content-type':'application/json'},body:JSON.stringify({token,action,name:'ضيف'})});
+ assert.equal((await fetch(origin+'/api/profiles')).status,403);
+ assert.equal((await send(r.owner)).status,403);
+ assert.equal((await send(hash.slice(1),'join','https://invalid.example')).status,403);
+ const join=()=>send(hash.slice(1));
+ const {id}=await (await join()).json();
+ assert.throws(()=>r.handle({token:id,action:'stop'}));
+ assert.deepEqual(await (await send(id,'poll')).json(),{});
+ host('offer',id,'test');
+ assert.equal((await (await send(id,'poll')).json()).offer,'test');
+ for(let i=0;i<3;i++)assert.equal((await join()).status,200);
+ assert.equal((await join()).status,409);
+ host('remove',id);
+ assert.equal((await send(id,'poll')).status,403);
+ host('stop');assert.equal(r.closed,true);
+ await assert.rejects(join());
+});
