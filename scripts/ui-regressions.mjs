@@ -130,6 +130,8 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('[data-action="library-quality"]').click();
   await page.locator('.quality-center #selectBatch').waitFor();
+  assert.equal(await page.locator('.coverage-grid progress').count(),4);
+  assert.equal(await page.locator('.quality-center #fillAll').count(),1);
   await page.keyboard.press('Escape');
   await page.locator('[data-mode=offline]').click();
   await page.waitForSelector('.offline-still.ready');

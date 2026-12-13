@@ -1,3 +1,4 @@
+import {coverage,fillQueue} from './shared/library-quality.js';
 import {aliasKey,localMeaning,canon} from './shared/multilingual.js';
 import {subscriptionChrome} from './shared/subscription-chrome.js';
 import {castNames} from './shared/cast-search.js';
@@ -27,7 +28,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.13.0';
+const AZURE_UI_RELEASE = '5.14.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -400,7 +401,14 @@ async function setView(view) {
 function unifiedScopeRows() {
   return app.profiles.map(p=>`<label class="nova-unified-source"><input type="checkbox" data-unified-profile="${e(p.id)}" ${unified.selectedProfiles.has(p.id)?'checked':''}><span>${e(p.name)}</span><small>${e(p.kind.toUpperCase())}</small></label>`).join('');
 }
+let qualityJob;
 async function qualityCenter(){
+  if(qualityJob?.running){
+    showPicker('جودة المكتبة','');
+    $('#pickerBody').append(qualityJob.session);
+    qualityJob.update();
+    return;
+  }
   const scope=[...unified.selectedProfiles];
   if(!scope.length)return toast('اختر اشتراكًا أولًا');
   showPicker('جودة المكتبة','<p role="status">جاري فحص بيانات الأفلام والمسلسلات…</p>');
@@ -410,18 +418,19 @@ async function qualityCenter(){
   root.append(session);
   const active=()=>session.isConnected && $('#libraryPicker').open;
   const rows=[];
-  let failed=0;
+  let failed=0,total=0;
   for(const owner of scope){
     for(const type of ['movie','series']){
       if(!active())return;
       try{
         const items=await getCatalog(type,'',owner);
         for(const item of items){
+          total++;
           const work=corrected(item,type,owner);
           const missing=[];
           if(!historyArt(work))missing.push('صورة');
           if(!providerScore(work))missing.push('تقييم');
-          if(!String(work.plot||work.description||work.overview||'').trim())missing.push('نبذة');
+          if(!bestStory([work.plot,work.description,work.overview].map(plot=>({plot})),settings.language).plot)missing.push('نبذة');
           if(missing.length)rows.push({owner,type,item,work,missing});
         }
       }catch{failed++;}
@@ -429,21 +438,24 @@ async function qualityCenter(){
   }
   if(!active())return;
   root.querySelector('p').remove();
-  let page=0,filter='',running=false;
+  let page=0,filter='';
   const selected=new Set();
   const batchSize=24;
   function draw(){
     const pending=rows.filter(row=>row.missing.length && (!filter||row.missing.includes(filter)));
     page=Math.min(page,Math.max(0,Math.ceil(pending.length/batchSize)-1));
     const visible=pending.slice(page*batchSize,(page+1)*batchSize);
-    session.innerHTML=`<p>نواقص بيانات الكتالوج · ${pending.length} عمل · ${failed} مصادر تعذّر فحصها</p>
+    session.innerHTML=`<div class="coverage-grid">${coverage(total,rows).map(m=>`<div><small>${m.name}</small><strong>${m.percent===null?'—':m.percent+'%'}</strong><progress aria-label="${m.name}" value="${m.count}" max="${total||1}"></progress><small>${number(m.count)} من ${number(total)}</small></div>`).join('')}</div>
+    <p>سجلات الاشتراكات المحددة · ${number(pending.length)} بها نواقص ضمن الفلتر · تعذّر فحص ${failed} مصادر</p>
       <div class="quality-tools"><select class="studio-select">${['','صورة','تقييم','نبذة'].map(k=>'<option value="'+k+'" '+(filter===k?'selected':'')+'>'+(k||'كل النواقص')+'</option>').join('')}</select>
       <button class="btn btn-secondary" id="selectBatch">تحديد الصفحة</button>
-      <button class="btn btn-primary" id="repairBatch">استكمال المحدد (${selected.size})</button></div>
+      <button class="btn btn-primary" id="repairBatch">استكمال المحدد (${selected.size})</button>
+      <button class="btn btn-secondary" id="fillAll" ${pending.length?'':'disabled'}>استكمال نتائج الفلتر في الخلفية</button></div>
       <p role="status"></p><div class="quality-rows"></div>
       <div class="quality-tools"><button id="prevBatch" class="btn btn-ghost">السابق</button>${page+1}<button id="nextBatch" class="btn btn-ghost">التالي</button></div>`;
     const repair=session.querySelector('#repairBatch');
     repair.disabled=!selected.size;
+    session.querySelector('#selectBatch').disabled=!visible.length;
     for(const row of visible){
       const line=document.createElement('label');
       line.innerHTML=`<input type="checkbox"><span dir="auto">${e(row.work.name)} · ${e(app.profiles.find(p=>p.id===row.owner)?.name||'')}</span><small>${e(row.missing.join(' · '))}</small>`;
@@ -465,50 +477,66 @@ async function qualityCenter(){
     const prev=session.querySelector('#prevBatch'),next=session.querySelector('#nextBatch');
     prev.disabled=!page;next.disabled=(page+1)*batchSize>=pending.length;
     prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};
-    repair.onclick=async()=>{
-      if(running)return;
-      running=true;
-      session.querySelectorAll('button,select,input').forEach(el=>el.disabled=true);
-      let done=0,changed=0,errors=0;
-      for(const row of selected){
-        if(!active())break;
+    repair.onclick=()=>start([...selected]);
+    session.querySelector('#fillAll').onclick=()=>start(pending);
+  }
+  function start(batch){
+    if(qualityJob?.running||!batch.length)return;
+    const job=qualityJob={session,rows:batch,done:0,changed:0,errors:0,lang:settings.language};
+    session.innerHTML='<p>يمكنك إغلاق النافذة أثناء الاستكمال. اترك التطبيق مفتوحًا.</p><progress aria-label="تقدم الاستكمال" style="width:100%"></progress><p role="status"></p><button class="btn btn-secondary">إيقاف</button>';
+    session.querySelector('button').onclick=ev=>{job.stop=true;ev.currentTarget.disabled=true;};
+    job.update=()=>{
+      if(!job.running){
+        selected.clear();
+        qualityJob=null;
+        if(active())draw();
+        if(app.view==='unified'&&libraryMode==='online')renderUnifiedLibrary();
+      }
+      const message=(job.storageError?'توقّف الحفظ لعدم توفر مساحة · ':job.stop?'تم الإيقاف · ':'')+job.done+' / '+batch.length+' · تم تحديث '+job.changed+' · أخطاء '+job.errors;
+      if(!active()){if(!job.running)toast(message);return;}
+      if(job.running){
+        const bar=session.querySelector('progress');bar.max=batch.length;bar.value=job.done;
+      }
+      session.querySelector('[role=status]').textContent=message;
+    };
+    const fetchPatch=async row=>{
         const {work,owner,type,item,missing}=row;
-        const key=owner+':'+type+':'+item.id;
-        session.querySelector('[role=status]').textContent=(++done)+' / '+selected.size+' · '+work.name;
         const [info,external]=await Promise.allSettled([
           request(makeUrl('/api/info',{profile:owner,type,id:item.id,title:item.name})),
-          request(makeUrl('/api/ratings',{title:work.name.slice(0,150),year:work.year||'',type,lang:settings.language,imdb:work.imdb||'',tmdb:work.tmdb||''}))
+          request(makeUrl('/api/ratings',{title:work.name.slice(0,150),year:work.year||'',type,lang:job.lang,imdb:work.imdb||'',tmdb:work.tmdb||''}))
         ]);
-        if(!active())break;
+
         const meta=info.value?.info||{},data=external.value||{};
-        if(info.status==='rejected'&&external.status==='rejected')errors++;
+        if(info.status==='rejected'&&external.status==='rejected')throw Error();
         const patch={};
-        const art=historyArt(meta), plot=bestStory([data,{plot:meta.plot},{plot:meta.description}],settings.language).plot;
+        const art=historyArt(meta);
+        const stories=[data,{plot:meta.plot},{plot:meta.description}];
+        if(missing.includes('نبذة')&&!job.stop&&bestStory(stories,job.lang).plotLang!==job.lang){
+          const extra=await request(makeUrl('/api/story',{title:work.name.slice(0,150),type,year:work.year||'',lang:job.lang})).catch(()=>null);
+          if(extra?.story)stories.push(extra.story);
+        }
+        const plot=bestStory(stories,job.lang).plot;
         const score=providerScore(meta)||Number(data.average);
         if(missing.includes('صورة')&&art){
-          const url=new URL(art);
-          if(!url.username&&!url.password&&!url.search)patch.logo=art;
+          const url=URL.canParse(art)?new URL(art):null;
+          if(url&&/^https?:$/.test(url.protocol)&&!url.username&&!url.password&&!url.search)patch.logo=art;
         }
         if(missing.includes('نبذة')&&plot)patch.plot=String(plot).trim().slice(0,16000);
         if(missing.includes('تقييم')&&score>0&&score<=10){
           patch.rating=score;
           patch.ratingCredit=providerScore(meta)?'المزود':data.sources?.[0]?.name;
         }
-        if(!Object.keys(patch).length)continue;
-        const next={...repairs,[key]:{...repairs[key],...patch}};
-        try{localStorage.setItem('azure.libraryRepairs',JSON.stringify(next));}
-        catch{errors++;break;}
-        repairs[key]=next[key];
-        row.missing=missing.filter(k=>!patch[{'صورة':'logo','نبذة':'plot','تقييم':'rating'}[k]]);
-        changed++;
-      }
-      running=false;selected.clear();
-      if(active()){
-        draw();
-        session.querySelector('[role=status]').textContent='تم تحديث '+changed+' من '+done+' · أخطاء '+errors;
-        if(app.view==='unified'&&libraryMode==='online')renderUnifiedLibrary();
-      }
+        return patch;
     };
+    const save=(row,patch)=>{
+      const key=row.owner+':'+row.type+':'+row.item.id;
+      const old=repairs[key];
+      repairs[key]={...old,...patch};
+      try{localStorage.setItem('azure.libraryRepairs',JSON.stringify(repairs));}
+      catch(err){if(old)repairs[key]=old;else delete repairs[key];throw err;}
+    };
+    fillQueue(job,fetchPatch,save,job.update,()=>new Promise(resolve=>setTimeout(resolve,app.currentPlayback?2000:300)));
+    job.update();
   }
   draw();
 }

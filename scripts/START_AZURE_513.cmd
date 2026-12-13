@@ -2,13 +2,13 @@
 setlocal EnableExtensions DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
 set "ROOT=%CD%"
-set "RUNTIME=%ROOT%\Azure-5.13.0"
+set "RUNTIME=%ROOT%\Azure-5.14.0"
 set "CACHE=%ROOT%\SetupDownloads"
 set "MP=%ProgramFiles%\Windows Defender\MpCmdRun.exe"
 if exist "%ROOT%\setup-scan-stopped.txt" goto :securitystop
 if exist "%RUNTIME%\azure-ready.txt" goto :launch
 if exist "%RUNTIME%\" goto :incomplete
-echo Azure IPTV Studio 5.13.0 - first start for Windows x64
+echo Azure IPTV Studio 5.14.0 - first start for Windows x64
 echo Downloading verified components from their publishers. This may take a few minutes.
 echo Nothing will be installed system-wide.
 if not exist "%CACHE%\" md "%CACHE%" || goto :failed
@@ -62,8 +62,8 @@ if not "%errorlevel%"=="0" goto :securitystopwrite
 powershell.exe -NoProfile -NonInteractive -Command "$ErrorActionPreference='Stop'; $hits=@(Get-MpThreatDetection | Where-Object {($_.Resources -join ';').IndexOf($env:STAGE,[StringComparison]::OrdinalIgnoreCase) -ge 0}); if ($hits.Count) {exit 1}"
 if not "%errorlevel%"=="0" goto :securitystopwrite
 call :verify || goto :securitystopwrite
-> "%STAGE%\azure-ready.txt" echo Version 5.13.0 - verified installation
-ren "%STAGE%" "Azure-5.13.0" || goto :failed
+> "%STAGE%\azure-ready.txt" echo Version 5.14.0 - verified installation
+ren "%STAGE%" "Azure-5.14.0" || goto :failed
 :launch
 if not exist "%RUNTIME%\electron.exe" goto :securitystop
 if not exist "%RUNTIME%\resources\app.asar" goto :incomplete
