@@ -2239,6 +2239,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#azureFooterTitle').textContent=title;
   const episode=selected.playingEpisode;
   $('#watchTitle').textContent=episode?.title||item.name;
+  video.dispatchEvent(new CustomEvent('azure-party-art',{detail:settings.images?safeImage(item.logo):''}));
   $('#watchContext').textContent=type==='series'&&episode?[item.name,episode.season?label('الموسم')+' '+number(episode.season):'',episode.episode_num?label('الحلقة')+' '+number(episode.episode_num):''].filter(Boolean).join(' · '):type==='live'?'':label(type==='series'?'مسلسل':'فيلم');
   $('#watchLive').hidden=type!=='live';
   $('#watchProgram').textContent=type==='live'?(item.currentProgram?.title||item.now_playing||''):'';

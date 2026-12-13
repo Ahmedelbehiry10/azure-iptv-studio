@@ -16,7 +16,8 @@ panel.innerHTML=`<form method="dialog"><button aria-label="إغلاق">×</butto
 document.body.append(panel);
 const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[readonly]'),consent=panel.querySelector('#partyConsent input');
 const status=text=>panel.querySelector('[role=status]').textContent=text;
-let room;
+let room,poster='';
+video.addEventListener('azure-party-art',e=>{poster=e.detail});
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
 internet.onchange=()=>{mode.querySelector('div').hidden=!internet.checked;mode.lastElementChild.hidden=internet.checked};
 panel.addEventListener('close',()=>{password.value='';room?.chat?.silence()});
@@ -29,7 +30,7 @@ entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();panel.showModal
 panel.addEventListener('keydown',e=>e.stopPropagation());
 function stop(message='تم إنهاء الغرفة'){
  const r=room;if(!r)return;
- room=null;r.chat?.dispose();clearTimeout(r.timer);
+ room=null;r.ticket?.();r.chat?.dispose();clearTimeout(r.timer);
  for(const pc of r.peers.values())pc.close();
  r.stream.getTracks().forEach(t=>t.stop());
  if(r.owner)r.api('stop',r.owner).catch(()=>{});
@@ -137,6 +138,9 @@ start.onclick=async()=>{
    if(Number.isFinite(video.duration)){video.pause();r.paused=true}
   }
   r.chat=lounge(panel.querySelector('article'),data=>r.api('social',owner,{data}),true,!!r.online);
+  import('./ticket.js').then(({ticket})=>{
+   if(room===r)r.ticket=ticket(panel.querySelector('article'),url,$('#watchTitle')?.textContent,poster,!!r.online);
+  }).catch(()=>{if(room===r)status('تعذر إنشاء البطاقة، رابط الدعوة متاح')});
   link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('#partyMode').hidden=panel.querySelector('#partyConsent').hidden=true;
   status(stream.getAudioTracks().length?'في انتظار الضيوف':'هذا المصدر يرسل صورة فقط');poll(r);
  }catch(err){if(room===r)stop(err.message)}

@@ -94,7 +94,7 @@ export function relay(secret,now=Date.now){
    if(path==='/join'&&token===r.invite){
     if(r.guests.size>=4)return send(409);
     const id=key();
-    r.guests.set(id,{name:String(body.name||'ضيف').slice(0,32),last:now(),approved:false});
+    r.guests.set(id,{avatar:body.avatar,name:String(body.name||'ضيف').slice(0,32),last:now(),approved:false});
     return send(200,{id});
    }
    if(!guest)return send(403);

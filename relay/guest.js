@@ -59,7 +59,7 @@ form.onsubmit=async e=>{
  if(!window.MediaSource?.isTypeSupported(mime)){message.textContent='هذا المتصفح لا يدعم البث التجريبي. جرّب Chrome على الكمبيوتر أو أندرويد';return}
  const button=form.querySelector('button');button.disabled=true;
  try{
-  const res=await send('join',{name:form.querySelector('input').value.trim()});
+  const res=await send('join',{avatar:Number(form.querySelector('select').value),name:form.querySelector('input').value.trim()});
   if(!res.ok){message.textContent=res.status===409?'الغرفة ممتلئة':'الدعوة غير متاحة';button.disabled=false;return}
   token=(await res.json()).id;
   form.hidden=true;exit.hidden=false;message.textContent='في انتظار موافقة المضيف';

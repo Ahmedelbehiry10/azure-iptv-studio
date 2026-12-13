@@ -35,7 +35,7 @@ async function poll(){
 form.onsubmit=async e=>{
  e.preventDefault();$('form button').disabled=true;
  try{
-  token=(await send('join',{name:$('input').value.trim()})).id;
+  token=(await send('join',{avatar:Number(form.querySelector('select').value),name:$('input').value.trim()})).id;
   form.hidden=true;$('#exit').hidden=false;msg.textContent='في انتظار موافقة المضيف';
   chat=lounge(document.querySelector('main'),async data=>{
    const state=await send('social',{data});

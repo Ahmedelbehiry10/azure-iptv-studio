@@ -30,11 +30,11 @@ export async function createParty(ip=lanIP()){
    let raw='';
    req.setEncoding('utf8');
    for await(const chunk of req){raw+=chunk;if(raw.length>65536)return reply(413)}
-   const {token,action,name,sdp,data}=JSON.parse(raw);
+   const {token,action,name,sdp,data,avatar}=JSON.parse(raw);
    if(action==='join'&&token===invite){
     if(guests.size>=4)return reply(409);
     const id=key();
-    guests.set(id,{name:String(name||'ضيف').slice(0,32),last:Date.now()});
+    guests.set(id,{avatar,name:String(name||'ضيف').slice(0,32),last:Date.now()});
     return reply(200,{id});
    }
    const g=guests.get(token);

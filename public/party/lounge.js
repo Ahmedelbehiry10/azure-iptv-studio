@@ -3,6 +3,7 @@ export function lounge(root,request,host=false,online=false){
  box.className='azureLounge';box.hidden=true;
  box.innerHTML=`<header><strong></strong><button type="button"></button></header>
  <div class="attendance"></div>
+ <button class="quietSwitch" type="button" aria-pressed="false">مشاهدة هادئة</button>
  <div class="roomActions"><button type="button" class="breakBtn" hidden></button>
  <details class="pollEditor" hidden><summary>تصويت على الفيلم التالي</summary>
  <textarea rows="3" maxlength="404" placeholder="اكتب من عنوانين إلى خمسة، كل عنوان في سطر" aria-label="عناوين الأفلام"></textarea>
@@ -17,6 +18,31 @@ export function lounge(root,request,host=false,online=false){
  const find=s=>box.querySelector(s),log=find('[role=log]'),input=find('input'),button=find('header button'),label=find('strong');
  let last=0,interval,timer,disposed=false,serial=0,rendered=0,phase,ready,roster;
  const video=document.querySelector(host?'#video':'video');
+ const stage=host?video.parentElement:video.closest('.partyStage');
+ const layer=document.createElement('div');layer.className='partyBubbles';layer.setAttribute('aria-hidden','true');
+ stage.append(layer);
+ const toggle=find('.quietSwitch');
+ let quiet=false;
+ function setQuiet(value){
+  quiet=value;box.classList.toggle('partyQuiet',quiet);
+  if(!host)root.classList.toggle('quietScreen',quiet);
+  toggle.textContent=quiet?'إظهار الغرفة':'مشاهدة هادئة';
+  toggle.setAttribute('aria-pressed',String(quiet));
+  if(quiet){
+   voice?.quiet();layer.replaceChildren();
+   if(host)root.closest('dialog')?.close();
+  }
+ }
+ toggle.onclick=()=>setQuiet(!quiet);
+ function bubble(m){
+  if(quiet||video.hidden||phase!=='live')return;
+  const el=document.createElement('div');
+  const name=document.createElement('bdi'),body=document.createElement('bdi');
+  name.textContent=m.number?'#'+m.number+' '+m.name:'المضيف';body.textContent=m.text;
+  el.append(name,' ',body);layer.append(el);
+  while(layer.childElementCount>3)layer.firstChild.remove();
+  setTimeout(()=>el.remove(),5000);
+ }
  let voice,manager=false,paused=false,signature,blocked=false;
  if(online)import('./voice.js').then(({voiceControls})=>{
   if(disposed)return;
@@ -71,6 +97,9 @@ export function lounge(root,request,host=false,online=false){
   box.hidden=false;controls(state);
   const {people,messages}=state;
   phase=state.phase;ready=state.ready;
+  if(phase!=='live'&&quiet)setQuiet(false);
+  toggle.hidden=phase!=='live';
+  if(paused)layer.replaceChildren();
   const count=people.filter(p=>p.ready).length;
   clearInterval(interval);
   if(phase==='countdown'){
@@ -84,19 +113,29 @@ export function lounge(root,request,host=false,online=false){
   const names=JSON.stringify([phase,people,manager,state.moderator]);
   if(names!==roster){
    roster=names;
-   const row=find('.attendance');row.textContent='المضيف';
+   const row=find('.attendance');row.replaceChildren();
+   const face=(number,icon,title)=>{
+    const el=document.createElement('bdi');el.dataset.seat=number;
+    const avatar=document.createElement('span');avatar.textContent=icon;avatar.setAttribute('aria-hidden','true');
+    el.append(avatar,title);row.append(el);
+   };
+   face(0,'👑','المضيف');
    for(const p of people){
-    const el=document.createElement('bdi');
-    el.textContent='#'+p.number+' '+p.name+(p.self?' (أنت)':'')+(p.ready&&phase!=='live'?' ✓':'');if(state.moderator===p.number)el.textContent+=' • مشرف';
-    row.append(el);
+    const title='#'+p.number+' '+p.name+(p.self?' (أنت)':'')+(p.ready&&phase!=='live'?' ✓':'')+(state.moderator===p.number?' • مشرف':'');
+    face(p.number,['🍿','🦊','🐼','🪐','🎧','🎬'][p.avatar]||'🍿',title);
     if(manager&&!p.self&&online)control(row,p.blocked?'السماح بالكلام':'كتم #'+p.number,{op:'restrict',number:p.number,blocked:!p.blocked});
     if(host)control(row,state.moderator===p.number?'سحب الإشراف':'تعيين مشرف #'+p.number,{op:'delegate',number:state.moderator===p.number?0:p.number});
    }
   }
+  for(const seat of box.querySelectorAll('[data-seat]')){
+   const speaking=state.speaking?.includes(Number(seat.dataset.seat));
+   seat.classList.toggle('speaking',!!speaking);
+   seat.title=speaking?'يتحدث الآن':'';
+  }
   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<35;
   for(const m of messages){
    if(m.seq<=last)continue;
-   last=m.seq;
+   last=m.seq;if(!paused)bubble(m);
    const line=document.createElement('div'),author=document.createElement('bdi'),value=document.createElement('bdi');
    author.textContent=m.number?'#'+m.number+' '+m.name:'المضيف';
    value.textContent=m.text;
@@ -117,5 +156,5 @@ export function lounge(root,request,host=false,online=false){
   if(!disposed)timer=setTimeout(refresh,950);
  }
  if(!host)refresh();
- return {render,silence(){voice?.silence()},dispose(){disposed=true;voice?.dispose();clearTimeout(timer);clearInterval(interval);box.remove()}};
+ return {render,silence(){voice?.silence()},dispose(){disposed=true;voice?.dispose();layer.remove();if(!host)root.classList.remove('quietScreen');clearTimeout(timer);clearInterval(interval);box.remove()}};
 }

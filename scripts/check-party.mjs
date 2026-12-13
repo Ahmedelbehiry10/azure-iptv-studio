@@ -29,7 +29,10 @@ try{
  await host.check('#partyWait');
  await host.click('#partyStart');
  await host.waitForFunction(()=>!!document.querySelector('#partyPanel input[readonly]').value);
+ await host.waitForSelector('.partyTicket canvas');
+ await guest.setViewportSize({width:390,height:844});
  await guest.goto(await host.inputValue('#partyPanel input[readonly]'));
+ await guest.selectOption('.seat select','2');
  await guest.fill('input','Test guest');
  await guest.click('form button');
  await host.waitForSelector('#partyMembers button');
@@ -51,6 +54,17 @@ try{
  });
  console.log(result);
  assert.deepEqual(result,{width:320,tracks:['audio','video']});
+ await guest.waitForSelector('[data-seat="1"]');
+ assert.ok((await guest.textContent('[data-seat="1"]')).includes('🐼'));
+ await host.fill('.azureLounge form input','Overlay check');
+ await host.click('.azureLounge form button');
+ await guest.waitForSelector('.partyBubbles > div');
+ await guest.click('.quietSwitch');
+ assert.equal(await guest.locator('.partyBubbles > div').count(),0);
+ assert.equal(await guest.isVisible('.attendance'),false);
+ await guest.click('.quietSwitch');
+ assert.equal(await guest.isVisible('.attendance'),true);
+ assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await host.click('#partyStop');
  await guest.waitForFunction(()=>!document.querySelector('video').srcObject);
  console.log('Guest received media, then disconnected');

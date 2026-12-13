@@ -101,7 +101,9 @@ export function voiceControls(root,request,video){
  auto.onchange=()=>{if(!auto.checked)duck.restore()};
  const hide=()=>{if(document.hidden){silence();note.textContent='الميكروفون مغلق'}};
  document.addEventListener('visibilitychange',hide);
- return {restrict,silence,dispose(){
+ return {restrict,silence,quiet(){
+  silence();muted=true;listen.textContent='سماع المجموعة';duck.restore();
+ },dispose(){
   disposed=true;silence();clearTimeout(timer);duck.restore();audio?.close();
   document.removeEventListener('visibilitychange',hide);
  }};

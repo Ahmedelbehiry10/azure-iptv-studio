@@ -1,7 +1,28 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="/lounge.css"><title>Azure • مشاهدة جماعية</title>
-<style>
-body{margin:0;background:radial-gradient(ellipse at top,#133652,#080f1d 65%);color:white;min-height:100vh;display:grid;place-items:center;font:17px system-ui;text-align:center}
-main{width:min(95vw,1100px)}small{color:#62e5db;letter-spacing:4px}input,button{padding:14px;border-radius:14px;border:0;font:inherit;margin:5px}button{background:#62e5db;color:#092338;font-weight:bold;cursor:pointer}video{width:100%;max-height:75vh;background:black;border-radius:16px}p{color:#bad4ea}
-</style><main><small>AZURE • WATCH PARTY</small><form><h1>انضم للسهرة</h1><input placeholder="اسمك" aria-label="اسمك" required maxlength="32"><button>طلب الانضمام</button></form>
-<p role="status"></p><video hidden controls autoplay playsinline></video><button hidden id="exit">مغادرة</button></main><script type="module" src="/guest.js"></script></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080f1d">
+<link rel="stylesheet" href="/lounge.css">
+<title>Azure • سهرة خاصة</title>
+</head>
+<body class="partyGuest">
+<main>
+<nav><strong dir="ltr">AZURE <span> / WATCH PARTY</span></strong><button hidden id="exit">مغادرة</button></nav>
+<form class="seat">
+ <div class="reel" aria-hidden="true">▶</div>
+ <small>دعوة خاصة</small>
+ <h1>مكانك مستنيك</h1>
+ <label>اسمك في الغرفة<input placeholder="اكتب اسمك" required maxlength="32" autocomplete="nickname"></label>
+ <label>اختر صورتك الرمزية<select aria-label="صورتك الرمزية">
+  <option value="0">🍿 فشار</option><option value="1">🦊 ثعلب</option>
+  <option value="2">🐼 باندا</option><option value="3">🪐 كوكب</option>
+  <option value="4">🎧 سماعة</option><option value="5">🎬 مخرج</option>
+ </select></label>
+ <button>طلب الانضمام</button>
+</form>
+<p role="status"></p>
+<div class="partyStage"><video hidden controls autoplay playsinline></video></div>
+</main>
+<script type="module" src="/guest.js"></script>
+</body></html>

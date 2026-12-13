@@ -13,7 +13,7 @@ export function socialRoom(guests,now=Date.now){
     person.credit=Math.min(3,(person.credit??3)+(time-(person.lastAudio??time))/200);
     person.lastAudio=time;
     if(person.credit<1)break;
-    person.credit--;
+    person.credit--;person.spoke=time;
     person.frames.push({at:time,seq:++audioSeq,pcm,number:person.number||0});
    }
   }
@@ -32,6 +32,7 @@ export function socialRoom(guests,now=Date.now){
  }
  function admit(g){
   if(!g||g.admitted)return;
+  g.avatar=Number.isInteger(g.avatar)&&g.avatar>=0&&g.avatar<6?g.avatar:0;
   g.admitted=true;g.number=++serial;g.audioSince=audioSeq;g.since=sequence;g.ready=false;
  }
  function view(g){
@@ -45,10 +46,11 @@ export function socialRoom(guests,now=Date.now){
    mine:self.ballot===vote.id&&self.choice===index
   }))};
   return {
+   speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
    moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,canStart:phase==='lobby'&&people.length>0&&people.every(p=>p.ready),
-   people:people.map(p=>({number:p.number,name:p.name,blocked:!!p.blocked,ready:p.ready,self:p===g})),
+   people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,blocked:!!p.blocked,ready:p.ready,self:p===g})),
    messages:messages.filter(m=>m.seq>(g?.since||0))
   };
  }
@@ -62,7 +64,7 @@ export function socialRoom(guests,now=Date.now){
   if(!g&&op==='delegate')moderator=target?.number||0;
   if(!g||g.number===moderator){
    if(op==='restrict'&&target&&target!==g){
-    target.blocked=data.blocked===true;target.frames=[];
+    target.blocked=data.blocked===true;target.frames=[];delete target.spoke;
    }
    if(op==='break'&&phase==='live')paused=data.paused===true;
    if(op==='openVote'&&Array.isArray(data.options)&&data.options.length<=5){
