@@ -13,6 +13,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#quickTheme [aria-pressed="true"]').count(), 1);
   }
+  const tabs=page.locator('.spot-tabs button');
+  if(await tabs.count()>1){
+    const name=await tabs.nth(1).getAttribute('aria-label');
+    await tabs.nth(1).click();
+    assert.equal(await page.locator('.library-feature h1').textContent(),name);
+    await tabs.first().click();
+  }
   const preview=page.locator('.library-shelf .media-card:has(.home-preview)').first();
   await preview.waitFor();
   await page.locator('#tvModeButton').click();
@@ -43,6 +50,9 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.work-story').filter({hasText:'اختبار حفظ نبذة العمل'}).waitFor();
   await page.locator('[data-action="correct-work"]').click();
   await page.locator('#undoMatch').click();
+  await page.locator('[data-season-jump="2"]').click();
+  assert.equal(await page.locator('#seasonSelect').inputValue(),'2');
+  await page.locator('[data-season-jump="1"]').click();
   await page.locator('#seasonSelect').selectOption('2');await page.getByText('Next Season Episode',{exact:false}).first().waitFor();
   const episode=page.locator('[data-action=episode]').first();
   if(await episode.count()){await episode.click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());await page.locator('.catalog-shell[data-type=series] .media-card').first().click();await page.locator('#seasonSelect').waitFor();}

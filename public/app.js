@@ -1,3 +1,4 @@
+import {latestAdditions,suggestions,seasonCounts} from './shared/home-discovery.js';
 import {compileSearch} from './shared/search-plan.js';
 import {coverage,fillQueue} from './shared/library-quality.js';
 import {aliasKey,localMeaning,canon} from './shared/multilingual.js';
@@ -29,7 +30,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.15.0';
+const AZURE_UI_RELEASE = '5.16.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -281,7 +282,7 @@ function itemById(type, id) {
 const coverScores=cardRatings({request,makeUrl,escape:e,label,lang:()=>settings.language});
 function card(item, type) {
   item=corrected(item,type);
-  const src = settings.images ? safeImage(item.logo) : '';
+  const src = settings.images ? historyArt(item) : '';
   const isLive = type === 'live';
   const tag = label(isLive ? 'مباشر' : type==='series'?'مسلسل':'فيلم');
   const fav=saved(type,item.id);
@@ -299,7 +300,7 @@ function card(item, type) {
   const progressBar = visual.visible ? `<div class="poster-watch-progress ${visual.complete?'complete':''}" role="progressbar" aria-label="${e(progressTitle)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${visual.percent}" title="${e(progressTitle)}"><progress class="azure-watch" value="${visual.percent}" max="100" aria-hidden="true"></progress></div>` : '';
   return `<article class="media-card" tabindex="0" data-type="${e(type)}" data-id="${e(item.id)}" aria-label="${e(item.name)}">
     <div class="poster tone-${tone}">${coverScores.badge(item,type)}<div class="poster-fallback" aria-hidden="true"><b dir="auto">${e(item.name)}</b>${icon(TYPE_ICONS[type])}</div>${src ? `<img loading="lazy" decoding="async" alt="" referrerpolicy="no-referrer" src="${e(src)}">` : ''}${settings.showBadges ? `<span class="poster-tag">${tag}</span>` : ''}<button type="button" aria-pressed="${fav}" aria-label="${e(label(fav?'إزالة من المفضلة':'إضافة للمفضلة'))}" class="poster-favorite ${fav ? 'saved' : ''}" data-action="favorite" data-type="${e(type)}" data-id="${e(item.id)}">${icon('heart')}</button><button type="button" class="play-circle" data-action="card-play" data-type="${e(type)}" data-id="${e(item.id)}" aria-label="تشغيل ${e(item.name)}">${icon('play')}</button>${progressBar}${previewMarkup(item,type)}</div>
-    <div class="media-meta"><strong dir="auto" title="${e(item.name)}">${e(item.name)}</strong>${detail.length?`<small dir="auto">${e(detail.join(' · '))}</small>`:''}</div></article>`;
+    <div class="media-meta"><strong dir="auto" title="${e(item.name)}">${e(item.name)}</strong>${visual.complete?`<small class="seen-mark">✓ ${e(homeWords()[1])}</small>`:detail.length?`<small dir="auto">${e(detail.join(' · '))}</small>`:''}</div></article>`;
 }
 async function playLibraryItem(item,type,resume=false){
   if(!item)return;
@@ -776,14 +777,14 @@ function editWork() {
   dialog.showModal();
 }
 function shelfLayout(){
-  const defaults=['continue','movie','series','live','more','recent'];
+  const defaults=['continue','latest','movie','series','live','more','recent'];
   const saved=loadLocal('azure.layout.'+app.activeProfile,{});
   const order=[...new Set([...(saved.order||[]),...defaults])].filter(k=>defaults.includes(k));
   return {order,hidden:saved.hidden|| (settings.homeRecent?[]:['recent'])};
 }
 function configureHome(){
   const layout=shelfLayout(),host=$('#homeLayout');
-  const titles={continue:t('continueWatching'),movie:typeLabel('movie'),series:typeLabel('series'),live:typeLabel('live'),more:label('مقترحات لك'),recent:t('navRecent')};
+  const titles={latest:homeWords()[0],continue:t('continueWatching'),movie:typeLabel('movie'),series:typeLabel('series'),live:typeLabel('live'),more:label('مقترحات لك'),recent:t('navRecent')};
   function move(from,to){
     if(from<0||to<0||to>=layout.order.length)return;
     layout.order.splice(to,0,layout.order.splice(from,1)[0]);
@@ -983,23 +984,41 @@ function watchLine(state){
 }
 function resumeTile(row){
   const {type}=row, item=corrected(row.item,type), state=resumeRecord(row,app.progressMeta,app.seriesProgress);
-  const picture=settings.images?(safeImage(state?.art)||safeImage(item.logo)):'',visual=progressVisual(state);
+  const picture=settings.images?(safeImage(state?.art)||historyArt(item)):'',visual=progressVisual(state);
   return `<button class="resume-tile" data-action="card-play" data-resume="true" data-type="${e(type)}" data-id="${e(item.id)}"><span class="resume-art">${icon(TYPE_ICONS[type])}${picture?`<img loading="lazy" src="${e(picture)}" alt="" referrerpolicy="no-referrer">`:''}</span>
     <span class="resume-copy"><strong dir="auto">${e(item.name)}</strong><small>${e(watchLine(state))}</small><progress value="${visual.percent}" max="100" aria-label="${e(t('continueWatching'))}"></progress></span><span class="resume-play">${icon('play')}</span></button>`;
 }
+function homeWords(){
+  const words={ar:['أضيف حديثًا','تمت المشاهدة','الحلقات المكتملة'],en:['Recently added','Watched','Episodes watched'],fr:['Ajouts récents','Vu','Épisodes vus'],es:['Recién añadido','Visto','Episodios vistos'],it:['Aggiunti di recente','Visto','Episodi visti']};
+  return words[settings.language]||words.en;
+}
+function spotlightTabs(chosen){
+  const deck=app.spotlights||[];
+  if(deck.length<2)return '';
+  return '<div class="spot-tabs" role="group" aria-label="'+e(label('من مكتبتك'))+'">'+deck.map((entry,i)=>'<button type="button" data-spot="'+i+'" aria-label="'+e(entry.item.name)+'" title="'+e(entry.item.name)+'" aria-pressed="'+(entry===chosen)+'"><span></span></button>').join('')+'</div>';
+}
+$('#mainView').addEventListener('click',event=>{
+  const node=event.target.closest('[data-spot]');
+  if(!node||app.view!=='home')return;
+  const next=app.spotlights?.[Number(node.dataset.spot)];
+  if(!next||next===app.featured)return;
+  app.featured=next;
+  node.closest('.library-feature').outerHTML=homeSpotlight(next);
+  $('#mainView [data-spot][aria-pressed=true]')?.focus({preventScroll:true});
+});
 function homeSpotlight(chosen){
   if(!chosen)return '';
   const {item,type}=chosen, state=resumeRecord(chosen,app.progressMeta,app.seriesProgress);
-  const art=settings.images?(safeImage(state?.art)||safeImage(item.logo)):'';
+  const art=settings.images?(safeImage(state?.art)||historyArt(item)):'';
   const context=[type==='movie'?label('فيلم'):type==='series'?label('مسلسل'):label('مباشر'),item.year,item.genre].filter(Boolean).join(' · ');
   return `<section class="nova-featured library-feature ${art?'has-cover':'no-cover'}" aria-label="${e(state?t('continueWatching'):label('من مكتبتك'))}">
     ${art?`<img class="feature-atmosphere" aria-hidden="true" alt="" referrerpolicy="no-referrer" src="${e(art)}"><div class="feature-image"><img src="${e(art)}" alt="" referrerpolicy="no-referrer" fetchpriority="high"></div>`:''}
     <div class="feature-copy"><div class="feature-context">${icon(state?'clock':TYPE_ICONS[type])}<span>${e(state?t('continueWatching'):label('من مكتبتك'))}</span></div>
-    <h1 dir="auto">${e(item.name)}</h1><p class="feature-meta">${e(context)}</p>
+    <h1 dir="auto">${e(item.name)}</h1><p class="feature-meta">${providerScore(item)?`<b class="spot-score" dir="ltr">★ ${providerScore(item).toFixed(1)}</b> `:''}${e(context)}</p>
     ${item.plot?`<p class="feature-intro" dir="auto">${e(String(item.plot).slice(0,380))}</p>`:''}
     ${state?`<div class="feature-progress"><progress value="${progressVisual(state).percent}" max="100" aria-label="${e(t('continueWatching'))}"></progress><small>${e(watchLine(state))}</small></div>`:''}
     <div class="feature-actions"><button type="button" class="btn btn-primary" data-action="featured-play">${icon('play')}${e(label(state?'استكمال المشاهدة':'تشغيل الآن'))}</button>
-    ${type!=='live'?`<button type="button" class="btn btn-ghost" data-action="featured-open">${icon('info')}${e(label('التفاصيل'))}</button>`:''}</div></div></section>`;
+    ${type!=='live'?`<button type="button" class="btn btn-ghost" data-action="featured-open">${icon('info')}${e(label('التفاصيل'))}</button>`:''}</div>${spotlightTabs(chosen)}</div></section>`;
 }
 function renderHome() {
   if (!profile()) return renderNoProfile();
@@ -1017,6 +1036,8 @@ function renderHome() {
     return art?{...row,item:{...row.item,logo:art}}:row;
   });
   const selection=homeSelection(app.homeLists,recent,app.progressMeta,app.seriesProgress,settings.showHero);
+  app.spotlights=suggestions(selection.feature,app.homeLists,selection.exclude);
+  for(const row of app.spotlights.slice(1))row.item=corrected(row.item,row.type);
   app.featured=selection.feature;
   if(app.featured)app.featured.item=corrected(app.featured.item,app.featured.type);
   const layout=shelfLayout();
@@ -1026,7 +1047,8 @@ function renderHome() {
   }));
   const history=homeShelf(t('navRecent'),selection.history.slice(0,8).map(x=>card(x.item,x.type)).join(''),'recent');
   const resume=homeShelf(t('continueWatching'),selection.continuing.slice(0,12).map(resumeTile).join(''),'recent',true);
-  const shelves={...collections,continue:resume,more:'<div id="azureAllHome"></div>',recent:history};
+  const latest=layout.hidden.includes('latest')?'':homeShelf(homeWords()[0],latestAdditions(app.homeLists,selection.exclude).map(({item,type})=>card(item,type)).join(''),'');
+  const shelves={...collections,latest,continue:resume,more:'<div id="azureAllHome"></div>',recent:history};
   $('#mainView').innerHTML=homeSpotlight(selection.feature)+layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>shelves[id]).join('');
   if(!selection.feature&&!resume&&!Object.values(collections).some(Boolean)&&!history)$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
   observeShelves();
@@ -1260,6 +1282,14 @@ function episodeListMarkup(){
   return result.join('');
 }
 const detailSnippets=new Map();
+$('#detailsContent').addEventListener('click',event=>{
+  const button=event.target.closest('[data-season-jump]'),select=$('#seasonSelect');
+  if(!button||!select)return;
+  select.value=button.dataset.seasonJump;
+  select.dispatchEvent(new Event('change',{bubbles:true}));
+  const active=$('#detailsContent [data-season-jump][aria-pressed=true]');
+  active?.focus({preventScroll:true});active?.scrollIntoView({block:'nearest',inline:'nearest'});
+});
 function renderDetails() {
   const content=$('#detailsContent'),scroller=$('#detailsModal .details-dialog'),focus=document.activeElement;
   const previousScroll=scroller.scrollTop;
@@ -1273,16 +1303,21 @@ function renderDetails() {
   const providerPlot=bestStory([meta.plot,meta.description,item.plot,item.description,item.overview].map(plot=>({plot})),settings.language).plot||'';
   const title=String(item.name||'');
   const year=(item.corrected&&item.year)||meta.releaseDate||meta.release_date||movie.releaseDate||item.year||'';
-  const genre=meta.genre||meta.category||'';
+  const genre=meta.genre||item.genre||meta.category||'';
   const length=meta.duration||(Number(meta.duration_secs)>0?prettyTime(Number(meta.duration_secs)):'');
   const rated=app.currentRatings;
-  const rating=meta.rating||meta.rating_5based||item.rating||(rated?.average?`${rated.average}/10`:'');
+  const score=providerScore(meta)||providerScore(item)||Number(rated?.average);
+  const rating=score>0&&score<=10?`★ ${score.toFixed(1)}/10`:'';
   const director=meta.director||'';
   const cast=castNames([...castNames(meta.cast),...castNames(meta.actors),...castNames(item.cast),...castNames(rated?.cast)]);
   const episodes=data.episodes||{};
   const seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
   const selectedSeason=app.activeSeason||seasons[0];if(selectedSeason)app.activeSeason=selectedSeason;
   const stats=[[year,'السنة'],[genre,'التصنيف'],[length,'المدة'],[rating,'التقييم']].filter(([v])=>v);
+  const rail=seasons.map(k=>{
+    const {done,total}=seasonCounts(episodes[k],id=>progressVisual(app.progressMeta[watchKey(app.activeProfile,'series',id)]).complete);
+    return `<button type="button" data-season-jump="${e(k)}" aria-pressed="${String(selectedSeason)===k}"><strong>${e(label('الموسم'))} ${e(k)}</strong><small>${e(homeWords()[2])} <bdi>${number(done)} / ${number(total)}</bdi></small><progress value="${done}" max="${total||1}"></progress></button>`;
+  }).join('');
   const metaList=[[director,'الإخراج']].filter(([v])=>v);
   content.innerHTML=`<div class="nova-cinema-hero ${cover?'has-cover':'no-cover'}">
     <div class="nova-cinema-shade"></div><div class="nova-cinema-main">
@@ -1291,7 +1326,7 @@ function renderDetails() {
     <h2 dir="auto">${e(title)}</h2><div class="cinema-stats">${stats.map(([v,label])=>`<span title="${label}">${e(String(v))}</span>`).join('')}</div>
     ${item.corrected&&item.plot?`<div class="work-story"><p class="cinema-description" dir="auto">${e(item.plot)}</p></div>`:detailStory({provider:providerPlot,rated,detail:selected,lang:settings.language,label,escape:e})}${detailScores(rated,selected,label,e)}${cast.length?'<div class="cast-chips"><strong>'+e(label('الممثلون'))+'</strong>'+cast.map(name=>'<button type="button" dir="auto" data-action="cast-search" data-name="'+e(name)+'">'+e(name)+'</button>').join('')+'</div>':''}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}
     </div></div></div><div class="nova-cinema-body" ${type==='movie'&&!metaList.length?'hidden':''}><div class="cinema-section-heading"><div><h3>${type==='movie'?'تفاصيل الفيلم':'المواسم والحلقات'}</h3></div></div>
-    ${type==='series' ? `${(data.familyCombined?'':relatedSeasonsMarkup(app.relatedSeries,item.id))}${seasons.length?`<div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${!data.familyCombined&&app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
+    ${type==='series' ? `${(data.familyCombined?'':relatedSeasonsMarkup(app.relatedSeries,item.id))}${seasons.length?`<div class="season-rail">${rail}</div><div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${!data.familyCombined&&app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
   if(data.unavailableSeasons?.length){
     const note=document.createElement('p');note.setAttribute('role','status');note.textContent=label('تعذر تحميل بعض المواسم')+' · '+data.unavailableSeasons.join('، ');content.append(note);
   }
