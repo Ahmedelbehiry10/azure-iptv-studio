@@ -45,8 +45,12 @@ export async function checkGuest(host,guest,desktop){
  await guest.waitForSelector('.partyBubbles > div');
  await guest.click('.quietSwitch');
  assert.equal(await guest.locator('.partyBubbles > div').count(),0);
+ await guest.waitForSelector('.quietSwitch[aria-pressed=true]');
+ await guest.waitForSelector('.attendance',{state:'hidden'});
  assert.equal(await guest.isVisible('.attendance'),false);
  await guest.click('.quietSwitch');
+ await guest.waitForSelector('.quietSwitch[aria-pressed=false]');
+ await guest.waitForSelector('.attendance',{state:'visible'});
  assert.equal(await guest.isVisible('.attendance'),true);
  assert.ok(await guest.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await host.click('#partyStop');

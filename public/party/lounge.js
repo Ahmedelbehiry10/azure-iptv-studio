@@ -25,6 +25,9 @@ export function lounge(root,request,host=false,online=false){
  let quiet=false;
  function setQuiet(value){
   quiet=value;box.classList.toggle('partyQuiet',quiet);
+  for(const child of box.children){
+   if(child!==toggle)child.hidden=quiet;
+  }
   if(!host)root.classList.toggle('quietScreen',quiet);
   toggle.textContent=quiet?'إظهار الغرفة':'مشاهدة هادئة';
   toggle.setAttribute('aria-pressed',String(quiet));
