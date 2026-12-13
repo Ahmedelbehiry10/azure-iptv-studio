@@ -1,20 +1,24 @@
+import {onlineParty} from './online.js';
 import {description} from './rtc.js';
 const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElement('dialog');
 panel.id='partyPanel';
 panel.dir='rtl';
 panel.innerHTML=`<form method="dialog"><button aria-label="إغلاق">×</button></form>
 <small>AZURE • WATCH PARTY</small><h2>مشاهدة جماعية</h2>
-<p>على شبكة محلية موثوقة فقط. الدعوة عبر HTTP، والصوت والصورة باتصال مباشر لكل ضيف. تأكد من هوية الضيف قبل القبول.</p>
-<section><label><input type="checkbox"> لدي إذن بمشاركة المحتوى</label>
+<section id="partyMode"><label><input type="checkbox" id="partyInternet"> بث عبر الإنترنت • تجريبي</label><div hidden><input type="url" dir="ltr" placeholder="https://relay.example" aria-label="عنوان الخادم"><input type="password" autocomplete="off" aria-label="مفتاح المضيف" placeholder="مفتاح المضيف"><p>خادم موثوق فقط. يستقبل الصوت والصورة ويوزعهما، وقد يتوقف العرض لحظة عند قبول ضيف جديد. يتطلب متصفحًا يدعم WebM.</p></div><p>على شبكة محلية موثوقة فقط. الدعوة عبر HTTP، والصوت والصورة باتصال مباشر لكل ضيف. تأكد من هوية الضيف قبل القبول.</p></section>
+<section id="partyConsent"><label><input type="checkbox"> لدي إذن بمشاركة المحتوى</label>
 <button id="partyStart">إنشاء غرفة</button></section>
 <article hidden><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy">نسخ الدعوة</button>
 <p>حتى ٤ ضيوف • تنتهي بعد ٤ ساعات أو عند إغلاق الفيديو</p>
 <div id="partyMembers"></div><button id="partyStop">إنهاء البث</button></article>
 <p role="status"></p>`;
 document.body.append(panel);
-const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[readonly]'),consent=panel.querySelector('[type=checkbox]');
+const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[readonly]'),consent=panel.querySelector('#partyConsent input');
 const status=text=>panel.querySelector('[role=status]').textContent=text;
 let room;
+const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
+internet.onchange=()=>{mode.querySelector('div').hidden=!internet.checked;mode.lastElementChild.hidden=internet.checked};
+panel.addEventListener('close',()=>{password.value=''});
 const api=async(action,token,data={})=>{
  const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(8000)});
  if(!res.ok)throw Error('تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
@@ -27,8 +31,8 @@ function stop(message='تم إنهاء الغرفة'){
  room=null;clearTimeout(r.timer);
  for(const pc of r.peers.values())pc.close();
  r.stream.getTracks().forEach(t=>t.stop());
- if(r.owner)api('stop',r.owner).catch(()=>{});
- panel.querySelector('article').hidden=true;panel.querySelector('section').hidden=false;
+ if(r.owner)r.api('stop',r.owner).catch(()=>{});
+ panel.querySelector('article').hidden=true;panel.querySelector('#partyMode').hidden=panel.querySelector('#partyConsent').hidden=false;
  consent.checked=false;start.disabled=false;link.value='';$('#partyMembers').replaceChildren();
  const badge=document.querySelector('.art-control-azure-party button');if(badge)delete badge.dataset.guests;
  entry.textContent='مشاهدة جماعية';status(message);
@@ -52,30 +56,35 @@ async function accept(r,id){
 }
 async function poll(r){
  try{
-  const {members}=await api('poll',r.owner);
+  const {members}=await r.api('poll',r.owner);
   if(r!==room)return;
   for(const [id,pc] of r.peers)if(!members.some(g=>g.id===id)){pc.close();r.peers.delete(id)}
   const box=$('#partyMembers');
   for(const el of [...box.children])if(!members.some(g=>g.id===el.dataset.id))el.remove();
   const badge=document.querySelector('.art-control-azure-party button');if(badge)badge.dataset.guests=String(members.length);
   entry.textContent='● إدارة البث ('+members.length+')';
-  for(const {id,name,answer} of members){
+  for(const {id,name,answer,approved} of members){
    let row=[...box.children].find(el=>el.dataset.id===id);
    if(!row){
     row=document.createElement('div');row.dataset.id=id;
     row.innerHTML='<bdi></bdi><button>قبول</button><button>إزالة</button>';
     row.firstChild.textContent=name;
-    row.children[1].onclick=()=>accept(r,id);
+    row.children[1].onclick=()=>r.online?r.online.approve(id):accept(r,id);
     row.lastChild.onclick=()=>{
      r.peers.get(id)?.close();r.peers.delete(id);
-     api('remove',r.owner,{id}).catch(()=>status('تعذرت الإزالة'));
+     r.api('remove',r.owner,{id}).catch(()=>status('تعذرت الإزالة'));
     };
     box.append(row);
+   }
+   if(r.online){
+    row.children[1].disabled=approved;
+    row.children[1].textContent=approved?'مقبول':'قبول';
+    continue;
    }
    const pc=r.peers.get(id);
    if(answer&&pc&&!pc.remoteDescription){
     try{await pc.setRemoteDescription({type:'answer',sdp:answer})}
-    catch{pc.close();r.peers.delete(id);await api('remove',r.owner,{id});continue}
+    catch{pc.close();r.peers.delete(id);await r.api('remove',r.owner,{id});continue}
    }
    const btn=row.children[1];btn.disabled=!!pc;
    btn.textContent=!pc?'قبول':pc.connectionState==='connected'?'متصل':pc.connectionState==='failed'?'تعذر الاتصال':'جارٍ الربط';
@@ -92,9 +101,14 @@ start.onclick=async()=>{
  const r=room={peers:new Map(),stream};start.disabled=true;
  stream.getVideoTracks()[0].onended=()=>{if(room===r)stop()};
  try{
-  const {owner,url}=await api('create');
-  if(room!==r){await api('stop',owner);return}
-  r.owner=owner;link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('section').hidden=true;
+  if(internet.checked){
+   r.online=onlineParty(mode.querySelector('[type=url]').value,password.value,stream,msg=>{if(room===r)stop(msg)});
+   password.value='';
+  }
+  r.api=r.online?.api||api;
+  const {owner,url}=await r.api('create');
+  if(room!==r){await r.api('stop',owner);return}
+  r.owner=owner;link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('#partyMode').hidden=panel.querySelector('#partyConsent').hidden=true;
   status(stream.getAudioTracks().length?'في انتظار الضيوف':'هذا المصدر يرسل صورة فقط');poll(r);
  }catch(err){if(room===r)stop(err.message)}
 };

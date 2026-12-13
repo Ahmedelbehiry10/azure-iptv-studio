@@ -25,7 +25,7 @@ try{
   document.querySelector('#sourceChoices').showPopover();
  });
  await host.click('#partyEntry');
- await host.check('#partyPanel input[type=checkbox]');
+ await host.check('#partyConsent input');
  await host.click('#partyStart');
  await host.waitForFunction(()=>!!document.querySelector('#partyPanel input[readonly]').value);
  await guest.goto(await host.inputValue('#partyPanel input[readonly]'));
