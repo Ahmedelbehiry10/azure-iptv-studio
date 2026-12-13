@@ -39,7 +39,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.5.3';
+const AZURE_UI_RELEASE = '6.5.4';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -2072,12 +2072,32 @@ $('#channelVariant').addEventListener('change',ev=>{
   }
   void changeRate(p,p.variants.find(x=>String(x.item.id)===ev.target.value),true);
 });
+async function checkLiveBuffer(p){
+  if(app.currentPlayback!==p||p.casting||p.reopening||p.stallAt==null||p.liveFailed)return;
+  if(app.hls)return assessChannel(p);
+  if(!p.compatActive||!p.liveKey||p.qualityPending||!p.variants?.length||p.manualRate)return;
+  const key=p.liveKey,stall=p.stallAt;
+  p.qualityPending=true;
+  try{
+    const sample=await request('/api/live/'+key+'/timing');
+    if(app.currentPlayback!==p||p.liveKey!==key||p.stallAt!==stall||p.casting||p.reopening)return;
+    p.network={slow:sample.slow,ratio:sample.ratio};
+    assessChannel(p);
+  }catch{/* A missed timing sample must never interrupt playback. */}
+  finally{
+    p.qualityPending=false;
+    if(app.currentPlayback===p&&p.liveKey===key&&p.stallAt===stall&&!p.changingRate&&!p.liveFailed&&!p.casting&&!p.reopening&&!p.manualRate){
+      clearTimeout(p.rateTimer);
+      p.rateTimer=setTimeout(()=>checkLiveBuffer(p),1000);
+    }
+  }
+}
 function assessChannel(p){
   const v=$('#video');
-  if(!p?.network||app.currentPlayback!==p||!app.hls||p.liveFailed||p.changingRate||p.stallAt==null)return;
+  if(!p?.network||app.currentPlayback!==p||(!app.hls&&!p.compatActive)||p.liveFailed||p.changingRate||p.stallAt==null)return;
   if(!downgradeAllowed(p.network,{enabled:p.rateOptIn||app.playbackAutoFallback,manual:p.manualRate||(!p.rateOptIn&&settings.hlsQuality!=='auto'),
     played:p.firstPlaybackMs!=null,paused:v.paused,casting:p.casting,reopening:p.reopening,
-    singleLevel:app.hls.levels?.length===1,waitingMs:performance.now()-p.stallAt,buffer:currentBuffer(v.buffered,v.currentTime)}))return;
+    singleLevel:app.hls?app.hls.levels?.length===1:p.compatActive,waitingMs:performance.now()-p.stallAt,buffer:currentBuffer(v.buffered,v.currentTime)}))return;
   const lower=lowerChannel(p.variants||[],p.id);
   if(lower)void changeRate(p,lower,false);
   else $('#playerState').textContent=followText('تحميل المقاطع أبطأ من التشغيل','Segments loading slower than playback');
@@ -2256,7 +2276,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   let networkRetries = 0;
   let mediaRetries = 0;
   const decodeLive=()=>{if(type!=='live'||!selected.liveKey||selected.compatActive||app.currentPlayback!==selected)return false;
-    selected.compatActive=true;clearTimeout(selected.codecTimer);const h=app.hls;app.hls=null;h?.destroy();
+    selected.compatActive=true;selected.network={};clearTimeout(selected.codecTimer);const h=app.hls;app.hls=null;h?.destroy();
     video.src='/api/live/'+selected.liveKey+'/stream.mp4';video.load();if(settings.autoplay&&!selected.pauseWhenReady)video.play().catch(()=>{});
     $('#playerLoading').classList.remove('hidden');$('#playerState').textContent=label('تهيئة توافق الفيديو');updateQuickControls();return true;
   };
@@ -3202,7 +3222,7 @@ function updatePlayerHealth(){
 $('#video').addEventListener('pause',()=>{
   const p=app.currentPlayback;
   if(p?.type==='live'&&$('#video').paused){
-    clearTimeout(p.stallTimer);
+    clearTimeout(p.stallTimer);clearTimeout(p.rateTimer);
     p.stallPosition=null;
     p.stableFrom=0;
   }
@@ -3223,7 +3243,7 @@ $('#video').addEventListener('waiting', () => {
   if(!$('#video').seeking)recordStall(current,true);
   if(current.type==='live'&&current.stallAt!=null){
     clearTimeout(current.rateTimer);
-    current.rateTimer=setTimeout(()=>assessChannel(current),Math.max(0,1550-(performance.now()-current.stallAt)));
+    current.rateTimer=setTimeout(()=>checkLiveBuffer(current),Math.max(0,1550-(performance.now()-current.stallAt)));
   }
   $('#playerState').textContent='جاري التخزين المؤقت…';recordPlayerIssue('stall');
   clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('#playerLoading').classList.remove('hidden'),700);
@@ -3889,7 +3909,7 @@ function playerDiagnosticText() {
   const m=playbackMetrics();
   const p=app.currentPlayback;
   const timing=p?`\nPlayback start (ms): ${p.firstPlaybackMs==null?'unavailable':Math.round(p.firstPlaybackMs)}\nBuffering events: ${p.stallCount}\nBuffering time (ms): ${Math.round(p.stallMs+(p.stallAt==null?0:performance.now()-p.stallAt))}`:'';
-  const liveInfo=p?.network?.ratio?'\nLast segment load / duration: '+p.network.ratio.toFixed(2)+'x · slow segments: '+p.network.slow+' · target buffer: '+app.hls?.config?.maxBufferLength+'s':'';
+  const liveInfo=p?.network?.ratio?'\nLast segment load / duration: '+p.network.ratio.toFixed(2)+'x · slow segments: '+p.network.slow+(app.hls?' · target buffer: '+app.hls.config.maxBufferLength+'s':' · FFmpeg'):'';
   return buildDiagnosticReport({...m,resolution:m.width&&m.height?`${m.width}x${m.height}`:'',events:playerIssueEvents})+timing+liveInfo+(p?.rateReason?'\nPrevious rate reduced at '+p.rateReason.toFixed(2)+'x':'');
 }
 $('#copyPlayerDiagnostic').addEventListener('click', async()=>{

@@ -65,5 +65,5 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
     res.setHeader('Content-Type','video/mp4');res.setHeader('Cache-Control','no-store');res.setHeader('Accept-Ranges','none');
     if(hlsInput)child.stdin.end();await Promise.allSettled([...(hlsInput?[]:[pipeline(Readable.from(input()),child.stdin)]),pipeline(child.stdout,res)]);close(key);
   }
-  return {open,serve,close};
+  return {open,serve,close,sample:key=>sessions.get(key)?.decoder?.sample?.()||{slow:0,ratio:0}};
 }

@@ -1,3 +1,4 @@
+import {decoderTiming} from './desktop/decoder-timing.mjs';
 import {openWorkStore} from './desktop/work-store.mjs';
 import {compileSearch} from './public/shared/search-plan.js';
 import {readAccount,editable,accountView} from './desktop/subscriptions.mjs';
@@ -58,8 +59,10 @@ export const offlineLibrary = createOfflineLibrary(DATA_DIR);
 export const googleDrive=driveLibrary(DATA_DIR,{library:offlineLibrary});
 const livePlayer=createLivePlayer({fetchSource:safeFetch,rewrite:rewriteM3u,resolveSource:resolveItemRemote,createDecoderInput(p,id,remote,initial){
   const grant=grantExternalPlayback(p,'live',id,'m3u8'),token=new URL(grant).pathname.split('/').pop(),record=externalPlayGrants.get(token);
-  Object.assign(record,{decoderRemote:remote,initialPlaylist:rewriteM3u(initial,remote,p,token)});
-  return {url:grant+'/live.m3u8',close:()=>externalPlayGrants.delete(token)};
+  const timing=decoderTiming();
+  timing.playlist(initial,remote);
+  Object.assign(record,{timing,decoderRemote:remote,initialPlaylist:rewriteM3u(initial,remote,p,token)});
+  return {url:grant+'/live.m3u8',sample:timing.sample,close:()=>externalPlayGrants.delete(token)};
 }});
 const airplay=appleSupport(DATA_DIR);
 const television=tvOutput({apple:airplay,async sourceFor(item){
@@ -607,6 +610,8 @@ function rewriteM3u(text, sourceUrl, p, externalToken = null) {
 let seekFiles;
 async function streamToClient(req, res, p, remote, download = false, downloadName = '', externalToken = null, manifestHint=false) {
   const aborter = new AbortController();
+  const timing=externalToken?getExternalGrant(externalToken)?.timing:null;
+  const complete=timing?.begin(remote);
   const seekKey=!download&&!manifestHint&&req.headers.range&&/(?:\/(?:movie|series|vod)\/|\.(?:mp4|mkv|m4v|mov|webm)(?:[?#]|$))/i.test(remote)?crypto.createHash('sha256').update(p.id+'|'+remote).digest('hex'):'';
   if(seekKey){seekFiles??=seekCache();if(await seekFiles.serve(seekKey,req,res))return;}
   const onClose = () => aborter.abort();
@@ -626,6 +631,7 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
       const manifest=await boundedUtf8(response,4000000);
       if(externalToken&&getExternalGrant(externalToken)?.vodOnly && !/^#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF|ENDLIST|PLAYLIST-TYPE:VOD)/im.test(manifest))return fail(res,'هذا بث مستمر بدون نهاية معلنة.',422);
       res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': `http://${HOST}:${PORT}` });
+      timing?.playlist(manifest,url);
       res.end(rewriteM3u(manifest, url, p, externalToken));
     } else {
       const out = { 'Content-Type': type || 'application/octet-stream', ...(download ? { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(safeFilename(downloadName || ('nova-video.' + (url.split('?')[0].match(/\.([a-z0-9]{2,5})$/i)?.[1] || 'mp4'))))}` } : {}), 'Cache-Control': 'no-store', 'X-Content-Type-Options':'nosniff' };
@@ -633,6 +639,7 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
         res.removeListener('close',onClose);if(!await seekFiles.serve(seekKey,req,res,out))res.writeHead(502).end();return;
       }
       await transferMedia(req,res,response,out);
+      if(res.writableFinished&&res.statusCode>=200&&res.statusCode<300)complete?.();
     }
   } finally { clearTimeout(headerTimer);res.removeListener('close', onClose); }
 }
@@ -819,6 +826,8 @@ async function route(req, res) {
       return;
     }
   }
+  const sampleRoute=path.match(/^[/]api[/]live[/]([a-f0-9]{36})[/]timing$/);
+  if(req.method==='GET'&&sampleRoute)return json(res,livePlayer.sample(sampleRoute[1]));
   const liveRoute=/^\/api\/live\/([a-f0-9]{36})(?:\/(?:index\.m3u8|stream\.mp4))?$/.exec(path);
   if(liveRoute&&req.method==='DELETE'){livePlayer.close(liveRoute[1]);return json(res,{ok:true});}
   if(liveRoute&&req.method==='GET')return livePlayer.serve(liveRoute[1],req,res);
@@ -920,7 +929,7 @@ async function route(req, res) {
     const sources=mergeScores(configured.sources,extra,publicData.sources);
     return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.3-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.4-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
