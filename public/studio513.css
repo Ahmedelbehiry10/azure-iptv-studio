@@ -345,3 +345,41 @@ html[data-theme=midnight] body #mainView .media-meta small.seen-mark{color:#73ea
  html[data-motion=on] .resume-tile:is(:hover,:focus-visible){transform:translateY(-3px);box-shadow:0 8px 18px #1112}
 }
 @keyframes spot-enter{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* Keep dates legible before allocating extra space to relative time. */
+#sidebar .azure-subscription-meta{container-type:inline-size;column-gap:4px}
+html body #sidebar .azure-subscription-card #activeExpiry{flex:none;font-size:12px;line-height:15px;font-variant-numeric:tabular-nums}
+html body #sidebar .azure-subscription-card #activeRemaining{max-width:none;line-height:15px}
+@container (max-width:196px){#sidebar .azure-subscription-meta #activeRemaining{display:none!important}}
+#sidebar .search-wrap:focus-within{outline:2px solid var(--focus)!important;outline-offset:2px;box-shadow:none!important}
+html[data-theme] #mainView .library-shelf .section-heading h2::before{background:var(--control-accent)!important}
+html[data-theme] #mainView .library-shelf .section-heading h2{line-height:1.5;letter-spacing:normal}
+#mainView .library-shelf .media-meta strong{line-height:1.6;min-width:0}
+html[data-theme] #mainView .library-feature .feature-copy h1{overflow-wrap:anywhere;line-height:1.35}
+html[dir=rtl] #detailsContent .nova-cinema-copy h2,html[dir=rtl] #mainView .library-feature .feature-copy :is(h1,.feature-intro){text-align:right!important}
+html[dir=ltr] #detailsContent .nova-cinema-copy h2,html[dir=ltr] #mainView .library-feature .feature-copy :is(h1,.feature-intro){text-align:left!important}
+html[data-theme] #detailsContent .nova-cinema-copy h2{line-height:1.4!important;overflow-wrap:anywhere;letter-spacing:normal}
+html[data-theme] #detailsContent .nova-cinema-copy .nova-detail-actions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px!important;align-items:stretch}
+html[data-theme] #detailsContent .nova-detail-actions button.btn{display:flex;align-items:center;justify-content:center;min-inline-size:0!important;max-inline-size:100%;width:100%!important;min-height:44px;height:auto!important;white-space:normal!important;line-height:1.55!important;border-radius:12px!important;padding:9px 10px!important;text-align:center}
+html[data-theme] #detailsContent .nova-detail-actions button.btn-primary{background:#ac1739!important;border:1px solid #da4765!important;color:white!important}
+html[data-theme] #detailsContent .nova-detail-actions button.btn-primary:hover{background:#941335!important}
+#detailsContent .nova-detail-actions svg{flex:none}
+#detailsContent .work-story p{overflow-wrap:anywhere}
+#detailsContent .season-rail button{scroll-margin-inline:6px}
+html[data-theme] #detailsContent :is(.nova-detail-actions,.season-rail,.cast-chips) button:focus-visible{outline:3px solid var(--focus)!important;outline-offset:2px}
+@media (max-width:780px){
+ html[data-theme] #detailsContent .nova-cinema-copy .nova-detail-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:440px){
+ html[data-theme] #detailsContent .nova-cinema-copy .nova-detail-actions{grid-template-columns:1fr}
+}
+#playerModal.azure-art-ready .art-bottom .art-progress .art-control-progress-inner{background:#1a2435cf!important;box-shadow:0 0 0 1px #ffffff78;border-radius:8px}
+#playerModal.azure-art-ready .art-bottom .art-progress .art-progress-loaded{background:#64748b!important}
+#playerModal.azure-art-ready .art-bottom .art-progress .art-progress-played{background:#68e5f5!important}
+#playerModal.azure-art-ready .art-bottom .art-progress .art-progress-indicator{box-shadow:0 0 0 2px #102434,0 1px 6px #0008}
+#playerModal.azure-art-ready .art-controls button:focus-visible{outline:2px solid white!important;outline-offset:-3px}
+#playerModal #playerHint{line-height:1.55;font-size:14px;padding:6px 12px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){
+ #mainView :is(.media-card,.resume-tile,.feature-copy,.poster img,.spot-tabs span),#detailsContent button{transition:none!important;animation:none!important}
+ #mainView .library-shelf .media-card:is(:hover,:focus-within){transform:none!important}
+}

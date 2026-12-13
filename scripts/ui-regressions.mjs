@@ -24,6 +24,22 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await button.click();
     await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
     await visualSample(theme);
+    const session=await page.context().newCDPSession(page);
+    try{
+      for(const [width,height] of [[1008,681],[1366,768],[1920,1080]]){
+        await session.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+        const state=await page.evaluate(()=>{
+          const date=document.querySelector('#activeExpiry'),meta=date.parentElement;
+          const rect=date.getBoundingClientRect(),bounds=meta.getBoundingClientRect();
+          const tools=['#searchInput','#profileSelect','#quickTheme','#tvModeButton'].map(s=>document.querySelector(s).getBoundingClientRect());
+          const conflict=tools.some((a,i)=>tools.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+          return {width:innerWidth,dateVisible:rect.width>0&&rect.left>=bounds.left-1&&rect.right<=bounds.right+1&&date.scrollWidth<=date.clientWidth+1,conflict,overflow:document.documentElement.scrollWidth-innerWidth};
+        });
+        console.log('VISUAL header',theme,JSON.stringify(state));
+        assert.equal(state.width,width);assert.ok(state.dateVisible);assert.ok(!state.conflict);assert.ok(state.overflow<=1);
+      }
+    }finally{await session.send('Emulation.clearDeviceMetricsOverride');await session.detach();}
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#quickTheme [aria-pressed="true"]').count(), 1);
   }
@@ -65,6 +81,8 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('[data-action="correct-work"]').click();
   await page.locator('#undoMatch').click();
   await visualSample('series');
+  assert.ok(await page.locator('.nova-detail-actions').evaluate(el=>Array.from(el.querySelectorAll('button')).every(b=>!b.clientWidth||b.scrollWidth<=b.clientWidth+2)));
+  assert.equal(await page.locator('#detailsContent h2').first().evaluate(el=>getComputedStyle(el).textAlign),'right');
   await page.locator('[data-season-jump="2"]').click();
   assert.equal(await page.locator('#seasonSelect').inputValue(),'2');
   await page.locator('[data-season-jump="1"]').click();

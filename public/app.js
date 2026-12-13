@@ -33,7 +33,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.19.0';
+const AZURE_UI_RELEASE = '5.20.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -2458,12 +2458,14 @@ function showExpiry(){
   card.dataset.state=info.state;
   select.title=p?.name||t('chooseSubscription');
   out.hidden=!p;
-  out.textContent=p?(info.date?words.end+endDate(p):endDate(p)):'';
-  out.title=out.textContent;
+  out.textContent=p?endDate(p):'';
+  out.title=(p&&info.date?words.end:'')+out.textContent;
+  out.setAttribute('aria-label',out.title);
   state.textContent=words[info.state]||'';state.hidden=!state.textContent;
   remaining.hidden=info.days===null;
   remaining.textContent=info.days===null?'':info.days===0?words.today:new Intl.RelativeTimeFormat(lang,{numeric:'always'}).format(info.days,'day');
   remaining.title=remaining.textContent;
+  out.title=[out.title,remaining.textContent].filter(Boolean).join(' · ');
 }
 function renderProfiles(){
  const act=(p,a,l)=>`<button type="button" class="btn btn-ghost" data-action="${a}" data-id="${e(p.id)}">${e(label(l))}</button>`;
