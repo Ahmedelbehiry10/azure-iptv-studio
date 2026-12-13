@@ -7,7 +7,7 @@ export function externalIds(row){
   return {...(imdb?{imdb}:{}),...(tmdb?{tmdb}:{})};
 }
 // A crosswalk is valid only if both identifiers agree unambiguously.
-function identityIndex(rows){
+export function identityIndex(rows){
   const pairs=new Map(), names=new Map();
   const add=(map,k,v)=>{if(!map.has(k))map.set(k,new Set());map.get(k).add(v);};
   const one=(map,k)=>map.get(k)?.size===1?[...map.get(k)][0]:null;

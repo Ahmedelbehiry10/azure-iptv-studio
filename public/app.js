@@ -19,7 +19,7 @@ import { DEFAULT_SETTINGS, normalizeSettings, sortItems, srtToVtt, prettyTime, c
 import { playlistText } from './shared/playlist-export.js';
 import { quickPlaylistRequest, quickPlaylistFilename, validateQuickPlaylist } from './shared/quick-playlist.js';
 import { selectionKey, normalizeSelection, addSelection, removeSelection, moveSelection, shiftSelection, sortSelection, groupedSelections, restoreEntryOrder, customizeOrderedEntries, updateSelectionMetadata, setEpisodeOrder, normalizeEpisodeOrder, removeDuplicateNames } from './shared/playlist-order.js';
-import { searchCatalog } from './shared/nova-search.js';
+import { externalIds } from './shared/unified-library.js';
 import {bestStory} from './shared/content-quality.js';
 import { matchingSources, nextVerifiedSource, sourceKey, findMatchingEpisode } from './shared/playback-sources.js';
 import { catalogCacheKey, readCachedCatalog, writeCachedCatalog, clearCachedCatalog } from './shared/catalog-cache.js';
@@ -30,7 +30,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.16.0';
+const AZURE_UI_RELEASE = '5.17.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -653,7 +653,8 @@ async function loadGuide() {
 }
 function guideFiltered() {
   const q=guideQuery.trim();
-  return guideChannels.filter(item=>(!guideOnlyFavorite||saved('live',item.id)) && (!q || searchCatalog([item],q,1).length));
+  const plan=q?compileSearch(q):null;
+  return guideChannels.filter(item=>(!guideOnlyFavorite||saved('live',item.id)) && (!q || plan.match(item,'live')));
 }
 function guideRow(item) {
   const row=guideResults.get(String(item.id));
@@ -1024,7 +1025,8 @@ function renderHome() {
   if (!profile()) return renderNoProfile();
   const types=['movie','series','live'],q=app.search.trim();
   if(q){
-    const matches=types.flatMap(type=>searchCatalog(app.homeLists[type]||[],q,80).map(item=>({type,item})));
+    const plan=compileSearch(q);
+    const matches=types.flatMap(type=>plan.search(app.homeLists[type]||[],type,80).map(({row:item})=>({type,item})));
     $('#mainView').innerHTML=`<div class="section-heading"><h2>${e(t('search'))}</h2><span>${number(matches.length)}</span></div>${matches.length?`<div class="media-grid">${matches.map(x=>card(x.item,x.type)).join('')}</div>`:empty('لا توجد نتائج','جرّب كلمة أخرى','search')}`;return;
   }
   const recent=app.recent.filter(x=>x.profile===app.activeProfile&&x.item).map(row=>{
@@ -1173,7 +1175,8 @@ function syncSeriesProgressCatalog(seriesId,episodesBySeason){
 function showCollection() {
   const isFavorite = app.view === 'favorites';
   const items = isFavorite ? Object.values(app.favorites).filter(x => x.profile === app.activeProfile) : app.recent.filter(x => x.profile === app.activeProfile);
-  const filtered = app.search ? items.filter(x => searchCatalog([x.item],app.search).length>0) : items;
+  const plan=app.search?compileSearch(app.search):null;
+  const filtered=plan?items.filter(x=>x.item&&plan.match(corrected(x.item,x.type,x.profile),x.type)):items;
   $('#mainView').innerHTML = `<div class="section-heading"><div><h2>${isFavorite ? 'المفضلة' : 'شوهد مؤخرًا'}</h2><p>${filtered.length} عنصر</p></div></div>${filtered.length ? `<div class="media-grid">${filtered.slice(0, app.limit).map(x => card(x.item, x.type)).join('')}</div>${filtered.length > app.limit ? '<button class="btn btn-ghost load-more" data-action="more">عرض المزيد</button>' : ''}` : empty(isFavorite ? 'قائمتك المفضلة فاضية' : 'ما شاهدتش محتوى لسه', isFavorite ? 'اضغط على علامة القلب بجانب أي محتوى لإضافته هنا' : 'ابدأ تشغيل قناة أو فيلم وهيظهر هنا', isFavorite ? 'heart' : 'clock')}`;
 }
 async function showDetails(item, type) {
@@ -1219,9 +1222,9 @@ async function showDetails(item, type) {
     if(!item.corrected)fetchDetailMetadata(info?.info || {});
     if(!item.genre&&info?.info?.genre)item.genre=String(info.info.genre).slice(0,160);
     if(type==='series'){
-      const key=workIdentity(item,type);
+      const key=resumeIdentity(item,type);
       if(key){
-        const candidates=app.recent.filter(row=>row.type==='series'&&workIdentity(row.item,'series')===key)
+        const candidates=app.recent.filter(row=>row.type==='series'&&resumeIdentity(row.item,'series')===key)
           .map(row=>app.seriesProgress[row.profile+':'+row.item.id]).filter(s=>s?.episodeId).sort((a,b)=>(b.updated||0)-(a.updated||0));
         const previous=candidates[0],local=app.seriesProgress[app.activeProfile+':'+item.id],all=flattenEpisodes(info.episodes||{});
         if(previous && (previous.updated||0)>(local?.updated||0)){
@@ -1859,7 +1862,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   selected.explicitQueue=Array.isArray(options.queue);
   selected.sharedKey=await sharedWatchKey(item,type,playingEpisode);
   if(requestId!==playbackRequest||(selected.profile!=='offline'&&selected.profile!==app.activeProfile))return;
-  const originalSource={profile:selected.profile,profileName:profile()?.name||app.activeProfile,id:String(item.id),type,name:item.name,year:item.year||'',extension:selected.ext,logo:item.logo||''};
+  const originalSource={...externalIds(item),profile:selected.profile,profileName:profile()?.name||app.activeProfile,id:String(item.id),type,name:item.name,year:item.year||'',extension:selected.ext,logo:item.logo||''};
   if(!app.playbackSources.some(row=>sourceKey(row)===sourceKey(originalSource))) {
     app.playbackSources=matchingSources([],originalSource);app.playbackSourceFailed=new Set();
   }
@@ -2453,8 +2456,12 @@ function saveSeriesPlaybackState(p,position,duration,{completed=false}={}){
     updated:Date.now()
   };
 }
+function resumeIdentity(item,type){
+  const ids=externalIds(item||{});
+  return ids.imdb||ids.tmdb?JSON.stringify([type,ids.imdb,ids.tmdb]):workIdentity(item,type);
+}
 async function sharedWatchKey(item,type,ep){
-  let identity=workIdentity(item,type);
+  let identity=resumeIdentity(item,type);
   if(!identity||type==='live')return '';
   if(type==='series'){
     if(!ep?.season||!ep.episode_num)return '';
@@ -2701,10 +2708,10 @@ async function measureSources(selected,policy='fast',switchNow=false){
     while(i<candidates.length && app.currentPlayback===selected){
       const row=candidates[i++];
       try{
-        if(row.probeUntil>Date.now())continue;
+        if(row.probeUntil>Date.now()&&!(switchNow&&!row.probe?.ok))continue;
         const probe=await request('/api/library/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:row.profile,type:row.type,id:row.id,ext:row.extension||'mp4',season:episode?.season,episode:episode?.episode_num})});
         row.probe=probe;row.probeUntil=Date.now()+30000;
-      }catch{row.probe={ok:false};}
+      }catch{row.probe={ok:false};row.probeUntil=Date.now()+5000;}
     }
   }
   await Promise.all(Array.from({length:Math.min(2,candidates.length)},worker));
@@ -2723,12 +2730,12 @@ function renderPlaybackSources(message=''){
 }
 async function refreshPlaybackSources(selected=app.currentPlayback){
   if(!selected||app.playbackSourceLookupPending)return false;
-  const target={profile:app.activeProfile,profileName:profile()?.name||app.activeProfile,
+  const target={...externalIds(selected.item),profile:selected.profile||app.activeProfile,profileName:profile()?.name||app.activeProfile,
     type:selected.type,id:selected.item.id,name:selected.item.name,year:selected.item.year||'',extension:selected.ext,logo:selected.item.logo||''};
   app.playbackSourceLookupPending=true;renderPlaybackSources();
   let feedback='';
   try {
-    const result=await request(makeUrl('/api/library/works',{exact:target.name,type:target.type,limit:96}));
+    const result=await request(makeUrl('/api/library/works',{...externalIds(target),exact:target.name,type:target.type,limit:96}));
     if(app.currentPlayback!==selected)return false;
     const choices=matchingSources((result.groups||[]).flatMap(g=>g.sources),target);
     // Keep any already loaded matching sources when search is temporarily incomplete.
@@ -2766,7 +2773,7 @@ async function choosePlaybackSource(index,{automatic=false}={}){
   app.activeProfile=source.profile;
   localStorage.setItem('nova.activeProfile',source.profile);
   $('#profileSelect').value=source.profile;
-  const item={id:source.id,name:source.name,year:source.year,logo:source.logo,extension:source.extension};
+  const item={...externalIds(source),id:source.id,name:source.name,year:source.year,logo:source.logo,extension:source.extension};
   const candidates=app.playbackSources;
   const updatedQueue=app.playerQueue.map(row=>row.queueKey===current.queueKey?{...row,item,id:String(mediaId),ext:mediaExt,profile:source.profile,episodeEntries:newEpisodes||[]}:row);
   await play(item,source.type,mediaId,mediaExt,{resumeAt,episodeEntries:newEpisodes,profile:source.profile,queue:updatedQueue,queueKey:current.queueKey});

@@ -1,3 +1,4 @@
+import {externalIds,identityIndex} from './unified-library.js';
 import { cleanTitle,titleYear } from './media-identity.js';
 /** Safe metadata matching: never includes playable URLs or account credentials. */
 export function canonicalYear(value) {
@@ -8,17 +9,23 @@ export function sourceKey(row){
 }
 export function matchingSources(rows, original, {allowTentative=true}={}){
   if(!original?.profile || !original?.id || !['live','movie','series'].includes(original.type))return [];
+  const candidates=[original,...(Array.isArray(rows)?rows:[]).filter(r=>r?.profile&&r.id&&r.type===original.type&&sourceKey(r)!==sourceKey(original))];
+  const identify=identityIndex(candidates);
+  const reference=identify(original);
   const target=cleanTitle(original.name);
   const year=titleYear(original);
   const chosen=new Map();
-  for(const raw of [original,...(Array.isArray(rows)?rows:[])]){
+  for(const raw of candidates){
     if(!raw||raw.type!==original.type||!raw.profile||!raw.id)continue;
-    if(cleanTitle(raw.name)!==target)continue;
+    const id=identify(raw);
+    const shared=reference&&reference===id;
+    if(reference&&id&&!shared)continue;
+    if(!shared&&(!target||cleanTitle(raw.name)!==target)&&raw!==original)continue;
     const otherYear=titleYear(raw);
-    if(year&&otherYear&&year!==otherYear)continue;
-    const tentative=raw.type!=='live'&&(!year||!otherYear);
+    if(!shared&&year&&otherYear&&year!==otherYear)continue;
+    const tentative=raw.type!=='live'&&!shared&&(!year||!otherYear||Boolean(id)!==Boolean(reference));
     if(tentative&&!allowTentative)continue;
-    const row={profile:String(raw.profile),profileName:String(raw.profileName||raw.profile),
+    const row={...(raw.type==='live'?{}:externalIds(raw)),profile:String(raw.profile),profileName:String(raw.profileName||raw.profile),
       id:String(raw.id),type:raw.type,name:String(raw.name||''),year:otherYear,
       extension:String(raw.extension||''),logo:String(raw.logo||''),tentative};
     chosen.set(sourceKey(row),row);
@@ -29,7 +36,7 @@ export function matchingSources(rows, original, {allowTentative=true}={}){
   return [...chosen.values()];
 }
 export function nextVerifiedSource(sources,active,alreadyTried=new Set()){
-  const found=(Array.isArray(sources)?sources:[]).find(s=>!s.tentative&&sourceKey(s)!==active&&!alreadyTried.has(sourceKey(s)));
+  const found=(Array.isArray(sources)?sources:[]).find(s=>!s.tentative&&(!s.probe||s.probe.ok===true)&&sourceKey(s)!==active&&!alreadyTried.has(sourceKey(s)));
   return found||null;
 }
 /** A different provider's series IDs and episode IDs are NEVER interchangeable. */

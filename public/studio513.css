@@ -329,7 +329,7 @@ html[data-tv=true] #mainView .library-shelf .media-card:focus{transform:none!imp
 .spot-tabs button:focus-visible,.season-rail button:focus-visible{outline:3px solid #ff5573;outline-offset:1px}
 .spot-score{display:inline-block;color:#ffdb83;background:#15111ce0;border:1px solid #ffdb8355;border-radius:8px;padding:2px 8px;margin-inline:3px;font-variant-numeric:tabular-nums}
 #mainView .media-meta .seen-mark{color:#02745b;font-weight:700}
-html[data-theme=dark] #mainView .media-meta .seen-mark{color:#73eac4}
+html[data-theme=midnight] #mainView .media-meta .seen-mark{color:#73eac4}
 .season-rail{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;padding:6px 4px 12px;max-width:100%}
 .season-rail button{display:grid;gap:5px;text-align:start;min-width:155px;scroll-snap-align:start;border-radius:14px;border:1px solid var(--border);padding:12px 15px;color:inherit;background:color-mix(in srgb,currentColor 4%,transparent);cursor:pointer}
 .season-rail button:is(:hover,[aria-pressed=true]){border-color:#d52b50;background:color-mix(in srgb,#df3556 12%,transparent)}
