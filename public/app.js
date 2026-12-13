@@ -324,6 +324,10 @@ async function playLibraryItem(item,type,resume=false){
   }catch(err){toast(err.message||'تعذر تحميل الحلقات',true);}
 }
 function applySearch(items) { const matches = app.search ? compileSearch(app.search).search(items,app.view).map(hit=>hit.row) : items; const ordered = sortItems(matches, settings.sort); return settings.favoriteFirst ? [...ordered.filter(x => saved(app.view, x.id)), ...ordered.filter(x => !saved(app.view, x.id))] : ordered; }
+function resetCatalogMemory(){
+  app.catalogCache.clear();
+  app.inflight.clear();
+}
 async function getCatalog(type, category = '', profileId = app.activeProfile, {forceRefresh=false} = {}) {
   const k = `${profileId}:${type}:${category}`;
   const cacheKey=catalogCacheKey(profileId,type,category);
@@ -331,14 +335,16 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
   const useDisk=source?.kind==='xtream'; // M3U rows contain credential-bearing URLs: never persist them.
   const cached = app.catalogCache.get(k);
   if(!forceRefresh && cached && Date.now()-cached.at<settings.catalogCacheMinutes*60000) return cached.items;
-  if(app.inflight.has(k))return app.inflight.get(k);
+  if(!forceRefresh&&app.inflight.has(k))return app.inflight.get(k);
+  const current=()=>app.inflight.get(k)===promise;
   const promise=(async()=>{
     if(!forceRefresh && useDisk){
       const disk=await readCachedCatalog(cacheKey,settings.catalogCacheMinutes);
-      if(disk) {app.catalogCache.set(k,{items:disk.items,at:disk.at});return disk.items;}
+      if(disk) {if(current())app.catalogCache.set(k,{items:disk.items,at:disk.at});return disk.items;}
     }
     try {
       const items=await request(makeUrl('/api/catalog',{profile:profileId,type,category}));
+      if(!current())return items;
       app.catalogCache.set(k,{items,at:Date.now()});
       if(useDisk)void writeCachedCatalog(cacheKey,items);
       return items;
@@ -349,7 +355,7 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
       }
       throw err;
     }
-  })().finally(()=>app.inflight.delete(k));
+  })().finally(()=>{if(current())app.inflight.delete(k);});
   app.inflight.set(k,promise);
   return promise;
 }
@@ -376,6 +382,7 @@ async function setView(view) {
   if (!valid) return;
   stopStory();stopClip();
   clearTimeout(searchDelay);shelfObserver?.disconnect();
+  if(app.view==='playlist')clearExtractResults();
   if(app.view==='unified'){libraryAbort?.abort();unified.seq++;unified.loading=false;}
   app.search='';$('#searchInput').value='';hideGlobalResults();
   if($('#mediaNavPanel').matches(':popover-open'))$('#mediaNavPanel').hidePopover();
@@ -1632,7 +1639,9 @@ $('#studioImportForm').addEventListener('submit',async ev=>{
 });
 function saveTextFile(content, name, type='text/plain') {
   const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  const a=document.createElement('a');
+  try{a.href=url;a.download=name;document.body.appendChild(a);a.click();}
+  finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 }
 function niceSize(n) { return Number.isFinite(n)&&n>=0 ? (n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:n<1073741824?`${(n/1048576).toFixed(1)} MB`:`${(n/1073741824).toFixed(2)} GB`) : '—'; }
 function downloadDuration(seconds) {
@@ -1743,7 +1752,8 @@ function renderExtractQueue() {
   if (note) note.textContent = extractQueue.length
     ? `جاهز لتصدير ${extractQueue.length} عنصر (المسلسل الواحد قد ينتج عدة حلقات). آخر ترتيب معروض هو ترتيب التصدير.`
     : 'إذا صدّرت بدون اختيار، هيتم استخراج نتائج البحث المطابقة بترتيب السيرفر.';
-  document.querySelectorAll('[data-extract-item]').forEach(input => input.checked = extractQueue.some(q=>q.key===input.dataset.extractItem));
+  const selectedKeys=selectedExtractKeys();
+  document.querySelectorAll('[data-extract-item]').forEach(input => input.checked = selectedKeys.has(input.dataset.extractItem));
   if (episodeEditor) renderEpisodeEditor();
 }
 function episodeDraftOrdered() {
@@ -1832,10 +1842,7 @@ function openPlaylistProject(){
 function downloadPlaylistProject(){
   const project=playlistProjects.find(p=>p.id===activePlaylistProjectId);
   if(!project)throw new Error('اختار المشروع المطلوب');
-  const blob=new Blob([exportProject(project)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=`Azure-Project-${project.name.replace(/[\\/:*?"<>|]/g,'_')}.json`;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),3000);
+  saveTextFile(exportProject(project),`Azure-Project-${project.name.replace(/[\\/:*?"<>|]/g,'_')}.json`,'application/json');
 }
 async function importPlaylistProjectFile(ev){
   const file=ev.target.files?.[0];if(!file)return;
@@ -1854,12 +1861,23 @@ function saveExtractQueue(rows) {
   const sel = $('#extractSort'); if (sel) sel.value='manual';
   renderExtractQueue();
 }
+function clearExtractResults(){
+  ++extractPreviewId;
+  extractCandidateLookup.clear();
+  extractCandidates=[];
+  extractCandidateCount=150;
+  $('#playlistRows')?.replaceChildren();
+}
+function selectedExtractKeys(){
+  return new Set(extractQueue.map(row=>row.key));
+}
 function renderExtractCandidates() {
   const target=$('#playlistSelection'); if (!target) return;
   target.classList.remove('hidden');
+  const selectedKeys=selectedExtractKeys();
   const shown=extractCandidates.slice(0,extractCandidateCount);
   $('#playlistCandidatesTitle').textContent=`${extractCandidates.length} نتيجة · المعروض ${shown.length}`;
-  $('#playlistRows').innerHTML=shown.length?shown.map(item=>`<label class="playlist-choice"><input type="checkbox" data-extract-item="${e(item.key)}" ${extractQueue.some(q=>q.key===item.key)?'checked':''}><span dir="auto">${e(item.name)}</span><small>${e(item.sourceName)} · ${e(({live:'قناة',movie:'فيلم',series:'مسلسل'})[item.type])}</small></label>`).join(''):'<div class="playlist-order-empty">لا توجد نتائج مطابقة. جرب تغيير كلمة البحث أو القسم.</div>';
+  $('#playlistRows').innerHTML=shown.length?shown.map(item=>`<label class="playlist-choice"><input type="checkbox" data-extract-item="${e(item.key)}" ${selectedKeys.has(item.key)?'checked':''}><span dir="auto">${e(item.name)}</span><small>${e(item.sourceName)} · ${e(({live:'قناة',movie:'فيلم',series:'مسلسل'})[item.type])}</small></label>`).join(''):'<div class="playlist-order-empty">لا توجد نتائج مطابقة. جرب تغيير كلمة البحث أو القسم.</div>';
   $('#playlistShowMore').classList.toggle('hidden',extractCandidates.length<=extractCandidateCount);
 }
 async function updatePlaylistCategories() {
@@ -1887,7 +1905,7 @@ async function previewExtractCandidates() {
   status.textContent=`جار البحث في ${sources.length} اشتراك…`;
   const result=await Promise.allSettled(sources.map(id=>getCatalog(type,sources.length===1?category:'',id)));
   if (requestId!==extractPreviewId || app.view!=='playlist') return;
-  extractCandidateLookup.clear(); extractCandidates=[];extractCandidateCount=150;
+  clearExtractResults();
   let failed=0;
   for (let i=0;i<result.length;i++) {
     if (result[i].status!=='fulfilled') { failed++;continue; }
@@ -2841,7 +2859,7 @@ async function createProfile(ev) {
     const created = await request(editId?'/api/profiles/'+encodeURIComponent(editId):'/api/profiles', { method: editId?'PUT':'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     if(editId)await clearCachedCatalog();
     app.activeProfile = created.id;
-    app.catalogCache.clear();
+    resetCatalogMemory();
     await refreshProfiles();
     $('#profileForm').reset();
     closeProfiles();
@@ -2854,7 +2872,7 @@ async function deleteProfile(id) {
   if (settings.confirmDelete && !confirm('هل تريد حذف هذا الاشتراك من الجهاز؟')) return;
   try {
     await request(`/api/profiles/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    app.catalogCache.clear();
+    resetCatalogMemory();
     await refreshProfiles();
     renderProfiles();
     setView('home');
@@ -3199,7 +3217,7 @@ document.addEventListener('change', ev => {
   if (ev.target.matches('[data-extract-profile]')) {
     if(ev.target.checked)extractProfiles.add(ev.target.dataset.extractProfile);
     else extractProfiles.delete(ev.target.dataset.extractProfile);
-    ++extractPreviewId;
+    clearExtractResults();
     $('#playlistSelection')?.classList.add('hidden');
     updatePlaylistCategories();return;
   }
@@ -3221,7 +3239,7 @@ document.addEventListener('change', ev => {
     if(ev.target.value!=='manual'){const mode=ev.target.value;saveExtractQueue(sortSelection(extractQueue,mode));ev.target.value=mode;}
     return;
   }
-  if (ev.target.id === 'extractType') {++extractPreviewId;$('#playlistSelection')?.classList.add('hidden');updatePlaylistCategories();return;}
+  if (ev.target.id === 'extractType') {clearExtractResults();$('#playlistSelection')?.classList.add('hidden');updatePlaylistCategories();return;}
   if (ev.target.id === 'seasonSelect') { const season=String(ev.target.value);if(season.startsWith('related:')){const next=(app.relatedSeries||[]).find(row=>String(row.id)===season.slice(8));if(next)showDetails(next,'series');return;}app.activeSeason=season;app.currentDetail.episodeQuery='';app.currentDetail.episodeLimit=40;renderDetails(); }
   if (ev.target.id === 'downloadSpeed' || ev.target.id === 'downloadRetries') {
     const options={concurrent:downloadConcurrent,speedKBps:ev.target.id==='downloadSpeed'?Number(ev.target.value):downloadSpeed,maxRetries:ev.target.id==='downloadRetries'?Number(ev.target.value):downloadRetries};
@@ -3367,7 +3385,7 @@ document.addEventListener('click', async ev => {
     if (action === 'settings-reset') { if (confirm('إعادة ضبط إعدادات واجهة Azure فقط؟')) { Object.assign(settings, DEFAULT_SETTINGS); persistSettings(); renderSettings(); toast('تمت استعادة الإعدادات'); } return; }
     if (action === 'history-clear') { if (confirm('هل تريد حذف سجل المشاهدة المحلي؟')) { app.recent = []; persistPlaybackProgress(); toast('تم حذف سجل المشاهدة'); renderSettings(); } return; }
     if (action === 'progress-clear') { if (confirm('هل تريد حذف مواضع استكمال المشاهدة؟')) { app.progress = {}; app.progressMeta = {}; app.seriesProgress={};persistPlaybackProgress(); toast('تم حذف نقاط الاستكمال'); } return; }
-    if (action === 'cache-clear') { try { await request('/api/catalog/index/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); app.catalogCache.clear(); await clearCachedCatalog(); toast('تم مسح ذاكرة المكتبة والفهرس المحلي'); } catch(err){toast('تعذر مسح الفهرس: '+err.message,true);} return; }
+    if (action === 'cache-clear') { try { await request('/api/catalog/index/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); resetCatalogMemory(); await clearCachedCatalog(); toast('تم مسح ذاكرة المكتبة والفهرس المحلي'); } catch(err){toast('تعذر مسح الفهرس: '+err.message,true);} return; }
     if (action === 'settings-export') return exportSettings();
     if (action === 'settings-import') return $('#settingsImport').click();
     if (action === 'go') { if (!$('#detailsModal').classList.contains('hidden')) closeDetails(); return setView(node.dataset.view); }
@@ -3435,7 +3453,7 @@ document.addEventListener('click', async ev => {
     if(action==='category-more'){categoryLimit+=60;filterCategories();const items=$$('.catalog-pills [data-category]');items[Math.min(items.length-1,categoryLimit-59)]?.focus({preventScroll:true});return;}
     if (action === 'category') return loadCatalog(app.view, node.dataset.category);
     if (action === 'more') { if(app.indexedPage)return loadMoreIndexed(); app.limit += settings.pageSize; if (['favorites','recent'].includes(app.view)) showCollection(); else renderCatalog(); return; }
-    if (action === 'refresh') { app.catalogCache.clear(); await clearCachedCatalog(app.activeProfile); return loadCatalog(app.view,app.category,{refresh:true}); }
+    if (action === 'refresh') { resetCatalogMemory(); await clearCachedCatalog(app.activeProfile); return loadCatalog(app.view,app.category,{refresh:true}); }
     if(action==='edit-profile'){profileFormMode(id);return;}
     if(action==='profile-edit-cancel'){profileFormMode();return;}
     if (action === 'delete-profile') return deleteProfile(id);
@@ -3642,10 +3660,9 @@ function renderSettings() {
   request('/api/status').then(status=>{const el=$('#novaIndexStatus');if(el)el.textContent=status.indexedCatalog?'SQLite جاهز — تحميل تدريجي وفهرسة محلية':'SQLite غير متاح — الوضع التوافقي مفعل';}).catch(()=>{const el=$('#novaIndexStatus');if(el)el.textContent='تعذر التحقق من حالة الفهرسة';});
 }
 function exportSettings() {
-  const blob = new Blob([JSON.stringify({ application: 'Azure IPTV Studio', version: 1, settings }, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'Azure-IPTV-Studio-Preferences.json'; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000); toast('تم تصدير التفضيلات بدون بيانات الاشتراكات');
+  saveTextFile(JSON.stringify({ application: 'Azure IPTV Studio', version: 1, settings }, null, 2),
+    'Azure-IPTV-Studio-Preferences.json','application/json');
+  toast('تم تصدير التفضيلات بدون بيانات الاشتراكات');
 }
 async function importSettings(ev) {
   const file = ev.target.files?.[0];

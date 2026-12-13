@@ -190,6 +190,21 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('[data-action="discover-minutes"][data-choice="90"]').click();
   await page.locator('.nova-unified-card').filter({hasText:'النوم في العسل'}).first().waitFor({timeout:10000});
   assert.equal(await page.locator('.nova-unified-card').filter({hasText:'7 Dogs'}).count(),0);
+  const filterTheme=await page.locator('html').getAttribute('data-theme');
+  for(const theme of [filterTheme==='light'?'midnight':'light',filterTheme]){
+    await page.locator('#quickTheme [data-theme-choice="'+theme+'"]').click();
+    await page.waitForFunction(expected=>{
+      if(document.documentElement.dataset.theme!==expected)return false;
+      const active=document.querySelector('[data-pane="moods"][aria-expanded=true]');
+      const inactive=document.querySelector('[data-pane="groups"][aria-expanded=false]');
+      const chosen=document.querySelector('#tool-moods [aria-pressed=true]');
+      const other=document.querySelector('#tool-moods [aria-pressed=false]');
+      if(!active||!inactive||!chosen||!other)return false;
+      const bg=el=>getComputedStyle(el).backgroundColor;
+      return bg(active)!==bg(inactive)&&bg(chosen)!==bg(other)&&bg(chosen)===bg(active)
+        &&getComputedStyle(chosen).color==='rgb(255, 255, 255)';
+    },theme,{timeout:5000});
+  }
   await page.locator('[data-action="discover-clear"]').click();
   await page.locator('.nova-unified-card').filter({hasText:'7 Dogs'}).first().waitFor({timeout:10000});
   await page.locator('[data-pane="groups"]').click();
