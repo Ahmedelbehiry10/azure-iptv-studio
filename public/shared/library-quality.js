@@ -17,7 +17,7 @@ export async function fillQueue(job,fetchPatch,save,update,delay){
       try{patch=await fetchPatch(row);}catch{job.errors++;}
       if(job.stop)break;
       if(patch&&Object.keys(patch).length){
-        try{save(row,patch);}catch{job.storageError=true;break;}
+        try{await save(row,patch);}catch{job.storageError=true;break;}
         row.missing=row.missing.filter(k=>!patch[fields[k]]);
         job.changed++;
       }

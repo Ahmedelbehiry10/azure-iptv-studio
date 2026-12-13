@@ -1,3 +1,4 @@
+import {openWorkStore} from './desktop/work-store.mjs';
 import {compileSearch} from './public/shared/search-plan.js';
 import {readAccount,editable,accountView} from './desktop/subscriptions.mjs';
 import {identities} from './desktop/title-identity.mjs';
@@ -110,6 +111,8 @@ export function useWatchProgressStore(store){
 let ratingKeys={tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''},ratingWrite=Promise.resolve();
 const identityIndex=identities({file:join(DATA_DIR,'title-aliases-v1.json'),fetchImpl:(...a)=>metadataFetch(...a)});
 const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey,matchTitles:works=>discoveries().matchTitles(works),rankWorks:(q,works)=>discoveries().rankWorks(q,works),plan:localQueryPlanner()});
+let workStore;
+const workMetadata=()=>workStore??=openWorkStore(join(DATA_DIR,'library-metadata-v1.sqlite'));
 let ratingDb;
 function allRatings(){return ratingDb??=catalogRatings({file:join(DATA_DIR,'catalog-ratings-v1.sqlite'),identity:identityIndex,byId:enrichment.cinemaById,fetchImpl:(...a)=>metadataFetch(...a),
  lookup:async a=>{const [one,two]=await Promise.all([ratings.lookup(a),enrichment.lookup(a)]);return {sources:[...(one.sources||[]),...(two.sources||[])]};}});}
@@ -835,6 +838,13 @@ async function route(req, res) {
     return json(res,{ok:true});
   }
   if (req.method === 'GET' && path === '/api/epg') return fail(res, 'تم تعطيل دليل البرامج في Azure', 410);
+  if(path==='/api/library/metadata'){
+    if(req.method==='GET')return json(res,workMetadata().read(Number(reqUrl.searchParams.get('cursor')||0)));
+    if(req.method!=='POST')return fail(res,'Method not allowed',405);
+    if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return fail(res,'JSON required',415);
+    const body=await readJson(req);
+    return json(res,workMetadata().write(body.rows,body.migration===true));
+  }
   if(path==='/api/ratings/coverage'&&req.method==='GET')return json(res,allRatings().status());
   if(path==='/api/ratings/imdb'&&req.method==='POST')return json(res,await allRatings().importIMDb());
   if (req.method === 'GET' && path === '/api/ratings/config') return json(res, ratings.getKeys());
@@ -894,7 +904,7 @@ async function route(req, res) {
     const sources=mergeScores(configured.sources,extra,publicData.sources);
     return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.17.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.18.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -1223,6 +1233,7 @@ async function startServer() {
         });
       } finally {
         if(seekFiles){const current=seekFiles;seekFiles=null;await current.close();}
+        if(workStore){workStore.close();workStore=null;}
         if(ratingDb){ratingDb.close();ratingDb=null;}
         if(discovery){const index=discovery;discovery=null;await index.close();}
         const activeIndex = catalogIndex;

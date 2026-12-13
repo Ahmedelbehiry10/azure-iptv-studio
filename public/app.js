@@ -1,3 +1,4 @@
+import {libraryMetadata} from './shared/library-metadata.js';
 import {latestAdditions,suggestions,seasonCounts} from './shared/home-discovery.js';
 import {compileSearch} from './shared/search-plan.js';
 import {coverage,fillQueue} from './shared/library-quality.js';
@@ -30,7 +31,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.17.0';
+const AZURE_UI_RELEASE = '5.18.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -494,7 +495,7 @@ async function qualityCenter(){
         if(active())draw();
         if(app.view==='unified'&&libraryMode==='online')renderUnifiedLibrary();
       }
-      const message=(job.storageError?'توقّف الحفظ لعدم توفر مساحة · ':job.stop?'تم الإيقاف · ':'')+job.done+' / '+batch.length+' · تم تحديث '+job.changed+' · أخطاء '+job.errors;
+      const message=(job.storageError?'تعذّر حفظ بيانات العمل · ':job.stop?'تم الإيقاف · ':'')+job.done+' / '+batch.length+' · تم تحديث '+job.changed+' · أخطاء '+job.errors;
       if(!active()){if(!job.running)toast(message);return;}
       if(job.running){
         const bar=session.querySelector('progress');bar.max=batch.length;bar.value=job.done;
@@ -530,13 +531,7 @@ async function qualityCenter(){
         }
         return patch;
     };
-    const save=(row,patch)=>{
-      const key=row.owner+':'+row.type+':'+row.item.id;
-      const old=repairs[key];
-      repairs[key]={...old,...patch};
-      try{localStorage.setItem('azure.libraryRepairs',JSON.stringify(repairs));}
-      catch(err){if(old)repairs[key]=old;else delete repairs[key];throw err;}
-    };
+    const save=(row,patch)=>workData.save('repair',row.owner+':'+row.type+':'+row.item.id,patch);
     fillQueue(job,fetchPatch,save,job.update,()=>new Promise(resolve=>setTimeout(resolve,app.currentPlayback?2000:300)));
     job.update();
   }
@@ -706,8 +701,8 @@ function openWorkSource(row,group){
   app.playbackSources=matchingSources(group?.sources||[],row);app.playbackSourceFailed=new Set();
   return row.type==='live'?play(row,'live',row.id,row.extension):showDetails(row,row.type);
 }
-const repairs=loadLocal('azure.libraryRepairs',{});
-const corrections = loadLocal('azure.workCorrections', {});
+const workData=libraryMetadata(request,localStorage);
+const {repair:repairs,edit:corrections}=workData;
 function corrected(item,type,owner=app.activeProfile) {
   const key=owner+':'+type+':'+item.id;
   const patch=corrections[key];
@@ -752,13 +747,16 @@ function editWork() {
     choices.hidden=false;
     choices.onchange=()=>{if(choices.value!=='')fill(rows[Number(choices.value)]);};
   };
-  const commit=patch=>{
+  const commit=async patch=>{
     if(owner!==app.activeProfile)return dialog.close();
-    const copy={...corrections};
-    if(patch)copy[key]=patch;else delete copy[key];
-    try{localStorage.setItem('azure.workCorrections',JSON.stringify(copy));}
+    if(form.dataset.saving)return;
+    form.dataset.saving='true';
+    const buttons=[...form.querySelectorAll('button')];
+    buttons.forEach(button=>button.disabled=true);
+    try{await workData.save('edit',key,patch);}
     catch{toast('تعذر حفظ التصحيح',true);return;}
-    if(patch)corrections[key]=patch;else delete corrections[key];
+    finally{delete form.dataset.saving;buttons.forEach(button=>button.disabled=false);}
+    if(!dialog.open||owner!==app.activeProfile)return;
     dialog.close();
     if(app.view==='home')renderHome();
     else if(app.view===type)renderCatalog();
@@ -4061,7 +4059,8 @@ document.addEventListener('click',async ev=>{
 
 
 (async () => {
-  try { scrubLegacyLocalPlaybackUrls(); applySettings(); await verifyAzureRuntime(); await hydratePlaybackProgress(); await refreshProfiles(); await setView('home'); }
+  try { scrubLegacyLocalPlaybackUrls(); applySettings(); await verifyAzureRuntime();
+    await Promise.all([hydratePlaybackProgress(),workData.hydrate().catch(()=>toast('تعذّر تحميل بعض بيانات المكتبة. احتفظنا بالبيانات القديمة.',true))]); await refreshProfiles(); await setView('home'); }
   catch (err) { toast(err.message, true); renderNoProfile(); }
 })();
 
