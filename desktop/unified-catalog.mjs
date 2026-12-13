@@ -1,3 +1,12 @@
+import {fitsMood,filmMinutes} from '../public/shared/mood.js';
+const details=new WeakMap();
+export function rememberFilm(provider,id,data){
+  if(!details.has(provider))details.set(provider,new Map());
+  const map=details.get(provider);
+  const info=data?.info||{},movie=data?.movie_data||{};
+  map.set(String(id),{minutes:filmMinutes(info)||filmMinutes(movie),genre:String(info.genre||movie.genre||'').slice(0,160)});
+  if(map.size>10000)map.delete(map.keys().next().value);
+}
 import {tasteGenres,matchTaste} from '../public/shared/taste.js';
 import {tagsFor,classify} from '../public/shared/collections.js';
 import {compileSearch} from '../public/shared/search-plan.js';
@@ -26,8 +35,9 @@ export async function browseWorks(profiles,params,load){
   const scope=params.get('profiles')?.split(',').filter(Boolean);
   const type=params.get('type')||'all';
   if(!['all','movie','series','live'].includes(type))throw Error('نوع المحتوى غير صالح');
+  const mood=params.get('mood')||'',budget=Math.min(1440,Math.max(0,Number(params.get('minutes'))||0)),unchecked=[];
   const selected=profiles.filter(p=>!scope||scope.includes(p.id));
-  const work=selected.flatMap(p=>(type==='all'?['movie','series','live']:[type]).map(t=>({p,t})));
+  const work=selected.flatMap(p=>(type==='all'?['movie','series','live']:[type]).filter(t=>budget?t==='movie':!mood||t!=='live').map(t=>({p,t})));
   const query=String(params.get('q')||'').slice(0,160),terms=queryTerms(query),plan=compileSearch(query);
   const exact=params.get('exact'),family=params.get('family');
   const ids=externalIds({imdb:params.get('imdb'),tmdb:params.get('tmdb')});
@@ -52,8 +62,17 @@ export async function browseWorks(profiles,params,load){
           if(family&&familyKey(row.item)!==family)continue;
           if(genres.length&&!genres.some(g=>normalizeSearchText(row.item.genre).includes(g)))continue;
           if(!query||plan.match(row.raw,t)||(!plan.actor&&!plan.meaning&&plan.accepts(row.item,t)&&terms.length&&terms.every(words=>words.some(word=>row.search.includes(word))))){
-            matches.push(row.item);
-            byItem.set(row.item.profile+'|'+row.item.type+'|'+row.item.id,row.tags);
+            const info=t==='movie'?details.get(p)?.get(String(row.item.id)):null;
+            const minutes=t==='movie'?(info?.minutes||filmMinutes(row.raw)):0;
+            const genre=row.item.genre||info?.genre||'';
+            const tags=genre===row.item.genre?row.tags:tagsFor({...row.raw,genre},t);
+            const fit=fitsMood(mood,tags,genre);
+            if(t==='movie'&&p.kind!=='m3u'&&!info&&unchecked.length<12&&
+              (!budget||!minutes||minutes<=budget)&&((budget&&!minutes&&fit)||(mood&&!genre&&!fit)))
+              unchecked.push({profile:p.id,id:row.item.id});
+            if(!fit||(budget&&(!minutes||minutes>budget)))continue;
+            matches.push({...row.item,genre,...(minutes?{minutes}:{})});
+            byItem.set(row.item.profile+'|'+row.item.type+'|'+row.item.id,tags);
           }
         }
         lists[i]=matches;sources[i]={profile:p.id,name:p.name,type:t,found:matches.length};
@@ -69,5 +88,5 @@ export async function browseWorks(profiles,params,load){
   }
   const offset=Math.max(0,Math.trunc(Number(params.get('offset'))||0)),limit=Math.min(96,Math.max(1,Math.trunc(Number(params.get('limit'))||48)));
   const page=groups.slice(offset,offset+limit);
-  return {counts,groups:page,total:groups.length,rawTotal:matches.length,sources,next:offset+page.length<groups.length?offset+page.length:null};
+  return {unchecked,counts,groups:page,total:groups.length,rawTotal:matches.length,sources,next:offset+page.length<groups.length?offset+page.length:null};
 }

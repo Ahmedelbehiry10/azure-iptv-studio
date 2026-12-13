@@ -178,6 +178,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.equal(await page.locator('#watchTitle').textContent(),'Interrupted live');
   await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
+  await page.locator('[data-action="discover-mood"][data-choice="laugh"]').click();
+  await page.locator('[data-action="discover-minutes"][data-choice="90"]').click();
+  await page.locator('.nova-unified-card').filter({hasText:'النوم في العسل'}).first().waitFor({timeout:10000});
+  assert.equal(await page.locator('.nova-unified-card').filter({hasText:'7 Dogs'}).count(),0);
+  await page.locator('[data-action="discover-clear"]').click();
+  await page.locator('.nova-unified-card').filter({hasText:'7 Dogs'}).first().waitFor({timeout:10000});
   await page.locator('#smartName').fill('QA 61');
   await page.locator('[data-action="smart-save"]').click();
   await page.locator('[data-action="smart-open"]').filter({hasText:'QA 61'}).click({timeout:5000});

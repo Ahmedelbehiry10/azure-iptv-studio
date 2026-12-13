@@ -1,3 +1,4 @@
+import {filmMinutes} from './mood.js';
 import {castNames} from './cast-search.js';
 /** NOVA shared content contract: works in Node.js and the Electron renderer. */
 export const MEDIA_TYPES = Object.freeze(['live', 'movie', 'series']);
@@ -18,6 +19,7 @@ export function normalizeXtreamItems(items, type) {
     rating: String(Number(item.rating)>0?item.rating:Number(item.rating_5based)>0?Math.min(10,Number(item.rating_5based)*2):''),
     year: String(item.releaseDate || item.release_date || item.year || item.first_air_date || ''),
     genre: String(item.genre||'').slice(0,160), plot:String(item.plot||item.description||'').slice(0,16000), cast:castNames(item.cast||item.actors).join(', ').slice(0,1500),
+    ...(type==='movie'&&filmMinutes(item)?{filmMinutes:filmMinutes(item)}:{}),
     added: String(item.added || ''),
     extension: String(item.container_extension || (type === 'live' ? 'm3u8' : 'mp4')),
     epgId: String(item.epg_channel_id || '')

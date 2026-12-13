@@ -1,3 +1,4 @@
+import {moods} from './shared/mood.js';
 import {tasteOf,matchTaste,diverse} from './shared/taste.js';
 import {collections as smartLabels} from './shared/collections.js';
 import {reconcile} from './shared/follow.js';
@@ -37,7 +38,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.2.0';
+const AZURE_UI_RELEASE = '6.3.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -533,6 +534,47 @@ async function playBestMovie(node){
 }
 const smartKey='azure.smart.rules.v1';
 const smartRules=()=>loadLocal(smartKey,[]);
+function moodPanel(home=false){
+  const button=(key,name,attr)=>'<button type="button" class="btn btn-secondary" data-action="discover-'+attr+'" data-choice="'+key+'" aria-pressed="'+(!home&&String(unified[attr]||'')===key)+'">'+e(name)+'</button>';
+  const active=unified.mood||unified.minutes;
+  return '<section class="smart-panel mood-panel"><h2>'+followText('نِفسك تتفرّج على إيه؟','What are you in the mood for?')+'</h2><div class="smart-list">'+
+    Object.entries(moods).map(([key,n])=>button(key,followText(...n),'mood')).join('')+
+    '</div><div class="smart-list"><span>'+followText('وقت الفيلم بحد أقصى','Maximum movie length')+'</span>'+
+    [60,90,120,150].map(n=>button(String(n),n+followText(' دقيقة',' min'),'minutes')).join('')+
+    (!home&&active?'<button class="btn" data-action="discover-clear">'+followText('إلغاء المزاج والوقت','Clear mood and time')+'</button>':'')+
+    '</div>'+(!home&&unified.minutes?'<p>'+followText('أفلام بمدة معلومة فقط. المدة حسب بيانات المزوّد.','Only movies with a known provider runtime.')+'</p>':'')+
+    (!home&&unified.unchecked?.length?'<button class="btn btn-secondary" data-action="discover-check">'+followText('فحص بيانات ناقصة','Check missing details')+' ('+unified.unchecked.length+')</button>':'')+'</section>';
+}
+async function discoverAction(action,node){
+  clearTimeout(searchDelay);
+  if(action==='discover-check'){
+    const seq=unified.seq,queue=unified.unchecked.slice();
+    let failures=0;
+    node.disabled=true;
+    async function worker(){
+      while(queue.length&&app.view==='unified'&&seq===unified.seq&&libraryMode==='online'){
+        const row=queue.shift();
+        try{await request(makeUrl('/api/info',{...row,type:'movie'}),{signal:AbortSignal.timeout(10000)});}
+        catch{failures++;}
+      }
+    }
+    await Promise.all([worker(),worker()]);
+    if(seq!==unified.seq||app.view!=='unified'||libraryMode!=='online')return;
+    if(failures)toast(followText('تعذّر فحص بعض الأفلام','Some lookups failed'),true);
+    return searchUnifiedLibrary();
+  }
+  const home=app.view==='home';
+  if(home){
+    libraryMode='online';unified.collection='';unified.mood='';unified.minutes='';unified.type='all';
+  }
+  if(action==='discover-clear'){unified.mood='';unified.minutes='';}
+  else{
+    const field=action==='discover-mood'?'mood':'minutes';
+    unified[field]=unified[field]===node.dataset.choice?'':node.dataset.choice;
+    if(unified.minutes||unified.type==='live')unified.type='all';
+  }
+  return home?setView('unified'):searchUnifiedLibrary();
+}
 function smartPanel(){
   const counts=unified.counts||{};
   const saved=smartRules();
@@ -553,7 +595,7 @@ function smartAction(action,node){
     const selected=new Set(app.profiles.filter(p=>rule.profiles.includes(p.id)).map(p=>p.id));
     if(!selected.size)return toast(followText('الاشتراكات المحفوظة غير متاحة','Saved subscriptions unavailable'),true);
     unified.selectedProfiles=selected;
-    unified.type=rule.type;unified.collapse=rule.collapse;unified.collection=rule.collection;
+    unified.type=rule.type;unified.collapse=rule.collapse;unified.collection=rule.collection;unified.mood=rule.mood||'';unified.minutes=rule.minutes||'';
     app.search=rule.query;$('#searchInput').value=app.search;
     return searchUnifiedLibrary();
   }
@@ -561,7 +603,7 @@ function smartAction(action,node){
     const name=$('#smartName').value.trim();
     if(!name||!unified.selectedProfiles.size)return toast(followText('اكتب اسمًا واختر اشتراكًا','Enter a name and select a subscription'),true);
     if(rules.some(x=>x.name===name))return toast(followText('الاسم مستخدم','Name already used'),true);
-    rules.push({name,id:crypto.randomUUID(),profiles:[...unified.selectedProfiles],type:unified.type,collapse:unified.collapse,collection:unified.collection||'',query:app.search.trim()});
+    rules.push({name,id:crypto.randomUUID(),profiles:[...unified.selectedProfiles],type:unified.type,collapse:unified.collapse,collection:unified.collection||'',mood:unified.mood||'',minutes:unified.minutes||'',query:app.search.trim()});
   }else if(action==='smart-remove'&&rule)rules.splice(rules.indexOf(rule),1);
   else return;
   try{localStorage.setItem(smartKey,JSON.stringify(rules));}
@@ -579,14 +621,14 @@ function renderUnifiedLibrary() {
   <div class="nova-unified-options"><label>البحث في المكتبة<input type="search" class="studio-select" id="unifiedQuery" value="${e(app.search)}"></label><label>نوع المحتوى<select class="studio-select" id="unifiedType"><option value="all" ${unified.type==='all'?'selected':''}>الكل</option><option value="movie" ${unified.type==='movie'?'selected':''}>أفلام</option><option value="series" ${unified.type==='series'?'selected':''}>مسلسلات</option><option value="live" ${unified.type==='live'?'selected':''}>قنوات</option></select></label>
   <label class="nova-unified-check"><input id="unifiedCollapse" type="checkbox" ${unified.collapse?'checked':''}> تجميع العناوين المتشابهة</label></div>
   <div class="nova-unified-sources">${unifiedScopeRows()}</div></section>
-  ${smartPanel()}
+  ${moodPanel()}${smartPanel()}
   <div class="nova-unified-message" role="status">${unified.loading?'جار البحث في الاشتراكات المختارة…':unified.groups.length?'عرض '+showing+' من '+unified.total+' عنوانًا':'مافيش نتائج مطابقة حتى الآن.'}</div>
   ${errors.length?`<div class="nova-unified-errors">بعض المصادر ما ردّتش: ${errors.map(x=>e(x.name+' ('+TYPE_NAMES[x.type]+')')).join('، ')}. النتائج الأخرى متاحة.</div>`:''}
   <div class="nova-unified-grid">${groups.map((group,idx)=>{
     const sources=group.sources.map(s=>corrected(s,s.type,s.profile));
     const art=settings.images?sources.map(historyArt).find(Boolean):'';
     const primary=sources.find(s=>providerScore(s))||sources.find(s=>s.imdb||s.tmdb)||sources[0];
-    return `<article class="nova-unified-card"><div class="nova-unified-poster">${coverScores.badge(primary,group.type)}${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p>${group.type==='movie'&&!group.tentative&&group.sources.length>1?`<button class="btn btn-primary" data-action="best-movie" data-group-index="${idx}">تشغيل أفضل نسخة</button>`:'' }<div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${advertisedHeight(s.name)?advertisedHeight(s.name)+'p':''} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
+    return `<article class="nova-unified-card"><div class="nova-unified-poster">${coverScores.badge(primary,group.type)}${art?`<img src="${e(art)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">`:icon(TYPE_ICONS[group.type])}<span class="nova-unified-pill">${e(TYPE_NAMES[group.type])}</span></div><div class="nova-unified-content"><strong dir="auto">${e(group.name)}</strong><p>${e(group.year||'')} ${group.sources.length>1?' · '+group.sources.length+' مصادر محتملة':''}</p>${group.type==='movie'&&!group.tentative&&group.sources.length>1?`<button class="btn btn-primary" data-action="best-movie" data-group-index="${idx}">تشغيل أفضل نسخة</button>`:'' }<div class="nova-unified-provider-list">${group.sources.map((s,j)=>`<button type="button" data-action="unified-open" data-group-index="${idx}" data-source-index="${j}" title="فتح من ${e(s.profileName)}">${icon('play')} ${e(s.profileName)} ${s.minutes?' · '+number(s.minutes)+followText(' د',' min'):''} ${advertisedHeight(s.name)?advertisedHeight(s.name)+'p':''} ${group.type==='series'&&seasonParts(s.name).number!==null?' · '+e(label('الموسم'))+' '+number(seasonParts(s.name).number):''} ${s.extension?'· '+e(s.extension.toUpperCase()):''}</button>`).join('')}</div></div></article>`;
   }).join('')}</div>
   ${unified.next!=null&&!unified.loading?`<button class="btn btn-secondary load-more" data-action="unified-more">عرض المزيد (${unified.total-showing})</button>`:''}`;
 }
@@ -594,13 +636,13 @@ async function searchUnifiedLibrary(more=false) {
   if(app.view!=='unified')return;
   const seq=++unified.seq,offset=more?unified.next:0;
   if(more&&offset==null)return;
-  if(!more){unified.counts={};unified.results=[];unified.groups=[];unified.total=0;unified.rawTotal=0;unified.next=null;}
+  if(!more){unified.unchecked=[];unified.counts={};unified.results=[];unified.groups=[];unified.total=0;unified.rawTotal=0;unified.next=null;}
   if(!unified.selectedProfiles.size){unified.sources=[];unified.loading=false;renderUnifiedLibrary();return;}
   unified.loading=true;renderUnifiedLibrary();
   try{
-    const data=await request(makeUrl('/api/library/works',{collection:unified.collection||'',q:app.search.trim(),type:unified.type,profiles:[...unified.selectedProfiles].join(','),limit:48,offset,collapse:unified.collapse?'1':'0'}));
+    const data=await request(makeUrl('/api/library/works',{mood:unified.mood||'',minutes:unified.minutes||'',collection:unified.collection||'',q:app.search.trim(),type:unified.type,profiles:[...unified.selectedProfiles].join(','),limit:48,offset,collapse:unified.collapse?'1':'0'}));
     if(app.view!=='unified'||unified.seq!==seq)return;
-    unified.counts=data.counts;unified.groups=more?unified.groups.concat(data.groups):data.groups;unified.results=unified.groups.flatMap(g=>g.sources);
+    unified.unchecked=data.unchecked||[];unified.counts=data.counts;unified.groups=more?unified.groups.concat(data.groups):data.groups;unified.results=unified.groups.flatMap(g=>g.sources);
     unified.sources=data.sources;unified.total=data.total;unified.rawTotal=data.rawTotal;unified.next=data.next;unified.page=unified.groups.length;
   }catch(err){if(seq===unified.seq)toast(err.message,true);}
   finally{if(app.view==='unified'&&seq===unified.seq){unified.loading=false;renderUnifiedLibrary();}}
@@ -1093,7 +1135,7 @@ function renderHome() {
   const history=homeShelf(t('navRecent'),selection.history.slice(0,8).map(x=>card(x.item,x.type)).join(''),'recent');
   const resume=homeShelf(t('continueWatching'),selection.continuing.slice(0,12).map(resumeTile).join(''),'recent',true);
   const latest=layout.hidden.includes('latest')?'':homeShelf(homeWords()[0],latestAdditions(app.homeLists,selection.exclude).map(({item,type})=>card(item,type)).join(''),'');
-  const shelves={...collections,latest,continue:resume,more:'<div id="azureAllHome"></div>',recent:history};
+  const shelves={...collections,latest,continue:resume,more:moodPanel(true)+'<div id="azureAllHome"></div>',recent:history};
   $('#mainView').innerHTML=homeSpotlight(selection.feature)+'<section id="followShelf">'+followShelf()+'</section>'+layout.order.filter(id=>!layout.hidden.includes(id)).map(id=>shelves[id]).join('');
   if(!selection.feature&&!resume&&!Object.values(collections).some(Boolean)&&!history)$('#mainView').insertAdjacentHTML('afterbegin',empty('لا يوجد محتوى لعرضه','اختر اشتراكًا آخر أو حدّث القوائم','film'));
   observeShelves();
@@ -3058,7 +3100,7 @@ document.addEventListener('change', ev => {
   }
 });
 document.addEventListener('change', ev=>{
-  if(ev.target.id==='unifiedType'){unified.type=ev.target.value;searchUnifiedLibrary();return;}
+  if(ev.target.id==='unifiedType'){unified.type=ev.target.value;if(['series','live'].includes(unified.type))unified.minutes='';if(unified.type==='live')unified.mood='';searchUnifiedLibrary();return;}
   if(ev.target.id==='unifiedCollapse'){unified.collapse=ev.target.checked;searchUnifiedLibrary();return;}
   const id=ev.target.dataset.unifiedProfile;
   if(id){if(ev.target.checked)unified.selectedProfiles.add(id);else unified.selectedProfiles.delete(id);searchUnifiedLibrary();}
@@ -3069,6 +3111,7 @@ document.addEventListener('click', async ev => {
     const { action, id, type } = node.dataset;
     if(node.closest('#mediaNavPanel'))$('#mediaNavPanel').hidePopover();
     if (action === 'profiles') return openProfiles();
+    if(action.startsWith('discover-'))return discoverAction(action,node);
     if(action.startsWith('smart-'))return smartAction(action,node);
     if (action === 'unified-search') return searchUnifiedLibrary();
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}

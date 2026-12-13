@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 
-test('6.2.0 release stamp and control-center language switch exist in delivered HTML', () => {
+test('6.3.0 release stamp and control-center language switch exist in delivered HTML', () => {
   const html = read('public/index.html');
   const css = read('public/azure-ux-52.css');
   const app = read('public/app.js');
-  assert.match(html, /AZURE 6\.2\.0 · PRO PLAYER/);
+  assert.match(html, /AZURE 6\.3\.0 · PRO PLAYER/);
   assert.doesNotMatch(html, /id="azureLanguageQuick"/);
   assert.match(app, /\['language','لغة الواجهة','select'/);
   assert.match(html, /data-view="settings"/);
   assert.match(html, /id="azureBuildStamp"/);
   assert.match(html, /azure-ux-52\.css/);
   assert.doesNotMatch(html, /data-view="epg"/);
-  assert.match(app, /const AZURE_UI_RELEASE = '6\.2\.0'/);
+  assert.match(app, /const AZURE_UI_RELEASE = '6\.3\.0'/);
   assert.match(app, /AZURE_UI_RELEASE/);
   assert.match(app, /getBuildInfo/);
   assert.match(css, /#playerModal \.cinema-transport\{position:absolute/);
