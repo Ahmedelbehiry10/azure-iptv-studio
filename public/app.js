@@ -4060,7 +4060,10 @@ document.addEventListener('click',async ev=>{
 
 (async () => {
   try { scrubLegacyLocalPlaybackUrls(); applySettings(); await verifyAzureRuntime();
-    await Promise.all([hydratePlaybackProgress(),workData.hydrate().catch(()=>toast('تعذّر تحميل بعض بيانات المكتبة. احتفظنا بالبيانات القديمة.',true))]); await refreshProfiles(); await setView('home'); }
+    const metadataReady=workData.hydrate().catch(()=>toast('تعذّر تحميل بعض بيانات المكتبة. احتفظنا بالبيانات القديمة.',true));
+    await hydratePlaybackProgress(); await refreshProfiles();
+    await metadataReady;
+    await setView('home'); }
   catch (err) { toast(err.message, true); renderNoProfile(); }
 })();
 
