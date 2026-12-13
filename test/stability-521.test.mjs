@@ -27,3 +27,7 @@ test('a late exact match outranks earlier partial matches',()=>{
  const rows=[{name:'Interstellar story'},{name:'Interstellar'}];
  assert.equal(plan.search(rows,'movie',1)[0].row,rows[1]);
 });
+test('a full tier of exact matches skips unseen rows only for bounded requests',()=>{
+ const rows=[{name:'Moon'},{get name(){throw Error('should not be read');}}];
+ assert.equal(compileSearch('moon').search(rows,'movie',1)[0].row,rows[0]);
+});

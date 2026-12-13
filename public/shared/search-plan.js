@@ -61,6 +61,7 @@ export function compileSearch(raw){
    // Scores are discrete. Retain only the first N per tier in catalog order.
    if(limit===0)return [];
    const cap=Number.isFinite(limit)&&limit>0?Math.trunc(limit):Infinity;
+   const highest=actor?100:110;
    const tiers=new Map();
    for(const row of rows){
      const hit=match(row,type);
@@ -68,6 +69,7 @@ export function compileSearch(raw){
      let tier=tiers.get(hit.score);
      if(!tier){tier=[];tiers.set(hit.score,tier);}
      if(tier.length<cap)tier.push({row,...hit});
+     if(hit.score===highest&&tier.length===cap)return tier;
    }
    const hits=[];
    for(const score of [...tiers.keys()].sort((a,b)=>b-a)){
