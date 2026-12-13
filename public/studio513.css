@@ -402,3 +402,8 @@ html[data-theme] #detailsContent :is(.nova-detail-actions,.season-rail,.cast-chi
 .smart-rule .btn{background:transparent;color:inherit;border:none}
 .smart-rule .btn:hover{text-decoration:underline}
 .smart-list #smartName{width:min(100%,200px)}
+
+#mainView .azure-home-work .taste-why{display:block;white-space:normal;line-height:1.5;max-height:4.5em;overflow:hidden;overflow-wrap:anywhere}
+.taste-row{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.taste-row strong{overflow-wrap:anywhere}
+.taste-row button{flex-shrink:0}

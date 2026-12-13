@@ -1,7 +1,7 @@
 {
   "name": "azure-iptv-studio",
   "productName": "Azure IPTV Studio",
-  "version": "6.1.0",
+  "version": "6.2.0",
   "private": true,
   "type": "module",
   "description": "Azure IPTV Studio for Windows with ArtPlayer and resumable playlist downloads",

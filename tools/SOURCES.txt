@@ -1,4 +1,4 @@
-Binary and player sources for Azure IPTV Studio 6.1.0, Windows x64
+Binary and player sources for Azure IPTV Studio 6.2.0, Windows x64
 
 ArtPlayer 5.4.1, MIT
 https://github.com/zhw2590582/ArtPlayer

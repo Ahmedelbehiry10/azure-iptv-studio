@@ -1,3 +1,4 @@
+import {tasteOf,matchTaste,diverse} from './shared/taste.js';
 import {collections as smartLabels} from './shared/collections.js';
 import {reconcile} from './shared/follow.js';
 import {CatalogMemory} from './shared/catalog-memory.js';
@@ -36,7 +37,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.1.0';
+const AZURE_UI_RELEASE = '6.2.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -848,40 +849,71 @@ document.addEventListener('pointerover',schedulePreview);
 document.addEventListener('focusin',schedulePreview);
 function homeWorkCard(g,i){
   const image=settings.images?safeImage(g.logo):'';
-  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small>'+e([g.year,g.reason?label('مقترحات لك')+' · '+g.reason:g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
+  return '<button type="button" class="azure-home-work" data-action="home-work" data-work="'+i+'">'+'<div class="home-work-poster">'+coverScores.badge({...g.sources[0],...g},g.type)+(image?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+e(image)+'">':'<span>'+icon(TYPE_ICONS[g.type])+'</span>')+previewMarkup({...g.sources[0],...g},g.type)+'</div><strong dir="auto">'+e(g.name)+'</strong><small class="'+(g.reason?'taste-why':'')+'" title="'+e(g.reason||'')+'">'+e([g.year,g.reason||g.sources[0].profileName].filter(Boolean).join(' · '))+'</small></button>';
+}
+const hiddenTaste=()=> 'azure.hiddenPicks.v1.'+app.activeProfile;
+const pickKey=g=>JSON.stringify([g.type,cleanTitle(g.name),String(g.year||'')]);
+function manageTaste(){
+  const hidden=loadLocal(hiddenTaste(),[]);
+  const row=(name,action,i)=>'<p class="taste-row"><strong dir="auto">'+e(name)+'</strong><button class="btn btn-secondary" data-action="'+action+'" data-index="'+i+'">'+(action==='pick-hide'?followText('مش مهتم','Not interested'):followText('استرجاع','Restore'))+'</button></p>';
+  showPicker(followText('تخصيص المقترحات','Tune suggestions'),(app.homeWorks||[]).map((g,i)=>g.reason?row(g.name,'pick-hide',i):'').join('')+
+    (hidden.length?'<h3>'+followText('أعمال مخفية','Hidden titles')+'</h3>'+hidden.map((g,i)=>row(g.name,'pick-restore',i)).join(''):''));
 }
 async function loadHomeWorks(host,exclude){
-  const weights=new Map(),seen=new Set();
-  const genresOf=item=>String(item.genre||'').split(/[,،/|]/).map(x=>x.trim().toLowerCase()).filter(Boolean);
-  function record(row,weight){
-    if(!row.item || row.type==='live' || row.profile!==app.activeProfile)return;
-    seen.add(cleanTitle(row.item.name));
-    for(const genre of genresOf(row.item))weights.set(genre,(weights.get(genre)||0)+weight);
+  const seen=new Set(),rows=[],owner=app.activeProfile;
+  function record(row,favorite,index){
+    if(!row.item||row.type==='live'||row.profile!==owner)return;
+    seen.add(row.type+'|'+cleanTitle(row.item.name));
+    const state=row.type==='series'?app.seriesProgress[row.profile+':'+row.item.id]:app.progressMeta[row.key];
+    rows.push({item:row.item,state,favorite,index});
   }
   if(settings.personalPicks){
-    for(const row of Object.values(app.favorites))record(row,5);
-    app.recent.forEach((row,index)=>{
-      const state=row.type==='series'?app.seriesProgress[row.profile+':'+row.item?.id]:app.progressMeta[row.key];
-      const fraction=state?.duration?state.position/state.duration:0;
-      record(row,(state?.completed||fraction>.8?4:fraction>.2?2:0.25)/(1+index/15));
-    });
+    for(const row of Object.values(app.favorites))record(row,true,0);
+    app.recent.filter(row=>row.profile===owner).forEach((row,index)=>record(row,false,index));
   }
-  const genres=[...weights.keys()].sort((a,b)=>weights.get(b)-weights.get(a)).slice(0,8);
-  try{
-    if(app.profiles.length<2&&!genres.length)return;
-    const args={type:'movie',limit:24};
-    const [library,rec]=await Promise.all([app.profiles.length>1?request(makeUrl('/api/library/works',args)):null,genres.length?Promise.all(['movie','series'].map(type=>request(makeUrl('/api/library/works',{type,limit:96,genres:genres.join(',')})))).then(list=>({groups:list.flatMap(x=>x.groups)})):null]);
-    if(!host.isConnected)return;
-    const allowed=g=>Array.isArray(g.sources)&&g.sources.length&&!g.sources.some(s=>s.profile===app.activeProfile&&exclude.has(s.type+':'+s.id));
-    const picked=(rec?.groups||[]).filter(g=>allowed(g)&&!seen.has(cleanTitle(g.name))).map(g=>{
-      const matches=genresOf(g.sources[0]).filter(x=>weights.has(x)).sort((a,b)=>weights.get(b)-weights.get(a));
-      return {...g,reason:matches[0],rank:matches.reduce((n,x)=>n+weights.get(x),0)};
-    }).filter(g=>g.rank>0).sort((a,b)=>b.rank-a.rank).slice(0,8);
-    const shown=new Set(picked.map(g=>cleanTitle(g.name)));
-    const all=(library?.groups||[]).filter(g=>app.profiles.length>1&&allowed(g)&&!shown.has(cleanTitle(g.name))).slice(0,10);app.homeWorks=[...picked,...all];
-    host.innerHTML=homeShelf(label('مقترحات لك'),picked.map(homeWorkCard).join(''),'')+homeShelf(label('أفلام من كل الاشتراكات'),all.map((g,i)=>homeWorkCard(g,i+picked.length)).join(''),'unified');
-    observeShelves();
-  }catch{}
+  const {weights,examples}=tasteOf(rows);
+  const hidden=new Set(settings.personalPicks?loadLocal(hiddenTaste(),[]).map(x=>x.key):[]);
+  const allowed=g=>Array.isArray(g.sources)&&g.sources.length&&!g.sources.some(s=>s.profile===owner&&exclude.has(s.type+':'+s.id));
+  async function candidates(type){
+    if(!weights.size)return [];
+    const params=new URLSearchParams({type,limit:'96'});
+    for(const [genre,w] of weights)params.append('taste',w+':'+genre);
+    const picks=[],unique=new Set();
+    do{
+      const page=await request('/api/library/works?'+params);
+      if(!host.isConnected||owner!==app.activeProfile)return [];
+      for(const g of page.groups){
+        const key=pickKey(g);
+        if(unique.has(key)||hidden.has(key)||!allowed(g)||seen.has(g.type+'|'+cleanTitle(g.name)))continue;
+        const {genre,score}=matchTaste(g.sources,weights);
+        const example=examples.get(genre);
+        if(!example)continue;
+        unique.add(key);
+        const tag=Object.hasOwn(smartLabels,genre)?followText(...smartLabels[genre]):genre;
+        const reason=tag+' · '+(example.favorite?followText('من مفضّلاتك','You favourited'):followText('لأنك شاهدت','You watched'))+' «'+example.name+'»';
+        picks.push({...g,reason,rank:score,genre});
+      }
+      if(page.next==null||picks.length>=8)break;
+      params.set('offset',page.next);
+    }while(true);
+    return picks;
+  }
+  const [library,movies,shows]=await Promise.all([
+    app.profiles.length>1?request(makeUrl('/api/library/works',{type:'movie',limit:24})).catch(()=>null):null,
+    candidates('movie').catch(()=>[]),candidates('series').catch(()=>[])]);
+  if(!host.isConnected||owner!==app.activeProfile)return;
+  const picked=diverse([...movies,...shows]);
+  const shown=new Set(picked.map(g=>cleanTitle(g.name)));
+  const all=(library?.groups||[]).filter(g=>allowed(g)&&!shown.has(cleanTitle(g.name))).slice(0,10);
+  app.homeWorks=[...picked,...all];
+  host.innerHTML=homeShelf(label('مقترحات لك'),picked.map(homeWorkCard).join(''),'')+homeShelf(label('أفلام من كل الاشتراكات'),all.map((g,i)=>homeWorkCard(g,i+picked.length)).join(''),'unified');
+  if(picked.length||hidden.size){
+    const button=document.createElement('button');
+    button.className='btn btn-secondary';button.dataset.action='pick-manage';
+    button.textContent=followText('تخصيص المقترحات','Tune suggestions');
+    (picked.length?host.querySelector('.shelf-actions'):host).prepend(button);
+  }
+  observeShelves();
 }
 function homeShelf(title, html, view, compact=false) {
   if(!html)return '';
@@ -3054,6 +3086,17 @@ document.addEventListener('click', async ev => {
     }
     if(action==='cast-search'){const name=node.dataset.name;closeDetails();const field=$('#searchInput');field.value=name;field.focus();field.dispatchEvent(new Event('input',{bubbles:true}));return;}
     if(action==='family-source'){const row=app.currentDetail?.family?.[Number(node.dataset.work)];return openWorkSource(row);}
+    if(action==='pick-manage')return manageTaste();
+    if(action==='pick-hide'||action==='pick-restore'){
+      const hidden=loadLocal(hiddenTaste(),[]),i=Number(node.dataset.index);
+      if(action==='pick-hide'){
+        const g=app.homeWorks[i];if(!g?.reason)return;
+        hidden.push({key:pickKey(g),name:g.name});
+      }else hidden.splice(i,1);
+      try{localStorage.setItem(hiddenTaste(),JSON.stringify(hidden));}
+      catch{return toast(followText('تعذر الحفظ','Could not save'),true);}
+      $('#libraryPicker').close();renderHome();return;
+    }
     if(action==='home-work'){const g=app.homeWorks?.[Number(node.dataset.work)];return openWorkSource(g?.sources[0],g);}
     if(action==='library-quality')return qualityCenter();
     if(action==='best-movie')return playBestMovie(node);
