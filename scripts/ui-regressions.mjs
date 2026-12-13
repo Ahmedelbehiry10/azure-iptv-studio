@@ -177,7 +177,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.waitForFunction(first=>{const v=document.querySelector('#video');return v.currentSrc&&v.currentSrc!==first&&v.currentTime>.1;},firstLive,{timeout:35000});
   assert.equal(await page.locator('#watchTitle').textContent(),'Interrupted live');
   await page.locator('#watchBack').evaluate(el=>el.click());
-  await page.locator('#sidebar [data-view=unified]').click();await page.locator('[data-action="library-quality"]').click();
+  await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
+  await page.locator('#smartName').fill('QA 61');
+  await page.locator('[data-action="smart-save"]').click();
+  await page.locator('[data-action="smart-open"]').filter({hasText:'QA 61'}).click({timeout:5000});
+  await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
+  await page.locator('.smart-rule').filter({hasText:'QA 61'}).locator('[data-action="smart-remove"]').click();
+  await page.locator('[data-action="library-quality"]').click();
   await page.locator('.quality-center #selectBatch').waitFor();
   assert.equal(await page.locator('.coverage-grid progress').count(),4);
   assert.equal(await page.locator('.quality-center #fillAll').count(),1);

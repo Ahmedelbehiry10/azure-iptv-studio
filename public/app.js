@@ -1,3 +1,4 @@
+import {collections as smartLabels} from './shared/collections.js';
 import {reconcile} from './shared/follow.js';
 import {CatalogMemory} from './shared/catalog-memory.js';
 import {probeSource,bestSource,measureCandidates} from './shared/source-probes.js';
@@ -35,7 +36,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.0.0';
+const AZURE_UI_RELEASE = '6.1.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -529,6 +530,43 @@ async function playBestMovie(node){
     await playLibraryItem(best,'movie',true);
   }finally{node.disabled=false;}
 }
+const smartKey='azure.smart.rules.v1';
+const smartRules=()=>loadLocal(smartKey,[]);
+function smartPanel(){
+  const counts=unified.counts||{};
+  const saved=smartRules();
+  const chip=(k,name)=>'<button type="button" class="btn btn-secondary" data-action="smart-filter" data-filter="'+k+'" aria-pressed="'+((unified.collection||'')===k)+'">'+e(name)+' <b>'+Number(counts[k||'all']||0)+'</b></button>';
+  return '<section class="smart-panel"><h2>'+followText('المجموعات الذكية','Smart collections')+'</h2><div class="smart-list">'+
+    chip('',followText('الكل','All'))+Object.entries(smartLabels).filter(([k])=>counts[k]||unified.collection===k).map(([k,n])=>chip(k,followText(...n))).join('')+
+    '</div><div class="smart-list">'+saved.map(r=>'<span class="smart-rule"><button class="btn" data-action="smart-open" data-rule="'+e(r.id)+'">'+e(r.name)+'</button><button class="btn" data-action="smart-remove" aria-label="'+e(followText('حذف ','Delete ')+r.name)+'" data-rule="'+e(r.id)+'">×</button></span>').join('')+
+    '<input id="smartName" class="studio-select" maxlength="60" placeholder="'+followText('اسم المجموعة','Collection name')+'"><button class="btn btn-secondary" data-action="smart-save">'+followText('حفظ الفلاتر كمجموعة','Save filters')+'</button></div></section>';
+}
+function smartAction(action,node){
+  clearTimeout(searchDelay);
+  if(action==='smart-filter'){
+    unified.collection=node.dataset.filter;
+    return searchUnifiedLibrary();
+  }
+  const rules=smartRules(),rule=rules.find(x=>x.id===node.dataset.rule);
+  if(action==='smart-open'&&rule){
+    const selected=new Set(app.profiles.filter(p=>rule.profiles.includes(p.id)).map(p=>p.id));
+    if(!selected.size)return toast(followText('الاشتراكات المحفوظة غير متاحة','Saved subscriptions unavailable'),true);
+    unified.selectedProfiles=selected;
+    unified.type=rule.type;unified.collapse=rule.collapse;unified.collection=rule.collection;
+    app.search=rule.query;$('#searchInput').value=app.search;
+    return searchUnifiedLibrary();
+  }
+  if(action==='smart-save'){
+    const name=$('#smartName').value.trim();
+    if(!name||!unified.selectedProfiles.size)return toast(followText('اكتب اسمًا واختر اشتراكًا','Enter a name and select a subscription'),true);
+    if(rules.some(x=>x.name===name))return toast(followText('الاسم مستخدم','Name already used'),true);
+    rules.push({name,id:crypto.randomUUID(),profiles:[...unified.selectedProfiles],type:unified.type,collapse:unified.collapse,collection:unified.collection||'',query:app.search.trim()});
+  }else if(action==='smart-remove'&&rule)rules.splice(rules.indexOf(rule),1);
+  else return;
+  try{localStorage.setItem(smartKey,JSON.stringify(rules));}
+  catch{return toast(followText('تعذّر الحفظ','Could not save'),true);}
+  return searchUnifiedLibrary();
+}
 function renderUnifiedLibrary() {
   if(app.view!=='unified'||libraryMode==='offline')return;
   const q=app.search.trim();
@@ -540,6 +578,7 @@ function renderUnifiedLibrary() {
   <div class="nova-unified-options"><label>البحث في المكتبة<input type="search" class="studio-select" id="unifiedQuery" value="${e(app.search)}"></label><label>نوع المحتوى<select class="studio-select" id="unifiedType"><option value="all" ${unified.type==='all'?'selected':''}>الكل</option><option value="movie" ${unified.type==='movie'?'selected':''}>أفلام</option><option value="series" ${unified.type==='series'?'selected':''}>مسلسلات</option><option value="live" ${unified.type==='live'?'selected':''}>قنوات</option></select></label>
   <label class="nova-unified-check"><input id="unifiedCollapse" type="checkbox" ${unified.collapse?'checked':''}> تجميع العناوين المتشابهة</label></div>
   <div class="nova-unified-sources">${unifiedScopeRows()}</div></section>
+  ${smartPanel()}
   <div class="nova-unified-message" role="status">${unified.loading?'جار البحث في الاشتراكات المختارة…':unified.groups.length?'عرض '+showing+' من '+unified.total+' عنوانًا':'مافيش نتائج مطابقة حتى الآن.'}</div>
   ${errors.length?`<div class="nova-unified-errors">بعض المصادر ما ردّتش: ${errors.map(x=>e(x.name+' ('+TYPE_NAMES[x.type]+')')).join('، ')}. النتائج الأخرى متاحة.</div>`:''}
   <div class="nova-unified-grid">${groups.map((group,idx)=>{
@@ -554,13 +593,13 @@ async function searchUnifiedLibrary(more=false) {
   if(app.view!=='unified')return;
   const seq=++unified.seq,offset=more?unified.next:0;
   if(more&&offset==null)return;
-  if(!more){unified.results=[];unified.groups=[];unified.total=0;unified.rawTotal=0;unified.next=null;}
+  if(!more){unified.counts={};unified.results=[];unified.groups=[];unified.total=0;unified.rawTotal=0;unified.next=null;}
   if(!unified.selectedProfiles.size){unified.sources=[];unified.loading=false;renderUnifiedLibrary();return;}
   unified.loading=true;renderUnifiedLibrary();
   try{
-    const data=await request(makeUrl('/api/library/works',{q:app.search.trim(),type:unified.type,profiles:[...unified.selectedProfiles].join(','),limit:48,offset,collapse:unified.collapse?'1':'0'}));
+    const data=await request(makeUrl('/api/library/works',{collection:unified.collection||'',q:app.search.trim(),type:unified.type,profiles:[...unified.selectedProfiles].join(','),limit:48,offset,collapse:unified.collapse?'1':'0'}));
     if(app.view!=='unified'||unified.seq!==seq)return;
-    unified.groups=more?unified.groups.concat(data.groups):data.groups;unified.results=unified.groups.flatMap(g=>g.sources);
+    unified.counts=data.counts;unified.groups=more?unified.groups.concat(data.groups):data.groups;unified.results=unified.groups.flatMap(g=>g.sources);
     unified.sources=data.sources;unified.total=data.total;unified.rawTotal=data.rawTotal;unified.next=data.next;unified.page=unified.groups.length;
   }catch(err){if(seq===unified.seq)toast(err.message,true);}
   finally{if(app.view==='unified'&&seq===unified.seq){unified.loading=false;renderUnifiedLibrary();}}
@@ -2998,6 +3037,7 @@ document.addEventListener('click', async ev => {
     const { action, id, type } = node.dataset;
     if(node.closest('#mediaNavPanel'))$('#mediaNavPanel').hidePopover();
     if (action === 'profiles') return openProfiles();
+    if(action.startsWith('smart-'))return smartAction(action,node);
     if (action === 'unified-search') return searchUnifiedLibrary();
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}
     if(action==='correct-work'){editWork();return;}

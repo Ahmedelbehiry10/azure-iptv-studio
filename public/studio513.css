@@ -390,3 +390,15 @@ html[data-theme] #detailsContent :is(.nova-detail-actions,.season-rail,.cast-chi
 .follow-row .btn{height:auto;flex:0 0 auto;max-width:270px;display:grid;text-align:start;gap:6px;padding:16px;border:1px solid currentColor;border-radius:16px}
 .follow-row strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .follow-row b,.follow-tools [aria-pressed=true]{text-decoration:underline;text-underline-offset:4px}
+
+.smart-panel{padding:16px 0}
+.smart-panel h2{font-size:1.08rem;margin:0}
+.smart-list,.smart-rule{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.smart-list{margin-block-start:12px}
+.smart-list .btn{border-radius:20px;gap:8px;min-height:36px;max-width:100%;overflow-wrap:anywhere}
+.smart-list .btn[aria-pressed=true]{background:#145799;color:white;border-color:#145799}
+.smart-list b{font-variant-numeric:tabular-nums}
+.smart-rule{border:1px solid currentColor;border-radius:24px;max-width:100%;gap:0}
+.smart-rule .btn{background:transparent;color:inherit;border:none}
+.smart-rule .btn:hover{text-decoration:underline}
+.smart-list #smartName{width:min(100%,200px)}
