@@ -904,7 +904,7 @@ async function route(req, res) {
     const sources=mergeScores(configured.sources,extra,publicData.sources);
     return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.18.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.19.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -1008,11 +1008,6 @@ async function route(req, res) {
     const result=type==='series'&&reqUrl.searchParams.get('family')==='1'?await seriesFamily(p,id,catalogFor,providerJson):await providerJson(p,type==='movie'?'get_vod_info':'get_series_info',type==='movie'?{vod_id:id}:{series_id:id});
     if(type==='series'){const name=String(result.info?.name||reqUrl.searchParams.get('title')||'').slice(0,350);if(name)await episodeIndex.put(p.id,id,name,result.episodes);}
     return json(res,result);
-  }
-  if (req.method === 'GET' && path === '/api/epg') {
-    const p = findProfile(reqUrl.searchParams.get('profile'));
-    if (p.kind === 'm3u') return json(res, { epg_listings: [] });
-    return json(res, { epg_listings:publicEpgListings(await providerJson(p, 'get_short_epg', { stream_id: vId(reqUrl.searchParams.get('id')), limit: '6' })) });
   }
   if (req.method === 'POST' && path === '/api/epg/batch') {
     const body = await readJson(req);

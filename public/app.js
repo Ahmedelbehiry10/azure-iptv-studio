@@ -1,3 +1,6 @@
+import {probeSource,bestSource,measureCandidates} from './shared/source-probes.js';
+import {fetchRepair} from './shared/library-repair.js';
+import {createCardReconciler} from './shared/search-cards.js';
 import {libraryMetadata} from './shared/library-metadata.js';
 import {latestAdditions,suggestions,seasonCounts} from './shared/home-discovery.js';
 import {compileSearch} from './shared/search-plan.js';
@@ -25,13 +28,12 @@ import {bestStory} from './shared/content-quality.js';
 import { matchingSources, nextVerifiedSource, sourceKey, findMatchingEpisode } from './shared/playback-sources.js';
 import { catalogCacheKey, readCachedCatalog, writeCachedCatalog, clearCachedCatalog } from './shared/catalog-cache.js';
 import { PLAYLIST_PROJECTS_KEY, normalizeProjects, upsertProject, removeProject, exportProject, importProject } from './shared/playlist-projects.js';
-import { nowAndNext, epgClock } from './shared/nova-epg.js';
 import {createQueueView} from './shared/player-queue.js';
 import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/nova-diagnostics.js';
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.18.0';
+const AZURE_UI_RELEASE = '5.19.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -68,10 +70,8 @@ const app = {
 let artPlayer = null;
 let artLanguage = '';
 const localDownloads = new Map();
-let guideChannels=[],guideResults=new Map(),guideLimit=24,guideQuery='',guideOnlyFavorite=false;
 const unified={type:'all',selectedProfiles:new Set(),results:[],groups:[],sources:[],limited:false,collapse:true,page:48,seq:0,loading:false};
 let playerIssueEvents=[];
-let guideSearchTimer;
 let extractQueue = normalizeSelection(loadLocal('nova.playlist.queue.v1', []));
 let playlistProjects = normalizeProjects(loadLocal(PLAYLIST_PROJECTS_KEY, []));
 let activePlaylistProjectId = localStorage.getItem('nova.playlist.activeProject') || '';
@@ -132,11 +132,8 @@ const label = value => translateLabel(value, settings.language);
 const number = value => Number(value).toLocaleString(settings.language);
 const t = key => (I18N[settings.language] || I18N.ar)[key] || I18N.ar[key] || key;
 const typeLabel = type => ({ live:t('typeLive'), movie:t('typeMovie'), series:t('typeSeries') }[type] || TYPE_NAMES[type] || type);
-function dayGreeting(){ return new Date().getHours() < 12 ? t('goodMorning') : t('goodEvening'); }
 function formatResume(position,duration){ const pct = duration>0 ? Math.round(position/duration*100) : 0; return `${prettyTime(position)} / ${prettyTime(duration)}${pct?` · ${pct}%`:''}`; }
 function syncCatalogSidebarSearch(){ const field = document.querySelector('#catalogSidebarSearch'); if(field && document.activeElement !== field) field.value = app.search || ''; }
-function guessSeasonNumber(name){return seasonParts(name).number??0;}
-function seriesTitleKey(name){return cleanTitle(seasonParts(name).name);}
 async function findRelatedSeriesVariants(item){
   const all=await getCatalog('series','',app.activeProfile).catch(()=>[]);
   const family=groupSeasonCards(all).find(card=>card.seasonVariants?.some(row=>String(row.id)===String(item.id)));
@@ -502,35 +499,7 @@ async function qualityCenter(){
       }
       session.querySelector('[role=status]').textContent=message;
     };
-    const fetchPatch=async row=>{
-        const {work,owner,type,item,missing}=row;
-        const [info,external]=await Promise.allSettled([
-          request(makeUrl('/api/info',{profile:owner,type,id:item.id,title:item.name})),
-          request(makeUrl('/api/ratings',{title:work.name.slice(0,150),year:work.year||'',type,lang:job.lang,imdb:work.imdb||'',tmdb:work.tmdb||''}))
-        ]);
-
-        const meta=info.value?.info||{},data=external.value||{};
-        if(info.status==='rejected'&&external.status==='rejected')throw Error();
-        const patch={};
-        const art=historyArt(meta);
-        const stories=[data,{plot:meta.plot},{plot:meta.description}];
-        if(missing.includes('نبذة')&&!job.stop&&bestStory(stories,job.lang).plotLang!==job.lang){
-          const extra=await request(makeUrl('/api/story',{title:work.name.slice(0,150),type,year:work.year||'',lang:job.lang})).catch(()=>null);
-          if(extra?.story)stories.push(extra.story);
-        }
-        const plot=bestStory(stories,job.lang).plot;
-        const score=providerScore(meta)||Number(data.average);
-        if(missing.includes('صورة')&&art){
-          const url=URL.canParse(art)?new URL(art):null;
-          if(url&&/^https?:$/.test(url.protocol)&&!url.username&&!url.password&&!url.search)patch.logo=art;
-        }
-        if(missing.includes('نبذة')&&plot)patch.plot=String(plot).trim().slice(0,16000);
-        if(missing.includes('تقييم')&&score>0&&score<=10){
-          patch.rating=score;
-          patch.ratingCredit=providerScore(meta)?'المزود':data.sources?.[0]?.name;
-        }
-        return patch;
-    };
+    const fetchPatch=row=>fetchRepair(row,job,{request,makeUrl,historyArt});
     const save=(row,patch)=>workData.save('repair',row.owner+':'+row.type+':'+row.item.id,patch);
     fillQueue(job,fetchPatch,save,job.update,()=>new Promise(resolve=>setTimeout(resolve,app.currentPlayback?2000:300)));
     job.update();
@@ -546,13 +515,12 @@ async function playBestMovie(node){
     for(const source of group.sources){
       if(!node.isConnected)return;
       try{
-        const probe=await request('/api/library/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:source.profile,type:'movie',id:source.id,ext:source.extension||'mp4'})});
-        if(probe.ok)available.push({source,height:probe.height||advertisedHeight(source.name),ms:probe.ms});
+        const probe=await probeSource(request,source);
+        available.push({name:source.name,source,probe});
       }catch{}
     }
     if(!node.isConnected)return;
-    available.sort((a,b)=>b.height-a.height||a.ms-b.ms);
-    const best=available[0]?.source;
+    const best=bestSource(available,'quality')?.source;
     if(!best)return toast('تعذر التحقق من المصادر، اختر مصدرًا يدويًا',true);
     selectSourceProfile(best.profile);showExpiry();
     app.playbackSources=matchingSources(group.sources,best);
@@ -632,69 +600,6 @@ async function loadHome() {
   if (error) toast(`تعذر تحميل بعض الأقسام: ${error.reason.message}`, true);
 }
 
-// Guide: only retrieves the first visible channels in limited concurrent requests.
-// Browsing and searching never send account credentials to the page.
-async function loadGuide() {
-  if (!profile()) return renderNoProfile();
-  const requestNumber = app.requestNo;
-  guideChannels=[];guideResults=new Map();guideLimit=24;guideQuery='';guideOnlyFavorite=false;
-  $('#mainView').innerHTML='<div class="section-heading"><h2>جار تحميل قائمة القنوات…</h2></div>';
-  try {
-    guideChannels=await getCatalog('live');
-    if (app.view !== 'epg' || app.requestNo !== requestNumber) return;
-    renderGuide();
-    await fetchGuideVisible(requestNumber);
-  } catch (err) {if(app.view==='epg')$('#mainView').innerHTML=empty('تعذر جلب القنوات',err.message,'tv');}
-}
-function guideFiltered() {
-  const q=guideQuery.trim();
-  const plan=q?compileSearch(q):null;
-  return guideChannels.filter(item=>(!guideOnlyFavorite||saved('live',item.id)) && (!q || plan.match(item,'live')));
-}
-function guideRow(item) {
-  const row=guideResults.get(String(item.id));
-  const guide=row ? nowAndNext(row.listings) : null;
-  const now=guide?.current, next=guide?.next;
-  const imageUrl=settings.images?safeImage(item.logo):'';
-  const label=row?.unavailable?'فشل تحميل دليل القناة':row&&!now?'لا توجد بيانات EPG':!row?'جار تحميل البرامج…':(guide.isLiveNow?'يُعرض الآن':'أقرب برنامج متاح');
-  return `<article class="nova-guide-row">
-    <div class="nova-guide-channel">${imageUrl?`<img loading="lazy" src="${e(imageUrl)}" alt="" referrerpolicy="no-referrer">`:`<span class="nova-guide-logo">${icon('tv')}</span>`}<div><strong dir="auto">${e(item.name)}</strong><small>${e(item.category||'قناة مباشرة')}</small></div></div>
-    <div class="nova-guide-program"><span class="nova-guide-kicker">${e(label)}</span><strong dir="auto">${e(now?.title||'—')}</strong><small>${now?.startMs||now?.startLabel?`بداية ${e(epgClock(now))}`:''}${now?.description?` · ${e(now.description)}`:''}</small></div>
-    <div class="nova-guide-next"><span class="nova-guide-kicker">البرنامج التالي</span><strong dir="auto">${e(next?.title||'—')}</strong><small>${next?`الساعة ${e(epgClock(next))}`:''}</small></div>
-    <button class="btn btn-primary nova-guide-play" data-action="guide-play" data-channel-id="${e(item.id)}">${icon('play')} مشاهدة</button>
-  </article>`;
-}
-function renderGuide() {
-  const supported=profile()?.kind==='xtream';
-  $('#mainView').innerHTML=`<div class="section-heading nova-guide-heading"><div><h2>دليل البرامج المباشرة</h2><p>البرنامج الحالي والتالي من مزود Xtream، مع البحث والتشغيل من نفس الشاشة.</p></div><button class="btn btn-secondary" data-action="guide-refresh">${icon('refresh')} تحديث الجدول</button></div>
-  ${!supported?'<div class="nova-guide-notice">هذا الاشتراك من نوع M3U. عرض بيانات EPG الخارجية غير مدعوم في هذا الإصدار؛ يمكنك تشغيل القنوات من القائمة.</div>':''}
-  <div class="nova-guide-toolbar"><label class="nova-guide-search">${icon('search')}<input id="novaGuideSearch" placeholder="ابحث في أسماء القنوات…" autocomplete="off" aria-label="بحث القنوات" value="${e(guideQuery)}"></label><label class="nova-guide-only"><input id="novaGuideFav" type="checkbox" ${guideOnlyFavorite?'checked':''}> المفضلة فقط</label><span id="novaGuideCount"></span></div>
-  <div class="nova-guide-list" id="novaGuideList"></div><div id="novaGuideFooter" class="nova-guide-footer"></div>`;
-  renderGuideRows();
-}
-function renderGuideRows() {
-  if(app.view!=='epg')return;
-  const rows=guideFiltered(),visible=rows.slice(0,guideLimit);
-  $('#novaGuideCount').textContent=`${rows.length.toLocaleString('en-US')} قناة`;
-  $('#novaGuideList').innerHTML=visible.length?visible.map(guideRow).join(''):empty('لا توجد قنوات مطابقة','جرّب البحث باسم آخر أو ألغ فلتر المفضلة','tv');
-  $('#novaGuideFooter').innerHTML=rows.length>visible.length?`<button class="btn btn-secondary" data-action="guide-more">عرض ${Math.min(24,rows.length-visible.length)} قناة أخرى</button>`:'';
-}
-async function fetchGuideVisible(requestNumber=app.requestNo,{refresh=false}={}) {
-  if(app.view!=='epg'||profile()?.kind!=='xtream')return;
-  const rows=guideFiltered().slice(0,guideLimit);
-  const ids=rows.map(x=>String(x.id)).filter(id=>/^\d{1,12}$/.test(id) && (refresh||!guideResults.has(id)));
-  if(!ids.length)return;
-  const profileId=app.activeProfile;
-  for(let i=0;i<ids.length;i+=24){
-    if(app.view!=='epg'||app.requestNo!==requestNumber||app.activeProfile!==profileId)return;
-    try {
-      const data=await request('/api/epg/batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:profileId,ids:ids.slice(i,i+24),refresh})});
-      if(app.view!=='epg'||app.requestNo!==requestNumber||app.activeProfile!==profileId)return;
-      for(const channel of data.channels||[])guideResults.set(String(channel.id),channel);
-    } catch {for(const id of ids.slice(i,i+24))guideResults.set(id,{listings:[],unavailable:true});}
-    renderGuideRows();
-  }
-}
 function openWorkSource(row,group){
   if(!row||!app.profiles.some(p=>p.id===row.profile))return;
   app.activeProfile=row.profile;localStorage.setItem('nova.activeProfile',row.profile);$('#profileSelect').value=row.profile;
@@ -1927,7 +1832,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#watchTitle').textContent=episode?.title||item.name;
   $('#watchContext').textContent=type==='series'&&episode?[item.name,episode.season?label('الموسم')+' '+number(episode.season):'',episode.episode_num?label('الحلقة')+' '+number(episode.episode_num):''].filter(Boolean).join(' · '):type==='live'?'':label(type==='series'?'مسلسل':'فيلم');
   $('#watchLive').hidden=type!=='live';
-  $('#watchProgram').textContent=type==='live'?(nowAndNext(guideResults.get(String(id))?.listings||{}).current?.title||item.currentProgram?.title||item.now_playing||''):'';
+  $('#watchProgram').textContent=type==='live'?(item.currentProgram?.title||item.now_playing||''):'';
   revealWatchHeader();
   updateQuickControls();
   if(!document.querySelector('#playerModal').contains(document.activeElement))$('#playerModal').focus({preventScroll:true});
@@ -2273,14 +2178,6 @@ function handleCinemaKey(ev){
   else handled=false;
   if(handled){ev.preventDefault();return true;}return false;
 }
-let azureFadeTimer;
-function azureRevealChrome(){
-  const modal=$('#playerModal'); if(modal.classList.contains('hidden'))return;
-  modal.classList.add('azure-chrome-visible');clearTimeout(azureFadeTimer);
-  azureFadeTimer=setTimeout(()=>{
-    if(!modal.matches(':focus-within')&&!modal.matches(':hover'))modal.classList.remove('azure-chrome-visible');
-  },1600);
-}
 // Bottom transport is intentionally invisible away from its hover zone.
 let azureControlsHideTimer;
 function azureControlsShow(){
@@ -2405,23 +2302,6 @@ cinemaSeek.addEventListener('pointermove',ev=>{if(cinemaSeek.disabled)return;con
 cinemaSeek.addEventListener('pointerleave',()=>$('#cinemaSeekTooltip').classList.add('hidden'));
 ['timeupdate','durationchange','loadedmetadata','play','pause','volumechange','ratechange','progress','ended','seeked'].forEach(event=>$('#video').addEventListener(event,updateCinemaUI));
 
-async function updateEpg(streamId) {
-  const panel=$('#epgPanel');
-  panel.classList.remove('hidden');
-  panel.innerHTML='<div class="epg-empty">جار جلب البرامج المتاحة…</div>';
-  const requestedProfile=app.activeProfile;
-  try {
-    const data=await request(makeUrl('/api/epg',{profile:requestedProfile,id:streamId}));
-    if(!app.currentPlayback||app.currentPlayback.id!==String(streamId)||app.activeProfile!==requestedProfile)return;
-    const summary=nowAndNext(data);
-    if(!summary.programs.length){panel.innerHTML='<div class="epg-empty">المصدر لا يوفر جدول برامج لهذه القناة.</div>';return;}
-    panel.innerHTML='<strong class="epg-heading">دليل البرامج · القناة الحالية</strong>'+summary.programs.slice(0,6).map((entry,i)=>{
-      const label=summary.isLiveNow&&entry===summary.current?'الآن':(i===0?'متاح':'التالي');
-      return `<div class="nova-epg-item"><span>${label}</span><div><strong dir="auto">${e(entry.title)}</strong>${entry.description?`<small>${e(entry.description)}</small>`:''}</div><time dir="ltr">${e(epgClock(entry))}</time></div>`;
-    }).join('');
-    if(summary.isLiveNow&&summary.current?.title)$('#watchProgram').textContent=summary.current.title.slice(0,100);
-  }catch{if(app.currentPlayback?.id===String(streamId))panel.innerHTML='<div class="epg-empty">تعذّر جلب دليل البرامج من هذا الاشتراك.</div>';}
-}
 function saveSeriesPlaybackState(p,position,duration,{completed=false}={}){
   if(!p||p.type!=='series'||!p.item||!Number.isFinite(position)||position<0||!Number.isFinite(duration)||duration<1)return;
   const ep=p.playingEpisode;
@@ -2701,21 +2581,9 @@ async function measureSources(selected,policy='fast',switchNow=false){
   const current=activePlaybackSource(),episode=selected.playingEpisode;
   const candidates=app.playbackSources.filter(row=>(sourceKey(row)===current||!row.tentative)&&(switchNow||!app.playbackSourceFailed.has(sourceKey(row))));
   if(!candidates.length)return null;
-  let i=0;
-  async function worker(){
-    while(i<candidates.length && app.currentPlayback===selected){
-      const row=candidates[i++];
-      try{
-        if(row.probeUntil>Date.now()&&!(switchNow&&!row.probe?.ok))continue;
-        const probe=await request('/api/library/probe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:row.profile,type:row.type,id:row.id,ext:row.extension||'mp4',season:episode?.season,episode:episode?.episode_num})});
-        row.probe=probe;row.probeUntil=Date.now()+30000;
-      }catch{row.probe={ok:false};row.probeUntil=Date.now()+5000;}
-    }
-  }
-  await Promise.all(Array.from({length:Math.min(2,candidates.length)},worker));
+  const best=await measureCandidates(candidates,{request,episode,policy,manual:switchNow,active:()=>app.currentPlayback===selected});
   if(app.currentPlayback!==selected)return null;
-  const sorted=candidates.filter(row=>row.probe?.ok).sort((a,b)=>policy==='quality'?((b.probe.height||advertisedHeight(b.name))-(a.probe.height||advertisedHeight(a.name))||a.probe.ms-b.probe.ms):a.probe.ms-b.probe.ms);
-  const best=sorted[0];renderPlaybackSources(best?'اكتمل قياس زمن وصول أول بيانات الفيديو.':'لم يستجب مصدر مطابق للقياس.');
+  renderPlaybackSources(best?'اكتمل قياس زمن وصول أول بيانات الفيديو.':'لم يستجب مصدر مطابق للقياس.');
   if(switchNow&&best&&sourceKey(best)!==current)await choosePlaybackSource(app.playbackSources.indexOf(best));
   return best||null;
 }
@@ -2995,16 +2863,8 @@ document.addEventListener('error',ev=>{
   image.remove();
 },true);
 document.addEventListener('input',ev=>{
-  if(ev.target.id==='novaGuideSearch'){
-    guideQuery=ev.target.value;
-    guideLimit=24;
-    renderGuideRows();
-    clearTimeout(guideSearchTimer);guideSearchTimer=setTimeout(()=>{if(app.view==='epg')fetchGuideVisible();},320);
-  }
 });
 document.addEventListener('change', ev => {
-  if(ev.target.id==='novaGuideSearch'){fetchGuideVisible();return;}
-  if(ev.target.id==='novaGuideFav'){guideOnlyFavorite=ev.target.checked;guideLimit=24;renderGuideRows();fetchGuideVisible();return;}
   if (ev.target.matches('[data-extract-item]')) {
     const key=ev.target.dataset.extractItem;
     if(ev.target.checked) {
@@ -3066,9 +2926,6 @@ document.addEventListener('click', async ev => {
   if (node) {
     const { action, id, type } = node.dataset;
     if(node.closest('#mediaNavPanel'))$('#mediaNavPanel').hidePopover();
-    if (action === 'guide-play') {const item=guideChannels.find(x=>String(x.id)===node.dataset.channelId);if(item)return play(item,'live',item.id,item.extension);return;}
-    if (action === 'guide-more') {guideLimit+=24;renderGuideRows();await fetchGuideVisible();return;}
-    if (action === 'guide-refresh') {guideResults.clear();renderGuideRows();await fetchGuideVisible(app.requestNo,{refresh:true});return;}
     if (action === 'profiles') return openProfiles();
     if (action === 'unified-search') return searchUnifiedLibrary();
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}
@@ -3782,31 +3639,7 @@ async function showGlobalResults(exclude=[],onResults=null){
  const pending=()=>`<p class="empty-note" role="status">${e(indexed||label('جاري البحث…'))}</p>`;
  box.innerHTML=pending();
  // Preserve hit targets and keyboard focus as independent providers finish.
- const cardsByKey=new Map();
- function reconcile(rows,busy,markup){
-   const template=document.createElement('template');
-   template.innerHTML=markup;
-   const next=new Map();
-   const buttons=Array.from(template.content.children);
-   for(let i=0;i<buttons.length;i++){
-     const fresh=buttons[i],key=rows[i].key;
-     const current=cardsByKey.get(key)||fresh;
-     if(current!==fresh){
-       current.dataset.globalChoice=String(i);
-       current.id=fresh.id;
-       for(const selector of ['.discovery-art','.discovery-copy']){
-         const old=current.querySelector(selector),updated=fresh.querySelector(selector);
-         if(!old.isEqualNode(updated))old.replaceWith(updated);
-       }
-     }
-     if(box.children[i]!==current)box.insertBefore(current,box.children[i]||null);
-     next.set(key,current);
-   }
-   while(box.children.length>buttons.length)box.lastElementChild.remove();
-   if(busy)box.insertAdjacentHTML('beforeend',pending());
-   cardsByKey.clear();
-   for(const [key,el] of next)cardsByKey.set(key,el);
- }
+ const reconcile=createCardReconciler(box,pending);
  let lastMarkup='';const draw=(rows,busy)=>{if(excluded.size)rows=rows.filter(r=>!excluded.has(aliasKey(r.name)));if(rev!==globalRevision||input.value.trim()!==q)return;const focusKey=box.contains(document.activeElement)?globalChoices[Number(document.activeElement.dataset.globalChoice)]?.key:null;globalChoices=rows;
    if(!busy && rows.length && !/^(طيب|طب|من |أحدث|احدث|التماني|التسعي|newer|older)/i.test(q)){
      previousSearch={query:q,owner:app.activeProfile,rows:rows.filter(row=>row.data?.type==='movie'||row.data?.type==='series')};
