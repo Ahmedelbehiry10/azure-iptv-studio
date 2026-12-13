@@ -1,3 +1,5 @@
+import {checkGuest} from './party-guest-check.mjs';
+import {chromium} from 'playwright-core';
 import {exercisePlayback} from './windows-stability.mjs';
 import { _electron as electron } from 'playwright-core';
 import {testProvider} from './qa-provider.mjs';
@@ -10,13 +12,13 @@ import {execFileSync} from 'node:child_process';
 import {createOfflineLibrary} from '../desktop/offline-library.mjs';
 
 const temp=await mkdtemp(path.join(os.tmpdir(),'azure-window-'));
-let desktop,provider,page;
+let desktop,provider,page,guestBrowser;
 try{
  const data=path.join(temp,'data');await mkdir(data);
  const video=path.join(temp,'smoke.mp4');
  const english=path.join(temp,'english.wav');
  execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-i',path.resolve('build-fixtures','speech.wav'),'-ar','44100','-ac','2',english]);
- execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-f','lavfi','-i','color=c=navy:s=120x90:r=10','-t','12','-c:v','libx264','-threads','1',video]);
+ execFileSync(path.resolve('tools','ffmpeg.exe'),['-v','error','-f','lavfi','-i','color=c=navy:s=320x180:r=15','-f','lavfi','-i','sine=frequency=500:sample_rate=44100','-t','90','-c:a','aac','-c:v','libx264','-threads','1',video]);
  const library=createOfflineLibrary(data);const other=path.join(temp,'second.mp4');await copyFile(video,other);await library.addFiles([video,other]);
  desktop=await electron.launch({executablePath:path.resolve(process.argv[2]),args:['--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+english,'--user-data-dir='+path.join(temp,'profile')],env:{...process.env,NOVA_DATA_DIR:data,NOVA_NO_OPEN:'1'},timeout:45000});
  page=await desktop.firstWindow();await page.waitForLoadState();
@@ -26,6 +28,15 @@ try{
  await page.waitForFunction(()=>document.querySelector('#video').currentTime>0.1);
  const state=()=>page.evaluate(()=>({title:document.querySelector('#watchTitle').textContent,src:document.querySelector('#video').currentSrc,open:!document.querySelector('#playerModal').classList.contains('hidden'),time:document.querySelector('#video').currentTime}));
  const first=await state();
+ if(process.env.AZURE_PARTY_CHECK==='1'){
+  guestBrowser=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required','--allow-loopback-in-peer-connection']});
+  const guest=await guestBrowser.newPage();
+  guest.on('pageerror',err=>errors.push(err.message));
+  await page.locator('.art-control-azure-party button').first().evaluate(el=>el.click());
+  await checkGuest(page,guest,desktop);
+  await page.locator('#partyPanel form[method=dialog] button').click();
+  await guestBrowser.close();guestBrowser=null;
+ }
  await page.locator('.art-control-azure-pip button').evaluate(el=>el.click());
  await page.waitForSelector('body.mini-playback');assert.ok(await page.locator('#restoreMini').isVisible());
  await page.waitForFunction(()=>!document.querySelector('.app-shell').inert);await page.locator('#restoreMini').click();await page.waitForFunction(()=>!document.body.classList.contains('mini-playback'));
@@ -43,4 +54,4 @@ try{
  assert.deepEqual(errors,[]);console.log('Verified the packaged Windows app, offline playback and mini-player round trip.');
 }catch(error){
  if(page){const state=await page.evaluate(()=>({voice:window.__voiceQA,voiceTitle:document.querySelector('#voiceSearch')?.title,video:document.querySelector('#video')&&{ready:document.querySelector('#video').readyState,time:document.querySelector('#video').currentTime,paused:document.querySelector('#video').paused,converted:document.querySelector('#video').currentSrc.endsWith('/stream.mp4'),rate:document.querySelector('#channelVariant')?.value,title:document.querySelector('#watchTitle')?.textContent},documentActive:document.visibilityState,desktopBridge:!!window.novaDesktop?.voiceArm,view:document.querySelector('.catalog-shell')?.dataset.type,viewport:[innerWidth,innerHeight],ratings:[...document.querySelectorAll('.score59')].slice(0,3).map(el=>[el.textContent,el.innerText,getComputedStyle(el).display,el.getBoundingClientRect().toJSON()]),notice:document.querySelector('#watchNotice')?.textContent,player:document.querySelector('#playerState')?.textContent})).catch(()=>null);console.log('Windows UI checkpoint',JSON.stringify(state));}throw error;
-}finally{await desktop?.close();await provider?.close();await rm(temp,{recursive:true,force:true,maxRetries:4,retryDelay:250});}
+}finally{await guestBrowser?.close();await desktop?.close();await provider?.close();await rm(temp,{recursive:true,force:true,maxRetries:4,retryDelay:250});}

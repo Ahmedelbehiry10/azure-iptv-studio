@@ -2,13 +2,16 @@ name: Azure IPTV Studio for Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main, ux-6.5-home-search]
+    branches: [main, ux-6.5-home-search, feature/watch-party-lan]
 permissions:
   contents: write
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
+    env:
+      AZURE_PARTY_CHECK: ${{ github.ref_name == 'feature/watch-party-lan' && '1' || '0' }}
+      ARCHIVE_FILE: ${{ github.ref_name == 'feature/watch-party-lan' && 'Azure_Watch_Party_Preview_Windows_x64.zip' || 'Azure_IPTV_Studio_6.5.4_Windows_x64.zip' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,26 +43,32 @@ jobs:
           }
           node scripts/smoke-windows.mjs "dist/win-unpacked/Azure IPTV Studio.exe"
       - name: Package and scan the Windows download
-        if: ${{ !cancelled() && steps.windows_build.outcome == 'success' }}
+        if: ${{ success() && steps.windows_build.outcome == 'success' }}
         shell: pwsh
         run: |
-          $archive = Join-Path (Resolve-Path dist) 'Azure_IPTV_Studio_6.5.4_Windows_x64.zip'
+          $archive = Join-Path (Resolve-Path dist) $env:ARCHIVE_FILE
+          if ($env:AZURE_PARTY_CHECK -eq '1') {
+            Copy-Item scripts/WATCH_PARTY_AR.txt dist/win-unpacked/WATCH_PARTY_AR.txt
+          }
           Push-Location dist/win-unpacked
           7z a -tzip -mx=5 $archive .
           if ($LASTEXITCODE -ne 0) { throw 'ZIP creation failed' }
           Pop-Location
           ./scripts/scan-windows.ps1 -Folder dist/win-unpacked -Archive $archive
+          if ($LASTEXITCODE -ne 0) { throw 'ZIP scan failed' }
+          $digest = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "SHA256 $digest" 
       - uses: actions/upload-artifact@v4
         id: artifact
-        continue-on-error: true
+        continue-on-error: ${{ github.ref_name != 'feature/watch-party-lan' }}
         with:
-          name: Azure-IPTV-Studio-Windows-x64
-          path: dist/Azure_IPTV_Studio_6.5.4_Windows_x64.zip
+          name: ${{ github.ref_name == 'feature/watch-party-lan' && 'Azure-Watch-Party-Preview-Windows-x64' || 'Azure-IPTV-Studio-Windows-x64' }}
+          path: dist/${{ env.ARCHIVE_FILE }}
           if-no-files-found: error
           compression-level: 0
 
       - name: Publish verified ZIP when artifact storage is unavailable
-        if: ${{ success() && steps.artifact.outcome == 'failure' }}
+        if: ${{ success() && github.ref_name != 'feature/watch-party-lan' && steps.artifact.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh

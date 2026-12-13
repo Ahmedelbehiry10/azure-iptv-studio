@@ -3,6 +3,10 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
+  'desktop/party.mjs','public/party/guest.html','public/party/guest.js','public/party/host.js',
+  'public/party/host.css','public/party/lounge.css','public/party/lounge.js','public/party/online.js',
+  'public/party/rtc.js','public/party/social.js','public/party/voice.js','public/party/mic.js',
+  'public/party/ticket.js','public/party/qr.js','public/party/qr-license.txt',
   'desktop/catalog-ratings.mjs','desktop/tv-receivers.mjs','desktop/title-identity.mjs','desktop/media-range.mjs','desktop/seek-cache.mjs','desktop/realtime-voice.mjs','desktop/renewal-reminders.cjs','desktop/subscriptions.mjs','public/shared/conversation.js','public/shared/player-tooltip.js','public/shared/multilingual.js','public/studio513.css',
   'public/watch511.css','public/shared/cast-search.js','desktop/series-family.mjs',
   'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','tools/whisper/whisper-server.exe','public/discovery512.css','desktop/web-discovery.mjs','desktop/speech-session.mjs','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js','public/playback510.css',
