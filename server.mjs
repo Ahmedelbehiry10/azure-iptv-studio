@@ -1,3 +1,4 @@
+import {compileSearch} from './public/shared/search-plan.js';
 import {readAccount,editable,accountView} from './desktop/subscriptions.mjs';
 import {identities} from './desktop/title-identity.mjs';
 import {localMeaning,canon} from './public/shared/multilingual.js';
@@ -893,7 +894,7 @@ async function route(req, res) {
     const sources=mergeScores(configured.sources,extra,publicData.sources);
     return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.14.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '5.15.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -955,9 +956,11 @@ async function route(req, res) {
   if(req.method==='GET'&&path==='/api/search/media'){
     const p=findProfile(reqUrl.searchParams.get('profile')),type=reqUrl.searchParams.get('type'),q=normalizeSearchText((reqUrl.searchParams.get('q')||'').slice(0,160));
     if(!validType(type)||!q)return json(res,[]);
-    const words=q.split(/\s+/),rows=await catalogFor(p,type,'');const found=[];
-    for(const row of rows){const name=normalizeSearchText(row.name);if(!words.every(word=>name.includes(word)))continue;
-      const {url,...safe}=row;found.push(safe);if(found.length===70)break;}
+    const plan=compileSearch(q),rows=await catalogFor(p,type,'');
+    const found=plan.search(rows,type,70).map(({row,matchedCast})=>{
+      const {url,...safe}=row;
+      return matchedCast?{...safe,matchedCast}:safe;
+    });
     return json(res,found);
   }
   if (req.method === 'GET' && path === '/api/categories') {

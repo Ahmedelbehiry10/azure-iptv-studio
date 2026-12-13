@@ -1,3 +1,4 @@
+import {compileSearch} from '../public/shared/search-plan.js';
 import {groupSeasonCards} from '../public/shared/series-seasons.js';
 import {sanitizeUnifiedItem,groupUnifiedResults} from '../public/shared/unified-library.js';
 import {normalizeSearchText} from '../public/shared/nova-search.js';
@@ -15,7 +16,7 @@ function sourceCatalog(p,type,load){
     const item=sanitizeUnifiedItem(raw,p,type);
     if(!item)return null;
     const genre=String(raw.genre||'').slice(0,160);
-    return {item:{...item,genre},search:normalizeSearchText([raw.name,raw.genre,raw.category,raw.plot,raw.cast,raw.year].filter(Boolean).join(' '))};
+    return {raw,item:{...item,genre},search:normalizeSearchText([raw.name,raw.genre,raw.category,raw.plot,raw.cast,raw.year].filter(Boolean).join(' '))};
   }).filter(Boolean)).catch(error=>{if(cache.get(key)===current)cache.delete(key);throw error;});
   cache.set(key,current);return current.promise;
 }
@@ -25,7 +26,7 @@ export async function browseWorks(profiles,params,load){
   if(!['all','movie','series','live'].includes(type))throw Error('نوع المحتوى غير صالح');
   const selected=profiles.filter(p=>!scope||scope.includes(p.id));
   const work=selected.flatMap(p=>(type==='all'?['movie','series','live']:[type]).map(t=>({p,t})));
-  const query=String(params.get('q')||'').slice(0,160),terms=queryTerms(query);
+  const query=String(params.get('q')||'').slice(0,160),terms=queryTerms(query),plan=compileSearch(query);
   const exact=params.get('exact'),family=params.get('family');
   const genres=(params.get('genres')||'').split(',').map(normalizeSearchText).filter(Boolean).slice(0,12);
   const lists=new Array(work.length),sources=new Array(work.length);let cursor=0;
@@ -38,7 +39,7 @@ export async function browseWorks(profiles,params,load){
           if(exact&&cleanTitle(row.item.name)!==cleanTitle(exact))continue;
           if(family&&familyKey(row.item)!==family)continue;
           if(genres.length&&!genres.some(g=>normalizeSearchText(row.item.genre).includes(g)))continue;
-          if(terms.every(words=>words.some(word=>row.search.includes(word))))matches.push(row.item);
+          if(!query||plan.match(row.raw,t)||(!plan.actor&&!plan.meaning&&plan.accepts(row.item,t)&&terms.length&&terms.every(words=>words.some(word=>row.search.includes(word)))))matches.push(row.item);
         }
         lists[i]=matches;sources[i]={profile:p.id,name:p.name,type:t,found:matches.length};
       }catch{lists[i]=[];sources[i]={profile:p.id,name:p.name,type:t,found:0,error:'تعذر تحميل المصدر'};}

@@ -1,3 +1,4 @@
+import {compileSearch} from './shared/search-plan.js';
 import {coverage,fillQueue} from './shared/library-quality.js';
 import {aliasKey,localMeaning,canon} from './shared/multilingual.js';
 import {subscriptionChrome} from './shared/subscription-chrome.js';
@@ -28,7 +29,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '5.14.0';
+const AZURE_UI_RELEASE = '5.15.0';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -318,7 +319,7 @@ async function playLibraryItem(item,type,resume=false){
     return play(item,type,ep.id,ep.container_extension||'mp4',{episodeEntries:entries,explicitResume:resume,resumeAt:String(ep.id)===String(saved?.episodeId)&&!saved?.completed?saved?.position:0});
   }catch(err){toast(err.message||'تعذر تحميل الحلقات',true);}
 }
-function applySearch(items) { const matches = app.search ? searchCatalog(items,app.search) : items; const ordered = sortItems(matches, settings.sort); return settings.favoriteFirst ? [...ordered.filter(x => saved(app.view, x.id)), ...ordered.filter(x => !saved(app.view, x.id))] : ordered; }
+function applySearch(items) { const matches = app.search ? compileSearch(app.search).search(items,app.view).map(hit=>hit.row) : items; const ordered = sortItems(matches, settings.sort); return settings.favoriteFirst ? [...ordered.filter(x => saved(app.view, x.id)), ...ordered.filter(x => !saved(app.view, x.id))] : ordered; }
 async function getCatalog(type, category = '', profileId = app.activeProfile, {forceRefresh=false} = {}) {
   const k = `${profileId}:${type}:${category}`;
   const cacheKey=catalogCacheKey(profileId,type,category);
@@ -3629,7 +3630,7 @@ function isEpisodeResult(row){
 }
 function cleanRows(rows){const seen=new Set();return rows.filter(r=>{if(seen.has(r.key))return false;seen.add(r.key);return true;});}
 async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>{}}={}){
- let sourceFailure=false;const original=query,meaning=localMeaning(query);if(meaning)query=canon(meaning,discoveryIntent(query).type);const terms=(meaning?.aliases||[query]).map(aliasKey),q=normalizeSearchText(query),named=name=>!q||terms.some(a=>aliasKey(name).includes(a));
+ let sourceFailure=false;const original=query,plan=compileSearch(query),meaning=plan.meaning;if(meaning)query=canon(meaning,discoveryIntent(query).type);const terms=(meaning?.aliases||[query]).map(aliasKey),q=normalizeSearchText(query),named=name=>!q||(meaning?.mode==='title'?!!plan.match({name}):terms.some(a=>aliasKey(name).includes(a)));
  const basic=[];const add=(kind,name,data,key,category)=>{if(name&&named(name))basic.push({kind,name,data,key,category});};
  if(!mediaOnly){
   for(const [view,title] of sections)add('view',label(title),view,'v:'+view,'الأقسام');
@@ -3653,12 +3654,12 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
      }
    }
  }
- const intent=discoveryIntent(query);let personOnly=!mediaOnly&&intent.actor;
+ const intent=plan.intent;let personOnly=plan.actor;
  const shortName=!mediaOnly&&!intent.actor&&!intent.recommend&&intent.type==='all'&&/^[\p{L}]+(?: [\p{L}]+){1,2}$/u.test(intent.text);
  let resolvingPerson=shortName&&!meaning;
  const groups={local:[],catalog:[],downloads:[],stories:[],web:[]};
- const emit=()=>{const all=personOnly?[...groups.stories,...groups.web].filter(r=>r.data?.matchedCast):[...basic,...groups.stories,...groups.local,...groups.downloads,...groups.catalog,...groups.web].filter(r=>!resolvingPerson||r.data?.matchedCast||normalizeSearchText(r.name)===q);
-   const rows=cleanRows(all);
+ const emit=()=>{const all=personOnly?[...groups.catalog,...groups.stories,...groups.web].filter(r=>r.data?.matchedCast):[...basic,...groups.stories,...groups.local,...groups.downloads,...groups.catalog,...groups.web].filter(r=>!resolvingPerson||r.data?.matchedCast||normalizeSearchText(r.name)===q);
+   const rows=cleanRows(all.filter(r=>r.kind!=='media'||plan.accepts(r.data,r.data.type)));
    update(rows.filter(r=>!isEpisodeResult(r)));
  };
  emit();
@@ -3682,13 +3683,13 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
      }
    })().catch(()=>{if(!signal?.aborted)sourceFailure=true;}));
  }
- if(q&&app.profiles.length&&!personOnly&&!meaning){
+ if(q&&app.profiles.length){
    const profiles=[...app.profiles].sort((a,b)=>Number(b.id===app.activeProfile)-Number(a.id===app.activeProfile));
    const types=[...new Set([app.view,'movie','series','live'])].filter(x=>['movie','series','live'].includes(x));
-   const tasks=profiles.flatMap(p=>types.map(type=>({p,type})));let cursor=0;
+   const tasks=profiles.flatMap(p=>types.filter(t=>(intent.type==='all'||t===intent.type)&&(!plan.actor||t!=='live')).map(type=>({p,type})));let cursor=0;
    const worker=async()=>{while(cursor<tasks.length){if(signal?.aborted)return;const {p,type}=tasks[cursor++];
-     try{const matches=await request(makeUrl('/api/search/media',{profile:p.id,type,q:query}),{signal});
-       for(const item of matches){const r={...item,profile:p.id,type};groups.catalog.push({kind:'media',name:r.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:typeLabel(type)});}emit();
+     try{const matches=await request(makeUrl('/api/search/media',{profile:p.id,type,q:original}),{signal});
+       for(const item of matches){const r={...item,profile:p.id,type};groups.catalog.push({kind:'media',name:r.name,data:r,snippet:r.matchedCast||'',key:['m',r.profile,r.type,r.id].join(':'),category:typeLabel(type)});}emit();
      }catch(err){if(!signal?.aborted)sourceFailure=true;}
    }};
    for(let i=0;i<Math.min(6,tasks.length);i++)ops.push(worker());

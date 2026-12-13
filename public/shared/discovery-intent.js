@@ -18,8 +18,8 @@ export function mediaFilters(query){
  const q=normalizeSearchText(query).replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c));
  const genres=[],exclude=[];for(const pair of genreWords){const word=pair.find(x=>q.includes(x));if(word)(/(?:مش|بدون|بلاش|غير|without|no|not)\s*$/.test(q.slice(0,q.indexOf(word)))?exclude:genres).push(pair);}
  const year=/\b(19\d\d|20\d\d)\b/.exec(q);
- const decade=/التسعين|التسعينات|التسعينيات|90s|1990s/.test(q)?1990:/الثمانين|80s|1980s/.test(q)?1980:null;
- return {genres,exclude,from:decade??(year?Number(year[1])+(/(?:بعد|after)\s*$/.test(q.slice(0,year.index))?1:0):0),to:decade?decade+9:year&&!/(?:بعد|after)\s*$/.test(q.slice(0,year.index))?Number(year[1]):9999};
+ const decade=/التسعين|التسعينات|التسعينيات|90s|1990s/.test(q)?1990:/الثمانين|80s|1980s/.test(q)?1980:/السبعين|70s/.test(q)?1970:null;
+ return {genres,exclude,from:decade??(year&&!/(?:قبل|before)\s*$/.test(q.slice(0,year.index))?Number(year[1])+(/(?:بعد|after)\s*$/.test(q.slice(0,year.index))?1:0):0),to:decade?decade+9:year&&!/(?:بعد|after)\s*$/.test(q.slice(0,year.index))?Number(year[1])-Number(/(?:قبل|before)\s*$/.test(q.slice(0,year.index))):9999};
 }
 export function allowsWork(filters,row){
  const year=Number(String(row.year||'').match(/(?:19|20)\d{2}/)?.[0]||0);
