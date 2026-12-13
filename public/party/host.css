@@ -9,3 +9,5 @@
 #partyPanel input[readonly]{width:100%;box-sizing:border-box;padding:10px;background:#071420;border:1px solid #40526f;color:white;border-radius:8px}
 #partyMembers div{display:flex;align-items:center}
 #partyMembers bdi{flex:1;overflow-wrap:anywhere}
+.art-control-azure-party button[data-guests]{position:relative;color:#66e1d4!important}
+.art-control-azure-party button[data-guests]::after{content:attr(data-guests);position:absolute;inset:0 0 auto auto;border-radius:50%;background:#66e1d4;color:#102337;font:bold 11px/16px system-ui;width:16px}

@@ -20,7 +20,7 @@ const api=async(action,token,data={})=>{
  if(!res.ok)throw Error('تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
  return res.json();
 };
-entry.onclick=()=>{entry.closest('[popover]')?.hidePopover();panel.showModal()};
+entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();panel.showModal()};
 panel.addEventListener('keydown',e=>e.stopPropagation());
 function stop(message='تم إنهاء الغرفة'){
  const r=room;if(!r)return;
@@ -30,6 +30,7 @@ function stop(message='تم إنهاء الغرفة'){
  if(r.owner)api('stop',r.owner).catch(()=>{});
  panel.querySelector('article').hidden=true;panel.querySelector('section').hidden=false;
  consent.checked=false;start.disabled=false;link.value='';$('#partyMembers').replaceChildren();
+ const badge=document.querySelector('.art-control-azure-party button');if(badge)delete badge.dataset.guests;
  entry.textContent='مشاهدة جماعية';status(message);
 }
 $('#partyStop').onclick=()=>stop();
@@ -56,6 +57,7 @@ async function poll(r){
   for(const [id,pc] of r.peers)if(!members.some(g=>g.id===id)){pc.close();r.peers.delete(id)}
   const box=$('#partyMembers');
   for(const el of [...box.children])if(!members.some(g=>g.id===el.dataset.id))el.remove();
+  const badge=document.querySelector('.art-control-azure-party button');if(badge)badge.dataset.guests=String(members.length);
   entry.textContent='● إدارة البث ('+members.length+')';
   for(const {id,name,answer} of members){
    let row=[...box.children].find(el=>el.dataset.id===id);
