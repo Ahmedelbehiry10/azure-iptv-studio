@@ -3,6 +3,19 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.evaluate(async url=>{const res=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'xtream',name:'UI fixture',url,username:'test',password:'test'})});if(!res.ok)throw Error(await res.text());},provider.url);
   await page.reload();await page.waitForSelector('#mediaNavToggle');
   await page.waitForFunction(()=>/2032|٢٠٣٢/.test(document.querySelector('#activeExpiry').textContent));
+  async function visualSample(name){
+    await page.waitForTimeout(260);
+    const metrics=await page.evaluate(()=>({width:innerWidth,height:innerHeight,overflow:document.documentElement.scrollWidth-innerWidth,clipped:[...document.querySelectorAll('button,.feature-copy,.media-meta,.art-controls,.section-heading')].filter(el=>el.clientWidth>0&&el.scrollWidth-el.clientWidth>4).slice(0,10).map(el=>[el.id||el.className,el.scrollWidth-el.clientWidth])}));
+    console.log('VISUAL '+name+' '+JSON.stringify(metrics));
+    const raw=(await page.screenshot({type:'jpeg',quality:70})).toString('base64');
+    const jpg=await page.evaluate(async bytes=>{
+      const img=new Image();img.src='data:image/jpeg;base64,'+bytes;await img.decode();
+      const canvas=document.createElement('canvas');canvas.width=840;canvas.height=Math.round(840*img.height/img.width);
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL('image/jpeg',.75).split(',')[1];
+    },raw);
+    for(let i=0;i<jpg.length;i+=3600)console.log('QAIMG '+name+' '+jpg.slice(i,i+3600));
+  }
   const originalTheme = await page.locator('html').getAttribute('data-theme');
   assert.ok(['light', 'midnight'].includes(originalTheme));
   const otherTheme = originalTheme === 'light' ? 'midnight' : 'light';
@@ -10,6 +23,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     const button = page.locator('#quickTheme [data-theme-choice="' + theme + '"]');
     await button.click();
     await page.waitForFunction(expected => document.documentElement.dataset.theme === expected, theme);
+    await visualSample(theme);
     assert.equal(await button.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#quickTheme [aria-pressed="true"]').count(), 1);
   }
@@ -50,6 +64,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.work-story').filter({hasText:'اختبار حفظ نبذة العمل'}).waitFor();
   await page.locator('[data-action="correct-work"]').click();
   await page.locator('#undoMatch').click();
+  await visualSample('series');
   await page.locator('[data-season-jump="2"]').click();
   assert.equal(await page.locator('#seasonSelect').inputValue(),'2');
   await page.locator('[data-season-jump="1"]').click();
@@ -111,6 +126,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
     await transport.hover();
     const captions=page.locator('.art-control-azure-captions button').first();await captions.hover();const hint=page.locator('#playerHint');await hint.waitFor({state:'visible'});assert.equal(await hint.innerText(),await captions.getAttribute('aria-label'));
     assert.ok(await hint.evaluate(el=>{const b=el.getBoundingClientRect(),toolbar=document.querySelector('.art-bottom').getBoundingClientRect();const original=el.style.pointerEvents;el.style.pointerEvents='auto';const front=document.elementFromPoint(b.left+b.width/2,b.top+b.height/2)===el;el.style.pointerEvents=original;return front&&b.bottom<toolbar.bottom&&b.top>0;}),'Tooltip is legible above video');
+    if(name==='White HLS')await visualSample('controls');
     const layout = await page.evaluate(() => {
       const video = document.querySelector('#video').getBoundingClientRect();
       const dock = document.querySelector('.art-bottom').getBoundingClientRect();
