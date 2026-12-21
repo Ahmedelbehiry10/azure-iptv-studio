@@ -3,21 +3,21 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
-  'desktop/party.mjs','public/party/guest.html','public/party/guest.js','public/party/host.js',
-  'public/party/host.css','public/party/lounge.css','public/party/lounge.js','public/party/online.js',
+  'desktop/party.mjs','public/azure-core.css','public/azure-theme.css','public/azure-ui-655.js','public/azure-epg-656.js','public/azure-update.js','desktop/updater.cjs','desktop/xmltv.mjs','desktop/airplay-requirements.txt','public/party/guest.html','public/party/guest.js','public/party/host.js',
+  'public/party/lounge.css','public/party/lounge.js','public/party/online.js',
   'public/party/rtc.js','public/party/social.js','public/party/voice.js','public/party/mic.js',
   'public/party/ticket.js','public/party/qr.js','public/party/qr-license.txt',
   'desktop/catalog-ratings.mjs','desktop/tv-receivers.mjs','desktop/title-identity.mjs','desktop/media-range.mjs','desktop/seek-cache.mjs','desktop/realtime-voice.mjs','desktop/renewal-reminders.cjs','desktop/subscriptions.mjs','public/shared/conversation.js','public/shared/player-tooltip.js','public/shared/multilingual.js','public/studio513.css',
-  'public/watch511.css','public/shared/cast-search.js','desktop/series-family.mjs',
-  'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','tools/whisper/whisper-server.exe','public/discovery512.css','desktop/web-discovery.mjs','desktop/speech-session.mjs','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js','public/playback510.css',
-  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','public/shared/series-seasons.js','public/library-workspace.css',
+  'public/shared/cast-search.js','desktop/series-family.mjs',
+  'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','tools/whisper/whisper-server.exe','desktop/web-discovery.mjs','desktop/speech-session.mjs','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js','public/playback510.css',
+  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','public/shared/series-seasons.js',
   'public/shared/library-presentation.js',
-  'public/cinema-library.css',
+  
   'public/assets/cinema-auditorium.webp',
   'public/assets/fonts/NotoSansArabic-Regular.ttf',
   'public/assets/fonts/NotoSansArabic-Bold.ttf',
   'public/assets/fonts/LICENSE-Noto.txt',
-  'public/shared/player-queue.js','public/watch-workspace.css','public/vendor/artplayer.js','public/vendor/artplayer.css','public/shared/artplayer-host.js','desktop/studio-download.cjs','desktop/playlist-import.mjs','tools/rclone.exe','public/appearance59.css','desktop/live-stream.mjs','desktop/drive-library.mjs','public/shared/offline-browser.js','public/shared/card-ratings.js','tools/yt-dlp.exe','tools/ffmpeg.exe','tools/ffprobe.exe','public/index.html','public/azure-player-55.css','public/cinema-pro.css','public/shared/cinema-pro.js','public/styles.css','public/studio.css','public/nova4.css','public/app.js','public/shared/nova-core.js','public/shared/nova-settings.js','public/shared/playlist-export.js','desktop/download-manager.cjs','desktop/playlist-save.cjs','public/shared/quick-playlist.js','public/shared/nova-search.js','public/shared/nova-epg.js','public/shared/nova-diagnostics.js','public/guide.css','public/unified.css','public/shared/unified-library.js','desktop/catalog-index.mjs','public/shared/catalog-cache.js','public/shared/playlist-projects.js','desktop/ffmpeg.cjs','public/vendor/hls.min.js','desktop/main.cjs','desktop/mpv-controller.cjs','desktop/native-embed.cjs','desktop/preload.cjs','desktop/assets/azure.ico','public/assets/azure-a-icon.png','branding/Azure_A_master.png','public/assets/azure-favicon.png','public/azure-brand.css','public/azure-ux-52.css','scripts/verify-packaged-azure.cjs','server.mjs'];
+  'public/shared/player-queue.js','public/vendor/artplayer.js','public/vendor/artplayer.css','public/shared/artplayer-host.js','desktop/studio-download.cjs','desktop/playlist-import.mjs','tools/rclone.exe','public/appearance59.css','desktop/live-stream.mjs','desktop/drive-library.mjs','public/shared/offline-browser.js','public/shared/card-ratings.js','tools/yt-dlp.exe','tools/ffmpeg.exe','tools/ffprobe.exe','public/index.html','public/azure-player-55.css','public/cinema-pro.css','public/shared/cinema-pro.js','public/styles.css','public/studio.css','public/nova4.css','public/app.js','public/shared/nova-core.js','public/shared/nova-settings.js','public/shared/playlist-export.js','desktop/download-manager.cjs','desktop/playlist-save.cjs','public/shared/quick-playlist.js','public/shared/nova-search.js','public/shared/nova-epg.js','public/shared/nova-diagnostics.js','public/guide.css','public/unified.css','public/shared/unified-library.js','desktop/catalog-index.mjs','public/shared/catalog-cache.js','public/shared/playlist-projects.js','desktop/ffmpeg.cjs','public/vendor/hls.min.js','desktop/main.cjs','desktop/mpv-controller.cjs','desktop/native-embed.cjs','desktop/preload.cjs','desktop/assets/azure.ico','public/assets/azure-a-icon.png','branding/Azure_A_master.png','public/assets/azure-favicon.png','public/azure-brand.css','public/azure-ux-52.css','scripts/verify-packaged-azure.cjs','server.mjs'];
 let missing = false;
 for (const name of files) {
   try { const st = await stat(join(root,name)); if (!st.isFile() || st.size < 10) throw Error('empty'); }

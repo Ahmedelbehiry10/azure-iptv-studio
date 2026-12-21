@@ -20,7 +20,7 @@ import {browseWorks,clearUnified,rememberFilm} from './desktop/unified-catalog.m
 import {parseDownloadPlaylist,mediaEntry,mediaUrl} from './desktop/playlist-import.mjs';
 import {rename} from 'node:fs/promises';
 import http from 'node:http';
-import { readFile, writeFile, mkdir, chmod } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, chmod, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { resolve, join, extname, dirname, relative, isAbsolute, sep } from 'node:path';
 import os from 'node:os';
@@ -28,6 +28,7 @@ import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
+import { readXmltv, programmesFor, channelKey } from './desktop/xmltv.mjs';
 import { spawn } from 'node:child_process';
 import { normalizeXtreamItems, flattenEpisodes, isDirectDownloadExtension, episodeFilename, safeFilename } from './public/shared/nova-core.js';
 import { playlistText } from './public/shared/playlist-export.js';
@@ -35,7 +36,7 @@ import { createCatalogIndex } from './desktop/catalog-index.mjs';
 import { searchCatalog } from './public/shared/nova-search.js';
 import { sanitizeUnifiedItem } from './public/shared/unified-library.js';
 import {localizedStories} from './desktop/localized-story.mjs';
-import {seekCache} from './desktop/seek-cache.mjs';
+import {seekCache,sweepStaleSeekCaches} from './desktop/seek-cache.mjs';
 import {transferMedia} from './desktop/media-range.mjs';
 import {appleSupport} from './desktop/tv-receivers.mjs';
 import {tvOutput} from './desktop/tv-output.mjs';
@@ -83,6 +84,7 @@ const television=tvOutput({apple:airplay,async sourceFor(item){
 }});
 const PROFILES_FILE = join(DATA_DIR, 'profiles.enc.json');
 const KEY_FILE = join(DATA_DIR, 'local.key');
+const PROTECTED_KEY_FILE = join(DATA_DIR, 'local.key.protected');
 let metadataFetch=(...args)=>fetch(...args);
 export function useMetadataFetch(fn){metadataFetch=fn;}
 const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.resolve(name,options),fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
@@ -150,6 +152,11 @@ let profileWrites = Promise.resolve();
 let profiles = [];
 let key;
 const sessionToken = crypto.randomBytes(28).toString('hex');
+// In the desktop app the Electron main process installs this cookie directly into
+// the window session. Handing it to any HTTP client that asks for "/" would let
+// every local process use the API (and export provider credentials).
+// Only the standalone browser mode (node server.mjs) still issues it over HTTP.
+const ISSUE_COOKIE_OVER_HTTP = !process.versions.electron;
 const providerDnsCache = new Map();
 const downloadGrants = new Map();
 const GRANT_TTL_MS = 12 * 60 * 60_000; // keep NOVA running while downloading
@@ -181,8 +188,23 @@ function decrypt(data) {
 export async function initStore() {
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
   await chmod(DATA_DIR, 0o700).catch(() => {});
-  if (!existsSync(KEY_FILE)) await writeFile(KEY_FILE, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
-  key = await readFile(KEY_FILE);
+  // Desktop builds wrap the data key with the OS keystore (Windows DPAPI via Electron
+  // safeStorage) so a copied ~/.nova-iptv folder no longer decrypts on its own.
+  const protector = globalThis.__azureKeyProtector;
+  const canProtect = Boolean(protector?.available?.());
+  if (canProtect && existsSync(PROTECTED_KEY_FILE)) {
+    key = protector.decrypt(await readFile(PROTECTED_KEY_FILE));
+  } else {
+    if (!existsSync(KEY_FILE)) await writeFile(KEY_FILE, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
+    key = await readFile(KEY_FILE);
+    if (key.length === 32 && canProtect) {
+      const wrapped = protector.encrypt(key);
+      if (Buffer.compare(protector.decrypt(wrapped), key) === 0) {
+        await writePrivate(PROTECTED_KEY_FILE, wrapped);
+        await unlink(KEY_FILE).catch(() => {});
+      }
+    }
+  }
   if (key.length !== 32) throw new Error('مفتاح التشفير المحلي غير صالح');
   if (existsSync(IMPORT_FILE)) importedMedia=decrypt(await readFile(IMPORT_FILE,'utf8'));
   if (existsSync(PROFILES_FILE)) profiles = decrypt(await readFile(PROFILES_FILE, 'utf8'));
@@ -267,7 +289,7 @@ async function refreshAccount(p,force=false){
 export async function refreshSubscriptions(){const list=[...profiles];let i=0;await Promise.all(Array.from({length:Math.min(3,list.length)},async()=>{while(i<list.length)await refreshAccount(list[i++]);}));return profiles.map(publicProfile);}
 export function reminders(){return profiles.map(publicProfile);}
 export async function markReminder(id,expires){const p=profiles.find(p=>p.id===id);if(p&&accountView(p).expires===expires){p.remindedFor=expires;await saveProfiles(false);}}
-function publicProfile(p) { return { id: p.id, name: p.name, kind: p.kind, ...accountView(p), host: (() => { try { return new URL(p.url).host; } catch { return ''; } })() }; }
+function publicProfile(p) { return { id: p.id, name: p.name, kind: p.kind, ...(p.kind === 'm3u' ? { epgUrl: p.epgUrl || '' } : {}), ...accountView(p), host: (() => { try { return new URL(p.url).host; } catch { return ''; } })() }; }
 function json(res, value, status = 200) {
   const body = JSON.stringify(value);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -305,11 +327,40 @@ function isPrivateIpv4(host) {
   return parts[0] === 0 || parts[0] === 10 || parts[0] === 127 || parts[0] >= 224 ||
     (parts[0] === 169 && parts[1] === 254) || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
     (parts[0] === 192 && parts[1] === 168) || (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) ||
-    (parts[0] === 192 && parts[1] === 0) || (parts[0] === 198 && parts[1] >= 18 && parts[1] <= 19);
+    (parts[0] === 192 && parts[1] === 0) || (parts[0] === 198 && parts[1] >= 18 && parts[1] <= 19) ||
+    (parts[0] === 198 && parts[1] === 51 && parts[2] === 100) || (parts[0] === 203 && parts[1] === 0 && parts[2] === 113);
+}
+// Expands an IPv6 literal to eight 16-bit groups (handles "::" and a dotted IPv4 tail).
+function ipv6Groups(text) {
+  let h = text.replace(/^\[|\]$/g, '').toLowerCase().split('%')[0];
+  const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(h);
+  if (dotted) {
+    const p = dotted[1].split('.').map(Number);
+    if (p.some(x => x > 255)) return null;
+    h = h.slice(0, -dotted[1].length) + ((p[0] << 8) | p[1]).toString(16) + ':' + ((p[2] << 8) | p[3]).toString(16);
+  }
+  const halves = h.split('::');
+  if (halves.length > 2) return null;
+  const head = halves[0] ? halves[0].split(':') : [];
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  const groups = [...head, ...Array(Math.max(0, fill)).fill('0'), ...tail].map(g => parseInt(g, 16));
+  return groups.length === 8 && groups.every(g => Number.isInteger(g) && g >= 0 && g <= 0xffff) ? groups : null;
 }
 function isPrivateIpv6(host) {
-  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
-  return h === '::' || h === '::1' || h.startsWith('fc') || h.startsWith('fd') || h.startsWith('fe8') || h.startsWith('fe9') || h.startsWith('fea') || h.startsWith('feb') || h.startsWith('::ffff:127.') || h.startsWith('::ffff:10.') || h.startsWith('::ffff:192.168.');
+  if (!host.includes(':')) return false;
+  const g = ipv6Groups(host);
+  if (!g) return true; // unparsable literal: refuse rather than guess
+  const embedded = (i) => [g[i] >> 8, g[i] & 255, g[i + 1] >> 8, g[i + 1] & 255].join('.');
+  if (g.slice(0, 7).every(x => x === 0) && g[7] <= 1) return true;                       // :: and ::1
+  if (g.slice(0, 5).every(x => x === 0) && g[5] === 0xffff) return isPrivateIpv4(embedded(6)); // IPv4-mapped (::ffff:a.b.c.d / ::ffff:xxxx:xxxx)
+  if (g.slice(0, 6).every(x => x === 0)) return isPrivateIpv4(embedded(6));                 // IPv4-compatible (deprecated)
+  if (g[0] === 0x64 && g[1] === 0xff9b) return true;                                         // NAT64 64:ff9b::/96 and /48
+  if (g[0] === 0x2002) return isPrivateIpv4(embedded(1));                                    // 6to4 wrapping a private IPv4
+  if ((g[0] & 0xfe00) === 0xfc00) return true;                                               // fc00::/7 unique local
+  if ((g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xffc0) === 0xfec0) return true;                 // link-local / site-local
+  if ((g[0] & 0xff00) === 0xff00) return true;                                               // multicast
+  return false;
 }
 async function allowedExternalUrl(p, candidate) {
   const u = new URL(candidate);
@@ -317,11 +368,14 @@ async function allowedExternalUrl(p, candidate) {
   // The user explicitly configured their provider; LAN providers are allowed only at this host.
   if (u.hostname === new URL(p.url).hostname) return u.href;
   if (['localhost', 'localhost.localdomain'].includes(u.hostname) || u.hostname.endsWith('.localhost') || isPrivateIpv4(u.hostname) || isPrivateIpv6(u.hostname)) throw new Error('رابط وسيط داخلي غير مسموح');
+  // A short cache only: a long name-based cache let a DNS-rebinding host switch to a
+  // LAN address after its first (public) answer had been approved.
   const cached = providerDnsCache.get(u.hostname);
   if (!cached || cached < Date.now()) {
-    const addresses = await dns.lookup(u.hostname, { all: true });
+    const addresses = await dns.lookup(u.hostname.replace(/^\[|\]$/g, ''), { all: true });
     if (!addresses.length || addresses.some(x => isPrivateIpv4(x.address) || isPrivateIpv6(x.address))) throw new Error('رابط وسيط غير آمن');
-    providerDnsCache.set(u.hostname, Date.now() + 10 * 60_000);
+    providerDnsCache.set(u.hostname, Date.now() + 15_000);
+    if (providerDnsCache.size > 2000) providerDnsCache.delete(providerDnsCache.keys().next().value);
   }
   return u.href;
 }
@@ -412,7 +466,11 @@ function m3uItems(text,base) {
   let grouping = '';
   for (let i = 0; i < lines.length && out.length < 50000; i++) {
     const line = lines[i].trim();
-    if (line.startsWith('#EXTINF:')) {
+    if (line.startsWith('#EXTM3U') && !out.guideUrl) {
+      // Many playlists name their XMLTV guide in the header: url-tvg / x-tvg-url (may hold several, comma separated).
+      const g = /\b(?:url-tvg|x-tvg-url)\s*=\s*"([^"]+)"/i.exec(line)?.[1].split(',').map(s => s.trim()).find(s => /^https?:\/\//i.test(s));
+      if (g) out.guideUrl = g.slice(0, 2000);
+    } else if (line.startsWith('#EXTINF:')) {
       const at = {};
       for (const m of line.matchAll(/([\w-]+)="([^"]*)"/g)) at[m[1]] = m[2];
       const comma = line.match(/^(?:[^\x22,]|\x22[^\x22]*\x22)*,/)?.[0].length-1;
@@ -428,7 +486,7 @@ function m3uItems(text,base) {
       if (source) {
         const category = meta.attributes['group-title'] || grouping || 'General';
         const t = /\/series\//i.test(line) || /\bS\d{1,2}E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b|الموسم\s*\d+.*الحلقة\s*\d+/i.test(meta.name) ? 'series' : /\/(movie|vod)\//i.test(line) || /\.(mp4|mkv|avi|mov)(\?|$)/i.test(line) ? 'movie' : 'live';
-        out.push({ id: crypto.createHash('sha256').update(line).digest('hex').slice(0, 20), name: meta.name || 'Untitled', category, logo: meta.attributes['tvg-logo'] || '', ...source, ...(meta.userAgent?{userAgent:meta.userAgent}:{}), ...(meta.referer?{userAgent:meta.userAgent,referer:meta.referer}:{}), type: t, epgId: meta.attributes['tvg-id'] || '' });
+        out.push({ id: crypto.createHash('sha256').update(line).digest('hex').slice(0, 20), name: meta.name || 'Untitled', category, logo: meta.attributes['tvg-logo'] || '', ...source, ...(meta.userAgent?{userAgent:meta.userAgent}:{}), ...(meta.referer?{referer:meta.referer}:{}), type: t, epgId: meta.attributes['tvg-id'] || '' });
       }
       meta = null;
       grouping = '';
@@ -450,6 +508,56 @@ async function getM3u(p) {
   return value;
 }
 const normalizedItems = normalizeXtreamItems;
+// ---- XMLTV guide for M3U subscriptions ----
+function guideAddress(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  let u; try { u = new URL(text); } catch { throw new Error('رابط دليل البرامج (XMLTV) غير صالح'); }
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.href.length > 2000) throw new Error('رابط دليل البرامج لازم يبدأ بـ http أو https');
+  return u.href;
+}
+const guideInflight = new Map();
+async function guideFor(p) {
+  const items = await getM3u(p);
+  const url = p.epgUrl || items.guideUrl || '';
+  if (!url) return null;
+  const key = `${p.id}:xmltv:${url}`, hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) { if (hit.value.error) throw new Error(hit.value.error); return hit.value; }
+  if (guideInflight.has(key)) return guideInflight.get(key);
+  const pending = (async () => {
+    const live = items.filter(x => x.type === 'live');
+    const wanted = { ids: new Set(live.map(x => x.epgId).filter(Boolean)), names: new Set(live.map(x => channelKey(x.name)).filter(Boolean)) };
+    try {
+      const { response } = await safeFetch(p, url, { timeout: 180000 });
+      if (!response.ok) throw new Error(`تعذر تحميل دليل البرامج: HTTP ${response.status}`);
+      const guide = await readXmltv(Readable.fromWeb(response.body), wanted);
+      let bytes = 0; for (const list of guide.values()) bytes += JSON.stringify(list).length;
+      putProviderCache(key, guide, 6 * 3600_000, bytes + guide.names.size * 40);
+      return guide;
+    } catch (error) {
+      // Remember a failure briefly so every card scroll does not download the file again.
+      const message = error?.name === 'TimeoutError' ? 'تحميل دليل البرامج أخد وقت طويل' : String(error?.message || error);
+      putProviderCache(key, { error: message }, 10 * 60_000, 100);
+      throw new Error(message);
+    }
+  })();
+  guideInflight.set(key, pending);
+  try { return await pending; } finally { guideInflight.delete(key); }
+}
+const b64 = s => Buffer.from(String(s || ''), 'utf8').toString('base64');
+async function m3uGuideBatch(p, input) {
+  if (!Array.isArray(input) || input.length < 1 || input.length > 30) throw new Error('عدد القنوات في طلب EPG يجب أن يكون بين 1 و30');
+  const ids = [...new Set(input.map(String))].filter(id => /^[a-f0-9]{20}$/.test(id));
+  let guide;
+  try { guide = await guideFor(p); } catch (error) { return { supported: true, archive: false, error: error.message, channels: ids.map(id => ({ id, listings: [], unavailable: true })) }; }
+  if (!guide) return { supported: false, reason: 'no-guide', channels: [] };
+  const byId = new Map((await getM3u(p)).map(x => [x.id, x])), now = Date.now();
+  return { supported: true, archive: false, channels: ids.map(id => {
+    const item = byId.get(id);
+    const listings = item ? programmesFor(guide, item).filter(x => x.stop > now - 60_000).slice(0, 6).map(x => ({ title: b64(x.title), description: b64(x.description), start_timestamp: String(Math.floor(x.start / 1000)), stop_timestamp: String(Math.floor(x.stop / 1000)) })) : [];
+    return { id, listings };
+  }) };
+}
 async function categoriesFor(p, type) {
   if (p.kind === 'm3u') {
     const list = await getM3u(p);
@@ -659,7 +767,7 @@ async function serveStatic(pathname, res) {
     if (pathname === '/' && bundledHls) {
       content = Buffer.from(content.toString('utf8').replace('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js', '/vendor/hls.min.js'));
     }
-    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https:; img-src 'self' http: https: data:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, 'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/` });
+    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https:; img-src 'self' http: https: data:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, ...(ISSUE_COOKIE_OVER_HTTP ? {'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`} : {}) });
     res.end(content);
   } catch { fail(res, 'Not found', 404); }
 }
@@ -945,7 +1053,7 @@ async function route(req, res) {
     const sources=mergeScores(configured.sources,extra,publicData.sources);
     return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.4-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.5-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -961,6 +1069,38 @@ async function route(req, res) {
   if (req.method === 'GET' && path === '/api/library/search') return json(res, await unifiedLibrarySearch(reqUrl.searchParams));
   if(req.method==='POST'&&path==='/api/subscriptions/refresh'){const {id}=await readJson(req);return json(res,id?await refreshAccount(findProfile(id),true):await refreshSubscriptions());}
   if (req.method === 'GET' && path === '/api/profiles') return json(res, profiles.map(publicProfile));
+  if (req.method === 'POST' && path === '/api/profiles/test') {
+    // Checks a subscription before it is saved. Blank credentials while editing reuse the saved ones.
+    const body = await readJson(req);
+    const old = body.profile ? profiles.find(x => x.id === String(body.profile)) : null;
+    const kind = old?.kind || (String(body.kind || 'xtream') === 'm3u' ? 'm3u' : 'xtream');
+    const url = body.url ? normalizeUrl(body.url, kind === 'm3u') : old?.url;
+    if (!url) throw new Error('اكتب رابط السيرفر أولًا');
+    const p = { id: 'connection-test', kind, url, username: String(body.username || '').trim() || old?.username || '', password: String(body.password || '') || old?.password || '' };
+    const started = Date.now();
+    const reach = (target, address, timeout) => safeFetch(target, address, { timeout }).catch(error => {
+      const reason = String(error?.message) + ' ' + String(error?.cause?.code || '');
+      throw new Error(error?.name === 'TimeoutError' ? 'السيرفر ما ردش في الوقت المحدد'
+        : /fetch failed|ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ECONNRESET/i.test(reason) ? 'تعذّر الوصول للسيرفر؛ راجع الرابط والبورت واتصال الإنترنت' : error.message);
+    });
+    if (kind === 'xtream') {
+      if (!p.username || !p.password) throw new Error('أدخل اسم المستخدم وكلمة المرور');
+      const address = new URL(makeXtreamUrl(p, '')); address.searchParams.delete('action');
+      const { response } = await reach(p, address.href, 12000);
+      if (!response.ok) { await response.body?.cancel(); throw new Error('السيرفر رد بـ HTTP ' + response.status); }
+      let data; try { data = JSON.parse(await boundedUtf8(response, 1000000)); } catch { throw new Error('السيرفر رد بصيغة غير متوقعة؛ راجع الرابط'); }
+      if (String(data?.user_info?.auth) === '0') return json(res, { ok: false, message: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
+      const account = readAccount(data);
+      return json(res, { ok: true, kind, ms: Date.now() - started, ...account });
+    }
+    const { response } = await reach(p, url, 15000);
+    if (!response.ok) { await response.body?.cancel(); throw new Error('الرابط رد بـ HTTP ' + response.status); }
+    const reader = response.body.getReader(); let text = '';
+    try { while (text.length < 262144) { const { value, done } = await reader.read(); if (done) break; text += Buffer.from(value).toString('utf8'); } }
+    finally { await reader.cancel().catch(() => {}); }
+    if (!text.includes('#EXTM3U')) return json(res, { ok: false, message: 'الرابط لا يعرض قائمة M3U صالحة' });
+    return json(res, { ok: true, kind, ms: Date.now() - started, entries: (text.match(/#EXTINF/g) || []).length, partial: text.length >= 262144 });
+  }
   if (req.method === 'POST' && path === '/api/profiles') {
     if (profiles.length >= 20) throw new Error('الحد الأقصى 20 اشتراكًا');
     const body = await readJson(req);
@@ -972,7 +1112,7 @@ async function route(req, res) {
     const username = kind === 'xtream' ? String(body.username || '').trim() : '';
     const password = kind === 'xtream' ? String(body.password || '') : '';
     if (kind === 'xtream' && (!username || !password)) throw new Error('أدخل اسم المستخدم وكلمة المرور');
-    const p = { id: makeId(), name, kind, url, username, password,...editable(body) };
+    const p = { id: makeId(), name, kind, url, username, password,...editable(body), ...(kind === 'm3u' ? { epgUrl: guideAddress(body.epgUrl) } : {}) };
     // Connection check is separate: some providers block automatic validation but work for streams.
     profiles.push(p);
     await saveProfiles();
@@ -986,7 +1126,8 @@ async function route(req, res) {
     if(!name) throw new Error('اكتب اسم الاشتراك');
     const next={...old,...editable(body,old),name,url:body.url?normalizeUrl(body.url,old.kind==='m3u'):old.url,
       username:old.kind==='xtream'?(String(body.username||'').trim()||old.username):'',
-      password:old.kind==='xtream'?(String(body.password||'')||old.password):''};
+      password:old.kind==='xtream'?(String(body.password||'')||old.password):'',
+      ...(old.kind==='m3u'?{epgUrl:body.epgUrl===undefined?old.epgUrl||'':guideAddress(body.epgUrl)}:{})};
     if(next.url!==old.url||next.username!==old.username||next.password!==old.password){delete next.accountInfo;delete next.lastCheck;delete next.remindedFor;}profiles=profiles.map(x=>x.id===old.id?next:x);
     await saveProfiles();
     catalogIndex?.forget(old.id);clearUnified(old.id);
@@ -1051,9 +1192,40 @@ async function route(req, res) {
     if(type==='movie')rememberFilm(p,id,result);
     return json(res,result);
   }
+  // Catch-up (Xtream TV archive). Past programmes come from get_simple_data_table, where the
+  // provider marks each recorded one with has_archive. "start" is the provider's own local
+  // wall-clock time, which is exactly what the timeshift URL expects, so no timezone maths.
+  if (req.method === 'POST' && path === '/api/catchup/programs') {
+    const body = await readJson(req);
+    const p = findProfile(body.profile);
+    if (p.kind !== 'xtream') return json(res, { supported: false, programs: [] });
+    const id = vId(String(body.id || ''));
+    const result = await providerJson(p, 'get_simple_data_table', { stream_id: id });
+    const rows = Array.isArray(result?.epg_listings) ? result.epg_listings : [];
+    const now = Date.now() / 1000, oldest = now - 8 * 86400;
+    const programs = rows.filter(r => r && String(r.has_archive) === '1').map(r => {
+      const startTs = Number(r.start_timestamp), stopTs = Number(r.stop_timestamp ?? r.end_timestamp);
+      const local = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/.exec(String(r.start || ''));
+      if (!local || !Number.isFinite(startTs) || !Number.isFinite(stopTs) || stopTs <= startTs) return null;
+      return { title: String(r.title || '').slice(0, 500), description: String(r.description || '').slice(0, 2000), start_timestamp: String(startTs), stop_timestamp: String(stopTs), start: `${local[1]}:${local[2]}-${local[3]}`, duration: Math.min(600, Math.max(1, Math.ceil((stopTs - startTs) / 60))) };
+    }).filter(r => r && Number(r.stop_timestamp) <= now + 60 && Number(r.start_timestamp) >= oldest)
+      .sort((a, b) => Number(b.start_timestamp) - Number(a.start_timestamp)).slice(0, 400);
+    return json(res, { supported: true, programs });
+  }
+  if (req.method === 'GET' && path === '/api/catchup/play') {
+    const p = findProfile(reqUrl.searchParams.get('profile'));
+    if (p.kind !== 'xtream') throw new Error('الأرشيف متاح لاشتراكات Xtream فقط');
+    const id = vId(String(reqUrl.searchParams.get('id') || ''));
+    const start = String(reqUrl.searchParams.get('start') || ''), duration = Number(reqUrl.searchParams.get('duration'));
+    if (!/^\d{4}-\d{2}-\d{2}:\d{2}-\d{2}$/.test(start)) throw new Error('وقت بداية غير صالح');
+    if (!Number.isInteger(duration) || duration < 1 || duration > 600) throw new Error('مدة غير صالحة');
+    const remote = `${p.url}/timeshift/${encodeURIComponent(p.username)}/${encodeURIComponent(p.password)}/${duration}/${start}/${id}.m3u8`;
+    return await streamToClient(req, res, await mediaProvider(p, id), remote, false, '', null, true);
+  }
   if (req.method === 'POST' && path === '/api/epg/batch') {
     const body = await readJson(req);
     const p = findProfile(body.profile);
+    if (p.kind === 'm3u') return json(res, await m3uGuideBatch(p, body.ids));
     if (p.kind !== 'xtream') return json(res, { supported: false, channels: [] });
     const input = body.ids;
     if (!Array.isArray(input) || input.length < 1 || input.length > 30) throw new Error('عدد القنوات في طلب EPG يجب أن يكون بين 1 و30');
@@ -1202,6 +1374,8 @@ async function route(req, res) {
   return fail(res, 'Route not found', 404);
 }
 await initStore();
+// Reclaim disk space from seek-cache folders a crashed session left in %TEMP%.
+sweepStaleSeekCaches().catch(()=>{});
 try{catalogIndex=await createCatalogIndex(DATA_DIR);}catch(err){console.warn('NOVA indexed catalogs unavailable:',err.message);}
 const server = http.createServer(async (req, res) => {
   try { await route(req, res); }
@@ -1287,7 +1461,7 @@ async function startServer() {
     })();
     return closing;
   };
-  return {url: address, port: PORT, close};
+  return {url: address, port: PORT, close, sessionToken};
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const running = await startServer();

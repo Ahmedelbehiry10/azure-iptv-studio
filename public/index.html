@@ -7,31 +7,16 @@
   <meta name="description" content="Azure IPTV Studio — Xtream & M3U Windows media player">
   <title>Azure IPTV Studio — By Ahmed EL-Behiry</title>
   <link rel="icon" type="image/png" href="/assets/azure-favicon.png">
-  <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/studio.css">
-  <link rel="stylesheet" href="/nova4.css">
-  <link rel="stylesheet" href="/guide.css">
+  <link rel="stylesheet" href="/azure-core.css">
   <link id="artplayer-style" rel="stylesheet" href="/vendor/artplayer.css">
+  <link rel="stylesheet" href="/azure-theme.css">
   <script defer src="/vendor/artplayer.js"></script>
   <script defer src="/vendor/hls.min.js"></script>
-  <link rel="stylesheet" href="/party/host.css">
-  <link rel="stylesheet" href="/party/lounge.css">
   <script type="module" src="/party/host.js"></script>
   <script type="module" src="/app.js"></script>
-<link rel="stylesheet" href="/unified.css">
-<link rel="stylesheet" href="/nova49.css">
-<link rel="stylesheet" href="/cinema-pro.css">
-<link rel="stylesheet" href="/nova-player-workspace.css">
-<link rel="stylesheet" href="/azure-brand.css">
-<link rel="stylesheet" href="/azure-ux-52.css">
-<link rel="stylesheet" href="/azure-immersive-53.css">
-<link rel="stylesheet" href="/azure-layout-54.css">
-<link rel="stylesheet" href="/azure-player-55.css">
-  <link rel="stylesheet" href="/artplayer-host.css">
-  <link rel="stylesheet" href="/watch-workspace.css">
-  <link rel="stylesheet" href="/cinema-library.css">
-  <link rel="stylesheet" href="/library-workspace.css">
-<link rel="stylesheet" href="/appearance59.css"><link rel="stylesheet" href="/playback510.css"><link rel="stylesheet" href="/watch511.css"><link rel="stylesheet" href="/discovery512.css"><link rel="stylesheet" href="/studio513.css"></head>
+  <script type="module" src="/azure-ui-655.js"></script>
+  <script type="module" src="/azure-epg-656.js"></script><script type="module" src="/azure-update.js"></script>
+</head>
 <body>
 <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -96,7 +81,7 @@
 <button type="button" class="nav-item" data-view="settings"><svg aria-hidden="true"><use href="#i-sliders"/></svg><span>مركز التحكم</span></button>
 <button type="button" class="nav-item" id="manageBtn"><svg aria-hidden="true"><use href="#i-user"/></svg><span>الاشتراكات</span></button></nav>
 <div id="mediaNavPanel" class="more-nav-panel" popover aria-label="الميديا"><button type="button" class="nav-item" data-view="live"><svg aria-hidden="true"><use href="#i-tv"/></svg><span>القنوات المباشرة</span></button><button type="button" class="nav-item" data-view="movie"><svg aria-hidden="true"><use href="#i-film"/></svg><span>الأفلام</span></button><button type="button" class="nav-item" data-view="series"><svg aria-hidden="true"><use href="#i-series"/></svg><span>المسلسلات</span></button></div>
-<div class="side-bottom" hidden><div class="side-footer"><span id="azureBuildStamp">AZURE 6.5.4 · PRO PLAYER</span></div></div>
+<div class="side-bottom" hidden><div class="side-footer"><span id="azureBuildStamp">AZURE 6.5.5 · PRO PLAYER</span></div></div>
   </aside>
   <main class="main">
     <section id="globalResults" class="page-content discovery-grid" aria-label="نتائج البحث" hidden></section>
@@ -125,7 +110,7 @@
 <label>صفحة المصدر (Referer) إذا طلبها السيرفر<input id="studioImportRef" type="url" dir="ltr" placeholder="https://…"></label>
 <small>للقوائم التي تحتوي على مسارات نسبية، أدخل رابط القائمة الأصلي. تُتخطّى القنوات المباشرة المعروفة.</small>
 <p id="studioImportStatus" role="status"></p><button id="studioImportSubmit" class="btn btn-primary" type="submit">اختيار مجلد التنزيل وبدء الطابور</button></form></dialog>
-<div id="profileModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="إضافة أو إدارة اشتراك"><div class="profile-dialog"><div class="dialog-top"><div><span class="eyebrow">MY PLAYLISTS</span><h2>إدارة الاشتراكات</h2><p>اربط Xtream Codes أو رابط قائمة M3U الخاص بك.</p></div><button id="closeProfiles" class="icon-btn" aria-label="إغلاق"><svg><use href="#i-close"/></svg></button></div><div class="profile-list" id="profileList"></div><div class="segment-switch"><button class="active" data-kind="xtream">Xtream Codes</button><button data-kind="m3u">M3U URL</button></div><form id="profileForm"><input type="hidden" id="profileKind" value="xtream"><div class="field"><label for="profileName">اسم الاشتراك</label><input id="profileName" name="name" placeholder="مثال: اشتراك المنزل" required maxlength="60"></div><div class="field"><label for="profileUrl" id="providerUrlLabel">رابط السيرفر</label><input id="profileUrl" name="url" type="url" placeholder="http://example.com:8080" required></div><div id="xtreamFields" class="two-fields"><div class="field"><label for="profileUser">اسم المستخدم</label><input id="profileUser" name="username" autocomplete="off"></div><div class="field"><label for="profilePassword">كلمة المرور</label><input id="profilePassword" name="password" type="password" autocomplete="off"></div></div><div class="field"><label for="profileExpiry">تاريخ الانتهاء اليدوي</label><input type="date" id="profileExpiry"></div><div class="field"><label for="profileNotes">ملاحظات الاشتراك</label><input id="profileNotes" maxlength="400"></div><label class="renew-check"><input type="checkbox" id="profileRemind" checked> ذكّرني قبل انتهاء الاشتراك بـ 15 يومًا</label><button type="button" data-action="profile-edit-cancel" id="profileEditCancel" class="btn btn-ghost hidden">إلغاء التعديل</button><button type="submit" class="btn btn-primary submit-btn"><svg><use href="#i-plus"/></svg> حفظ الاشتراك</button></form><p class="footnote">الاتصال محلي على جهازك. تُحفظ بيانات الاشتراك مشفّرة على الجهاز، ولا تأتي مع التطبيق أي قنوات أو محتوى.</p></div></div>
+<div id="profileModal" class="overlay hidden" role="dialog" aria-modal="true" aria-label="إضافة أو إدارة اشتراك"><div class="profile-dialog"><div class="dialog-top"><div><span class="eyebrow">اشتراكاتي</span><h2>إدارة الاشتراكات</h2><p>اربط Xtream Codes أو رابط قائمة M3U الخاص بك.</p></div><button id="closeProfiles" class="icon-btn" aria-label="إغلاق"><svg><use href="#i-close"/></svg></button></div><div class="profile-list" id="profileList"></div><div class="segment-switch"><button class="active" data-kind="xtream">Xtream Codes</button><button data-kind="m3u">M3U URL</button></div><form id="profileForm"><input type="hidden" id="profileKind" value="xtream"><div class="field"><label for="profileName">اسم الاشتراك</label><input id="profileName" name="name" placeholder="مثال: اشتراك المنزل" required maxlength="60"></div><div class="field"><label for="profileUrl" id="providerUrlLabel">رابط السيرفر</label><input id="profileUrl" name="url" type="url" placeholder="http://example.com:8080" required></div><div id="m3uGuideField" class="field hidden"><label for="profileEpg">رابط دليل البرامج (XMLTV) — اختياري</label><input id="profileEpg" name="epgUrl" type="url" inputmode="url" dir="ltr" placeholder="https://example.com/guide.xml.gz" maxlength="2000"><small>لو سبته فاضي، التطبيق هيستخدم الرابط المكتوب جوه القايمة نفسها (url-tvg) لو موجود.</small></div><div id="xtreamFields" class="two-fields"><div class="field"><label for="profileUser">اسم المستخدم</label><input id="profileUser" name="username" autocomplete="off"></div><div class="field"><label for="profilePassword">كلمة المرور</label><input id="profilePassword" name="password" type="password" autocomplete="off"></div></div><div class="field"><label for="profileExpiry">تاريخ الانتهاء اليدوي</label><input type="date" id="profileExpiry"></div><div class="field"><label for="profileNotes">ملاحظات الاشتراك</label><input id="profileNotes" maxlength="400"></div><label class="renew-check"><input type="checkbox" id="profileRemind" checked> ذكّرني قبل انتهاء الاشتراك بـ 15 يومًا</label><button type="button" data-action="profile-edit-cancel" id="profileEditCancel" class="btn btn-ghost hidden">إلغاء التعديل</button><button type="submit" class="btn btn-primary submit-btn"><svg><use href="#i-plus"/></svg> حفظ الاشتراك</button></form><p class="footnote">الاتصال محلي على جهازك. تُحفظ بيانات الاشتراك مشفّرة على الجهاز، ولا تأتي مع التطبيق أي قنوات أو محتوى.</p></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
 <dialog id="libraryPicker" class="library-dialog" aria-labelledby="pickerTitle"><form method="dialog" class="picker-head"><h2 id="pickerTitle"></h2><button class="icon-btn" aria-label="إغلاق" value="close"><svg><use href="#i-close"/></svg></button></form><div id="pickerBody"></div></dialog></body>
 </html>

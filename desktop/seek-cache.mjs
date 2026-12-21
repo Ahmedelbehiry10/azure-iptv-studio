@@ -1,4 +1,4 @@
-import {mkdir,mkdtemp,open,rm,statfs} from 'node:fs/promises';
+import {mkdir,mkdtemp,open,rm,statfs,readdir,stat} from 'node:fs/promises';
 import {createReadStream} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -8,6 +8,22 @@ import {rangeOf} from './media-range.mjs';
 
 // A server that ignores Range can only send the file from byte zero. Keep a single
 // growing local copy so dragging the timeline does not repeatedly restart it.
+// Cache folders left behind by a crash or a forced close are only removed by
+// close(). Remove leftovers whose newest file is older than staleMs; a folder an
+// active instance is still writing keeps fresh timestamps and is left alone.
+export async function sweepStaleSeekCaches(directory=tmpdir(),staleMs=6*3600000){
+ let names=[];try{names=(await readdir(directory,{withFileTypes:true})).filter(d=>d.isDirectory()&&/^azure-seek-/.test(d.name)).map(d=>d.name);}catch{return 0;}
+ let removed=0;
+ for(const name of names){
+  const dir=join(directory,name);
+  try{
+   let newest=(await stat(dir)).mtimeMs;
+   for(const file of await readdir(dir))newest=Math.max(newest,(await stat(join(dir,file)).catch(()=>({mtimeMs:0}))).mtimeMs);
+   if(Date.now()-newest>staleMs){await rm(dir,{recursive:true,force:true});removed++;}
+  }catch{}
+ }
+ return removed;
+}
 export function seekCache({directory=tmpdir(),maxBytes=6*1024**3,ttl=300000}={}){
  const entries=new Map();let root,closed=false;
  function touch(e){clearTimeout(e.timer);e.timer=setTimeout(()=>{if(e.readers)touch(e);else discard(e);},ttl);e.timer.unref();}
@@ -21,7 +37,7 @@ export function seekCache({directory=tmpdir(),maxBytes=6*1024**3,ttl=300000}={})
  }
  async function attach(key,response,abort){const length=response.headers.get('content-length'),size=length===null?null:Number(length);
    if(closed||response.status!==200||!response.body||size!==null&&(!Number.isSafeInteger(size)||size<1||size>maxBytes)||!['','identity'].includes(response.headers.get('content-encoding')||''))return false;
-   if(!root){root=mkdir(directory,{recursive:true}).then(()=>mkdtemp(join(directory,'azure-seek-')));root.catch(()=>{root=null;});}
+   if(!root){root=mkdir(directory,{recursive:true}).then(()=>sweepStaleSeekCaches(directory)).then(()=>mkdtemp(join(directory,'azure-seek-')));root.catch(()=>{root=null;});}
    let dir,reserved;try{dir=await root;const free=await statfs(dir),usable=Number(free.bavail)*Number(free.bsize)-128*1024**2;reserved=size??Math.min(maxBytes,Math.max(0,usable));if(reserved<=0||reserved>usable)return false;}catch{return false;}
    if(closed)return false;
    if(entries.has(key)){await response.body.cancel().catch(()=>{});return true;}

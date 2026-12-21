@@ -31,14 +31,22 @@ export async function createParty(ip=lanIP()){
    req.setEncoding('utf8');
    for await(const chunk of req){raw+=chunk;if(raw.length>65536)return reply(413)}
    const {token,action,name,sdp,data,avatar}=JSON.parse(raw);
+   const ip=req.socket.remoteAddress;
    if(action==='join'&&token===invite){
-    if(guests.size>=4)return reply(409);
+    // Unadmitted requests must not hold the four seats: drop the oldest waiting one.
+    if(guests.size>=4){
+     const waiting=[...guests].filter(([,g])=>!g.admitted).sort((a,b)=>a[1].joined-b[1].joined)[0];
+     if(!waiting||Date.now()-waiting[1].joined<20000)return reply(409);
+     guests.delete(waiting[0]);
+    }
+    if([...guests.values()].filter(g=>g.ip===ip&&!g.admitted).length>=2)return reply(429);
     const id=key();
-    guests.set(id,{avatar,name:String(name||'ضيف').slice(0,32),last:Date.now()});
+    guests.set(id,{avatar,name:String(name||'ضيف').slice(0,32),last:Date.now(),joined:Date.now(),ip});
     return reply(200,{id});
    }
    const g=guests.get(token);
-   if(!g)return reply(403);
+   // The invite travels over plain HTTP; a guest id only works from the device that joined.
+   if(!g||g.ip!==ip)return reply(403);
    if(action==='leave'){guests.delete(token);return reply(200)}
    if(action==='answer'&&g.offer&&!g.answer&&typeof sdp==='string')g.answer=sdp;
    g.last=Date.now();
@@ -55,7 +63,7 @@ export async function createParty(ip=lanIP()){
  const timer=setInterval(()=>{
   const now=Date.now();
   if(now>expires||now-last>30000)return close();
-  for(const [id,g] of guests)if(now-g.last>25000)guests.delete(id);
+  for(const [id,g] of guests)if(now-g.last>25000||!g.admitted&&now-g.joined>10*60000)guests.delete(id);
  },1000);
  return {owner,url:origin+'/#'+invite,expires,get closed(){return closed},
   handle({token,action,id,sdp,data}){

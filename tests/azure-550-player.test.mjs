@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=(p)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const html=read('public/index.html'),app=read('public/app.js'),css=read('public/azure-player-55.css');
+const html=read('public/index.html'),app=read('public/app.js'),css=read('public/azure-core.css')+read('public/azure-theme.css');
 
 test('5.5: only one visible transport and no Media Chrome duplicate controls',()=>{
   assert.equal((html.match(/id="video"/g)||[]).length,1);

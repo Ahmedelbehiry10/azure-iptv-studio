@@ -30,7 +30,7 @@ test('series poster progress aggregates completed and partial episodes over know
 });
 
 test('poster and episode UI expose one progress bar without adding playback controls',()=>{
-  const app=read('public/app.js'),css=read('public/studio.css');
+  const app=read('public/app.js'),css=read('public/azure-core.css')+read('public/azure-theme.css');
   assert.match(app,/poster-watch-progress/);
   assert.match(app,/episode-watch-progress/);
   assert.match(app,/seriesProgressVisual\(app\.seriesProgress/);

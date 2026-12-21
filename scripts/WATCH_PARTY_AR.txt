@@ -1,4 +1,4 @@
-Azure IPTV Studio 6.5.4 — Watch Party Preview
+Azure IPTV Studio 6.5.5 — Watch Party Preview
 نسخة تجريبية لويندوز 64 بت
 
 فكّ ضغط الملف بالكامل في مجلد منفصل. افتح Azure IPTV Studio.exe من داخل المجلد.

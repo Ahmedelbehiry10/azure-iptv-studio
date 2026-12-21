@@ -9,8 +9,8 @@ function toolsFolders() {
     process.resourcesPath && path.join(process.resourcesPath, 'tools'),
     path.join(__dirname, '..', 'tools'),
     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA,'AzureIPTVStudio','tools'),
-    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA,'EasyM3U8ToMP4'),
-    ...(process.env.PATH || '').split(path.delimiter)
+    // PATH is a last resort only: a packaged build ships its own tools.
+    ...(process.resourcesPath && !process.defaultApp ? [] : (process.env.PATH || '').split(path.delimiter))
   ].filter(Boolean);
 }
 async function locateTool(name) {

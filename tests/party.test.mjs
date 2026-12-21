@@ -16,10 +16,22 @@ test('private invitations, isolation, capacity, removal and shutdown',async t=>{
  assert.deepEqual(await (await send(id,'poll')).json(),{});
  host('offer',id,'test');
  assert.equal((await (await send(id,'poll')).json()).offer,'test');
- for(let i=0;i<3;i++)assert.equal((await join()).status,200);
+ // Guests are admitted one by one (as the host would); the 4 seats then fill up.
+ host('offer',id,'test');
+ for(let i=0;i<3;i++){const res=await join();assert.equal(res.status,200);host('offer',(await res.json()).id,'test')}
  assert.equal((await join()).status,409);
  host('remove',id);
  assert.equal((await send(id,'poll')).status,403);
  host('stop');assert.equal(r.closed,true);
  await assert.rejects(join());
+});
+
+test('one device cannot hold the seats with unadmitted requests',async t=>{
+ const r=await createParty('127.0.0.1');
+ t.after(()=>{if(!r.closed)r.handle({token:r.owner,action:'stop'})});
+ const {origin,hash}=new URL(r.url);
+ const join=()=>fetch(origin+'/signal',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({token:hash.slice(1),action:'join',name:'x'})});
+ assert.equal((await join()).status,200);
+ assert.equal((await join()).status,200);
+ assert.equal((await join()).status,429);
 });

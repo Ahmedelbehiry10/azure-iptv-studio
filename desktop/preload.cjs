@@ -1,4 +1,35 @@
 const { contextBridge, ipcRenderer } = require('electron');
+// Favorites, recents, settings and playlist projects live in localStorage, which is
+// scoped to http://127.0.0.1:<port>. The port changes when 4173 is busy, and the
+// data then seemed to vanish. Mirror those keys to a file in userData and restore
+// them before the page scripts run.
+(() => {
+  const owned = key => /^(?:nova|azure)\./.test(key);
+  const snapshot = () => {
+    const out = {};
+    for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (owned(key)) out[key] = localStorage.getItem(key); }
+    return out;
+  };
+  let saved = null;
+  try { saved = ipcRenderer.sendSync('azure:uiStateRead'); } catch {}
+  if (saved && typeof saved === 'object') {
+    try { for (const [key, value] of Object.entries(saved)) if (owned(key) && typeof value === 'string') localStorage.setItem(key, value); } catch {}
+  }
+  let last = JSON.stringify(snapshot());
+  const flush = (sync = false) => {
+    let text;
+    try { text = JSON.stringify(snapshot()); } catch { return; }
+    if (text === last) return;
+    last = text;
+    if (sync) { try { ipcRenderer.sendSync('azure:uiStateSave', text); } catch {} }
+    else ipcRenderer.send('azure:uiStateSave', text);
+  };
+  setInterval(flush, 4000);
+  addEventListener('pagehide', () => flush(true));
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  // First run after this change: persist what localStorage already holds.
+  if (!saved || !Object.keys(saved).length) { last = ''; setTimeout(flush, 1500); }
+})();
 contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   driveConnect:(writing=false)=>ipcRenderer.invoke('azure:driveConnect',writing===true),
   driveDisconnect:()=>ipcRenderer.invoke('azure:driveDisconnect'),
@@ -10,6 +41,14 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   offlineKeep: id => ipcRenderer.invoke('azure:offlineKeep',id),
   metadataSource: value=>ipcRenderer.invoke('azure:metadataSource',value),
   getBuildInfo: () => ipcRenderer.invoke('azure:buildInfo'),
+  update: Object.freeze({
+    state: () => ipcRenderer.invoke('azure:update', 'state'),
+    check: () => ipcRenderer.invoke('azure:update', 'check'),
+    download: () => ipcRenderer.invoke('azure:update', 'download'),
+    install: () => ipcRenderer.invoke('azure:update', 'install'),
+    setAuto: on => ipcRenderer.invoke('azure:update', 'auto', on === true),
+    onState: fn => { const h = (_e, s) => fn(s); ipcRenderer.on('azure:updateState', h); return () => ipcRenderer.removeListener('azure:updateState', h); },
+  }),
   readWatchProgress: () => ipcRenderer.invoke('azure:watchProgressRead'),
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
