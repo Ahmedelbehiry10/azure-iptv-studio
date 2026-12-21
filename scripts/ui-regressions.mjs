@@ -329,7 +329,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await snap('offline');
   await page.locator('.offline-card [data-offline=remove]').first().click();await page.locator('[data-offline=remove-confirm]').click();
   await page.waitForFunction(()=>!document.querySelector('.offline-card'));
+  // Settings sits in the Tools menu since 6.5.5; open the menu first when it is there.
+  if(await page.locator('#toolsNavToggle').count())await page.locator('#toolsNavToggle').click();
   await page.locator('#sidebar [data-view=settings]').click();
+  await page.locator('#toolsNavPanel:popover-open').waitFor({state:'detached',timeout:5000}).catch(()=>{});
+  // The API-key rows below are advanced settings, hidden in the default basic view.
+  if(await page.locator('.settings-mode [data-mode=all]').count())await page.locator('.settings-mode [data-mode=all]').click();
   const layout=page.locator('#homeLayout > div');
   const firstShelf=await layout.first().locator('label').innerText();
   await layout.first().locator('button').last().click();
