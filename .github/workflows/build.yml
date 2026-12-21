@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 45
     env:
       AZURE_PARTY_CHECK: ${{ github.ref_name == 'feature/watch-party-lan' && '1' || '0' }}
-      ARCHIVE_FILE: ${{ github.ref_name == 'feature/watch-party-lan' && 'Azure_Watch_Party_Preview_Windows_x64.zip' || 'Azure_IPTV_Studio_6.5.4_Windows_x64.zip' }}
+      ARCHIVE_FILE: ${{ github.ref_name == 'feature/watch-party-lan' && 'Azure_Watch_Party_Preview_Windows_x64.zip' || 'Azure_IPTV_Studio_6.5.5_Windows_x64.zip' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
