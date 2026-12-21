@@ -2,8 +2,9 @@ import http from 'node:http';
 import {randomInt,randomBytes} from 'node:crypto';
 import {spawn,execFile} from 'node:child_process';
 import {promisify} from 'node:util';
-import {access,mkdir,readFile} from 'node:fs/promises';
+import {access,mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 const exec=promisify(execFile);
 const address=s=>s.split('.').reduce((a,b)=>(a<<8)|Number(b),0);
 export async function classicAirPlay(device,media,send=fetch){
@@ -14,7 +15,7 @@ export async function classicAirPlay(device,media,send=fetch){
 export function appleSupport(dir){
  const home=join(dir,'airplay-venv'),win=process.platform==='win32',bin=join(home,win?'Scripts':'bin'),python=join(bin,win?'python.exe':'python'),remote=join(bin,win?'atvremote.exe':'atvremote'),storage=join(dir,'apple-pairings.json');let install,pending;
  const installed=()=>access(remote).then(()=>true,()=>false);
- async function setup(){if(await installed())return;if(install)return install;install=(async()=>{try{await mkdir(dir,{recursive:true});await exec(win?'py.exe':'python3',win?['-3','-m','venv',home]:['-m','venv',home],{windowsHide:true,timeout:90000});await exec(python,['-I','-m','pip','--isolated','install','--index-url','https://pypi.org/simple','pyatv==0.18.0'],{windowsHide:true,timeout:240000});}catch{throw Error('تعذر إعداد AirPlay. ثبّت Python 3.9 أو أحدث وأعد المحاولة.');}})().finally(()=>{install=null;});return install;}
+ async function setup(){if(await installed())return;if(install)return install;install=(async()=>{try{await mkdir(dir,{recursive:true});await exec(win?'py.exe':'python3',win?['-3','-m','venv',home]:['-m','venv',home],{windowsHide:true,timeout:90000});const lock=join(dir,'airplay-requirements.txt');await writeFile(lock,await readFile(fileURLToPath(new URL('./airplay-requirements.txt',import.meta.url))),{mode:0o600});/* Every package, dependencies included, is pinned to a sha256 so a changed or replaced upload on PyPI cannot be installed. */await exec(python,['-I','-m','pip','--isolated','install','--disable-pip-version-check','--no-input','--require-hashes','--only-binary=:all:','--no-deps','--index-url','https://pypi.org/simple','-r',lock],{windowsHide:true,timeout:300000});}catch{throw Error('تعذر إعداد AirPlay. ثبّت Python 3.10 أو أحدث وأعد المحاولة.');}})().finally(()=>{install=null;});return install;}
  const args=d=>['--storage-filename',storage,'--scan-hosts',d.ip,...(d.deviceId?['--id',d.deviceId]:['-n',d.name])];
  function launch(argv){const child=spawn(remote,argv,{windowsHide:true,stdio:['pipe','ignore','ignore']});child.stdin.on('error',()=>{});const done=new Promise((ok,bad)=>{child.once('error',()=>bad(Error('تعذر فتح مكوّن AirPlay')));child.once('exit',code=>code===0?ok():bad(Error('تعذر الاتصال عبر AirPlay أو رفض التلفزيون الرمز')));});done.catch(()=>{});return {child,done};}
  function cancel(){if(!pending)return;clearTimeout(pending.timer);pending.child.kill();pending=null;}

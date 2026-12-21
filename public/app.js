@@ -39,7 +39,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.5.4';
+const AZURE_UI_RELEASE = '6.5.5';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.
@@ -2164,13 +2164,16 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   const episodeIndex = episodeEntries.findIndex(ep => String(ep.id) === String(id));
   const nextEpisode = episodeIndex >= 0 ? episodeEntries[episodeIndex + 1] : null;
   const playingEpisode=episodeEntries.find(ep=>String(ep.id)===String(id));
-  window.dispatchEvent(new Event('azure:play'));
+  window.dispatchEvent(new CustomEvent('azure:play',{detail:{type,id:String(id),name:item.name||'',profile:options.profile||(item.offline?'offline':app.activeProfile),catchup:options.catchup||null}}));
   const selected = { startedAt:performance.now(), stallCount:0, stallMs:0, playbackId:requestId, item, type, profile:options.profile||(item.offline?'offline':app.activeProfile), id: String(id), ext: ext || (type === 'live' ? 'm3u8' : 'mp4'), nextEpisode, episodeEntries, playingEpisode, resumeAt: Number(options.resumeAt)||0, explicitResume:!!options.explicitResume, resumeApplied:false, playbackReady:false, nativeResumeApplied:false };
   selected.explicitQueue=Array.isArray(options.queue);
+  // Catch-up plays a recorded programme like a film (seekable), but is never saved as one.
+  selected.catchup=options.catchup||null;
   selected.sharedKey=await sharedWatchKey(item,type,playingEpisode);
   if(requestId!==playbackRequest||(selected.profile!=='offline'&&selected.profile!==app.activeProfile))return;
   const originalSource={...externalIds(item),profile:selected.profile,profileName:profile()?.name||app.activeProfile,id:String(item.id),type,name:item.name,year:item.year||'',extension:selected.ext,logo:item.logo||''};
-  if(!app.playbackSources.some(row=>sourceKey(row)===sourceKey(originalSource))) {
+  if(selected.catchup){app.playbackSources=[originalSource];app.playbackSourceFailed=new Set();}
+  else if(!app.playbackSources.some(row=>sourceKey(row)===sourceKey(originalSource))) {
     app.playbackSources=matchingSources([],originalSource);app.playbackSourceFailed=new Set();
   }
   playerIssueEvents=[];
@@ -2193,7 +2196,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   setAzureDrawer(azureSidebarPinned,'queue');
   $('#playerModal').classList.remove('azure-controls-visible');
   $('#cinemaSeek').value='0'; $('#cinemaSeek').disabled=true;$('#cinemaSeek').style.setProperty('--played','0%');
-  $('#cinemaMediaType').textContent=type==='live'?'LIVE TV':type==='series'?'SERIES':'MOVIE';
+  $('#cinemaMediaType').textContent=options.catchup?'CATCH-UP':type==='live'?'LIVE TV':type==='series'?'SERIES':'MOVIE';
   $('#cinemaEngineBadge').textContent='ArtPlayer';
   $('#cinemaAutoNext').checked=!!settings.autoNext;
   app.nativeSwitchPending = false;
@@ -2226,7 +2229,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#novaCaptionSelect').innerHTML='<option value="off">بدون ترجمة</option>';
   $('#novaFitSelect').value=settings.playerFit;
   $('#video').style.objectFit='contain';
-  let url=selected.profile==='offline'?'/api/offline/'+encodeURIComponent(id):playUrl(type,id,selected.ext);
+  let url=selected.catchup?makeUrl('/api/catchup/play',{profile:selected.profile,id:selected.catchup.channel,start:selected.catchup.start,duration:selected.catchup.duration}):selected.profile==='offline'?'/api/offline/'+encodeURIComponent(id):playUrl(type,id,selected.ext);
   $('#playerModal').classList.remove('hidden','cinema-playing');syncWindowFocus();
   document.body.classList.toggle('no-scroll',$('.app-shell').inert);
   updateCinemaUI();
@@ -2241,6 +2244,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#watchTitle').textContent=episode?.title||item.name;
   video.dispatchEvent(new CustomEvent('azure-party-art',{detail:settings.images?safeImage(item.logo):''}));
   $('#watchContext').textContent=type==='series'&&episode?[item.name,episode.season?label('الموسم')+' '+number(episode.season):'',episode.episode_num?label('الحلقة')+' '+number(episode.episode_num):''].filter(Boolean).join(' · '):type==='live'?'':label(type==='series'?'مسلسل':'فيلم');
+  if(selected.catchup)$('#watchContext').textContent=[selected.catchup.channelName,selected.catchup.when].filter(Boolean).join(' · ');
   $('#watchLive').hidden=type!=='live';
   $('#watchProgram').textContent=type==='live'?(item.currentProgram?.title||item.now_playing||''):'';
   revealWatchHeader();
@@ -2251,7 +2255,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#prevChannelBtn').classList.toggle('hidden', type !== 'live');
   $('#nextChannelBtn').classList.toggle('hidden', type !== 'live');
   const dl = $('#downloadBtn');
-  if (type === 'live'||selected.profile==='offline') dl.classList.add('hidden');
+  if (type === 'live'||selected.profile==='offline'||selected.catchup) dl.classList.add('hidden');
   else { dl.classList.toggle('hidden', !isDirectDownloadExtension(selected.ext) && !/^m3u8?$/i.test(selected.ext)); dl.href = '#'; }
   $('#playerLoading').classList.remove('hidden');
   $('#playerLoading').querySelector('p').textContent = 'جاري تهيئة المشغل…';
@@ -2263,7 +2267,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   $('#speedSelect').value = String(settings.speed);
   $('#volumeSlider').value = String(settings.volume);
   $('#volumeText').textContent = settings.volume + '%';
-  if(selected.profile!=='offline')remember(type,item);
+  if(selected.profile!=='offline'&&!selected.catchup)remember(type,item);
   const liveRequest=signal=>request('/api/live/open',{signal,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:selected.profile,id:selected.id,ext:selected.ext,compatible:selected.compatActive||/h[ ._-]?265|hevc|x265|10[ -]?bit/i.test(item.name||'')})});
   async function connect(){
     if(type!=='live'){attach(url,/^m3u8?$/i.test(selected.ext));return;}
@@ -2783,7 +2787,7 @@ async function sharedWatchKey(item,type,ep){
   return 'work:'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
 function currentResumeTarget(p,duration){
-  if(!p||(!settings.resume&&!p.explicitResume)||p.type==='live')return 0;
+  if(!p||(!settings.resume&&!p.explicitResume)||p.type==='live'||p.catchup)return 0;
   if(Number.isFinite(p.recoverTarget))return p.recoverTarget;
   const local=watchKey(p.profile||app.activeProfile,p.type,p.id);
   const shared=p.sharedKey&&app.progressMeta[p.sharedKey];
@@ -2792,7 +2796,7 @@ function currentResumeTarget(p,duration){
 }
 function saveCurrentPlaybackProgress(){
   const p=app.currentPlayback;
-  if(!p||p.type==='live'||!p.playbackReady||p.finished)return false;
+  if(!p||p.type==='live'||p.catchup||!p.playbackReady||p.finished)return false;
   const position=app.nativeActive?Number(app.nativeState?.position):Number($('#video').currentTime);
   const duration=app.nativeActive?Number(app.nativeState?.duration):Number($('#video').duration);
   const pendingNative=app.nativeActive && Number(p.nativeResumePending)>5;
@@ -2913,7 +2917,7 @@ function renderProfiles(){
 }
 function profileFormMode(id=''){
   const p=app.profiles.find(x=>x.id===id),form=$('#profileForm');
-  form.reset();$('#profileExpiry').value=p?.renewalDate||'';$('#profileNotes').value=p?.notes||'';$('#profileRemind').checked=p?.reminder!==false;form.dataset.editId=p?.id||'';
+  form.reset();$('#profileExpiry').value=p?.renewalDate||'';$('#profileNotes').value=p?.notes||'';$('#profileRemind').checked=p?.reminder!==false;$('#profileEpg').value=p?.epgUrl||'';form.dataset.editId=p?.id||'';
   $$('.segment-switch [data-kind]').forEach(b=>b.disabled=false);
   document.querySelector('.segment-switch [data-kind="'+(p?.kind||'xtream')+'"]').click();
   $('#profileEditCancel').classList.toggle('hidden',!p);
@@ -2968,7 +2972,7 @@ async function createProfile(ev) {
   ev.preventDefault();
   const button = $('#profileForm button[type="submit"]'); button.disabled = true;
   try {
-    const data = { kind: $('#profileKind').value, name: $('#profileName').value, url: $('#profileUrl').value, username: $('#profileUser').value, password: $('#profilePassword').value,renewalDate:$('#profileExpiry').value,notes:$('#profileNotes').value,reminder:$('#profileRemind').checked };
+    const data = { kind: $('#profileKind').value, name: $('#profileName').value, url: $('#profileUrl').value, username: $('#profileUser').value, password: $('#profilePassword').value,renewalDate:$('#profileExpiry').value,notes:$('#profileNotes').value,reminder:$('#profileRemind').checked,...($('#profileKind').value==='m3u'?{epgUrl:$('#profileEpg').value.trim()}:{}) };
     const editId=$('#profileForm').dataset.editId;
     const created = await request(editId?'/api/profiles/'+encodeURIComponent(editId):'/api/profiles', { method: editId?'PUT':'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     if(editId)await clearCachedCatalog();
@@ -3318,6 +3322,7 @@ $$('.segment-switch button').forEach(btn => btn.addEventListener('click', () => 
   const kind = btn.dataset.kind;
   $('#profileKind').value = kind;
   $('#xtreamFields').classList.toggle('hidden', kind === 'm3u');
+  $('#m3uGuideField').classList.toggle('hidden', kind !== 'm3u');
   $('#providerUrlLabel').textContent = kind === 'm3u' ? 'رابط قائمة M3U الكامل' : 'رابط السيرفر';
   $('#profileUrl').placeholder = kind === 'm3u' ? 'https://example.com/playlist.m3u?token=...' : 'http://example.com:8080';
   $('#profileUser').required = $('#profilePassword').required = kind === 'xtream';
@@ -3768,6 +3773,7 @@ function renderSettings() {
     <section class="studio-section"><h2>ترتيب الرئيسية</h2><div id="homeLayout"></div></section>
     <section class="studio-section" id="speechOptions"><div class="studio-section-head"><span class="studio-section-icon">${icon('sliders')}</span><div><h2>${e(label('التعرّف على الصوت'))}</h2><p>${e(label('الوضع المحلي يعمل على جهازك. عند اختيار Microsoft Speech تُرسل مقاطع البحث الصوتي إلى مورد Azure الخاص بك.'))}</p></div></div><div class="settings-fields"><label>${e(label('محرك الصوت'))}<select id="speechEngine"><option value="local">${e(label('محلي'))} · Whisper</option><option value="cloud">Microsoft Speech · ${e(label('العربية المصرية'))}</option><option value="realtime">OpenAI · محادثة صوتية مباشرة</option></select></label><label>مفتاح OpenAI<input id="realtimeKey" type="password" dir="ltr" autocomplete="new-password"><small>عند تفعيل المحادثة يتصل الميكروفون بخدمة OpenAI ويُحسب الاستخدام على حسابك.</small></label><label>${e(label('اسم مورد Azure'))}<input id="speechResource" dir="ltr" autocomplete="off"></label><label>${e(label('مفتاح الصوت'))}<input id="speechKey" type="password" dir="ltr" autocomplete="new-password"></label></div><div class="studio-tools"><button class="btn btn-secondary" data-action="speech-save">${e(label('حفظ'))}</button><button class="btn btn-ghost" data-action="speech-remove">${e(label('مسح مفتاح الصوت'))}</button><button class="btn btn-ghost" data-action="speech-clear-realtime">مسح مفتاح OpenAI</button><small id="speechState" role="status"></small></div></section>
     <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>مدير مفاتيح التقييمات</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form">${[['TMDb','tmdbKey','azureTmdbToken'],['OMDb','omdbKey','azureOmdbKey']].map(([name,key,id])=>`<div class="rating-key-row" data-key-row="${key}"><strong>${name}</strong><span data-key-status></span><button class="btn btn-secondary" data-action="ratings-edit" data-field="${key}">إضافة أو تعديل</button><button class="btn btn-ghost" data-action="ratings-remove" data-field="${key}" hidden>حذف</button><div class="key-editor" hidden><label>${name}<input type="password" dir="ltr" autocomplete="new-password" id="${id}"></label><button class="btn btn-primary" data-action="ratings-save" data-field="${key}">حفظ</button><button class="btn btn-ghost" data-action="ratings-cancel">إلغاء</button></div></div>`).join('')}<span id="azureRatingsStatus" role="status"></span></div><p class="footnote"><a href="https://developer.themoviedb.org/docs/getting-started" target="_blank" rel="noreferrer">إعداد TMDb</a> · <a href="https://www.omdbapi.com/" target="_blank" rel="noreferrer">OMDb</a></p></section>
+    <section class="studio-section azure-update-section" id="azureUpdates"><div class="studio-section-head"><span class="studio-section-icon">${icon('refresh')}</span><div><h2>التحديثات</h2><p>التطبيق بيتأكد إن كل نسخة جديدة موقّعة من صاحب التطبيق قبل ما يثبّتها.</p></div></div></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('activity')}</span><div><h2>حالة فهرسة المكتبة</h2><p id="novaIndexStatus" role="status">جار التحقق من دعم الفهرسة المحلية…</p></div></div><p class="footnote">يُحفظ فهرس العناوين على الجهاز لتسريع التصفح.</p></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
   configureHome();
@@ -4481,3 +4487,14 @@ const azureLocaleObserver=new MutationObserver(records=>{
   });
 });
 azureLocaleObserver.observe(document.body,{childList:true,subtree:true});
+// Catch-up requests from the TV guide module (azure-epg-656.js).
+// detail: {channel, start, duration, title, when, startTs} to play a recording, or {channel, live:true} to go back live.
+window.addEventListener('azure:catchup',ev=>{
+  const d=ev.detail||{},cur=app.currentPlayback,channel=String(d.channel||'');
+  const pool=[cur?.catchup?.liveItem,cur?.type==='live'?cur.item:null,...(app.view==='live'?app.items:[]),...(app.homeLists?.live||[])].filter(Boolean);
+  const base=pool.find(x=>String(x.id)===channel);
+  if(!base){toast(label('افتح القناة الأول وبعدين اختار البرنامج'),true);return;}
+  if(d.live)return play(base,'live',base.id,base.extension).catch(err=>toast(err.message,true));
+  const item={id:'catchup-'+channel+'-'+d.startTs,name:String(d.title||base.name),logo:base.logo||'',extension:'m3u8'};
+  play(item,'movie',item.id,'m3u8',{queue:[],catchup:{channel,start:String(d.start),duration:Number(d.duration),title:item.name,when:String(d.when||''),channelName:base.name,liveItem:base,startTs:Number(d.startTs)}}).catch(err=>toast(err.message,true));
+});

@@ -58,7 +58,7 @@ function luminance(hex){
  return channels.reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
 }
 for(const theme of ['light','midnight'])test(theme+' filter contrast',t=>{
- const css=read('studio513.css').split('html[data-theme='+theme+']{').at(-1).split('}')[0];
+ const css=(read('azure-core.css')+read('azure-theme.css')).split('html[data-theme='+theme+']{').at(-1).split('}')[0];
  const value=name=>luminance(css.split('--'+name+':#')[1].slice(0,6));
  const fg=1.05/(value('control-fill')+.05);
  const a=value('focus'),b=value('surface'),ring=(Math.max(a,b)+.05)/(Math.min(a,b)+.05);

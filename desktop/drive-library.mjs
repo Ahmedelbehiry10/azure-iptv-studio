@@ -1,6 +1,6 @@
 import {driveUploads} from './drive-upload.mjs';
 import {spawn} from 'node:child_process';
-import {mkdir, readFile, rename, rm, chmod, appendFile} from 'node:fs/promises';
+import {mkdir, readFile as readPlain, writeFile, rename, rm, chmod, appendFile} from 'node:fs/promises';
 import {createWriteStream} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -16,6 +16,42 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
   const config=join(directory,'google-drive.conf');
   const writer=join(directory,'google-drive-upload.conf'),refresh=new Map();
   let pending,authorization,pendingWrite,uploadLabel='';
+  // rclone configs hold the Google OAuth refresh token. In the desktop app they are kept
+  // encrypted with Windows DPAPI as <name>.protected; plaintext exists only while rclone
+  // itself runs a token refresh, and is sealed again right after.
+  const protector=()=>{const p=globalThis.__azureKeyProtector;try{return p?.available?.()?p:null;}catch{return null;}};
+  const sealedPath=file=>file+'.protected';
+  async function seal(file,text){
+    const p=protector();if(!p)return false;
+    const box=p.encrypt(Buffer.from(text,'utf8'));
+    if(p.decrypt(box).toString('utf8')!==text)throw Error('تعذر حماية بيانات Google Drive');
+    const tmp=sealedPath(file)+'.'+randomUUID()+'.tmp';
+    await writeFile(tmp,box,{mode:0o600});await rename(tmp,sealedPath(file));
+    await Promise.all([file,file+'.old'].map(f=>rm(f,{force:true})));
+    return true;
+  }
+  const sealing=new Map();
+  async function readFile(file){
+    const p=protector();
+    if(p){
+      try{return p.decrypt(await readPlain(sealedPath(file))).toString('utf8');}catch(error){if(error?.code!=='ENOENT')throw error;}
+      // First run after the update: move an existing plaintext config into the protected file.
+      const text=await readPlain(file,'utf8');
+      if(!file.endsWith('.tmp')){if(!sealing.has(file))sealing.set(file,seal(file,text).catch(()=>false).finally(()=>sealing.delete(file)));await sealing.get(file);}
+      return text;
+    }
+    return readPlain(file,'utf8');
+  }
+  // Gives rclone a plaintext copy for one command, then seals what it wrote back.
+  async function withPlain(file,task){
+    if(!protector())return task();
+    const text=await readFile(file);
+    await writeFile(file,text,{mode:0o600});
+    try{await task();}finally{
+      const after=await readPlain(file,'utf8').catch(()=>text);
+      await seal(file,after).catch(async()=>{await rm(file,{force:true});});
+    }
+  }
   async function writableFile(){
     for(const file of [writer,config])try{
       if(/^scope\s*=.*\bdrive\.file\b/m.test(await readFile(file,'utf8'))&&(await token(file)).access_token)return file;
@@ -48,16 +84,18 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
         try{const info=await fetchImpl('https://www.googleapis.com/drive/v3/about?fields=user(displayName,emailAddress)',{headers:auth,signal:AbortSignal.any([signal,AbortSignal.timeout(3500)])});if(info.ok){const {user}=await info.json();display=user?.emailAddress||user?.displayName||'';}else await info.body?.cancel();}catch{}
       }
       if(writing&&display)await appendFile(tmp,'\n# azure-upload-account: '+display.replace(/[\r\n]/g,' ').slice(0,220)+'\n');
-      signal.throwIfAborted();await chmod(tmp,0o600);await rename(tmp,destination);if(writing)uploadLabel=display;
+      signal.throwIfAborted();await chmod(tmp,0o600);
+      if(!await seal(destination,await readPlain(tmp,'utf8')))await rename(tmp,destination);
+      if(writing)uploadLabel=display;
       return true;
     })().finally(async()=>{await rm(tmp,{force:true}).catch(()=>{});pending=null;authorization=null;});
     return pending;
   }
-  async function disconnect(){uploads.cancelAll();authorization?.abort();await pending?.catch(()=>{});await Promise.allSettled(refresh.values());await Promise.all([writer,config].flatMap(f=>[f,f+'.old']).map(f=>rm(f,{force:true})));uploadLabel='';}
+  async function disconnect(){uploads.cancelAll();authorization?.abort();await pending?.catch(()=>{});await Promise.allSettled(refresh.values());await Promise.all([writer,config].flatMap(f=>[f,f+'.old',sealedPath(f)]).map(f=>rm(f,{force:true})));uploadLabel='';}
   async function access(force=false,file=config){
     let t=await token(file);
     if(force||Date.parse(t.expiry)<Date.now()+90000){
-      if(!refresh.has(file))refresh.set(file,run(binary,[...(file===writer?['lsf',remote+':','--max-depth','1','--files-only']:['about',remote+':','--json']),'--config',file],{timeout:30000}).finally(()=>refresh.delete(file)));
+      if(!refresh.has(file))refresh.set(file,withPlain(file,()=>run(binary,[...(file===writer?['lsf',remote+':','--max-depth','1','--files-only']:['about',remote+':','--json']),'--config',file],{timeout:30000})).finally(()=>refresh.delete(file)));
       await refresh.get(file);t=await token(file);
     }
     return t.access_token;

@@ -13,11 +13,11 @@ test('Azure brand text and unique Windows icon are wired into application UI and
   assert.match(html, /Azure <span>IPTV<\/span> Studio/);
   assert.match(html, /By Ahmed EL-Behiry/);
   assert.match(html, /assets\/azure-a-icon.png/);
-  assert.match(html, /\/azure-brand.css/);
+  assert.match(html, /\/azure-theme.css/);
   assert.equal(pkg.productName, 'Azure IPTV Studio');
   assert.equal(pkg.build.productName, 'Azure IPTV Studio');
   assert.equal(pkg.build.win.icon, 'desktop/assets/azure.ico');
-  assert.match(desktop, /title: 'Azure IPTV Studio'/);
+  assert.match(desktop, /'Azure IPTV Studio'/);
   assert.ok((await stat(rootFile('desktop/assets/azure.ico'))).size > 10000);
   assert.ok((await stat(rootFile('public/assets/azure-a-icon.png'))).size > 10000);
 });

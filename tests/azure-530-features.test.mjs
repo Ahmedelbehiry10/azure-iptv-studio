@@ -38,7 +38,7 @@ test('5.3: metadata ratings use only closely matched verified title/year from of
 });
 
 test('5.3: two themes, dark brand, side playlist, resume season, and five languages are wired',()=>{
- const app=txt('public/app.js'),html=txt('public/index.html'),css=txt('public/azure-immersive-53.css'),locale=txt('public/shared/azure-i18n.js');
+ const app=txt('public/app.js'),html=txt('public/index.html'),css=txt('public/azure-core.css')+txt('public/azure-theme.css'),locale=txt('public/shared/azure-i18n.js');
  assert.match(html,/id="azureSideHandle"/);
  assert.match(html,/id="azureQueueSearch"/);
  assert.match(app,/azure\.seriesProgress\.v1/);

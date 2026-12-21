@@ -7,6 +7,9 @@ async function isFfmpegExecutable(candidate) {
 }
 async function findFfmpeg(savedPath = '', env = process.env) {
   if (await isFfmpegExecutable(savedPath)) return savedPath;
+  // The bundled, known-version build comes before anything found on PATH.
+  const bundled = process.resourcesPath && path.join(process.resourcesPath, 'tools', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  if (bundled && await isFfmpegExecutable(bundled)) return bundled;
   const sep = process.platform === 'win32' ? ';' : path.delimiter;
   const names = process.platform === 'win32' ? ['ffmpeg.exe'] : ['ffmpeg','ffmpeg.exe'];
   for (const folder of String(env.PATH || '').split(sep)) for (const name of names) {

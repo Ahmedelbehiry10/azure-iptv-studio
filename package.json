@@ -1,7 +1,12 @@
 {
   "name": "azure-iptv-studio",
   "productName": "Azure IPTV Studio",
-  "version": "6.5.4",
+  "version": "6.5.5",
+  "azureChannel": "preview",
+  "azureUpdate": {
+    "repo": "Ahmedelbehiry10/azure-iptv-studio",
+    "publicKey": "MCowBQYDK2VwAyEAWszWHlZ3lJ5jTyHEmhuuz9r39QraNaIxmPi1/MBCpiw="
+  },
   "private": true,
   "type": "module",
   "description": "Azure IPTV Studio for Windows with ArtPlayer and resumable playlist downloads",

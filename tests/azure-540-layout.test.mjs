@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const read = f => readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
 test('Azure 5.4: primary navigation is horizontal, with all user sections retained',()=>{
- const html=read('public/index.html'),css=read('public/azure-layout-54.css');
+ const html=read('public/index.html'),css=read('public/azure-core.css')+read('public/azure-theme.css');
  for(const view of ['home','live','movie','series','unified','favorites','downloads','playlist','settings'])
   assert.match(html,new RegExp('data-view="'+view+'"'));
  assert.match(html,/id="mediaNavToggle"/);
@@ -17,7 +17,7 @@ test('Azure 5.4: primary navigation is horizontal, with all user sections retain
 });
 
 test('Azure 5.4: categories have a real searchable sidebar and home includes shelves',()=>{
- const js=read('public/app.js'),css=read('public/azure-layout-54.css');
+ const js=read('public/app.js'),css=read('public/azure-core.css')+read('public/azure-theme.css');
  assert.match(js,/id="catalogSidebarSearch"/);
  assert.match(js,/catalog-shell/);
  assert.match(js,/nova-featured/);
@@ -43,9 +43,9 @@ test('Azure 5.5: a single custom control bar replaces Media Chrome duplicate con
 });
 
 test('Azure 5.5 portable output and displayed version match the source',()=>{
- assert.equal(JSON.parse(read('package.json')).version,'6.5.4');
- assert.match(read('BUILD_WINDOWS.bat'),/AZURE_6\.5\.4_PORTABLE/);
- assert.match(read('scripts/verify-packaged-azure.cjs'),/azure-layout-54\.css/);
- assert.match(read('public/app.js'),/const AZURE_UI_RELEASE = '6\.5\.4'/);
- assert.match(read('server.mjs'),/6\.5\.4-windows/);
+ assert.equal(JSON.parse(read('package.json')).version,'6.5.5');
+ assert.match(read('BUILD_WINDOWS.bat'),/AZURE_6\.5\.5_PORTABLE/);
+ assert.match(read('scripts/verify-packaged-azure.cjs'),/azure-theme\.css/);
+ assert.match(read('public/app.js'),/const AZURE_UI_RELEASE = '6\.5\.5'/);
+ assert.match(read('server.mjs'),/6\.5\.5-windows/);
 });

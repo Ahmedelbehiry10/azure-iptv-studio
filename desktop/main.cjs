@@ -1,14 +1,55 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification } = require('electron');
-const renewal=require('./renewal-reminders.cjs'),reminderOnly=process.argv.includes('--renewal-reminder');
-if(process.platform==='win32')app.setAppUserModelId(renewal.id);
+const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification, safeStorage } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
+const renewal=require('./renewal-reminders.cjs'),reminderOnly=process.argv.includes('--renewal-reminder');
+// Preview builds ("azureChannel":"preview" in package.json) keep their own settings,
+// accounts and Windows identity so they never overwrite the stable installation.
+const PREVIEW = /preview/i.test(String(require('../package.json').azureChannel || ''));
+const APP_ID = PREVIEW ? renewal.id + '.preview' : renewal.id;
+if(process.platform==='win32')app.setAppUserModelId(APP_ID);
+// Lets server.mjs wrap its data key with Windows DPAPI. Only called after app 'ready'.
+globalThis.__azureKeyProtector = {
+  available: () => { try { return safeStorage.isEncryptionAvailable(); } catch { return false; } },
+  encrypt: buf => safeStorage.encryptString(buf.toString('base64')),
+  decrypt: buf => Buffer.from(safeStorage.decryptString(buf), 'base64')
+};
+// Copies a stable-channel folder into the preview folder once, without touching the original.
+function seedOnce(from, to, skip = []) {
+  if (fsSync.existsSync(to) || !fsSync.existsSync(from)) return;
+  try {
+    fsSync.cpSync(from, to, { recursive: true, errorOnExist: false, filter: src => !skip.some(name => path.basename(src) === name) });
+  } catch (error) { console.warn('[AZURE] Preview could not copy', from, error.message); }
+}
+if (PREVIEW) {
+  const appData = app.getPath('appData');
+  const legacy = path.join(appData, 'NOVA IPTV Studio');
+  const stableUserData = fsSync.existsSync(legacy) ? legacy : path.join(appData, 'Azure IPTV Studio');
+  // AZURE_USER_DATA lets testers run the preview against a throwaway profile folder.
+  const previewUserData = process.env.AZURE_USER_DATA || path.join(appData, 'Azure IPTV Studio Preview');
+  // Only user state is copied: watch history, ffmpeg choice and the renderer's local storage.
+  if (!fsSync.existsSync(previewUserData) && fsSync.existsSync(stableUserData)) {
+    fsSync.mkdirSync(previewUserData, { recursive: true });
+    for (const file of ['azure-watch-progress-v1.json', 'nova-desktop.json', 'azure-ui-state-v1.json']) {
+      try { fsSync.copyFileSync(path.join(stableUserData, file), path.join(previewUserData, file)); } catch {}
+    }
+    seedOnce(path.join(stableUserData, 'Local Storage'), path.join(previewUserData, 'Local Storage'), ['LOCK']);
+  }
+  app.setPath('userData', previewUserData);
+  if (!process.env.NOVA_DATA_DIR) {
+    const previewData = path.join(os.homedir(), '.nova-iptv-preview');
+    seedOnce(path.join(os.homedir(), '.nova-iptv'), previewData, ['airplay-venv', 'LOCK']);
+    process.env.NOVA_DATA_DIR = previewData;
+  }
+}
 const { findFfmpeg, isFfmpegExecutable } = require('./ffmpeg.cjs');
 const { DownloadManager } = require('./download-manager.cjs');
 const { WatchProgressStore } = require('./watch-progress.cjs');
 const { saveM3uPlaylist } = require('./playlist-save.cjs');
+const { Updater } = require('./updater.cjs');
+let updater = null;
 let window = null;
 let backend = null;
 let origin = '';
@@ -19,7 +60,7 @@ let quitting = false;
 // Preserve existing Electron download settings across the product rename.
 // Xtream accounts remain in ~/.nova-iptv; neither directory is deleted or renamed.
 const legacyUserData = path.join(app.getPath('appData'), 'NOVA IPTV Studio');
-if (fsSync.existsSync(legacyUserData)) app.setPath('userData', legacyUserData);
+if (!PREVIEW && fsSync.existsSync(legacyUserData)) app.setPath('userData', legacyUserData);
 const downloads = new DownloadManager({ notify: data => {
   if (data?.status==='completed' && data.filePath) backendApi?.offlineLibrary.addFiles([data.filePath],'download').catch(()=>{});
   if (window && !window.isDestroyed()) window.webContents.send('nova:downloadUpdate', data);
@@ -46,6 +87,26 @@ function settingsFile() { return path.join(app.getPath('userData'), 'nova-deskto
 // Store watch history outside Chromium localStorage: localhost's changing ports
 // must never make saved movie/episode progress disappear.
 const watchProgress = new WatchProgressStore(path.join(app.getPath('userData'),'azure-watch-progress-v1.json'));
+// Renderer UI state (favorites, recents, settings, playlist projects) mirrored from
+// localStorage by preload.cjs, so it survives the backend moving to another port.
+const uiStateFile = () => path.join(app.getPath('userData'), 'azure-ui-state-v1.json');
+const UI_STATE_LIMIT = 16 * 1024 * 1024;
+ipcMain.on('azure:uiStateRead', event => {
+  try { assertSender(event); event.returnValue = JSON.parse(fsSync.readFileSync(uiStateFile(), 'utf8')); }
+  catch { event.returnValue = null; }
+});
+ipcMain.on('azure:uiStateSave', (event, text) => {
+  try {
+    assertSender(event);
+    if (typeof text !== 'string' || text.length > UI_STATE_LIMIT) throw new Error('UI state too large');
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid UI state');
+    const file = uiStateFile(), tmp = file + '.tmp';
+    fsSync.writeFileSync(tmp, text, { mode: 0o600 });
+    fsSync.renameSync(tmp, file);
+  } catch (error) { console.error('[AZURE] Could not save UI state:', error.message); }
+  event.returnValue = true;
+});
 ipcMain.handle('azure:watchProgressRead',event=>{assertSender(event);return watchProgress.load();});
 ipcMain.on('azure:watchProgressSave',(event,value)=>{
   try {assertSender(event);watchProgress.save(value);}
@@ -64,7 +125,7 @@ async function readSettings() {
 // Internal Windows download manager: save locally without external downloader integration.
 let checkingReminders;
 function notifyRenewals(){if(checkingReminders)return checkingReminders;checkingReminders=(async()=>{
- if(!backendApi||!Notification.isSupported())return;const accounts=backendApi.reminders();if(!reminderOnly)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
+ if(!backendApi||!Notification.isSupported())return;const accounts=backendApi.reminders();if(!reminderOnly&&!PREVIEW)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
  for(const p of accounts.filter(x=>x.due)){const n=new Notification({title:'Azure IPTV Studio · تجديد الاشتراك',body:p.name+' · '+(p.days?'يتبقى '+p.days+' يوم':'ينتهي اليوم')+' · '+p.expires});
  n.on('click',async()=>{if(!window)await createWindow();window?.show();window?.focus();window?.webContents.send('azure:openSubscriptions');});const shown=new Promise(ok=>{const timer=setTimeout(()=>ok(false),4000);for(const [name,value] of [['show',true],['failed',false]])n.once(name,()=>{clearTimeout(timer);ok(value);});});n.show();if(await shown)await backendApi.markReminder(p.id,p.expires);}
  })().finally(()=>checkingReminders=null);return checkingReminders;}
@@ -197,6 +258,16 @@ ipcMain.handle('nova:chooseSubtitle', async (event,nativeId) => {
   const text = await fs.readFile(file, 'utf8');
   return { name: path.basename(file), text };
 });
+ipcMain.handle('azure:update', async (event, action, value) => {
+  assertSender(event);
+  if (!updater) throw Error('التحديث مش جاهز');
+  if (action === 'state') return updater.view();
+  if (action === 'check') return updater.check();
+  if (action === 'download') return updater.download();
+  if (action === 'install') return updater.install();
+  if (action === 'auto') { await updater.setAuto(value === true); return updater.view(); }
+  throw Error('أمر تحديث غير معروف');
+});
 ipcMain.handle('azure:buildInfo', (event) => { assertSender(event); return {version:app.getVersion(),packaged:app.isPackaged}; });
 ipcMain.handle('nova:windowFullscreen', async (event, value) => {
   assertSender(event);
@@ -224,7 +295,7 @@ async function createWindow() {
     window = new BrowserWindow({
       width: 1440, height: 900, minWidth: 950, minHeight: 640,
       backgroundColor: '#090e1c', autoHideMenuBar: true,
-      title: 'Azure IPTV Studio', icon: path.join(__dirname, 'assets', 'azure.ico'),
+      title: PREVIEW ? 'Azure IPTV Studio Preview' : 'Azure IPTV Studio', icon: path.join(__dirname, 'assets', 'azure.ico'),
       webPreferences: {
         nodeIntegration: false, contextIsolation: true, sandbox: true,
         preload: path.join(__dirname, 'preload.cjs'),
@@ -245,11 +316,17 @@ async function createWindow() {
       answer(trustedMic(wc,permission,detail.requestingUrl)&&detail.mediaTypes?.length===1&&detail.mediaTypes[0]==='audio');
     });
     window.webContents.on('will-attach-webview', event => event.preventDefault());
+    // The backend no longer hands its session cookie to any HTTP client; only this window gets it.
+    await session.defaultSession.cookies.set({ url: origin + '/', name: 'nova_sid', value: backend.sessionToken, path: '/', httpOnly: true, sameSite: 'strict' });
     await window.loadURL(origin + '/');
     window.on('closed', () => { partyConsentUntil=0;cancelVoice();window = null; });
   } finally { openingWindow = false; }
 }
-app.whenReady().then(async () => { if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();await createWindow(); })
+app.whenReady().then(async () => { if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();
+  // Created before the window, so the page's first question about updates gets an answer.
+  updater = new Updater({ send: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:updateState', state); }, quit: () => app.quit() });
+  await createWindow();
+  updater.start().catch(console.error); })
   .catch(err => { dialog.showErrorBox('Azure IPTV Studio — Error', err.message); app.quit(); });
 app.on('activate', () => { if (!window) createWindow().catch(console.error); });
 app.on('before-quit', event => {
