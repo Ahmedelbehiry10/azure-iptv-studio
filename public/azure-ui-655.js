@@ -67,47 +67,10 @@
     installSettingsMode(view, wrap);
   }
 
-  // ---- Navigation: content stays in the bar, tools go into one menu ----
-  // The tool buttons are moved, not copied, so app.js keeps handling them: views via its
-  // document-level [data-view] listener, and #manageBtn via its own click listener.
-  const TOOLS_LABEL = { ar: 'الأدوات', en: 'Tools', fr: 'Outils', it: 'Strumenti', es: 'Herramientas' };
-  function installToolsMenu() {
-    const nav = $('#sidebar .nav');
-    if (!nav || $('#toolsNavToggle')) return;
-    const tools = ['downloads', 'playlist', 'settings'].map(v => $(`.nav-item[data-view="${v}"]`, nav)).concat($('#manageBtn', nav)).filter(Boolean);
-    if (!tools.length) return;
-    const toggle = make('button', { type: 'button', className: 'nav-item', id: 'toolsNavToggle' });
-    toggle.setAttribute('popovertarget', 'toolsNavPanel');
-    toggle.setAttribute('aria-expanded', 'false');
-    toggle.setAttribute('aria-haspopup', 'menu');
-    toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg><span></span><svg class="tools-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
-    const panel = make('div', { id: 'toolsNavPanel', className: 'more-nav-panel' });
-    panel.setAttribute('popover', '');
-    panel.setAttribute('aria-label', 'الأدوات');
-    panel.append(...tools);
-    nav.append(toggle);
-    nav.after(panel);
-    const label = () => { $('span', toggle).textContent = TOOLS_LABEL[$('#interfaceLanguage')?.value] || TOOLS_LABEL.ar; };
-    label();
-    $('#interfaceLanguage')?.addEventListener('change', () => setTimeout(label));
-    toggle.addEventListener('click', () => {
-      const r = toggle.getBoundingClientRect(), width = panel.getBoundingClientRect().width || 236;
-      panel.style.top = Math.round(r.bottom + 6) + 'px';
-      panel.style.left = Math.max(8, Math.min(innerWidth - width - 8, r.right - width)) + 'px';
-    });
-    panel.addEventListener('toggle', () => toggle.setAttribute('aria-expanded', String(panel.matches(':popover-open'))));
-    // Close after choosing; app.js's own handlers run first because they listen on document/buttons.
-    panel.addEventListener('click', ev => { if (ev.target.closest('button')) setTimeout(() => { if (panel.matches(':popover-open')) panel.hidePopover(); }); });
-    // Show the menu as "current" while one of its pages is open.
-    const sync = () => toggle.classList.toggle('in-section', Boolean(panel.querySelector('.nav-item.active')));
-    new MutationObserver(sync).observe(panel, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    sync();
-  }
-
   // ---- Basic / all settings ----
   // Everyday options stay visible; tuning, cache, keys and diagnostics move behind "كل الإعدادات".
   const ADVANCED_ROWS = new Set(['images', 'animations', 'motionPreview', 'cardPreview', 'posterShape', 'showBadges', 'pageSize', 'catalogCacheMinutes', 'seekStep', 'hlsQuality', 'buffer', 'stats', 'pauseOnBlur', 'playerTips', 'alwaysOnTop']);
-  const ADVANCED_SECTIONS = new Set(['speechOptions', 'azureRatingsSettings', 'control-section-7', 'control-section-8']);
+  const ADVANCED_SECTIONS = new Set(['azureRatingsSettings', 'control-section-7', 'control-section-8', 'control-section-9']);
   const MODE_KEY = 'azure.settings.mode';
   function applySettingsMode(view) {
     const groups = $('.studio-groups', view), jump = $('.settings-jump', view);
@@ -154,7 +117,7 @@
   const bar = $('#sidebar');
   if (bar && 'ResizeObserver' in window) new ResizeObserver(() => document.documentElement.style.setProperty('--azure-bar-height', Math.round(bar.getBoundingClientRect().height) + 'px')).observe(bar);
 
-  const run = () => { installToolsMenu(); installConnectionTest(); installSettingsSearch(); syncLanguageBadge(); };
+  const run = () => { installConnectionTest(); installSettingsSearch(); syncLanguageBadge(); };
   run();
   const view = $('#mainView');
   if (view) new MutationObserver(() => { installSettingsSearch(); syncLanguageBadge(); }).observe(view, { childList: true });

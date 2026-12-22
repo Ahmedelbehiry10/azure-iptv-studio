@@ -60,6 +60,7 @@ export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
     );
     CREATE INDEX IF NOT EXISTS idx_items_profile_category ON items(profile,type,category,ordinal);
     CREATE INDEX IF NOT EXISTS idx_items_profile_sort ON items(profile,type,ordinal);
+    CREATE INDEX IF NOT EXISTS idx_items_profile_rating ON items(profile,type,rating_value);
     CREATE TABLE IF NOT EXISTS snapshots (profile TEXT NOT NULL, type TEXT NOT NULL, at INTEGER NOT NULL,
       row_count INTEGER NOT NULL, PRIMARY KEY(profile,type));`);
   const insert=db.prepare(`INSERT INTO items(profile,type,id,ordinal,name_search,category,date_value,rating_value,item_json) VALUES (?,?,?,?,?,?,?,?,?)`);
@@ -88,6 +89,16 @@ export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
         db.exec('COMMIT');
         return index;
       } catch(err) {db.exec('ROLLBACK');throw err;}
+    },
+    // Replaces the provider's rating with the scores the app gathered, for the "highest rated" order.
+    rate(profile,type,score) {
+      const rows=db.prepare('SELECT id,rating_value,item_json FROM items WHERE profile=? AND type=?').all(profile,type);
+      const now=new Map(rows.map(r=>[r.id,r.rating_value])),change=score(rows.map(r=>JSON.parse(r.item_json))).filter(([id,v])=>now.has(id)&&now.get(id)!==v);
+      if(!change.length)return 0;
+      const put=db.prepare('UPDATE items SET rating_value=? WHERE profile=? AND type=? AND id=?');
+      db.exec('BEGIN IMMEDIATE');
+      try{for(const [id,value] of change)put.run(value,profile,type,id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
+      return change.length;
     },
     snapshot(profile,type) {
       return snapshotRead.get(profile,type)||null;

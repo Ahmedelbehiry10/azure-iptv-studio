@@ -24,7 +24,15 @@ async function poll(){
    pc=new RTCPeerConnection();
    pc.ontrack=e=>{
     video.srcObject=e.streams[0];video.hidden=false;msg.textContent='معك الآن • تحكم في الصوت من جهازك';
-    video.play().catch(()=>{msg.textContent='اضغط تشغيل لسماع الصوت ومتابعة العرض'});
+    // Phones refuse autoplay with sound: start the picture muted, and turn the sound on at the first tap.
+    video.play().catch(()=>{
+     video.muted=true;
+     video.play().then(()=>{
+      msg.textContent='الصورة شغالة بدون صوت • المس الفيديو لتشغيل الصوت';
+      const unmute=()=>{video.muted=false;video.play().catch(()=>{});msg.textContent='معك الآن • تحكم في الصوت من جهازك'};
+      video.addEventListener('pointerdown',unmute,{once:true});
+     },()=>{video.muted=false;msg.textContent='اضغط تشغيل لسماع الصوت ومتابعة العرض'});
+    });
    };
    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed')end('تعذر الاتصال بالمضيف. أعد فتح الدعوة')};
    await send('answer',{sdp:await description(pc,offer)});

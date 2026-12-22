@@ -1,3 +1,4 @@
+import {tidyPlot} from './content-quality.js';
 const arabic=s=>/[\u0600-\u06ff]/.test(s);
 function inLanguage(text,lang,declared){
   if(!text)return false;
@@ -10,14 +11,15 @@ export function detailStory({provider,rated,detail,lang,label,escape:e}){
   const options=[detail.story,rated?.plot?{...rated,lang:rated.plotLang}:null,provider?{plot:provider,credit:label('المزود')}:null].filter(s=>s?.plot);
   const best=options.filter(s=>inLanguage(s.plot,lang,s.lang)).sort((a,b)=>b.plot.length-a.plot.length)[0];
   if(!best){const other=options[0];return '<div class="work-story"><p role="status">'+e(label(detail.storyPending?'جاري جلب النبذة…':'النبذة غير متاحة بهذه اللغة'))+'</p>'+(other?'<details open><summary>'+e(label('عرض النبذة بلغتها الأصلية'))+'</summary><p dir="auto">'+e(other.plot)+'</p></details>':'')+'</div>';}
-  const text=String(best.plot).trim();
+  const text=tidyPlot(best.plot);
   const credit=best.url?'<a class="metadata-link" target="_blank" rel="noopener noreferrer" href="'+e(best.url)+'">'+e(best.credit)+'</a>':e(best.credit||'');
   return '<div class="work-story"><p class="cinema-description" dir="auto">'+e(text)+'</p>'+(credit?'<small class="metadata-credit">'+e(label('مصدر النبذة'))+' · '+credit+'</small>':'')+'</div>';
 }
-export function detailScores(rated,detail,label,e){
+export function detailScores(rated,detail,e){
   const scores=(rated?.sources||[]).filter(x=>x.name!=='Rotten Tomatoes');
   const rt=detail.rt||rated?.sources?.find(x=>x.name==='Rotten Tomatoes');
-  const value=rt?.display||label(detail.rtPending?'جاري البحث…':'غير متاح');
-  const mark=rt?.url?'<a href="'+e(rt.url)+'" class="metadata-link" target="_blank" rel="noopener noreferrer">Rotten Tomatoes</a>':'Rotten Tomatoes';
-  return '<div class="azure-external-ratings"><div><span class="tomatometer" title="Tomatometer">'+mark+' · <b dir="auto">'+e(value)+'</b></span>'+scores.map(x=>'<span>★ '+e(x.name)+' · <b dir="ltr">'+e(x.display||String(x.rating)+'/10')+'</b></span>').join('')+'</div></div>';
+  const rtMark=rt?.url?'<a href="'+e(rt.url)+'" class="metadata-link" target="_blank" rel="noopener noreferrer">Rotten Tomatoes</a>':'Rotten Tomatoes';
+  // One chip per source that has a score; a source without one is simply not listed.
+  return scores.map(x=>'<span class="score-chip"><i>'+e(x.name)+'</i> <b dir="ltr">'+e(x.display||x.rating)+'</b></span>').join('')+
+    (rt?.display?'<span class="score-chip tomatometer" title="Tomatometer"><i>'+rtMark+'</i> <b dir="ltr">'+e(rt.display)+'</b></span>':'');
 }

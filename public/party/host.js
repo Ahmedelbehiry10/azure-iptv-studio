@@ -1,12 +1,13 @@
 import {lounge} from './lounge.js';
 import {onlineParty} from './online.js';
 import {description} from './rtc.js';
+import {lanAccessNotice} from '../shared/lan-access.js';
 const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElement('dialog');
 panel.id='partyPanel';
 panel.dir='rtl';
 panel.innerHTML=`<form method="dialog"><button aria-label="إغلاق">×</button></form>
 <small>AZURE • WATCH PARTY</small><h2>مشاهدة جماعية</h2>
-<section id="partyMode"><label><input type="checkbox" id="partyInternet"> بث عبر الإنترنت • تجريبي</label><div hidden><input type="url" dir="ltr" placeholder="https://relay.example" aria-label="عنوان الخادم"><input type="password" autocomplete="off" aria-label="مفتاح المضيف" placeholder="مفتاح المضيف"><p>خادم موثوق فقط. يستقبل الصوت والصورة ويوزعهما، وقد يتوقف العرض لحظة عند قبول ضيف جديد. يتطلب متصفحًا يدعم WebM.</p></div><p>على شبكة محلية موثوقة فقط. الدعوة عبر HTTP، والصوت والصورة باتصال مباشر لكل ضيف. تأكد من هوية الضيف قبل القبول.</p></section>
+<section id="partyMode"><label><input type="checkbox" id="partyInternet"> بث عبر الإنترنت • تجريبي</label><label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label><div hidden><input type="url" dir="ltr" placeholder="https://relay.example" aria-label="عنوان الخادم"><input type="password" autocomplete="off" aria-label="مفتاح المضيف" placeholder="مفتاح المضيف"><p>خادم موثوق فقط. يستقبل الصوت والصورة ويوزعهما، وقد يتوقف العرض لحظة عند قبول ضيف جديد. يتطلب متصفحًا يدعم WebM.</p></div><p>على شبكة محلية موثوقة فقط. الدعوة عبر HTTP، والصوت والصورة باتصال مباشر لكل ضيف. تأكد من هوية الضيف قبل القبول.</p></section>
 <section id="partyConsent"><label><input type="checkbox"> لدي إذن بمشاركة المحتوى</label>
 <br><label><input id="partyWait" type="checkbox"> صالة انتظار وعدّ تنازلي بعد استعداد الجميع</label><br><button id="partyStart">إنشاء غرفة</button></section>
 <article hidden><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy">نسخ الدعوة</button>
@@ -19,14 +20,27 @@ const status=text=>panel.querySelector('[role=status]').textContent=text;
 let room,poster='';
 video.addEventListener('azure-party-art',e=>{poster=e.detail});
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
-internet.onchange=()=>{mode.querySelector('div').hidden=!internet.checked;mode.lastElementChild.hidden=internet.checked};
+internet.onchange=()=>{mode.querySelector('div').hidden=!internet.checked;mode.lastElementChild.hidden=internet.checked;networkRow.hidden=internet.checked||network.options.length<2};
 panel.addEventListener('close',()=>{password.value='';room?.chat?.silence()});
 const api=async(action,token,data={})=>{
  const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(8000)});
- if(!res.ok)throw Error('تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
+ if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
  return res.json();
 };
-entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();panel.showModal()};
+const network=$('#partyNetwork'),networkRow=$('#partyNetworkRow');
+// Guests must reach the address in the invite: list the real networks, the one with the router first.
+async function loadNetworks(){
+ if(room)return;
+ try{
+  const rows=await api('networks');
+  const keep=network.value;
+  network.replaceChildren(...rows.map(({name,address})=>{const o=document.createElement('option');o.value=address;o.textContent=name+' · '+address;return o}));
+  if(rows.some(r=>r.address===keep))network.value=keep;
+  networkRow.hidden=rows.length<2||internet.checked;
+  if(!rows.length)status('اتصل بشبكة Wi-Fi أو كابل محلي لدعوة الضيوف');
+ }catch{networkRow.hidden=true}
+}
+entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();panel.showModal();loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)};
 panel.addEventListener('keydown',e=>e.stopPropagation());
 function stop(message='تم إنهاء الغرفة'){
  const r=room;if(!r)return;
@@ -128,7 +142,7 @@ start.onclick=async()=>{
    password.value='';
   }
   r.api=r.online?.api||api;
-  const {owner,url}=await r.api('create');
+  const {owner,url}=r.online?await r.api('create'):await r.api('create',undefined,network.value?{ip:network.value}:{});
   if(room!==r){await r.api('stop',owner);return}
   r.owner=owner;
   r.waiting=$('#partyWait').checked;
@@ -141,6 +155,7 @@ start.onclick=async()=>{
   import('./ticket.js').then(({ticket})=>{
    if(room===r)r.ticket=ticket(panel.querySelector('article'),url,$('#watchTitle')?.textContent,poster,!!r.online);
   }).catch(()=>{if(room===r)status('تعذر إنشاء البطاقة، رابط الدعوة متاح')});
+  if(!r.online)lanAccessNotice(panel.querySelector('article'));
   link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('#partyMode').hidden=panel.querySelector('#partyConsent').hidden=true;
   status(stream.getAudioTracks().length?'في انتظار الضيوف':'هذا المصدر يرسل صورة فقط');poll(r);
  }catch(err){if(room===r)stop(err.message)}

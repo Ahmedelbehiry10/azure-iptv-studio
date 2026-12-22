@@ -33,7 +33,31 @@ async function description(location,ip){
  const service=(xml.match(/<service(?:\s[^>]*)?>[\s\S]*?<\/service>/gi)||[]).find(x=>/urn:schemas-upnp-org:service:AVTransport:[1-9]/.test(x));if(!service)return;
  const base=tag(xml,'URLBase')||u.href,control=new URL(tag(service,'controlURL'),base);
  if(control.hostname!==ip||control.protocol!=='http:'||control.username||control.password)return;
- return {control:control.href,service:tag(service,'serviceType'),name:tag(xml,'friendlyName')||'DLNA TV'};
+ const manager=(xml.match(/<service(?:\s[^>]*)?>[\s\S]*?<\/service>/gi)||[]).find(x=>/urn:schemas-upnp-org:service:ConnectionManager:[1-9]/.test(x));
+ const accepts=manager?await sinkTypes(new URL(tag(manager,'controlURL'),base),tag(manager,'serviceType'),ip).catch(()=>undefined):undefined;
+ return {control:control.href,service:tag(service,'serviceType'),name:tag(xml,'friendlyName')||'DLNA TV',...(accepts?.length?{accepts}:{})};
+}
+/** MIME types the renderer lists in GetProtocolInfo, lower case. Many TVs only accept a stream announced under one of these names. */
+async function sinkTypes(control,service,ip){
+ if(control.hostname!==ip||control.protocol!=='http:')return;
+ const body='<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:GetProtocolInfo xmlns:u="'+escapeXML(service)+'"></u:GetProtocolInfo></s:Body></s:Envelope>';
+ const r=await fetch(control,{method:'POST',body,headers:{'Content-Type':'text/xml; charset=utf-8','SOAPACTION':'"'+service+'#GetProtocolInfo"'},redirect:'error',signal:AbortSignal.timeout(1900)});
+ if(!r.ok){await r.body?.cancel();return;}
+ const sink=tag(await limitedText(r,200000),'Sink');
+ return [...new Set(sink.split(',').map(x=>x.split(':')[2]?.trim().toLowerCase()).filter(Boolean))].slice(0,400);
+}
+const ALIASES=[
+ ['application/vnd.apple.mpegurl','application/x-mpegurl','audio/mpegurl','audio/x-mpegurl','video/m3u8','video/x-mpegurl','application/mpegurl'],
+ ['video/mp4','video/x-mp4','video/mpeg4','video/mpg4','video/m4v','video/x-m4v'],
+ ['video/x-matroska','video/x-mkv','video/mkv'],
+ ['video/mp2t','video/vnd.dlna.mpeg-tts','video/mpeg-tts','video/mpeg'],
+ ['video/webm'],['video/x-msvideo','video/avi','video/msvideo'],['video/quicktime','video/mov']];
+/** The name for this stream's format that the renderer advertises, or the stream's own type when it lists none of them. */
+export function dlnaMime(mime,accepts){
+ const own=String(mime||'video/mp4').toLowerCase();
+ if(!accepts?.length||accepts.includes(own)||accepts.includes('*'))return mime;
+ const family=ALIASES.find(list=>list.includes(own));
+ return family?.find(name=>accepts.includes(name))||mime;
 }
 export async function limitedText(response,max){const reader=response.body.getReader(),parts=[];let size=0;try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.length;if(size>max)throw Error('response too large');parts.push(Buffer.from(value));}return Buffer.concat(parts).toString();}finally{await reader.cancel().catch(()=>{});}}
 export async function discoverTV({duration=2700,interfaces=localInterfaces()}={}){
@@ -57,9 +81,15 @@ async function soap(device,action,fields){
  const r=await fetch(device.control,{method:'POST',body,headers:{'Content-Type':'text/xml; charset=utf-8','SOAPACTION':'"'+device.service+'#'+action+'"'},redirect:'error',signal:AbortSignal.timeout(5500)});
  await r.body?.cancel();if(!r.ok)throw Error('رفض التلفزيون أمر '+action+' · HTTP '+r.status);
 }
-export async function playDLNA(device,media){
- const metadata='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeXML(media.title)+'</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:'+media.mime+':*">'+escapeXML(media.url)+'</res></item></DIDL-Lite>';
- await soap(device,'SetAVTransportURI',{CurrentURI:media.url,CurrentURIMetaData:metadata});await soap(device,'Play',{Speed:1});
+export async function playDLNA(device,media,{retryDelay=700}={}){
+ const mime=dlnaMime(media.mime,device.accepts);
+ const metadata='<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item id="1" parentID="0" restricted="1"><dc:title>'+escapeXML(media.title)+'</dc:title><upnp:class>object.item.videoItem</upnp:class><res protocolInfo="http-get:*:'+escapeXML(mime)+':*">'+escapeXML(media.url)+'</res></item></DIDL-Lite>';
+ await soap(device,'SetAVTransportURI',{CurrentURI:media.url,CurrentURIMetaData:metadata});
+ // Some renderers refuse Play while they are still opening the new URI (UPnP 701 "transition not available").
+ for(let attempt=0;;attempt++){
+   try{await soap(device,'Play',{Speed:1});break;}
+   catch(e){if(attempt>=2)throw e;await new Promise(ok=>setTimeout(ok,retryDelay));}
+ }
  return {stop:()=>soap(device,'Stop',{})};
 }
 function varint(n){const bytes=[];while(n>=128){bytes.push((n&127)|128);n>>>=7;}return Buffer.from([...bytes,n]);}

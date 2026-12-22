@@ -1,4 +1,4 @@
-import {filmMinutes} from './mood.js';
+import {filmMinutes} from './film-length.js';
 import {castNames} from './cast-search.js';
 /** NOVA shared content contract: works in Node.js and the Electron renderer. */
 export const MEDIA_TYPES = Object.freeze(['live', 'movie', 'series']);

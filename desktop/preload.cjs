@@ -31,6 +31,10 @@ const { contextBridge, ipcRenderer } = require('electron');
   if (!saved || !Object.keys(saved).length) { last = ''; setTimeout(flush, 1500); }
 })();
 contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
+  chatgpt:action=>ipcRenderer.invoke('azure:chatgpt',action),
+  talk:(action,data)=>ipcRenderer.invoke('azure:talk',action,data),
+  talkAudio:bytes=>ipcRenderer.send('azure:talkAudio',bytes),
+  onTalk:fn=>{const h=(_e,data)=>fn(data);ipcRenderer.on('azure:talkEvent',h);return ()=>ipcRenderer.removeListener('azure:talkEvent',h);},
   driveConnect:(writing=false)=>ipcRenderer.invoke('azure:driveConnect',writing===true),
   driveDisconnect:()=>ipcRenderer.invoke('azure:driveDisconnect'),
   driveCancel:()=>ipcRenderer.invoke('azure:driveCancel'),
@@ -41,6 +45,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   offlineKeep: id => ipcRenderer.invoke('azure:offlineKeep',id),
   metadataSource: value=>ipcRenderer.invoke('azure:metadataSource',value),
   getBuildInfo: () => ipcRenderer.invoke('azure:buildInfo'),
+  keepIndexing: on => ipcRenderer.invoke('azure:keepIndexing', on),
   update: Object.freeze({
     state: () => ipcRenderer.invoke('azure:update', 'state'),
     check: () => ipcRenderer.invoke('azure:update', 'check'),
@@ -53,6 +58,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
   wirelessDisplay:()=>ipcRenderer.invoke('azure:wirelessDisplay'),
+  lanAccess:Object.freeze({status:()=>ipcRenderer.invoke('azure:lanAccess','status'),allow:()=>ipcRenderer.invoke('azure:lanAccess','allow'),network:()=>ipcRenderer.invoke('azure:lanAccess','network')}),
   voiceOffer:(sdp,lang)=>ipcRenderer.invoke('nova:voiceOffer',sdp,lang),
   partyMic:on=>ipcRenderer.invoke('azure:partyMic',on===true),
   voiceArm:()=>ipcRenderer.invoke('nova:voiceArm'),
@@ -61,8 +67,11 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   savePlaylist: payload => ipcRenderer.invoke('nova:playlistSave',payload),
   startMediaDownload: media => ipcRenderer.invoke('nova:downloadStart',media),
   startBatchDownload: data => ipcRenderer.invoke('nova:downloadBatch',data),
+  ytdlp: action => ipcRenderer.invoke('azure:ytdlp', action),
   downloadsList: () => ipcRenderer.invoke('nova:downloadsList'),
   downloadAction: (id,action) => ipcRenderer.invoke('nova:downloadAction',id,action),
+  downloadMove: (ids,before) => ipcRenderer.invoke('azure:downloadMove',ids,before),
+  downloadPlay: id => ipcRenderer.invoke('azure:downloadPlay',id),
   downloadsSettings: concurrent => ipcRenderer.invoke('nova:downloadsSettings',concurrent),
   downloadsClear: () => ipcRenderer.invoke('nova:downloadsClear'),
   downloadsBulk: action => ipcRenderer.invoke('nova:downloadsBulk',action),

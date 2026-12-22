@@ -1,4 +1,4 @@
-import {createParty} from './desktop/party.mjs';
+import {createParty,partyNetworks} from './desktop/party.mjs';
 let party, openingParty=false;
 import {decoderTiming} from './desktop/decoder-timing.mjs';
 import {openWorkStore} from './desktop/work-store.mjs';
@@ -13,6 +13,8 @@ import {providerAddress,playlistAddress,xtreamBase} from './desktop/provider-add
 import {normalizeSearchText} from './public/shared/nova-search.js';
 import {episodeSearch} from './desktop/episode-search.mjs';
 import {publicMetadata} from './desktop/public-metadata.mjs';
+import {castPhotos,workTitle} from './desktop/cast-photos.mjs';
+import {titleArt} from './desktop/title-art.mjs';
 import {createLivePlayer} from './desktop/live-stream.mjs';
 import {driveLibrary} from './desktop/drive-library.mjs';
 import {createOfflineLibrary} from './desktop/offline-library.mjs';
@@ -45,8 +47,16 @@ import {voiceOptions,cloudVoice} from './desktop/voice-cloud.mjs';
 import {localQueryPlanner} from './desktop/query-planner.mjs';
 import {webDiscovery} from './desktop/web-discovery.mjs';
 import {storySearch} from './desktop/story-search.mjs';
+import {libraryScan} from './desktop/library-scan.mjs';
+import {lastFour,dailyUsage,testKey} from './desktop/rating-keys.mjs';
+import {chatgptLogin} from './desktop/chatgpt-login.mjs';
+import {aiClient} from './desktop/ai-client.mjs';
+import {aiService,KEYED} from './desktop/ai-service.mjs';
+import {searchWorks} from './desktop/smart-search.mjs';
+import {titleSources} from './desktop/title-sources.mjs';
+import {titleParts} from './desktop/title-match.mjs';
 import {mergeScores,bestStory} from './public/shared/content-quality.js';
-import {catalogRatings} from './desktop/catalog-ratings.mjs';
+import {catalogRatings,weigh} from './desktop/catalog-ratings.mjs';
 import { createRatingsService } from './desktop/ratings.mjs';
 import watchProgressModule from './desktop/watch-progress.cjs';
 const { WatchProgressStore } = watchProgressModule;
@@ -85,29 +95,102 @@ const television=tvOutput({apple:airplay,async sourceFor(item){
 const PROFILES_FILE = join(DATA_DIR, 'profiles.enc.json');
 const KEY_FILE = join(DATA_DIR, 'local.key');
 const PROTECTED_KEY_FILE = join(DATA_DIR, 'local.key.protected');
-let metadataFetch=(...args)=>fetch(...args);
-export function useMetadataFetch(fn){metadataFetch=fn;}
+let metadataSource=(...args)=>fetch(...args),keyUsage;
+const metadataFetch=(...args)=>{keyUsage?.note(args[0]);return metadataSource(...args);};
+export function useMetadataFetch(fn){metadataSource=fn;}
 const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.resolve(name,options),fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
+const artwork=titleArt({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'title-art-v1.json')});
+const faces=castPhotos({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'cast-photos-v3.json'),identify:({title,type,year})=>identityIndex.resolve(title,{type,year,exact:true,lang:/[\u0600-\u06ff]/.test(title)?'ar':'en'})});
 const stories=localizedStories({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'stories-v1.json')});
+let library;
+/** The one queue that identifies every title in the library. */
+function libraryWorks(){
+  return library??=libraryScan({file:join(DATA_DIR,'library-works-v1.sqlite'),
+    sources:titleSources({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey}),
+    imdbScore:id=>allRatings().imdb(id),onResult:(work,data)=>discoveries().fill(work,data),
+    async provider(row){
+      const p=profiles.find(x=>x.id===row.profile);if(p?.kind!=='xtream')return null;
+      return row.kind==='series'?providerJson(p,'get_series_info',{series_id:row.id},{brief:true}):providerJson(p,'get_vod_info',{vod_id:row.id},{brief:true});
+    }});
+}
+async function warmLibrary(){
+  await discoveries().warm().catch(()=>{});
+  const works=libraryWorks(),accounts=[...profiles];works.keepProfiles(accounts.map(p=>p.id));
+  for(const p of accounts)for(const kind of ['movie','series'])try{await works.seed(p.id,kind,await catalogFor(p,kind,''));}catch{}
+  works.start();
+}
+let warming=null;
+/** What the library scan knows about the title a page asks for. `unknown` means: do not guess by name. */
+async function knownWork(query,wait=true){
+  const profile=query.profile,type=query.type,id=query.id;if(!profile||!id||!['movie','series'].includes(type)||!profiles.some(p=>p.id===profile))return null;
+  const work=wait?await libraryWorks().now(profile,type,id).catch(()=>null):libraryWorks().get(profile,type,id);
+  if(!work)return null;
+  return {...work,unknown:!['sure','likely','fixed'].includes(work.state)||work.state==='fixed'&&!work.title};
+}
+/** Indexing without a window or a web server, for the time after the app is closed. */
+export const backgroundIndex={
+  start:()=>warming??=warmLibrary().catch(()=>{}).finally(()=>{warming=null;}),
+  pause:value=>libraryWorks().pause(value),
+  state:()=>({...libraryWorks().status(),meaning:discoveries().pending()}),
+  async close(){
+    if(library){const works=library;library=null;await works.close();}
+    if(ratingDb){ratingDb.close();ratingDb=null;}
+    if(discovery){const index=discovery;discovery=null;await index.close();}
+    catalogIndex?.close();catalogIndex=null;
+  }
+};
+const lookupArgs=(args,work)=>work&&!work.unknown?{...args,title:(work.state==='fixed'&&work.title||titleParts(args.title,args.type).title).slice(0,150),year:work.year||args.year,imdb:work.imdb||'',tmdb:work.tmdb||''}:args;
 let discovery;
 function discoveries(){
-  if(!discovery)discovery=storySearch({file:join(DATA_DIR,'discovery-v1.sqlite'),profiles:()=>profiles,catalog:catalogFor,
-    async describe(p,row){
-      let plot='',genre='',cast=[];
-      if(p.kind==='xtream'){
-        const series=row.kind==='series';
-        try{const result=await providerJson(p,series?'get_series_info':'get_vod_info',series?{series_id:row.id}:{vod_id:row.id});
-          const info=result?.info||{};plot=info.plot||info.description||'';genre=info.genre;cast=castNames(info.cast||info.actors);if((plot||row.plot)&&(cast.length||row.cast_names))return {plot,genre,cast};}catch{}
-      }
-      const ext=await enrichment.lookup({title:row.name,type:row.kind,year:row.year,lang:'en'}).catch(()=>({}));return {plot:plot||ext.plot,genre,cast:cast.length?cast:ext.cast};
-    }});
+  if(!discovery)discovery=storySearch({file:join(DATA_DIR,'discovery-v1.sqlite'),profiles:()=>profiles,catalog:catalogFor});
   return discovery;
 }
 const SPEECH_FILE=join(DATA_DIR,'speech.enc.json');
 let speechOptions={enabled:false,resource:'',key:''},speechSave=Promise.resolve();
+// The ChatGPT session and the assistant's settings. The tokens stay in the encrypted file and never reach the page.
+const sealedStore=file=>({read:async()=>existsSync(file)?decrypt(await readFile(file,'utf8')):null,write:value=>writePrivate(file,encrypt(value))});
+const plainStore=file=>({read:async()=>existsSync(file)?JSON.parse(await readFile(file,'utf8')):null,write:value=>writePrivate(file,JSON.stringify(value))});
+const aiHosts=process.env.AZURE_AI_TEST_HOST&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.AZURE_AI_TEST_HOST)?process.env.AZURE_AI_TEST_HOST:'';
+const aiFetch=(...args)=>metadataSource(...args);
+const chatgpt=chatgptLogin({store:sealedStore(join(DATA_DIR,'chatgpt.enc.json')),fetchImpl:aiFetch,...(aiHosts?{issuer:aiHosts}:{})});
+import {liveSession,liveModel} from './desktop/gemini-live.mjs';
+import {spokenRules,spokenTools,callStep} from './desktop/assistant-chat.mjs';
+import {windowsVoice} from './desktop/windows-voice.mjs';
+const assistantKeys=sealedStore(join(DATA_DIR,'assistant-keys.enc.json'));let otherKeys={};
+const keysReady=assistantKeys.read().then(v=>{otherKeys=v||{};}).catch(()=>{});
+async function saveAssistantKey(source,value){
+  await keysReady;if(!['gemini','claude'].includes(source))throw Error('الاختيار غير صالح');
+  const key=String(value||'').trim();if(key&&!/^[\w.-]{16,600}$/.test(key))throw Error('راجع المفتاح');
+  const next={...otherKeys};if(key)next[source]=key;else delete next[source];await assistantKeys.write(next);otherKeys=next;assistant.clearPause();
+}
+const assistant=aiService({login:chatgpt,key:source=>(source==='key'?speechOptions.realtimeKey:otherKeys[source])||'',options:plainStore(join(DATA_DIR,'assistant-v1.json')),usage:plainStore(join(DATA_DIR,'assistant-usage-v1.json')),works:libraryWorks,search:searchLibrary,client:aiClient({fetchImpl:aiFetch,...(aiHosts?{api:aiHosts+'/v1',local:aiHosts+'/local',gemini:aiHosts+'/gemini',claude:aiHosts+'/claude'}:{})})});
+export const chatgptAccount={connect:(open,options)=>chatgpt.connect(open,options).then(result=>{assistant.clearPause();return result;}),cancel:()=>chatgpt.cancel(),disconnect:()=>chatgpt.disconnect()};
+const reader=windowsVoice();
+/** The spoken side of the assistant, for the desktop window. The key stays here. */
+export const assistantVoice={
+  mode:async()=>{await keysReady;const {key,...v}=await assistant.voice();return v;},
+  async start({history,now},emit){
+    await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
+    const model=await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})});
+    return liveSession({key:v.key,model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{}),
+      emit:e=>{if(e.type==='closed')void assistant.spoke(e.used,e.reason);emit(e.type==='tool'?{...e,step:callStep(e.name,e.args)}:e);}});
+  },
+  speak:(text,lang)=>reader.speak(text,lang),close:()=>reader.close()
+};
+async function searchLibrary(plan){
+  const kinds=(plan.type==='all'?['movie','series']:[plan.type]).filter(t=>t!=='live'),scan=libraryWorks(),people=new Map();
+  if(plan.people.length)await Promise.all(profiles.flatMap(p=>kinds.map(async t=>people.set(p.id+'|'+t,await scan.people(p.id,t).catch(()=>new Map())))));
+  const near=plan.story||plan.like.length?await discoveries().nearness(plan.story||plan.like[0]).catch(()=>new Map()):new Map();
+  const found=await browseWorks(profiles,new URLSearchParams({facets:'1'}),catalogFor,(profile,type)=>scan.facts(profile,type),(groups,{factOf,ownOf})=>{
+    const cast=s=>[people.get(s.profile+'|'+s.type)?.get(String(s.id)),ownOf(s)?.cast].flatMap(castNames),withCast=row=>({...row,sources:row.sources.map(s=>({...s,cast:castNames(cast(s)).join(', ')}))}),r=searchWorks(groups,plan,{factOf,ownOf,near,cast});
+    return {...r,rows:r.rows.map(withCast),unsure:r.unsure.map(withCast)};
+  });
+  const s=scan.status();return {...found,indexed:s.total?s.checked/s.total:0};
+}
 const speechStatus=()=>({mode:speechOptions.mode||(speechOptions.enabled?'cloud':'local'),realtimeConfigured:Boolean(speechOptions.realtimeKey),enabled:speechOptions.enabled,resource:speechOptions.resource,configured:Boolean(speechOptions.key)});
-export const desktopSpeech={mode:()=>speechStatus().mode,offer:(sdp,lang,signal)=>realtimeOffer(speechOptions.realtimeKey,sdp,lang,signal,(...a)=>metadataFetch(...a)),enabled:()=>speechOptions.enabled,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
+export const desktopSpeech={mode:()=>assistant.external()?speechStatus().mode:'local',offer:(sdp,lang,signal)=>realtimeOffer(speechOptions.realtimeKey,sdp,lang,signal,(...a)=>metadataFetch(...a)),enabled:()=>assistant.external()&&speechOptions.enabled,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
 const RATINGS_FILE = join(DATA_DIR, 'ratings.enc.json');
+keyUsage=dailyUsage({file:join(DATA_DIR,'rating-usage-v1.json')});
 let watchProgress = new WatchProgressStore(join(DATA_DIR,'watch-progress-v1.json'));
 export function useWatchProgressStore(store){
   if(!store.load()){
@@ -121,7 +204,7 @@ const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),toke
 let workStore;
 const workMetadata=()=>workStore??=openWorkStore(join(DATA_DIR,'library-metadata-v1.sqlite'));
 let ratingDb;
-function allRatings(){return ratingDb??=catalogRatings({file:join(DATA_DIR,'catalog-ratings-v1.sqlite'),identity:identityIndex,byId:enrichment.cinemaById,fetchImpl:(...a)=>metadataFetch(...a),
+function allRatings(){return ratingDb??=catalogRatings({background:false,file:join(DATA_DIR,'catalog-ratings-v1.sqlite'),identity:identityIndex,byId:enrichment.cinemaById,fetchImpl:(...a)=>metadataFetch(...a),
  lookup:async a=>{const [one,two]=await Promise.all([ratings.lookup(a),enrichment.lookup(a)]);return {sources:[...(one.sources||[]),...(two.sources||[])]};}});}
 const ratings = createRatingsService({...ratingKeys,fetchImpl:(...a)=>metadataFetch(...a)});
 const MAX_BODY = 512 * 1024;
@@ -287,6 +370,8 @@ async function refreshAccount(p,force=false){
  })().finally(()=>accountTasks.delete(p.id));accountTasks.set(p.id,job);return job;
 }
 export async function refreshSubscriptions(){const list=[...profiles];let i=0;await Promise.all(Array.from({length:Math.min(3,list.length)},async()=>{while(i<list.length)await refreshAccount(list[i++]);}));return profiles.map(publicProfile);}
+// Connections this subscription allows at once, from the provider's own account answer (0 = not known).
+export function connectionLimit(id){return Number(profiles.find(p=>p.id===id)?.accountInfo?.max)||0;}
 export function reminders(){return profiles.map(publicProfile);}
 export async function markReminder(id,expires){const p=profiles.find(p=>p.id===id);if(p&&accountView(p).expires===expires){p.remindedFor=expires;await saveProfiles(false);}}
 function publicProfile(p) { return { id: p.id, name: p.name, kind: p.kind, ...(p.kind === 'm3u' ? { epgUrl: p.epgUrl || '' } : {}), ...accountView(p), host: (() => { try { return new URL(p.url).host; } catch { return ''; } })() }; }
@@ -408,7 +493,7 @@ async function safeFetch(p, url, { headers, timeout = 30000, signal } = {}) {
   }
   throw new Error('عدد كبير من عمليات إعادة التوجيه');
 }
-async function providerJson(p, action, extras = {}) {
+async function providerJson(p, action, extras = {}, {brief=false}={}) {
   const cacheKey = `${p.id}:api:${action}:${JSON.stringify(extras)}`;
   const hit=cache.get(cacheKey);
   if(hit && hit.expires>Date.now()) return hit.value;
@@ -432,7 +517,7 @@ async function providerJson(p, action, extras = {}) {
         let parsed;
         try{parsed=JSON.parse(data);}catch{throw new Error('رد غير صالح من مزود الخدمة؛ راجع الاشتراك والرابط');}
         if(parsed?.user_info?.auth===0)throw new Error('بيانات الاشتراك غير صحيحة');
-        putProviderCache(cacheKey,parsed,(action.includes('epg')?2:5)*60_000,Buffer.byteLength(data,'utf8'));
+        if(!brief)putProviderCache(cacheKey,parsed,(action.includes('epg')?2:5)*60_000,Buffer.byteLength(data,'utf8'));
         return parsed;
       }catch(err){
         lastError=err;
@@ -597,6 +682,18 @@ async function catalogFor(p, type, category) {
 }
 // Desktop's indexed paging path is opt-in and restricted to sanitized Xtream metadata.
 // Traditional /api/catalog and all M3U/playlist paths remain available unchanged.
+const ratedAt=new Map();
+function rateCatalog(p,type){
+  // Scores keep arriving in the background; refresh the order when the list was rebuilt or every five minutes.
+  const key=p.id+':'+type,built=catalogIndex.snapshot(p.id,type)?.at,last=ratedAt.get(key);
+  if(last?.built===built&&Date.now()-last.at<5*60_000)return;
+  try{catalogIndex.rate(p.id,type,items=>{
+      // Titles the new scan has reached use its answer, even when that answer is "unknown"; the rest keep their earlier score.
+      const scores=libraryWorks().scores(p.id,type),old=new Map(allRatings().rank(p.id,type,items));
+      return items.map(item=>[String(item.id),scores.has(String(item.id))?weigh(scores.get(String(item.id)),Number(item.rating)):old.get(String(item.id))||0]);
+    });ratedAt.set(key,{built,at:Date.now()});}
+  catch(err){console.warn('AZURE rating order:',err.message);}
+}
 async function indexedCatalogPage(p,type,params){
   if(!catalogIndex||p.kind!=='xtream')return null;
   const snapshot=catalogIndex.snapshot(p.id,type);
@@ -624,11 +721,14 @@ async function indexedCatalogPage(p,type,params){
       stale=true;
     }
   }
-  return {...catalogIndex.page(p.id,type,{
+  if(params.get('sort')==='rating'&&type!=='live'&&!Number(params.get('offset')))rateCatalog(p,type);
+  const result={...catalogIndex.page(p.id,type,{
     category:params.get('category')||'', query:params.get('q')||'',
     sort:params.get('sort')||'default',limit:params.get('limit')||60,
     offset:params.get('offset')||0
   }),stale,indexed:true};
+  if(type!=='live')library?.hurry(p.id,type,result.items.map(x=>x.id));
+  return result;
 }
 // NOVA 4.8: search across selected subscriptions. Only whitelisted media
 // metadata leaves the server; M3U URLs and Xtream credentials are excluded.
@@ -918,11 +1018,14 @@ async function route(req, res) {
   if (!authenticated(req) || !checkSameOrigin(req)) return fail(res, 'Unauthorized local request', 403);
   if(path==='/api/party'&&req.method==='POST'){
     const body=await readJson(req,65536);
+    if(body.action==='networks')return json(res,(await partyNetworks()).map(({name,address})=>({name,address})));
     if(body.action==='create'){
       if(openingParty||(party&&!party.closed))return fail(res,'غرفة قائمة بالفعل',409);
       openingParty=true;
       try{
-        party=await createParty();
+        const networks=await partyNetworks(),chosen=networks.find(n=>n.address===body.ip)||networks[0];
+        if(!chosen)return fail(res,'اتصل بشبكة Wi-Fi أو كابل محلي أولاً',409);
+        party=await createParty(chosen.address);
         const {url,owner,expires}=party;
         return json(res,{url,owner,expires});
       }finally{openingParty=false}
@@ -994,8 +1097,23 @@ async function route(req, res) {
     const body=await readJson(req);
     return json(res,workMetadata().write(body.rows,body.migration===true));
   }
-  if(path==='/api/ratings/coverage'&&req.method==='GET')return json(res,allRatings().status());
-  if(path==='/api/ratings/imdb'&&req.method==='POST')return json(res,await allRatings().importIMDb());
+  if(path==='/api/library/match'){
+    const q=req.method==='POST'?await readJson(req):Object.fromEntries(reqUrl.searchParams),type=q.type==='series'?'series':'movie',id=String(q.id||'').slice(0,256);
+    const p=findProfile(q.profile);
+    if(req.method==='GET')return json(res,{current:libraryWorks().get(p.id,type,id),options:await libraryWorks().options(p.id,type,id,String(q.q||'').slice(0,150))});
+    if(req.method!=='POST'||!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return fail(res,'JSON required',415);
+    return json(res,{current:await libraryWorks().fix(p.id,type,id,q.pick)});
+  }
+  if(path==='/api/ratings/coverage'&&req.method==='GET')return json(res,libraryWorks().status());
+  if(path==='/api/ratings/imdb'&&req.method==='POST'){const result=await allRatings().importIMDb();libraryWorks().recheck();return json(res,result);}
+  if(req.method==='GET'&&path==='/api/ratings/keys'){
+    const s=libraryWorks().status(),use=await keyUsage.read(),part=n=>s.total?n/s.total:0;
+    return json(res,{...ratings.getKeys(),total:s.total,tmdb:{end:lastFour(ratingKeys.tmdbKey),coverage:part(s.tmdb)},omdb:{end:lastFour(ratingKeys.omdbKey),coverage:part(s.imdb),today:use.omdb}});
+  }
+  if(req.method==='POST'&&path==='/api/ratings/test'){
+    const {service}=await readJson(req);if(!['tmdb','omdb'].includes(service))return fail(res,'Unknown service',400);
+    return json(res,await testKey(service,service==='tmdb'?ratingKeys.tmdbKey:ratingKeys.omdbKey,(...args)=>metadataFetch(...args)));
+  }
   if (req.method === 'GET' && path === '/api/ratings/config') return json(res, ratings.getKeys());
   if (req.method === 'POST' && path === '/api/ratings/config') {
     const body=await readJson(req);
@@ -1007,12 +1125,30 @@ async function route(req, res) {
         if(body.remove===field)next[field]='';
         else if(typeof body[field]==='string'&&body[field].trim())next[field]=body[field].trim();
       }
-      await writePrivate(RATINGS_FILE,encrypt(next));ratingKeys=next;return ratings.setKeys(next);
+      const added=next.tmdbKey&&next.tmdbKey!==ratingKeys.tmdbKey;await writePrivate(RATINGS_FILE,encrypt(next));ratingKeys=next;if(added)libraryWorks().recheck();return ratings.setKeys(next);
     });ratingWrite=update.catch(()=>{});return json(res,await update);
   }
   if(path==='/api/speech/options'){
     if(req.method==='GET')return json(res,speechStatus());
     if(req.method==='POST'){const change=await readJson(req);const write=speechSave.then(async()=>{const next=voiceOptions(speechOptions,change);await writePrivate(SPEECH_FILE,encrypt(next));speechOptions=next;return speechStatus();});speechSave=write.catch(()=>{});return json(res,await write);}
+  }
+  if(path.startsWith('/api/ai/'))await keysReady;
+  if(path==='/api/ai/status'&&req.method==='GET')return json(res,await assistant.status());
+  if(path.startsWith('/api/ai/')&&req.method==='POST'){
+    const body=await readJson(req);
+    if(path==='/api/ai/options')return json(res,await assistant.change(body));
+    if(path==='/api/ai/key'){await saveAssistantKey(body.source,body.key);return json(res,await assistant.status());}
+    if(path==='/api/ai/test')return json(res,['chatgpt','local',...Object.keys(KEYED)].includes(body.source)?await assistant.test(body.source):{ok:false,reason:'service'});
+    if(path==='/api/ai/names')return json(res,body.action==='start'?assistant.start(Math.min(20000,Math.max(1,Math.trunc(Number(body.agreed))||1))):body.action==='stop'?assistant.stop():await assistant.estimate());
+    if(path==='/api/ai/chat'){
+      const stop=new AbortController();res.once('close',()=>stop.abort());
+      return json(res,await assistant.chat(body.messages,body.now||null,stop.signal));
+    }
+    if(path==='/api/ai/search'){
+      const q=typeof body.q==='string'?body.q.trim():'';if(!q||q.length>500)return fail(res,'اكتب طلبك في حدود 500 حرف',400);
+      const stop=new AbortController();res.once('close',()=>stop.abort());
+      return json(res,await assistant.find(q,body.previous,stop.signal,body.plan||null));
+    }
   }
   if(req.method==='GET'&&path==='/api/episode-ratings'){
     const title=(reqUrl.searchParams.get('title')||'').slice(0,150),year=reqUrl.searchParams.get('year')||'';
@@ -1021,6 +1157,11 @@ async function route(req, res) {
   if(req.method==='GET' && ['/api/story','/api/tomatometer'].includes(path)){
     const args=Object.fromEntries(reqUrl.searchParams),{title='',type='',lang='ar'}=args;
     if(title.trim().length<2||title.length>150||!['movie','series'].includes(type)||!['ar','en','it','fr','es'].includes(lang))return fail(res,'Invalid title',400);
+    const work=await knownWork(args,path==='/api/story');
+    if(work?.unknown)return json(res,path==='/api/story'?{story:null,unknown:true}:{score:null});
+    // A pinned work without a public id is known only by its own page: do not look for it by name.
+    if(work?.state==='fixed'&&!work.imdb&&!work.tmdb)return json(res,path==='/api/story'?{story:work.plot?{plot:work.plot,lang:/[\u0600-\u06ff]/.test(work.plot)?'ar':'en',credit:work.credit||''}:null}:{score:null});
+    Object.assign(args,lookupArgs(args,work));
     if(path==='/api/tomatometer'){
       const api=ratings.getKeys().omdbConfigured?await ratings.lookup(args):null;
       const known=api?.sources.find(s=>s.name==='Rotten Tomatoes' && /^\d{1,3}%$/.test(s.display));
@@ -1033,7 +1174,7 @@ async function route(req, res) {
     });
     return json(res,{story});
   }
-  if(req.method==='POST' && path==='/api/search/story-index'){discoveries().warm().catch(()=>{});allRatings().warm([...profiles],catalogFor).catch(()=>{});return json(res,{ok:true});}
+  if(req.method==='POST' && path==='/api/search/story-index'){warming??=warmLibrary().catch(()=>{}).finally(()=>{warming=null;});return json(res,{ok:true});}
   if(req.method==='GET'&&path==='/api/search/discover'){
     const q=reqUrl.searchParams.get('q')?.trim();if(!q||q.length>650)return fail(res,'Invalid query',400);
     const lang=reqUrl.searchParams.get('lang')||'ar',i=parseQuery(q),m=localMeaning(q)||(!i.recommend&&i.text.split(' ').length<=7?await identityIndex.resolve(q,{lang,type:i.type}):null);
@@ -1047,11 +1188,28 @@ async function route(req, res) {
     const year=reqUrl.searchParams.get('year')||'';
     if(!['movie','series'].includes(type)||title.length<2||title.length>150)throw new Error('طلب التقييم غير صالح');
     const lang=String(reqUrl.searchParams.get('lang')||'ar').slice(0,2);
-    const args={title,year,type,lang,imdb:reqUrl.searchParams.get('imdb')||'',tmdb:reqUrl.searchParams.get('tmdb')||''};
+    const light=reqUrl.searchParams.get('light')==='1',work=await knownWork({profile:reqUrl.searchParams.get('profile'),id:reqUrl.searchParams.get('id'),type},!light);
+    // Cards need one number, and the scan already has it.
+    if(work&&(light||work.unknown||!work.imdb&&!work.tmdb)){const known=mergeScores(work.sources);return json(res,{configured:ratings.getKeys(),unknown:work.unknown,state:work.state,cast:light?[]:work.cast||[],plot:light?'':work.plot||'',credit:work.credit||'',year:work.year||'',genre:work.genre||'',url:/^\d+$/.test(work.elcinema||'')?'https://elcinema.com/work/'+work.elcinema+'/':'',sources:known,average:known[0]?.rating??null});}
+    if(light&&libraryWorks().status().total)libraryWorks().hurry(reqUrl.searchParams.get('profile'),type,[reqUrl.searchParams.get('id')]);
+    const args=lookupArgs({title,year,type,lang,imdb:reqUrl.searchParams.get('imdb')||'',tmdb:reqUrl.searchParams.get('tmdb')||''},work);
     const [configured,publicData,extra]=await Promise.all([ratings.lookup(args).catch(()=>({sources:[]})),enrichment.lookup(args).catch(()=>({})),allRatings().score(args).catch(()=>[])]);
-    const synopsis=bestStory([configured,publicData],lang);
-    const sources=mergeScores(configured.sources,extra,publicData.sources);
-    return json(res,{...configured,...publicData,cast:castNames([...castNames(configured.cast),...castNames(publicData.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
+    const synopsis=bestStory([configured,publicData,...(work?.plot?[{plot:work.plot,credit:work.credit}]:[])],lang);
+    const sources=mergeScores(configured.sources,extra,publicData.sources,work?.sources);
+    return json(res,{...configured,...publicData,state:work?.state||'',year:work?.year||'',genre:work?.genre||'',cast:castNames(work?.state==='fixed'&&work.cast?.length?work.cast:[...castNames(configured.cast),...castNames(publicData.cast),...castNames(work?.cast)]),plotLang:synopsis.plotLang,plot:synopsis.plot||'',credit:synopsis.credit,url:synopsis.url,sources,average:sources[0]?.rating??null});
+  }
+  if(req.method==='GET'&&path==='/api/artwork'){
+    const type=reqUrl.searchParams.get('type')==='series'?'series':'movie',given=reqUrl.searchParams.get('imdb')||'';
+    const work=given?null:await knownWork({profile:reqUrl.searchParams.get('profile'),id:reqUrl.searchParams.get('id'),type});
+    return json(res,{...await artwork.find(given||(work&&!work.unknown?work.imdb:'')).catch(()=>({})),fixed:work?.state==='fixed',later:!given&&!work});
+  }
+  if(req.method==='GET'&&path==='/api/cast-photos'){
+    const names=reqUrl.searchParams.getAll('name').slice(0,40).map(n=>n.slice(0,100));
+    const title=workTitle(reqUrl.searchParams.get('title')||'',reqUrl.searchParams.get('type')),type=reqUrl.searchParams.get('type')==='series'?'series':'movie';
+    const work=title&&await knownWork({profile:reqUrl.searchParams.get('profile'),id:reqUrl.searchParams.get('id'),type});
+    if(work?.unknown)return json(res,{photos:{}});
+    if(title)return json(res,{photos:await faces.fromWork(names,{title,type,elcinema:work?.elcinema||'',year:work?.year||String(`${reqUrl.searchParams.get('year')||''} ${reqUrl.searchParams.get('title')||''}`).match(/\b(?:19|20)\d{2}\b/)?.[0]||''})});
+    return json(res,{photos:await faces.lookup(names)});
   }
   if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.5-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
@@ -1065,7 +1223,11 @@ async function route(req, res) {
   }
 
   if(req.method==='POST'&&path==='/api/library/probe')return json(res,await probeCatalogSource(await readJson(req)));
-  if(req.method==='GET'&&path==='/api/library/works')return json(res,await browseWorks(profiles,reqUrl.searchParams,catalogFor));
+  if(req.method==='GET'&&path==='/api/library/works'){
+    const data=await browseWorks(profiles,reqUrl.searchParams,catalogFor,(profile,type)=>libraryWorks().facts(profile,type));
+    if(data.health){const s=libraryWorks().status();data.health.indexed=s.total?s.checked/s.total:0;}
+    return json(res,data);
+  }
   if (req.method === 'GET' && path === '/api/library/search') return json(res, await unifiedLibrarySearch(reqUrl.searchParams));
   if(req.method==='POST'&&path==='/api/subscriptions/refresh'){const {id}=await readJson(req);return json(res,id?await refreshAccount(findProfile(id),true):await refreshSubscriptions());}
   if (req.method === 'GET' && path === '/api/profiles') return json(res, profiles.map(publicProfile));
@@ -1351,9 +1513,10 @@ async function route(req, res) {
     const links = picked.map(ep => {
       const ext = String(ep.container_extension || 'mp4').toLowerCase();
       const filename = episodeFilename(name, ep);
-      if (['m3u8','m3u'].includes(ext)) return {name:filename.replace(/\.[^.]+$/i,'.mp4'),url:grantExternalPlayback(p,'series',ep.id,ext),format:'hls'};
+      const place = {season:Number(ep.season||ep.season_number)||1,episode:Number(ep.episode_num)||1};
+      if (['m3u8','m3u'].includes(ext)) return {name:filename.replace(/\.[^.]+$/i,'.mp4'),url:grantExternalPlayback(p,'series',ep.id,ext),format:'hls',...place};
       if (!isDirectDownloadExtension(ext)) return null;
-      return { name: filename, url: grantDownload(p,'series',ep.id,ext,filename,BATCH_GRANT_TTL_MS),format:'direct' };
+      return { name: filename, url: grantDownload(p,'series',ep.id,ext,filename,BATCH_GRANT_TTL_MS),format:'direct',...place };
     }).filter(Boolean);
     if (!links.length) throw new Error('الحلقات المتاحة ليست بصيغ يمكن تنزيلها');
     return json(res, { links, skipped: picked.length - links.length, expiresSeconds: BATCH_GRANT_TTL_MS / 1000 });
@@ -1446,6 +1609,7 @@ async function startServer() {
       } finally {
         if(seekFiles){const current=seekFiles;seekFiles=null;await current.close();}
         if(workStore){workStore.close();workStore=null;}
+        if(library){const works=library;library=null;await works.close();}
         if(ratingDb){ratingDb.close();ratingDb=null;}
         if(discovery){const index=discovery;discovery=null;await index.close();}
         const activeIndex = catalogIndex;

@@ -43,7 +43,7 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
     if(q.length<2||q.length>150) return ratingsSummary([]);
     const cacheKey=JSON.stringify([q,year,type,lang,imdb,tmdb]);const hit=cached.get(cacheKey);
     if(hit&&hit.until>Date.now())return hit.value;
-    const cast=new Set();
+    const cast=new Set(),photos={};
     const sources=[];let plot='',credit='',url='',plotLang='';
     if(tmdbKey){
       try{
@@ -73,7 +73,7 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
           const options=new URLSearchParams({language:params.get('language')});
           if(params.has('api_key'))options.set('api_key',params.get('api_key'));
           const credits=await getJson('https://api.themoviedb.org/3/'+endpoint+'/'+Number(match.id)+'/credits?'+options,{headers},fetchImpl);
-          for(const actor of (credits?.cast||[]).slice(0,40))if(actor.name)cast.add(actor.name);
+          for(const actor of (credits?.cast||[]).slice(0,40))if(actor.name){cast.add(actor.name);if(/^\/[\w-]+\.(?:jpg|png)$/.test(actor.profile_path||''))photos[actor.name]={url:'https://image.tmdb.org/t/p/w185'+actor.profile_path,credit:'TMDb'};}
         }
       }catch{/* API offline/limited; do not invent scores */}
     }
@@ -88,7 +88,7 @@ export function createRatingsService({fetchImpl=fetch,tmdbKey='',omdbKey='',ttlM
           if(!plot&&out.Plot&&out.Plot!=='N/A'){plot=String(out.Plot).slice(0,16000);credit='OMDb';plotLang='en';if(/^tt[0-9]+$/.test(out.imdbID))url='https://www.imdb.com/title/'+out.imdbID+'/';}}
       }catch{/* no ratings returned if unavailable */}
     }
-    const result={...ratingsSummary(sources),cast:[...cast],plot,credit,url,plotLang,configured:getKeys(),at:new Date().toISOString()};
+    const result={...ratingsSummary(sources),cast:[...cast],photos,plot,credit,url,plotLang,configured:getKeys(),at:new Date().toISOString()};
     cached.set(cacheKey,{value:result,until:Date.now()+(sources.length&&plot?ttlMs:Math.min(ttlMs,300000))});
     if(cached.size>200)cached.delete(cached.keys().next().value);
     return result;

@@ -1,14 +1,33 @@
 import {socialRoom} from '../public/party/social.js';
 import http from 'node:http';
+import dgram from 'node:dgram';
 import {randomBytes} from 'node:crypto';
 import {networkInterfaces} from 'node:os';
 import {readFile} from 'node:fs/promises';
 
 const key=()=>randomBytes(24).toString('hex');
-export function lanIP(){
- return Object.values(networkInterfaces()).flat().find(x=>x.family==='IPv4'&&!x.internal&&/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address))?.address;
+const privateIP=a=>/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a);
+// Overlay and VM adapters (ZeroTier, VPNs, Hyper-V, WSL…) carry private addresses that a phone on the Wi-Fi cannot reach.
+const virtualAdapter=/zerotier|tailscale|hamachi|radmin|wireguard|openvpn|\btap\b|tap-|\btun\b|vpn|vmware|virtualbox|vbox|hyper-v|vethernet|wsl|docker|npcap|bluetooth|loopback/i;
+/** Private IPv4 networks, the one holding the default route first, then physical adapters before virtual ones. */
+export function lanIPs(route,list=networkInterfaces()){
+ const rows=Object.entries(list).flatMap(([name,xs])=>(xs||[]).filter(x=>x.family==='IPv4'&&!x.internal&&privateIP(x.address))
+  .map(x=>({name,address:x.address,virtual:virtualAdapter.test(name)})));
+ return rows.sort((a,b)=>(b.address===route)-(a.address===route)||a.virtual-b.virtual);
 }
-export async function createParty(ip=lanIP()){
+/** The local address the OS would use to reach the router. A connected UDP socket sends nothing. */
+export function routeIP(){
+ return new Promise(done=>{
+  const s=dgram.createSocket('udp4'),finish=ip=>{clearTimeout(t);try{s.close()}catch{}done(ip)};
+  const t=setTimeout(()=>finish(),800);
+  s.on('error',()=>finish());
+  try{s.connect(53,'192.0.2.1',()=>{try{finish(s.address().address)}catch{finish()}})}catch{finish()}
+ });
+}
+export async function partyNetworks(){return lanIPs(await routeIP())}
+export function lanIP(){return lanIPs()[0]?.address}
+export async function createParty(ip){
+ if(ip===undefined)ip=(await partyNetworks())[0]?.address;
  if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
  const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','lounge.js','lounge.css'].map(async f=>
   [f==='guest.html'?'/':'/'+f,await readFile(new URL('../public/party/'+f,import.meta.url))])));

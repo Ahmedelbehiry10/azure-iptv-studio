@@ -1,7 +1,7 @@
-import {fitsMood,filmMinutes} from '../public/shared/mood.js';
+import {filmMinutes} from '../public/shared/film-length.js';
 const details=new WeakMap();
-let lastPage,revision=0;
-function invalidatePage(){lastPage=null;revision++;}
+let lastPage,lastGroups,revision=0;
+function invalidatePage(){lastPage=null;lastGroups=null;revision++;}
 function pageOf(result,offset,limit){
   const {groups,...rest}=result,page=groups.slice(offset,offset+limit);
   return {...rest,groups:page,total:groups.length,next:offset+page.length<groups.length?offset+page.length:null};
@@ -14,6 +14,7 @@ export function rememberFilm(provider,id,data){
   map.set(String(id),{minutes:filmMinutes(info)||filmMinutes(movie),genre:String(info.genre||movie.genre||'').slice(0,160)});
   if(map.size>10000)map.delete(map.keys().next().value);
 }
+import {filterWorks,factTags,readFilters} from './library-filters.mjs';
 import {tasteGenres,matchTaste} from '../public/shared/taste.js';
 import {tagsFor,classify} from '../public/shared/collections.js';
 import {compileSearch} from '../public/shared/search-plan.js';
@@ -35,15 +36,16 @@ function sourceCatalog(p,type,load){
     const item=sanitizeUnifiedItem(raw,p,type);
     if(!item)return null;
     const genre=String(raw.genre||'').slice(0,160);
-    return {taste:tasteGenres({genre}),tags:tagsFor(raw,type),raw,item:{...item,genre},search:normalizeSearchText([raw.name,raw.genre,raw.category,raw.plot,raw.cast,raw.year].filter(Boolean).join(' '))};
+    return {taste:tasteGenres({genre}),tags:tagsFor(raw,type),own:{story:String(raw.plot||raw.description||'').trim().length>=16,poster:Boolean(raw.logo||raw.cover),cast:raw.cast||''},raw,item:{...item,genre},search:normalizeSearchText([raw.name,raw.genre,raw.category,raw.plot,raw.cast,raw.year].filter(Boolean).join(' '))};
   }).filter(Boolean)).catch(error=>{if(cache.get(key)===current)cache.delete(key);throw error;});
   cache.set(key,current);return current.promise;
 }
-export async function browseWorks(profiles,params,load){
+/** `facts(profile,type)` answers with what the library scan knows; the side filters need it. */
+export async function browseWorks(profiles,params,load,facts=null,pick=null){
   const scope=params.get('profiles')?.split(',').filter(Boolean);
   const type=params.get('type')||'all';
   if(!['all','movie','series','live'].includes(type))throw Error('نوع المحتوى غير صالح');
-  const mood=params.get('mood')||'',budget=Math.min(1440,Math.max(0,Number(params.get('minutes'))||0)),unchecked=[];
+  const budget=Math.min(1440,Math.max(0,Number(params.get('minutes'))||0)),unchecked=[];
   const selected=profiles.filter(p=>!scope||scope.includes(p.id));
   const offset=Math.max(0,Math.trunc(Number(params.get('offset'))||0)),limit=Math.min(96,Math.max(1,Math.trunc(Number(params.get('limit'))||48)));
   const stamp=revision,base=new URLSearchParams(params);
@@ -51,7 +53,9 @@ export async function browseWorks(profiles,params,load){
   const key=base.toString(),hit=lastPage;
   if(offset&&hit&&hit.key===key&&hit.until>Date.now()&&hit.load===load&&selected.length===hit.selected.length&&selected.every((p,i)=>p===hit.selected[i]))return pageOf(hit.result,offset,limit);
   if(!offset&&hit?.key===key)lastPage=null;
-  const work=selected.flatMap(p=>(type==='all'?['movie','series','live']:[type]).filter(t=>budget?t==='movie':!mood||t!=='live').map(t=>({p,t})));
+  // Every type is read when the filters are shown, so that each one can say how many titles it holds.
+  const filtering=params.get('facets')==='1'&&facts,wanted=filtering?'all':type;
+  const work=selected.flatMap(p=>(wanted==='all'?['movie','series','live']:[type]).filter(t=>!budget||t==='movie').map(t=>({p,t})));
   const query=String(params.get('q')||'').slice(0,160),terms=queryTerms(query),plan=compileSearch(query);
   const exact=params.get('exact'),family=params.get('family');
   const ids=externalIds({imdb:params.get('imdb'),tmdb:params.get('tmdb')});
@@ -62,7 +66,28 @@ export async function browseWorks(profiles,params,load){
     const i=pair.indexOf(':'),weight=Number(pair.slice(0,i));
     if(i>0&&weight>0&&Number.isFinite(weight))taste.set(pair.slice(i+1, i+41),Math.min(weight,10000));
   }
-  const byItem=new Map();
+  const known=new Map();
+  if(filtering)await Promise.all(work.filter(w=>w.t!=='live').map(async({p,t})=>known.set(p.id+'|'+t,await facts(p.id,t).catch(()=>new Map()))));
+  const factOf=s=>known.get(s.profile+'|'+s.type)?.get(String(s.id))||null;
+  function answer(built){
+    if(pick)return pick(built.allGroups,{factOf,ownOf:s=>built.own.get(s.profile+'|'+s.type+'|'+s.id)});
+    const {unchecked,rawTotal,sources,own}=built;let {allGroups,byItem}=built,extra={};
+    if(filtering){
+      const tagged=new Map();byItem={get:key=>tagged.get(key)};
+      for(const g of allGroups)for(const s of g.sources){const key=s.profile+'|'+s.type+'|'+s.id;tagged.set(key,[...built.byItem.get(key)||[],...factTags(factOf(s),s.type)]);}
+      const found=filterWorks(allGroups,{type,filters:readFilters(params),factOf,ownOf:s=>own.get(s.profile+'|'+s.type+'|'+s.id)});
+      allGroups=found.chosen;extra={facets:found.facets,health:found.health};
+    }
+    const {chosen:groups,counts}=classify(allGroups,params.get('collection'),byItem);
+    return {unchecked,counts,groups,rawTotal,sources,...extra};
+  }
+  function keep(result,size){if(!offset&&stamp===revision&&!taste.size&&result.groups.length>limit&&size<=80000&&!result.sources.some(s=>s.error))lastPage={key,selected,load,until:Date.now()+30000,result};}
+  // Changing a filter does not read and group the whole library again.
+  const groupKey=JSON.stringify([query,exact,family,ids,genres,budget,params.get('collapse')]);
+  if(filtering&&lastGroups?.key===groupKey&&lastGroups.until>Date.now()&&lastGroups.load===load&&selected.length===lastGroups.selected.length&&selected.every((p,i)=>p===lastGroups.selected[i])){
+    const result=answer(lastGroups.built);if(pick)return result;keep(result,result.rawTotal);return pageOf(result,offset,limit);
+  }
+  const byItem=new Map(),own=new Map();
   const lists=new Array(work.length),sources=new Array(work.length);let cursor=0;
   async function scan(){
     while(cursor<work.length){
@@ -80,13 +105,15 @@ export async function browseWorks(profiles,params,load){
             const minutes=t==='movie'?(info?.minutes||filmMinutes(row.raw)):0;
             const genre=row.item.genre||info?.genre||'';
             const tags=genre===row.item.genre?row.tags:tagsFor({...row.raw,genre},t);
-            const fit=fitsMood(mood,tags,genre);
             if(t==='movie'&&p.kind!=='m3u'&&!info&&unchecked.length<12&&
-              (!budget||!minutes||minutes<=budget)&&((budget&&!minutes&&fit)||(mood&&!genre&&!fit)))
+              budget&&!minutes)
               unchecked.push({profile:p.id,id:row.item.id});
-            if(!fit||(budget&&(!minutes||minutes>budget)))continue;
-            matches.push({...row.item,genre,...(minutes?{minutes}:{})});
-            byItem.set(row.item.profile+'|'+row.item.type+'|'+row.item.id,tags);
+            if(budget&&(!minutes||minutes>budget))continue;
+            const place=row.item.profile+'|'+row.item.type+'|'+row.item.id,fact=factOf(row.item);
+            // Two names of one work meet on one card when the scan is certain about both.
+            const same=fact&&!row.item.imdb&&!row.item.tmdb?{...(fact.imdb?{imdb:fact.imdb}:{}),...(fact.tmdb?{tmdb:fact.tmdb}:{})}:{};
+            matches.push({...row.item,genre,...same,...(minutes?{minutes}:{})});
+            byItem.set(place,tags);if(filtering)own.set(place,row.own);
           }
         }
         lists[i]=matches;sources[i]={profile:p.id,name:p.name,type:t,found:matches.length};
@@ -95,15 +122,14 @@ export async function browseWorks(profiles,params,load){
   }
   await Promise.all(Array.from({length:Math.min(3,work.length)},scan));
   const matches=lists.flat(),allGroups=groupUnifiedResults(matches,{collapse:params.get('collapse')!=='0'});
-  const {chosen:groups,counts}=classify(allGroups,params.get('collection'),byItem);
+  const built={unchecked,rawTotal:matches.length,sources,allGroups,byItem,own};
+  if(filtering&&stamp===revision&&!taste.size&&matches.length<=80000&&!sources.some(s=>s.error))lastGroups={key:groupKey,selected,load,until:Date.now()+60000,built};
+  const result=answer(built);if(pick)return result;const {groups}=result;
   if(taste.size){
     const scores=new Map(groups.map(g=>[g,matchTaste(g.sources,taste).score]));
     groups.sort((a,b)=>scores.get(b)-scores.get(a));
   }
 
-  const result={unchecked,counts,groups,rawTotal:matches.length,sources};
-  if(!offset&&stamp===revision&&!taste.size&&groups.length>limit&&matches.length<=12000&&!sources.some(s=>s.error)){
-    lastPage={key,selected,load,until:Date.now()+30000,result};
-  }
+  keep(result,matches.length);
   return pageOf(result,offset,limit);
 }

@@ -1,0 +1,113 @@
+// The scene of the assistant: posters leave the page, gather around a sphere of light, and go back to their places.
+// It only draws. What is shown and what a click does is decided by assistant.js.
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/** Where each card stands. One arc for a few, two rows for many, a ring for the page's own posters. */
+export function seats(count,{width,height,ring=false,lit=-1}){
+  const w=clamp(Math.min(width*.115,height*.23),92,190),h=w*1.45,mid=height*.43,out=[];
+  if(lit>=0&&!ring){
+    // The others make room on both sides, so that none is hidden behind it.
+    const others=count-1,left=Math.ceil(others/2),gap=Math.min(w*1.1,(width/2-110-w*1.95)/Math.max(1,left-1));let m=0;
+    for(let i=0;i<count;i++){
+      if(i===lit){out.push({x:0,y:mid-h*.12,z:210,turn:0,fade:1});continue;}
+      const side=m<left?-1:1,j=m<left?left-m-1:m-left;m++;out.push({x:side*(w*1.4+j*gap),y:mid,z:-40-j*70,turn:-side*clamp(12+j*8,0,40),fade:.5-j*.05});
+    }
+    return {w,h,list:out};
+  }
+  const front=ring?count:count>5?Math.ceil(count/2):count;
+  for(let i=0;i<count;i++){
+    if(ring){const a=i/count*Math.PI*2,r=Math.min(width*.36,w*3.6);out.push({x:Math.sin(a)*r,y:mid+Math.cos(a)*h*.14,z:Math.cos(a)*230-230,turn:-Math.sin(a)*34,fade:.55+.45*(Math.cos(a)+1)/2});continue;}
+    const back=i>=front,n=back?count-front:front,k=(back?i-front:i)-(n-1)/2,gap=Math.min(w*1.24,(width-w-220)/Math.max(1,n-1));
+    out.push({x:k*gap,y:back?mid-h*.6:mid+(count>5?h*.42:0),z:(back?-190:0)-Math.abs(k)*34,turn:clamp(-k*11,-34,34),fade:1});
+  }
+  return {w,h,list:out};
+}
+/** New words are added at the end; the last one may still grow while it is being heard. */
+export function wordSteps(before,after){
+  const a=before.split(/\s+/).filter(Boolean),b=after.split(/\s+/).filter(Boolean);let same=0;while(same<a.length&&same<b.length&&a[same]===b[same])same++;
+  return {keep:same,change:same<a.length&&same<b.length?b[same]:null,add:b.slice(same<a.length&&same<b.length?same+1:same),total:b.length};
+}
+
+export function orbit({icon,labels,still}){
+  const el=document.createElement('section');el.className='orbit';el.hidden=true;
+  el.innerHTML='<div class="orbit-glow" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div class="orbit-stage"></div><p class="orbit-tag"></p><div class="orbit-foot"><p class="orbit-words" dir="auto" aria-live="polite"></p><div class="orbit-actions"></div><p class="orbit-state" role="status"></p></div>';
+  const $=s=>el.querySelector(s),stage=$('.orbit-stage'),canvas=$('canvas'),g=canvas.getContext('2d'),glow=$('.orbit-glow'),words=$('.orbit-words');
+  let cards=[],ring=false,lit=-1,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0;
+  const size=()=>({width:el.clientWidth||innerWidth,height:el.clientHeight||innerHeight});
+
+  function face(c){
+    const d=document.createElement('article');d.className='orbit-card';
+    const b=document.createElement('button');b.type='button';b.className='orbit-open';if(c.ref)b.dataset.talkCard=c.ref;else b.dataset.talkHome='';b.setAttribute('aria-label',c.name);
+    if(c.art){const i=new Image();i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=c.art;i.onerror=()=>i.replaceWith(blank());b.append(i);}else b.append(blank());
+    const t=document.createElement('span');t.className='orbit-name';t.dir='auto';const s=document.createElement('strong');s.textContent=c.name;t.append(s);if(c.about){const m=document.createElement('small');m.textContent=c.about;t.append(m);}b.append(t);d.append(b);
+    if(c.ref){const box=document.createElement('div');box.className='orbit-do';box.innerHTML=`<button type="button" class="btn btn-primary" data-talk-play="${Number(c.ref)}">${icon('play')}<span></span></button>${c.live?'':`<button type="button" class="btn btn-ghost" data-talk-open="${Number(c.ref)}">${icon('info')}<span></span></button>`}`;const [p,o]=box.querySelectorAll('span');p.textContent=labels().play;if(o)o.textContent=labels().details;d.append(box);}
+    return d;
+  }
+  function blank(){const s=document.createElement('span');s.className='orbit-blank';s.innerHTML=icon('film');return s;}
+  function put(c,{x,y,z,turn,fade,sx=1,sy=1}){const s=c.el.style;s.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${turn.toFixed(1)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;s.opacity=fade;s.zIndex=Math.round(z+1000);}
+  const from=(rect,{w,h},width)=>({x:rect.left+rect.width/2-width/2,y:rect.top+rect.height/2,z:0,turn:0,fade:1,sx:rect.width/w,sy:rect.height/h});
+  function arrange(){
+    const area=size(),s=seats(cards.length,{...area,ring,lit});stage.style.setProperty('--card-w',s.w+'px');stage.style.setProperty('--card-h',s.h+'px');
+    cards.forEach((c,i)=>{c.el.classList.toggle('is-lit',i===lit);put(c,s.list[i]);});return s;
+  }
+  function drop(list){list.forEach((c,i)=>{put(c,{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
+  /** Puts new cards in place of those that are there. A card that stays keeps its element, so it travels. */
+  function set(next,{tag='',around=false}={}){
+    const old=new Map(cards.map(c=>[c.key,c])),base=seats(next.length,{...size(),ring:around});
+    const made=next.map(c=>{
+      const was=old.get(c.key);if(was&&!c.rect){old.delete(c.key);const e=face(c);e.style.cssText=was.el.style.cssText;was.el.replaceWith(e);return {...c,el:e};}
+      const e=face(c),n={...c,el:e};put(n,c.rect?from(c.rect,base,size().width):{x:0,y:size().height*.86,z:-420,turn:0,fade:0,sx:.35,sy:.35});stage.append(e);return n;
+    });
+    drop([...old.values()]);cards=made;ring=around;lit=-1;$('.orbit-tag').textContent=tag;colour('');
+    stage.style.setProperty('--card-w',base.w+'px');stage.style.setProperty('--card-h',base.h+'px');void stage.offsetWidth;arrange();
+  }
+  function colour(art){
+    const old=glow.lastElementChild;if((old?.dataset.art||'')===art)return;
+    if(old){old.classList.remove('is-on');setTimeout(()=>old.remove(),1000);}
+    if(art){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.dataset.art=art;i.src=art;glow.append(i);void i.offsetWidth;i.classList.add('is-on');}
+  }
+  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;arrange();colour(i<0?'':cards[i].art||'');}
+  function say(value,mine=false){
+    value=String(value||'').trim();if(words.dataset.mine!==String(mine)){spoken='';words.textContent='';words.dataset.mine=String(mine);}
+    const s=wordSteps(spoken,value);while(words.childElementCount>s.keep+(s.change!==null?1:0))words.lastElementChild.remove();if(s.change!==null)words.lastElementChild.textContent=s.change+' ';
+    s.add.forEach((w,i)=>{const b=document.createElement('span');b.textContent=w+' ';b.style.animationDelay=Math.min(i*45,700)+'ms';words.append(b);});
+    [...words.children].forEach((c,i,all)=>{c.hidden=i<all.length-30;});spoken=value;words.classList.toggle('is-long',s.total>16);
+  }
+  const actions=html=>{$('.orbit-actions').innerHTML=html||'';};
+
+  function draw(t){
+    frame=0;if(!open)return;const gap=t-last;last=t;
+    // A computer that cannot keep up gets fewer points, then no waves.
+    if(gap>0&&gap<400&&!document.hidden){slow=slow*.96+gap*.04;if(slow>27&&quality>0&&t-born>2500){quality--;slow=16;born=t;el.dataset.quality=quality;}}
+    const {width:W,height:H}=size(),d=Math.min(devicePixelRatio||1,quality>1?1.5:1);if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);}
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+    const day=document.documentElement.dataset.theme==='light',gold=day?'150,104,34':'224,184,112',near=day?'96,62,12':'255,241,208';
+    const want=mood==='listening'?.12+Math.min(1,level*1.25)*.88:mood==='speaking'?.42+.2*Math.sin(t/140)+.12*Math.sin(t/57):mood==='thinking'||mood==='opening'?.24:.08;
+    amp+=(want-amp)*.14;live+=(1-live)*.05;const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
+    const halo=g.createRadialGradient(x,y,R*.4,x,y,R*5.5);halo.addColorStop(0,`rgba(${gold},${.3*live})`);halo.addColorStop(1,`rgba(${gold},0)`);g.fillStyle=halo;g.fillRect(x-R*6,y-R*6,R*12,R*12);
+    if(quality>0){
+      if(['listening','speaking'].includes(mood)&&Math.random()<amp*.1)waves.push(0);waves=waves.map(w=>w+gap*.2).filter(w=>w<620);
+      g.lineWidth=1.3;for(const w of waves){g.strokeStyle=`rgba(${gold},${.4*(1-w/620)})`;g.beginPath();g.ellipse(x,y,R+w,(R+w)*.6,0,0,6.2832);g.stroke();}
+      const n=quality>1?54:24;g.fillStyle=`rgba(${gold},.5)`;for(let i=0;i<n;i++){const a=i*2.4,r=(i*67+t/26)%520;g.globalAlpha=(1-r/520)*(.25+amp);g.fillRect(x+Math.cos(a)*r*1.5,y-Math.abs(Math.sin(a))*r,2,2);}g.globalAlpha=1;
+    }
+    const n=quality>1?380:200,spin=t/(mood==='thinking'?700:2600);
+    for(let i=0;i<n;i++){const p=Math.acos(1-2*(i+.5)/n),q=i*2.39996+spin,s=R*(1+amp*.4*Math.sin(p*5+t/210)*Math.cos(q*3-t/300)),z=Math.sin(p)*Math.sin(q);g.fillStyle=`rgba(${z>0?near:gold},${.3+.34*(z+1)})`;g.fillRect(x+s*1.2*Math.sin(p)*Math.cos(q),y+s*1.2*Math.cos(p),1.7+z*.6,1.7+z*.6);}
+    lean[0]+=(point[0]-lean[0])*.06;lean[1]+=(point[1]-lean[1])*.06;stage.style.transform=`rotateY(${(lean[0]*5).toFixed(2)}deg) rotateX(${(-lean[1]*3).toFixed(2)}deg)`;
+    if(!still())frame=requestAnimationFrame(draw);
+  }
+  let born=0;const tick=()=>{if(open&&!frame)frame=requestAnimationFrame(draw);};
+  el.addEventListener('pointermove',ev=>{if(still())return;const {width,height}=size();point=[ev.clientX/width*2-1,ev.clientY/height*2-1];});
+  el.addEventListener('wheel',ev=>{if(!ev.target.closest('.orbit-actions'))ev.preventDefault();},{passive:false});
+  addEventListener('resize',()=>{if(open){arrange();tick();}});
+  return {el,set,light,say,actions,get isOpen(){return open;},get lit(){return cards[lit]?.ref||0;},cards:()=>cards,
+    open(home){clearTimeout(closing);const fresh=!open;open=true;el.hidden=false;el.classList.remove('is-leaving');born=last=performance.now();slow=16;quality=2;live=0;point=[0,0];lean=[0,0];if(fresh){stage.textContent='';cards=[];spoken='';words.textContent='';if(home?.length)set(home,{around:true});}document.documentElement.dataset.orbit='on';tick();},
+    /** `back` finds the place of a card on the page as it is now. */
+    close(back=null){
+      if(!open)return;open=false;delete document.documentElement.dataset.orbit;cancelAnimationFrame(frame);frame=0;actions('');colour('');stage.style.transform='none';
+      const s=seats(cards.length,{...size(),ring});cards.forEach(c=>{const r=back?.(c);if(r)put(c,from(r,s,size().width));else put(c,{x:0,y:size().height*.9,z:-500,turn:0,fade:0,sx:.4,sy:.4});});
+      el.classList.add('is-leaving');closing=setTimeout(()=>{if(open)return;el.hidden=true;stage.textContent='';words.textContent='';spoken='';cards=[];lit=-1;waves=[];},back&&!still()?760:0);
+    },
+    /** The chosen poster comes up to the eye before the film starts. */
+    async launch(ref){const c=cards.find(x=>x.ref===ref);if(!open||!c||still())return;light(ref);c.el.classList.add('is-launched');put(c,{x:0,y:size().height*.45,z:720,turn:0,fade:0});await new Promise(done=>setTimeout(done,460));},
+    level(v){level=v;},mood(name,said){mood=name;el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};
+}

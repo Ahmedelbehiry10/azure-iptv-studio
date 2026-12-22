@@ -6,6 +6,14 @@ import {limitedText} from './tv-protocol.mjs';
 import {seasonParts} from '../public/shared/series-seasons.js';
 import {titleYear} from '../public/shared/media-identity.js';
 const day=86400000;
+const AVERAGE=6.5,TRUST=1000;
+export function weigh(rows,provider=0){
+  const usable=rows.filter(r=>Number(r.rating)>0&&Number(r.rating)<=10),best=usable.find(r=>r.name==='IMDb')||usable.sort((a,b)=>(b.votes||0)-(a.votes||0))[0];
+  const rating=best?Number(best.rating):provider>0&&provider<=10?provider:0;
+  if(!rating)return 0;
+  const votes=best?Number(best.votes)||500:200;
+  return (votes*rating+TRUST*AVERAGE)/(votes+TRUST);
+}
 export function aggregate(html){
  const data=[];for(const m of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{data.push(JSON.parse(m[1]));}catch{}}
  for(const entry of data.flatMap(v=>Array.isArray(v)?v:v['@graph']||[v])){
@@ -20,7 +28,7 @@ export function aggregate(html){
  }
  return null;
 }
-export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
+export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch,background=true}){
  const db=new DatabaseSync(file);db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS titles(k TEXT PRIMARY KEY,title TEXT,type TEXT,year TEXT,imdb TEXT,tmdb TEXT,rated INTEGER,at INTEGER DEFAULT 0,result TEXT DEFAULT \'[]\'); CREATE TABLE IF NOT EXISTS membership(profile TEXT,kind TEXT,k TEXT,PRIMARY KEY(profile,kind,k)); CREATE INDEX IF NOT EXISTS rating_due ON titles(rated,at); CREATE TABLE IF NOT EXISTS imdb(id TEXT PRIMARY KEY,r REAL,v INTEGER);');
  const jobs=new Map();let timer,closed=false,importing,scanning;
  const norm=a=>({title:(a.type==='series'?seasonParts(a.title||a.name).name:String(a.title||a.name||'')).trim().slice(0,150),type:a.type,year:titleYear({name:a.title||a.name,year:a.year}),imdb:/^tt\d{5,12}$/.test(a.imdb)?a.imdb:'',tmdb:/^[1-9]\d{0,9}$/.test(a.tmdb)?a.tmdb:''});
@@ -49,10 +57,24 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
     for(const r of await Promise.allSettled(promises))if(r.status==='fulfilled')for(const s of r.value)if(!scores.some(v=>v.name===s.name||/IMDb|Internet Movie Database/i.test(v.name)&&/IMDb|Internet Movie Database/i.test(s.name)))scores.push(s);
     if(!closed){up.run(k,a.title,a.type,a.year,a.imdb,a.tmdb,0);db.prepare('UPDATE titles SET at=?,result=? WHERE k=?').run(Date.now(),JSON.stringify(scores),k);}return scores;})().finally(()=>jobs.delete(k));jobs.set(k,job);return job;
  }
- function schedule(delay=1800){if(closed||timer)return;timer=setTimeout(async()=>{timer=null;if(closed)return;try{const rows=db.prepare("SELECT * FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k) AND (at=0 OR at < ? OR result='[]' AND at < ?) ORDER BY rated,at LIMIT 2").all(Date.now()-7*day,Date.now()-day);if(rows.length)await Promise.allSettled(rows.map(row=>score(row,row.k)));if(!closed)schedule(rows.length?1900:300000);}catch{schedule(30000);}},delay);timer.unref?.();}
+ function schedule(delay=1800){if(closed||timer||!background)return;timer=setTimeout(async()=>{timer=null;if(closed)return;try{const rows=db.prepare("SELECT * FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k) AND (at=0 OR at < ? OR result='[]' AND at < ?) ORDER BY rated,at LIMIT 2").all(Date.now()-7*day,Date.now()-day);if(rows.length)await Promise.allSettled(rows.map(row=>score(row,row.k)));if(!closed)schedule(rows.length?1900:300000);}catch{schedule(30000);}},delay);timer.unref?.();}
  function warm(profiles,catalog){if(scanning)return scanning;scanning=(async()=>{const ids=new Set(profiles.map(p=>p.id));for(const {profile} of db.prepare('SELECT DISTINCT profile FROM membership').all())if(!ids.has(profile)){db.prepare('DELETE FROM membership WHERE profile=?').run(profile);db.prepare('DELETE FROM work_aliases WHERE profile=?').run(profile);}
    for(const p of profiles)for(const kind of ['movie','series']){if(closed)return;try{const rows=await catalog(p,kind,'');seed(p.id,kind,rows);}catch{}}
    schedule();})().finally(()=>{scanning=null;});return scanning;}
+ // One comparable score per title for sorting: [item id, 0-10]. Titles with few votes are pulled toward the average,
+ // so a film rated 10 by five people does not come before one rated 9 by a million.
+ function rank(profile,kind,items){
+   const known=new Map(),ids=new Map();
+   for(const row of db.prepare("SELECT w.alias,t.k,t.imdb,t.tmdb,t.result FROM work_aliases w JOIN titles t ON t.k=w.k WHERE w.profile=? AND w.kind=?").all(profile,kind)){
+     let list;try{list=JSON.parse(row.result);}catch{continue;}
+     if(!list.length)continue;
+     ids.set(row.k,list);known.set(row.alias,known.has(row.alias)&&known.get(row.alias)!==list?null:list);
+   }
+   return items.map(item=>{
+     const a=norm({...item,type:kind}),rows=(a.imdb||a.tmdb?ids.get(key(a)):null)||known.get(alias(a))||[];
+     return [String(item.id),weigh(rows,Number(item.rating))];
+   });
+ }
  function status(){return db.prepare("SELECT count(*) AS total,coalesce(sum(at>0),0) AS checked,coalesce(sum(rated=1 OR result!='[]'),0) AS rated FROM titles t WHERE EXISTS(SELECT 1 FROM membership m WHERE m.k=t.k)").get();}
  async function importIMDb(){if(importing)return importing;importing=(async()=>{const res=await fetchImpl('https://datasets.imdbws.com/title.ratings.tsv.gz',{signal:AbortSignal.timeout(180000),redirect:'error'});if(!res.ok){await res.body?.cancel();throw Error('تعذر تنزيل ملف IMDb');}
    db.exec('DROP TABLE IF EXISTS imdb_stage;CREATE TABLE imdb_stage(id TEXT PRIMARY KEY,r REAL,v INTEGER);');const put=db.prepare('INSERT INTO imdb_stage VALUES(?,?,?)');
@@ -60,5 +82,6 @@ export function catalogRatings({file,identity,byId,lookup,fetchImpl=fetch}){
    try{for await(const line of reader){if(closed)throw Error('closed');if(!header){if(line!=='tconst\taverageRating\tnumVotes')throw Error('تنسيق ملف IMDb غير صالح');header=true;continue;}const [id,score,votes]=line.split('\t'),r=Number(score),v=Number(votes);if(!/^tt\d{5,12}$/.test(id)||!(r>0&&r<=10&&Number.isSafeInteger(v)&&v>0))throw Error('صف IMDb غير صالح');buffer.push([id,r,v]);if(buffer.length>=1500)flush();count++;}
      flush();if(!count)throw Error('ملف IMDb فارغ');db.exec("BEGIN;DROP TABLE imdb;ALTER TABLE imdb_stage RENAME TO imdb;UPDATE titles SET at=0 WHERE imdb!='';COMMIT;");schedule();return {count};
    }finally{reader.close();src.destroy();unzip.destroy();if(!closed)db.exec('DROP TABLE IF EXISTS imdb_stage');}})().finally(()=>{importing=null;});return importing;}
- return {seed,score,warm,status,importIMDb,close(){closed=true;clearTimeout(timer);db.close();}};
+ const imdbRow=db.prepare('SELECT r AS rating,v AS votes FROM imdb WHERE id=?'),imdb=id=>closed?null:imdbRow.get(id)||null;
+ return {seed,score,rank,imdb,warm,status,importIMDb,close(){closed=true;clearTimeout(timer);db.close();}};
 }

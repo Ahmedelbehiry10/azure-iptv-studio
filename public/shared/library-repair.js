@@ -2,7 +2,7 @@ import {bestStory} from './content-quality.js';
 import {providerScore} from './card-ratings.js';
 
 export async function fetchRepair({work,owner,type,item,missing},job,{request,makeUrl,historyArt}){
-  const query={title:work.name.slice(0,150),year:work.year||'',type,lang:job.lang};
+  const query={title:work.name.slice(0,150),year:work.year||'',type,lang:job.lang,profile:owner,id:item.id};
   const [info,external]=await Promise.allSettled([
     request(makeUrl('/api/info',{profile:owner,type,id:item.id,title:item.name})),
     request(makeUrl('/api/ratings',{...query,imdb:work.imdb||'',tmdb:work.tmdb||''}))

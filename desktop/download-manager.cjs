@@ -11,11 +11,21 @@ const {downloadFragments, stagePath, stopWorker}=require('./studio-download.cjs'
 const MODES = new Set(['direct','hls']);
 const REF_TYPES = new Set(['movie','series']);
 const REDACT = value => String(value || 'تعذر تنزيل الملف').replace(/https?:\/\/[^\s"']+/gi, '[رابط مخفي]').slice(0, 320);
+// What the downloads page shows beside a task. The queue file is plain text, so an address that carries a login is dropped.
+function cleanMeta(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const text = (v,n) => typeof v === 'string' ? v.replace(/[\x00-\x1f]/g,' ').trim().slice(0,n) : '';
+  const count = v => Number.isInteger(Number(v)) && Number(v) > 0 && Number(v) < 100000 ? Number(v) : 0;
+  let art = '';
+  try { const u = new URL(String(raw.art||'')); if (['http:','https:'].includes(u.protocol) && !u.username && !u.password && u.href.length <= 1000 && !/[?&](?:user(?:name)?|pass(?:word)?|token|key|auth)=/i.test(u.search)) art = u.href; } catch {}
+  const meta = {art,title:text(raw.title,200),series:text(raw.series,200),season:count(raw.season),episode:count(raw.episode)};
+  return art || meta.title || meta.series ? meta : null;
+}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 class DownloadManager {
-  constructor({ notify = () => {}, maxConcurrent = 2, fetchImpl = fetch, spawnImpl = spawn, storeFile = null, renewUrl = null, resolveFfmpeg = null, resolveYtdlp = null, retryDelayMs = 1500 } = {}) {
-    this.fragments=12;this.resolveYtdlp=resolveYtdlp;
+  constructor({ notify = () => {}, maxConcurrent = 2, fetchImpl = fetch, spawnImpl = spawn, storeFile = null, renewUrl = null, resolveFfmpeg = null, resolveYtdlp = null, connectionLimit = null, retryDelayMs = 1500 } = {}) {
+    this.fragments=12;this.resolveYtdlp=resolveYtdlp;this.connectionLimit=connectionLimit;this.learned=new Map();this.learnedForMs=15*60000;
     this.tasks = new Map(); this.notify = notify; this.maxConcurrent = maxConcurrent;
     this.fetchImpl = fetchImpl; this.spawnImpl = spawnImpl; this.active = 0;
     this.storeFile = storeFile; this.renewUrl = renewUrl; this.resolveFfmpeg = resolveFfmpeg;
@@ -23,16 +33,31 @@ class DownloadManager {
     this.running = new Set(); this.stopping = false;
     this.speedKBps=0; this.maxRetries=2; this.retryDelayMs=retryDelayMs; this.retryTimers=new Map();
   }
-  configure({storeFile,renewUrl,resolveFfmpeg}) { this.storeFile = storeFile; this.renewUrl = renewUrl; this.resolveFfmpeg = resolveFfmpeg; }
+  configure({storeFile,renewUrl,resolveFfmpeg,resolveYtdlp=this.resolveYtdlp,connectionLimit=this.connectionLimit}) { this.storeFile = storeFile; this.renewUrl = renewUrl; this.resolveFfmpeg = resolveFfmpeg; this.resolveYtdlp = resolveYtdlp; this.connectionLimit = connectionLimit; }
+  // How many connections the subscription allows (0 = unknown), and how many downloads of it run now.
+  limitOf(t) {const n=Number(t.source&&this.connectionLimit?.(t.source.profileId));return Number.isInteger(n)&&n>0?n:0;}
+  siblings(t) {return [...this.tasks.values()].filter(x=>x.status==='downloading'&&x.source&&x.source.profileId===t.source?.profileId).length;}
+  // The limit counts streams, not the short requests for one film's pieces, so it decides how many files run
+  // together and only softens how many pieces do. A provider that really refuses is handled by lowerFragments.
+  fragmentsFor(t) {
+    const limit=this.limitOf(t),seen=this.learned.get(t.source?.profileId);
+    const learned=seen&&Date.now()-seen.at<this.learnedForMs?seen.count:Infinity;
+    const waiting=[...this.tasks.values()].filter(x=>['downloading','queued'].includes(x.status)&&x.source?.profileId===t.source?.profileId).length;
+    const share=limit?Math.floor(Math.max(8,limit)/Math.max(1,Math.min(waiting,this.maxConcurrent,limit))):Infinity;
+    return Math.max(1,Math.min(this.fragments,learned,share));
+  }
+  // Remembered for a while only: the refusal may have come from something else using the subscription then.
+  lowerFragments(t,count) {if(t.source)this.learned.set(t.source.profileId,{count,at:Date.now()});}
+  busy() {return [...this.tasks.values()].some(t=>['downloading','retrying'].includes(t.status));}
   list() { return [...this.tasks.values()].map(t => this.public(t)); }
   public(t) {
-    const {id,name,status,received,total,error,format,filePath,speed,createdAt,retryCount,fragmentPercent}=t;
-    return {id,name,status,received,total,error,format,fragmentPercent,filePath: status==='completed'?filePath:null,speed: status==='downloading'?speed:0,createdAt,retryCount:retryCount||0};
+    const {id,name,status,received,total,error,format,filePath,speed,createdAt,retryCount,fragmentPercent,meta}=t;
+    return {id,name,status,received,total,error,format,fragmentPercent,filePath: status==='completed'?filePath:null,speed: status==='downloading'?speed:0,createdAt,retryCount:retryCount||0,meta:meta||null};
   }
   snapshot() {
     return JSON.stringify({version:1,fragments:this.fragments,concurrency:this.maxConcurrent,speedKBps:this.speedKBps,maxRetries:this.maxRetries,tasks:[...this.tasks.values()].filter(t=>t.source).map(t=>({
       id:t.id,name:t.name,format:t.format,filePath:t.filePath,source:t.source,status:t.status,
-      received:t.received,total:t.total,createdAt:t.createdAt,error:t.error
+      received:t.received,total:t.total,createdAt:t.createdAt,error:t.error,meta:t.meta||undefined
     }))},null,2);
   }
   async initialize() {
@@ -50,13 +75,14 @@ class DownloadManager {
         typeof row.name !== 'string' || !MODES.has(row.format) || !this.validSource(row.source)) continue;
       // Work from the last unfinished chunk; never trust an expired session token.
       let status = ['completed','cancelled','paused','error'].includes(row.status) ? row.status : 'paused';
-      if (status === 'completed' && !fs.existsSync(row.filePath)) status = 'error';
+      const gone = status === 'completed' && !fs.existsSync(row.filePath);
+      if (gone) status = 'error';
       const task = this.makeTask({id:row.id,url:null,source:row.source,name:row.name.slice(0,160),
-        filePath:row.filePath,format:row.format,createdAt:row.createdAt});
+        filePath:row.filePath,format:row.format,createdAt:row.createdAt,meta:row.meta});
       task.status = status;
       task.received = Number.isFinite(row.received) && row.received > 0 ? row.received : 0;
       task.total = Number.isFinite(row.total) && row.total >= task.received ? row.total : null;
-      task.error = status === 'error' ? REDACT(row.error) : '';
+      task.error = gone ? 'الملف اتنقل أو اتمسح من مكانه' : status === 'error' ? REDACT(row.error) : '';
       if (status === 'paused') task.error = 'اضغط استكمال لاستئناف المهمة بعد إعادة تشغيل NOVA';
       this.tasks.set(task.id,task);
     }
@@ -67,10 +93,10 @@ class DownloadManager {
       REF_TYPES.has(source.type) && typeof source.id==='string' && /^[0-9a-f]{1,20}$/i.test(source.id) &&
       typeof source.ext==='string' && /^[a-z0-9]{2,5}$/i.test(source.ext) && MODES.has(source.format);
   }
-  makeTask({id=randomUUID(),url,source=null,filePath,name,format='direct',ffmpeg=null,createdAt=Date.now()}) {
+  makeTask({id=randomUUID(),url,source=null,filePath,name,format='direct',ffmpeg=null,createdAt=Date.now(),meta=null}) {
     return {id,url,source,filePath,part:filePath+'.nova-part',name,format,ffmpeg,
       createdAt,status:'queued',received:0,total:null,error:'',speed:0,sampleAt:Date.now(),sampleBytes:0,
-      controller:null,child:null,cancelMode:null,lastEvent:0,retryCount:0,pacerAt:0};
+      controller:null,child:null,cancelMode:null,lastEvent:0,retryCount:0,pacerAt:0,meta:cleanMeta(meta)};
   }
   emit(t) { this.notify(this.public(t)); this.scheduleSave(); }
   scheduleSave() {
@@ -92,13 +118,13 @@ class DownloadManager {
     });
     return this.pendingSave;
   }
-  add({url,filePath,name,format='direct',ffmpeg=null,source=null}) {
+  add({url,filePath,name,format='direct',ffmpeg=null,source=null,meta=null}) {
     if (!MODES.has(format)) throw new Error('Unknown download format');
     if (source && (!this.validSource(source) || source.format !== format)) throw new Error('مصدر تنزيل غير صالح');
     if (this.stopping) throw new Error('NOVA is closing');
     if (this.tasks.size >= 3000) throw new Error('وصلت للحد الأقصى لطابور التحميلات؛ امسح المهام القديمة');
     if ([...this.tasks.values()].some(t=>t.filePath.toLowerCase()===filePath.toLowerCase() && !['cancelled','completed'].includes(t.status))) throw new Error('يوجد تنزيل نشط بنفس اسم الملف');
-    const t=this.makeTask({url,filePath,name,format,ffmpeg,source});
+    const t=this.makeTask({url,filePath,name,format,ffmpeg,source,meta});
     this.tasks.set(t.id,t);this.emit(t);this.pump();return this.public(t);
   }
   action(id,action) {
@@ -136,6 +162,16 @@ class DownloadManager {
     } else throw new Error('هذا الإجراء غير متاح لحالة التنزيل');
     return this.public(t);
   }
+  // Puts waiting tasks before another waiting task (or last), leaving everything else where it is.
+  move(ids,before=null) {
+    if(!Array.isArray(ids)||ids.length>3000)throw new Error('ترتيب غير صالح');
+    const queued=[...this.tasks.values()].filter(t=>t.status==='queued'),wanted=new Set(ids);
+    const moving=queued.filter(t=>wanted.has(t.id)),rest=queued.filter(t=>!wanted.has(t.id));
+    const at=rest.findIndex(t=>t.id===before);
+    rest.splice(at<0?rest.length:at,0,...moving);
+    let i=0;this.tasks=new Map([...this.tasks.values()].map(t=>t.status==='queued'?rest[i++]:t).map(t=>[t.id,t]));
+    this.scheduleSave();return this.list();
+  }
   async removeStaging(t) {
     await fsp.rm(t.part,{force:true});
     if(t.format==='hls') await fsp.rm(stagePath(t),{recursive:true,force:true});
@@ -155,14 +191,15 @@ class DownloadManager {
   }
   clearRetry(id){const timer=this.retryTimers.get(id);if(timer){clearTimeout(timer);this.retryTimers.delete(id);}}
   shouldRetry(error,t){
-    if(this.stopping||t.cancelMode||t.retryCount>=this.maxRetries||t.format!=='direct')return false;
+    if(this.stopping||t.cancelMode||t.retryCount>=this.maxRetries)return false;
     const message=String(error?.message||'');
-    return /HTTP (?:408|429|5\d\d)\b|fetch failed|premature close|ECONNRESET|ETIMEDOUT|EPIPE|network|socket hang up|terminated|التنزيل غير مكتمل/i.test(message);
+    return /HTTP (?:408|429|5\d\d)\b|fetch failed|premature close|ECONNRESET|ETIMEDOUT|EPIPE|network|socket hang up|terminated|HTTP Error (?:408|429|456|458|5\d\d)\b|timed out|Giving up after|Failed to establish|Unable to download|Connection (?:reset|aborted|broken)|IncompleteRead|fragment \d+ not found|التنزيل غير مكتمل/i.test(message);
   }
   scheduleRetry(t){
-    t.retryCount++;
+    t.retryCount++;t.retryFrom=t.received;
     t.status='retrying';t.error=`إعادة محاولة تلقائية ${t.retryCount} من ${this.maxRetries} بعد انقطاع مؤقت`;
-    const delay=Math.min(30000,Math.max(10,this.retryDelayMs)*Math.pow(2,t.retryCount-1));
+    // yt-dlp has already tried for a while by itself, so an HLS task waits longer for the provider to recover.
+    const delay=Math.min(30000,Math.max(10,this.retryDelayMs)*(t.format==='hls'?5:1)*Math.pow(2,t.retryCount-1));
     const timer=setTimeout(()=>{
       this.retryTimers.delete(t.id);
       if(this.stopping||t.status!=='retrying')return;
@@ -183,7 +220,7 @@ class DownloadManager {
   pump() {
     if (this.stopping) return;
     while(this.active<this.maxConcurrent) {
-      const next=[...this.tasks.values()].find(t=>t.status==='queued');
+      const next=[...this.tasks.values()].find(t=>t.status==='queued'&&(!this.limitOf(t)||this.siblings(t)<this.limitOf(t)));
       if (!next) break;
       this.active++;next.status='downloading';next.cancelMode=null;next.speed=0;next.sampleAt=Date.now();next.sampleBytes=next.received;next.pacerAt=Date.now();this.emit(next);
       const job=(async()=>{
@@ -209,6 +246,8 @@ class DownloadManager {
   }
   updateProgress(t,bytes) {
     t.received=bytes;
+    // Real progress since the last interruption earns the task its retries back.
+    if(t.retryCount&&bytes-(t.retryFrom||0)>8*1048576)t.retryCount=0;
     const now=Date.now();
     if(now-t.sampleAt>=500) {
       const instant=Math.max(0,(bytes-t.sampleBytes)*1000/(now-t.sampleAt));

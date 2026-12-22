@@ -1780,9 +1780,6 @@ html[data-theme] #detailsContent :is(.nova-detail-actions,.season-rail,.cast-chi
 .taste-row strong{overflow-wrap:anywhere}
 .taste-row button{flex-shrink:0}
 
-.mood-panel{margin-block:16px;padding:16px 18px;background:var(--surface);color:var(--ink);border-radius:16px;border:1px solid color-mix(in srgb,currentColor 16%,transparent)}
-.mood-panel p,.mood-panel [data-action=discover-check]{margin-block:10px 0}
-.mood-panel .smart-list .btn:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 
 #mainView .compact-library{padding:12px 16px;border-radius:16px;background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,currentColor 16%,transparent)}
 .compact-library .library-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}

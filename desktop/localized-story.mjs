@@ -65,7 +65,7 @@ export function localizedStories({fetchImpl=fetch,file}={}){
   }
   async function wikipedia(doc,lang){
     const article=doc?.articles?.[lang];if(!article)return null;
-    const wiki='https://'+lang+'.wikipedia.org',q=new URLSearchParams({action:'query',prop:'extracts',format:'json',formatversion:'2',titles:article,explaintext:'1',exsectionformat:'wiki',exchars:'20000',redirects:'1'});
+    const wiki='https://'+lang+'.wikipedia.org',q=new URLSearchParams({action:'query',prop:'extracts',format:'json',formatversion:'2',titles:article,explaintext:'1',exsectionformat:'wiki',redirects:'1'});
     const data=await resource(wiki+'/w/api.php?'+q),plot=wikiPlot(data.query?.pages?.[0]?.extract);
     return plot?{plot,lang,credit:'Wikipedia · CC BY-SA',url:wiki+'/wiki/'+encodeURIComponent(article.replaceAll(' ','_'))}:null;
   }
@@ -81,7 +81,7 @@ export function localizedStories({fetchImpl=fetch,file}={}){
   }
   async function story(input,backup=async()=>null){
     const lang=languages.has(input.lang)?input.lang:'ar',{key}=identity(input);
-    return memo('full-story|'+key+'|'+lang,async()=>{
+    return memo('full-story-2|'+key+'|'+lang,async()=>{
       const doc=await entity(input).catch(()=>null),direct=await wikipedia(doc,lang).catch(()=>null);
       if(direct?.plot.length>=2400)return direct;
       const other=await backup();const raw=other?.plot?{...other,lang:other.lang||textLang(other.plot)}:null;

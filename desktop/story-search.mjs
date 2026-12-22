@@ -55,6 +55,8 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
         values.forEach((r,i)=>{const bytes=vectorBytes(vecs[i]);db.prepare('INSERT OR REPLACE INTO vectors VALUES(?,?)').run(r.signature,bytes);stored.set(r.signature,bytes);});}
       if(closed)return false;for(const r of rows)db.prepare('UPDATE docs SET vec=? WHERE profile=? AND kind=? AND id=? AND signature=?').run(stored.get(r.signature),r.profile,r.kind,r.id,r.signature);revision++;return true;
     }
+    // Without `describe`, stories and casts arrive from the library scan through fill().
+    if(!describe)return !!rows.length;
     const stale=Date.now()-7*86400000;
     const missing=db.prepare('SELECT * FROM docs WHERE '+where+' AND (length(plot)<16 OR length(cast_names)=0) AND checked<? ORDER BY checked LIMIT 3').all(...ids,stale);
     if(!missing.length)return !!rows.length;
@@ -63,6 +65,13 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       const plot=clean(r.plot||data?.plot).slice(0,2800),genre=clean(data?.genre||r.genre);
       db.prepare('UPDATE docs SET checked=?,plot=?,genre=?,vec=CASE WHEN signature=? THEN vec ELSE NULL END,signature=?,cast_names=? WHERE profile=? AND kind=? AND id=?').run(Date.now(),plot,genre,fingerprint(plot,genre),fingerprint(plot,genre),castNames([r.cast_names,...castNames(data?.cast||data?.actors)]).join(', '),r.profile,r.kind,r.id);revision++;
     }));return true;
+  }
+  const filled=db.prepare('SELECT * FROM docs WHERE profile=? AND kind=? AND id=?'),store=db.prepare('UPDATE docs SET checked=?,plot=?,genre=?,year=?,cast_names=?,vec=CASE WHEN signature=? THEN vec ELSE NULL END,signature=? WHERE profile=? AND kind=? AND id=?');
+  /** The library scan's answer. A story found earlier by name alone is dropped when the work turns out to be unknown. */
+  function fill({profile,kind,id},found){
+    const r=closed?null:filled.get(profile,kind,id);if(!r)return;
+    const keep=found.own||!found.asked&&!found.known,plot=clean(found.own&&r.plot||found.plot||(keep?r.plot:'')).slice(0,2800),genre=clean(found.genre||r.genre).slice(0,160),cast=castNames(found.cast).join(', ')||(keep?r.cast_names:''),sign=fingerprint(plot,genre);
+    store.run(Date.now(),plot,genre,r.year||String(found.year||''),cast,sign,sign,profile,kind,id);revision++;if(plot.length>=16)schedule(400);
   }
   function schedule(ms=0){
     if(closed||timer||background||Date.now()<modelFailedUntil)return;timer=setTimeout(()=>{timer=null;
@@ -106,6 +115,19 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
     for(const r of candidates){if(actorKnown&&!r.matchedCast)continue;const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
     const c=counts(ids,intent.type);return {rows,actor:actorKnown,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
   }
+  /** How near every story in the library is to some words: 'profile|kind|id' to a number between 0 and 1. */
+  async function nearness(words){
+    const out=new Map(),ids=active();if(!ids.length||!words)return out;
+    warm().catch(()=>{});let q=null;if(Date.now()>=modelFailedUntil)try{[q]=await model.encode([words.slice(0,440)],true);}catch{modelFailedUntil=Date.now()+60000;}
+    const lexical=plotMatcher(words);let seen=0;
+    for(const row of db.prepare('SELECT profile,kind,id,plot,genre,vec FROM docs WHERE '+scope(ids)).iterate(...ids)){
+      let score=row.plot?lexical(row.plot+' '+row.genre):0;
+      if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}score=Math.max(score,sum/(Math.sqrt(mag)||1));}
+      if(score>=.25)out.set(row.profile+'|'+row.kind+'|'+row.id,Math.min(1,score));
+      if(++seen%240===0)await tick();
+    }
+    return out;
+  }
   async function rankWorks(query,works){
     if(!works.length)return [];try{const selected=works.slice(0,20);
       const [q,...vectors]=await model.encode([query,...selected.map(w=>(w.name+'. '+(w.plot||w.genre||'')).slice(0,1200))],true);
@@ -121,5 +143,5 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       if(++i%1000===0)await tick();
     }return out;
   }
-  return {warm,search,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
+  return {warm,fill,pending:()=>closed||Date.now()<modelFailedUntil?0:db.prepare('SELECT count(*) n FROM docs WHERE vec IS NULL AND length(plot)>=16').get().n,search,nearness,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
 }
