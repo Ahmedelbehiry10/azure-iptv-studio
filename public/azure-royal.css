@@ -1196,7 +1196,7 @@ html[data-theme] #mainView#mainView .assist-row strong{font-size:15.5px}html[dat
 .assist-result{margin:8px 0 0;font-weight:600}.assist-result:empty{display:none}
 html[data-theme=midnight] #mainView#mainView .assist-result.is-good{color:#7fd8a4 !important}html[data-theme=light] #mainView#mainView .assist-result.is-good{color:#1c6b41 !important}
 html[data-theme=midnight] #mainView#mainView .assist-result.is-bad{color:#ff9d8f !important}html[data-theme=light] #mainView#mainView .assist-result.is-bad{color:#a5281b !important}
-.assist-voice{margin-top:10px;padding-top:14px;border-top:1px solid var(--border)}.assist-voice summary{cursor:pointer;font-weight:600}
+
 
 /* 40. One picture behind the home page and the film page; posters travel between them. */
 .scene-art{position:absolute;inset:0;overflow:hidden;pointer-events:none}
@@ -1215,8 +1215,8 @@ html[data-theme] #mainView#mainView#mainView h1.has-logo,html[data-theme] #detai
 :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%}
 :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .is-lit>.stage-face{box-shadow:0 0 0 2px #ffdf9c,0 0 46px rgba(255,206,120,.4),0 26px 50px rgba(0,0,0,.7)}:is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .has-lit>:not(.is-lit)>.stage-face{filter:brightness(.6)}
 
-html[data-theme] #mainView#mainView#mainView .library-feature.is-living:has(.up-next){padding-bottom:calc(min(16.5vw,30vh,300px)*.5625 + 214px) !important;padding-top:44px !important}
-html[data-theme] #mainView#mainView#mainView .is-living .up-next{inset-inline:0;bottom:128px;padding:0;border:0}html[data-theme] #mainView#mainView#mainView .is-living .up-next h2{margin:0 0 20px;padding-inline:118px 80px;font-size:15px}
+html[data-theme] #mainView#mainView#mainView .library-feature.is-living:has(.up-next){padding-bottom:calc(min(16.5vw,30vh,300px)*.5625 + 208px) !important;padding-top:44px !important}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next{inset-inline:0;bottom:130px;padding:0;border:0}html[data-theme] #mainView#mainView#mainView .is-living .up-next h2{margin:0 0 20px;padding-inline:118px 80px;font-size:15px}
 html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs{position:relative;display:block;height:calc(max(180px,min(16.5vw,30vh,300px))*.5625);margin:0 80px;margin-inline-start:118px;padding:0;overflow:visible;perspective:1500px}
 html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button,html[data-theme] #detailsModal#detailsModal#detailsModal :is(.film-star,.film-work){all:unset;position:absolute;left:50%;bottom:0;box-sizing:border-box;cursor:pointer;transition:transform .7s cubic-bezier(.2,.85,.2,1),opacity .4s}
 .up-next .spot-tabs>button::after,.film-star::after,.film-work::after{content:"";position:absolute;inset:100% 0 -22%}
@@ -1274,3 +1274,24 @@ html[data-theme] #detailsModal#detailsModal#detailsModal #detailsContent#details
 html[data-theme] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .nova-cinema-hero.is-living::before,html[data-theme] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .is-living .nova-cinema-shade,html[data-theme] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .is-living .nova-cinema-poster{display:none !important}
 html[data-theme] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .is-living .royal-detail-top{justify-content:flex-start;gap:14px;padding-inline-end:0}
 html[data-theme] #detailsModal#detailsModal#detailsModal~.talk-mini,html[data-theme] #detailsModal#detailsModal#detailsModal .talk-mini{z-index:60}
+
+/* 41. The strip of films in a sliding row, and the backup page. */
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs{perspective:none;touch-action:pan-y;user-select:none;cursor:grab}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs.is-dragged,html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs.is-dragged>button{cursor:grabbing}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button{transition:none;transform-origin:50% 50%;will-change:transform}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button::after{display:none}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .stage-face{transition:transform .35s cubic-bezier(.2,.85,.2,1),box-shadow .3s,filter .4s;-webkit-box-reflect:none !important}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs:not(.is-dragged)>button:hover>.stage-face{transform:translateY(-10px)}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button:not([aria-pressed=true],:hover)>.stage-face{filter:brightness(.74)}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn{all:unset;position:absolute;z-index:40;bottom:calc(calc(max(180px,min(16.5vw,30vh,300px))*.5625) * .5 - 22px);box-sizing:border-box;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;cursor:pointer;color:#fff2d6;background:rgba(20,16,10,.72);box-shadow:0 0 0 1px rgba(255,226,170,.38),0 8px 22px rgba(0,0,0,.5);transition:background .2s,transform .2s}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="-1"]{inset-inline-start:104px}html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"]{inset-inline-end:66px}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn:hover{background:#e8c37a;color:#1c1408}html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn:active{transform:scale(.93)}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn:focus-visible{outline:2px solid #ffdf9c;outline-offset:3px}
+html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn svg{width:20px;height:20px}
+@media (max-width:899px){html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="-1"]{inset-inline-start:12px}html[data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"]{inset-inline-end:12px}}
+.backup-body{display:grid;gap:14px}.backup-body p{margin:0}.backup-body progress{width:100%;height:8px;accent-color:var(--control-accent)}.backup-warn{padding-inline-start:12px;border-inline-start:3px solid var(--control-accent)}.backup-list{margin:0;padding-inline-start:20px;line-height:1.9}.backup-note:empty{display:none}.backup-note.is-good{color:var(--control-accent)}.backup-note.is-bad{color:#e58a78}
+html[dir=rtl][data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"] svg,html[dir=ltr][data-theme] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="-1"] svg{transform:scaleX(-1)}
+html[data-theme] #mainView#mainView#mainView #azureBackup .settings-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}html[data-theme] #mainView#mainView#mainView #azureBackup .settings-fields label{display:grid;gap:8px;font-size:14px;font-weight:600}
+html[data-theme] #mainView#mainView#mainView #azureBackup input[type=password]{box-sizing:border-box;width:100%;max-width:380px;height:46px;padding:0 16px;border:1px solid var(--border);border-radius:14px;background:var(--elevated);color:var(--ink);font:500 16px/1 var(--ui-font)}
+html[data-theme] #mainView#mainView#mainView #azureBackup :is(input[type=password],.btn):focus-visible{outline:2px solid var(--control-accent) !important;outline-offset:2px;box-shadow:none !important}
+html[data-theme] #mainView#mainView#mainView #azureBackup .backup-body p{font-size:14px;line-height:1.8}

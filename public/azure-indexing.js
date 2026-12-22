@@ -10,6 +10,7 @@ function stage(s) {
   if (!s.total) return 'لسه مفيش عناوين. أضف اشتراك الأول.';
   if (s.offline) return 'مستني الإنترنت، وهيكمّل لوحده.';
   if (s.checked < s.total) return 'بيفحص العناوين…';
+  if (s.again) return 'بيراجع العناوين اللي ما اتعرّفش عليها…';
   if (s.slow) return 'بيكمّل بيانات العناوين العربية…';
   return 'خلصت. العناوين الجديدة بتتفحص أول ما تنزل.';
 }

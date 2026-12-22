@@ -17,7 +17,7 @@ import {coverage,fillQueue} from './shared/library-quality.js';
 import {aliasKey,localMeaning,canon} from './shared/multilingual.js';
 import {subscriptionChrome} from './shared/subscription-chrome.js';
 import {castNames} from './shared/cast-search.js';
-import {partOfDay,dayPlan,pickForNow,bigger,plainTitle,curve,wearLogo,pictures,filmScene} from './shared/living-scene.js';
+import {partOfDay,dayPlan,pickForNow,bigger,plainTitle,row as slidingRow,wearLogo,pictures,filmScene} from './shared/living-scene.js';
 import {lanAccessNotice} from './shared/lan-access.js';
 import {discoveryIntent} from './shared/discovery-intent.js';
 import {detailStory,detailScores} from './shared/story-view.js';
@@ -45,6 +45,7 @@ import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/pl
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {installAssistant,isRequest} from './shared/assistant.js';
 import {assistantSettings} from './shared/assistant-settings.js';
+import {backupSettings} from './shared/backup-view.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
 const AZURE_UI_RELEASE = '6.5.5';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
@@ -1159,9 +1160,10 @@ function spotlightTabs(chosen){
     const kind=[label(type==='movie'?'فيلم':type==='series'?'مسلسل':'مباشر'),/\d{4}/.exec(item.year||'')?.[0],entry.minutes&&number(entry.minutes)+followText(' د',' min')].filter(Boolean).join(' · ');
     const picture=art?'<img class="clip-air" src="'+e(art)+'" alt="" decoding="async" referrerpolicy="no-referrer"><img class="clip-poster" src="'+e(art)+'" alt="" decoding="async" referrerpolicy="no-referrer">':'';
     return '<button type="button" data-spot="'+i+'" aria-label="'+e(name)+'" title="'+e(name)+'" aria-pressed="'+(entry===chosen)+'"><span class="stage-face">'+icon(TYPE_ICONS[type])+picture+'<span class="next-copy"><strong dir="auto">'+e(name)+'</strong><small>'+e(kind)+'</small></span>'+(state?'<progress value="'+progressVisual(state).percent+'" max="100" aria-hidden="true"></progress>':'')+'</span></button>';
-  }).join('')+'</div></div>';
+  }).join('')+'</div>'+[[-1,followText('السابق','Previous')],[1,followText('التالي','Next')]].map(([by,name])=>'<button type="button" class="deck-turn" data-turn="'+by+'" aria-label="'+e(name)+'">'+icon('chevron')+'</button>').join('')+'</div>';
 }
 $('#mainView').addEventListener('click',event=>{
+  const turner=event.target.closest('.deck-turn');if(turner){deckStage?.turn(Number(turner.dataset.turn));return;}
   const node=event.target.closest('[data-spot]');
   if(!node||app.view!=='home')return;
   const next=app.spotlights?.[Number(node.dataset.spot)];
@@ -1171,19 +1173,24 @@ $('#mainView').addEventListener('click',event=>{
   if(next.type==='live')return void play(next.item,'live');
   return void showDetails(next.item,next.type);
 });
-let spotTimer;
+let spotTimer,spotAt='',spotOver=null;
+// Only a pointer that really moves chooses a card, not one that rests where a card slides or the page opens.
+$('#mainView').addEventListener('pointermove',event=>{
+  const at=event.screenX+','+event.screenY;if(at===spotAt)return;spotAt=at;
+  const node=event.target.closest?.('[data-spot]')||null;if(deckStage?.busy||node===spotOver)return;spotOver=node;if(node)pointSpot(event);
+},{passive:true});
 const pointSpot=event=>{
-  const node=event.target.closest?.('[data-spot]');if(!node||app.view!=='home')return;clearTimeout(spotTimer);
+  const node=event.target.closest?.('[data-spot]');if(!node||app.view!=='home'||deckStage?.busy)return;clearTimeout(spotTimer);
   spotTimer=setTimeout(()=>{const next=app.spotlights?.[Number(node.dataset.spot)];if(node.isConnected&&next&&next!==app.featured)showSpotlight(next);},event.type==='focusin'?0:110);
 };
-$('#mainView').addEventListener('pointerover',pointSpot);$('#mainView').addEventListener('focusin',pointSpot);
-$('#mainView').addEventListener('pointerout',event=>{if(event.target.closest?.('[data-spot]')&&!event.relatedTarget?.closest?.('[data-spot]'))clearTimeout(spotTimer);});
+$('#mainView').addEventListener('focusin',pointSpot);
+$('#mainView').addEventListener('pointerout',event=>{if(event.target.closest?.('[data-spot]')&&!event.relatedTarget?.closest?.('[data-spot]')){clearTimeout(spotTimer);spotOver=null;}});
 let deckStage,deckBox;
-/** Puts the films on the curved stage, then gives each its wide picture and drawn title as they become known. */
+/** Puts the films in the sliding row, then gives each its wide picture and drawn title as they become known. */
 function layDeck(){
   const box=$('#mainView .spot-tabs');if(!box)return;
-  if(box!==deckBox){deckBox=box;const room=()=>Math.max(180,Math.min(300,innerWidth*.165,innerHeight*.3));deckStage=curve(box,{rtl:()=>document.documentElement.dir!=='ltr',size:()=>({card:room(),ratio:.5625,bend:6})});void dressDeck(box);}
-  deckStage.lay();
+  if(box!==deckBox){deckBox=box;const room=()=>Math.max(180,Math.min(300,innerWidth*.165,innerHeight*.3));deckStage=slidingRow(box,{rtl:()=>document.documentElement.dir!=='ltr',still:stillScreen,size:()=>({card:room(),ratio:.5625}),onturn:i=>{clearTimeout(spotTimer);spotOver=null;const next=app.spotlights?.[i];if(next)showSpotlight(next);}});deckStage.start(app.spotlights.indexOf(app.featured));void dressDeck(box);}
+  else deckStage.lay();
 }
 async function dressDeck(box,again=6){
   const owner=app.activeProfile,deck=app.spotlights;let later=false;
@@ -1238,6 +1245,7 @@ function showSpotlight(next){
   const section=$('#mainView .library-feature'),copy=section?.querySelector('.feature-copy');if(!copy)return;
   copy.outerHTML=spotlightCopy(next);section.setAttribute('aria-label',plainTitle(next.item.name));
   for(const b of section.querySelectorAll('[data-spot]'))b.setAttribute('aria-pressed',String(app.spotlights[Number(b.dataset.spot)]===next));
+  deckStage?.choose(app.spotlights.indexOf(next));
   paintSpotlight(false,true);
 }
 const dayWords=()=>{const w={ar:['قصيرة على قد وقتك','سهرة الليلة'],en:['Short ones for today','For tonight'],fr:['Courts pour la journée',"Pour ce soir"],es:['Cortas para hoy','Para esta noche'],it:['Brevi per oggi','Per stasera']};return (w[settings.language]||w.en)[partOfDay(new Date().getHours())==='day'?0:1];};
@@ -4103,7 +4111,6 @@ async function testRatingKey(node){
   catch(err){out.classList.add('is-bad');out.textContent=err.message;}
   finally{node.disabled=false;readKeyFacts();}
 }
-const voiceFields=()=>`<p>${e(label('الوضع المحلي يعمل على جهازك. عند اختيار Microsoft Speech تُرسل مقاطع البحث الصوتي إلى مورد Azure الخاص بك.'))}</p><div class="settings-fields"><label>${e(label('محرك الصوت'))}<select id="speechEngine"><option value="local">${e(label('محلي'))} · Whisper</option><option value="cloud">Microsoft Speech · ${e(label('العربية المصرية'))}</option><option value="realtime">OpenAI · محادثة صوتية مباشرة</option></select></label><small>${e(label('المحادثة المباشرة بتستخدم مفتاح OpenAI اللي فوق، وبتتحسب على رصيده.'))}</small><label>${e(label('اسم مورد Azure'))}<input id="speechResource" dir="ltr" autocomplete="off"></label><label>${e(label('مفتاح الصوت'))}<input id="speechKey" type="password" dir="ltr" autocomplete="new-password"></label></div><div class="studio-tools"><button class="btn btn-secondary" data-action="speech-save">${e(label('حفظ'))}</button><button class="btn btn-ghost" data-action="speech-remove">${e(label('مسح مفتاح الصوت'))}</button><small id="speechState" role="status"></small></div>`;
 function renderSettings() {
   const field = ([key,title,kind,opts]) => `<label class="setting-row"><span class="setting-copy"><strong>${e(label(title))}</strong>${kind === 'toggle' && opts ? `<small>${e(label(opts))}</small>` : ''}</span>${kind === 'toggle' ?
     `<input class="studio-switch" type="checkbox" data-setting="${key}" ${settings[key] ? 'checked' : ''}>` :
@@ -4113,13 +4120,14 @@ function renderSettings() {
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('shield')}</span><div><h2>البيانات والخصوصية</h2><p>إدارة الإعدادات وبيانات المشاهدة المحلية — بدون تصدير كلمات مرور الاشتراكات.</p></div></div>${field(deleteConfirmation)}<div class="studio-tools">
       <button class="btn btn-secondary" data-action="settings-export">${icon('download')} تصدير الإعدادات</button><button class="btn btn-ghost" data-action="settings-import">استيراد الإعدادات</button><input type="file" id="settingsImport" accept="application/json,.json" class="hidden">
       <button class="btn btn-ghost" data-action="cache-clear">${icon('refresh')} مسح ذاكرة القوائم</button><button class="btn btn-ghost" data-action="history-clear">حذف سجل المشاهدة</button><button class="btn btn-ghost" data-action="progress-clear">مسح نقاط الاستكمال</button><button class="btn btn-ghost" data-action="settings-reset">استعادة الإعدادات</button></div></section>
+    ${backups.section()}
     <section class="studio-section"><h2>ترتيب الرئيسية</h2><div id="homeLayout"></div></section>
     ${assistant.section()}
     <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>مدير مفاتيح التقييمات</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form">${[['TMDb','tmdbKey','azureTmdbToken','https://www.themoviedb.org/settings/api','القصة والممثلين والتقييم والبوستر'],['OMDb','omdbKey','azureOmdbKey','https://www.omdbapi.com/apikey.aspx','تقييمات IMDb وRotten Tomatoes وMetacritic']].map(([name,key,id,link,about])=>`<div class="rating-key-row" data-key-row="${key}"><header><strong>${name}</strong><span data-key-status></span></header><p>${e(label(about))}</p><dl><div><dt>${e(label('المفتاح'))}</dt><dd data-key-end dir="ltr">—</dd></div><div><dt>${e(label(key==='tmdbKey'?'عناوين اتعرّف عليها':'عناوين ليها رقم IMDb'))}</dt><dd data-key-coverage>—</dd></div><div><dt>${e(label(key==='tmdbKey'?'الاستهلاك':'استهلاك اليوم من التطبيق'))}</dt><dd data-key-usage>—</dd></div></dl><p class="key-result" role="status"></p><div class="key-actions"><button class="btn btn-secondary" data-action="ratings-test" hidden>${e(label('اختبار المفتاح'))}</button><button class="btn btn-secondary" data-action="ratings-edit" data-field="${key}">إضافة أو تعديل</button><button class="btn btn-ghost" data-action="ratings-remove" data-field="${key}" hidden>حذف</button><a href="${link}" target="_blank" rel="noreferrer">${e(label('هات مفتاح'))}</a></div><div class="key-editor" hidden><label>${name}<input type="password" dir="ltr" autocomplete="new-password" id="${id}"></label><button class="btn btn-primary" data-action="ratings-save" data-field="${key}">حفظ</button><button class="btn btn-ghost" data-action="ratings-cancel">إلغاء</button></div></div>`).join('')}<span id="azureRatingsStatus" role="status"></span></div></section>
     <section class="studio-section" id="azureIndexing"><div class="studio-section-head"><span class="studio-section-icon">${icon('search')}</span><div><h2>${e(label('فهرسة المكتبة'))}</h2><p>${e(label('بتجيب القصة والممثلين والتقييم لكل عنوان في اشتراكاتك.'))}</p></div></div></section>
     <section class="studio-section azure-update-section" id="azureUpdates"><div class="studio-section-head"><span class="studio-section-icon">${icon('refresh')}</span><div><h2>التحديثات</h2><p>التطبيق بيتأكد إن كل نسخة جديدة موقّعة من صاحب التطبيق قبل ما يثبّتها.</p></div></div></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Ctrl + Space',smartText('كلّم المساعد','Talk to the assistant')],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
-  configureHome();assistant.mount();
+  configureHome();assistant.mount();backups.mount();
   const nav=$('.settings-jump');
   for(const [i,section] of [...document.querySelectorAll('.studio-groups > section')].entries()){
     section.id ||= 'control-section-'+i;
@@ -4129,7 +4137,6 @@ function renderSettings() {
     nav.append(button);
   }
   $('#settingsImport')?.addEventListener('change', importSettings);
-  request('/api/speech/options').then(x=>{if($('#speechEngine')){$('#speechEngine').value=x.mode||(x.enabled?'cloud':'local');$('#speechResource').value=x.resource;$('#speechState').textContent=label(x.mode==='realtime'?'محادثة صوتية مباشرة':x.enabled?'العربية المصرية':'محلي');}}).catch(()=>{});
   const coverage=()=>request('/api/ratings/coverage').then(x=>{const target=$('#coverageState');if(target)target.textContent=label('عناوين المكتبة')+' '+number(x.total)+' · '+label('تم فحص')+' '+number(x.checked)+' · '+label('بتقييم منشور')+' '+number(x.rated);});coverage().catch(()=>{});
   request('/api/ratings/config').then(s=>updateRatingKeyRows(s)).catch(()=>{});readKeyFacts();
 }
@@ -4624,7 +4631,8 @@ const smart=installAssistant({request,escape:e,icon,text:smartText,number,toast,
   seasonOf:s=>seasonParts(s.name).number,ordinary:(q,update,signal)=>findEverything(q,update,{signal,mediaOnly:true}),country:code=>libraryName()('region',code),
   enter(){$('#searchInput').value='';hideGlobalResults();$('#mainView').inert=true;$('#searchInput').placeholder=smartText('رد على المساعد…','Answer the assistant…');},leave(){$('#mainView').inert=false;$('#searchInput').value='';$('#searchInput').placeholder=label('ابحث في التطبيق');}});
 smart.settings=async()=>{await setView('settings');await new Promise(done=>setTimeout(done,120));const section=$('#assistantSettings');if(!section)return;const title=section.querySelector('h2').textContent;[...document.querySelectorAll('.settings-jump button')].find(b=>b.textContent.trim()===title)?.click();section.scrollIntoView({block:'start'});};
-const assistant=assistantSettings({request,escape:e,icon,label,text:smartText,number,toast,confirm:showPicker,smart,voice:voiceFields});
+const backups=backupSettings({escape:e,icon,text:smartText,number});
+const assistant=assistantSettings({request,escape:e,icon,label,text:smartText,number,toast,confirm:showPicker,smart});
 $('#smartOpen').addEventListener('click',()=>{const q=$('#searchInput').value.trim();$('#searchInput').value='';if(q)void smart.ask(q);else smart.wake();});
 $('#searchInput').addEventListener('keydown',ev=>{
  const typed=$('#searchInput').value.trim();
@@ -4767,7 +4775,6 @@ document.addEventListener('click',async ev=>{
   if(action==='activate-account'){$('#profileSelect').value=node.dataset.id;$('#profileSelect').dispatchEvent(new Event('change'));renderProfiles();return;}
   if(action==='refresh-account'){node.disabled=true;try{const p=await request('/api/subscriptions/refresh',{method:'POST',body:JSON.stringify({id:node.dataset.id})});app.profiles=app.profiles.map(x=>x.id===p.id?p:x);showExpiry();renderProfiles();window.novaDesktop?.checkRenewals?.();}finally{node.disabled=false;}return;}
   if(action==='ratings-coverage'||action==='ratings-bulk'){const target=$('#coverageState');if(!target)return;try{if(action==='ratings-bulk'){target.textContent='جاري تنزيل جدول IMDb…';await request('/api/ratings/imdb',{method:'POST'});}else await request('/api/search/story-index',{method:'POST'});const x=await request('/api/ratings/coverage');target.textContent='عناوين المكتبة '+number(x.total)+' · تم فحص '+number(x.checked)+' · بتقييم منشور '+number(x.rated);}catch(err){target.textContent=err.message;}return;}
-  if(['speech-save','speech-remove','speech-clear-realtime'].includes(action)){const x=await request('/api/speech/options',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action==='speech-remove'?{remove:true}:action==='speech-clear-realtime'?{remove:'realtime'}:{mode:$('#speechEngine').value,resource:$('#speechResource').value,key:$('#speechKey').value})});$('#speechEngine').value=x.mode||(x.enabled?'cloud':'local');$('#speechResource').value=x.resource;$('#speechKey').value='';$('#speechState').textContent=label(x.mode==='realtime'?'محادثة صوتية مباشرة':x.enabled?'العربية المصرية':'محلي');toast(label('تم الحفظ'));return;}
   if(action==='library-mode'){libraryMode=node.dataset.mode;return await setView('unified');}
   if(action==='offline-more'){offlineLimit+=80;return paintOffline();}
   if(action==='offline-pick'||action==='offline-refresh'||action==='offline-keep'){

@@ -3,15 +3,14 @@ import {reasonText,KEYNAMES} from './assistant.js';
 const LANGS=[['ar','عربي · مصري'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']];
 export const money=n=>'$'+(n>0&&n<.01?'0.01':Number(n||0).toFixed(2));
 
-export function assistantSettings({request,escape:e,icon,label,text,number,toast,confirm,smart,voice}){
+export function assistantSettings({request,escape:e,icon,label,text,number,toast,confirm,smart}){
   let state=null,estimate=null,busy='',timer=null,said=null;
   const box=()=>document.querySelector('#assistantBody'),post=(path,body={})=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const row=(title,about,tools,extra='')=>`<div class="assist-row"><div><strong>${e(title)}</strong><p>${about}</p>${extra}</div><div class="assist-tools">${tools}</div></div>`;
   const button=(act,name,kind='btn-secondary',more='')=>`<button type="button" class="btn ${kind}" data-assistant="${act}" ${more}>${e(name)}</button>`;
   const picks=(key,value,list)=>`<div class="assist-pick" role="group">${list.map(([v,n])=>`<button type="button" data-assistant="set" data-key="${key}" data-value="${v}" aria-pressed="${String(v)===String(value)}">${e(n)}</button>`).join('')}</div>`;
   const usage=`<a class="metadata-link" target="_blank" rel="noreferrer" href="https://chatgpt.com/settings/usage">${e(text('إدارة الاستخدام','Manage usage'))}</a>`;
-  function section(){return `<section class="studio-section" id="assistantSettings"><div class="studio-section-head"><span class="studio-section-icon">${icon('sparkles')}</span><div><h2>${e(text('مساعد Azure','Azure assistant'))}</h2><p>${e(text('بتكلمه بالصوت أو الكتابة، وبيدوّر في مكتبتك ويشغّل ويتحكم في المشغل.','Talk or type to it. It searches your library, plays titles and controls the player.'))}</p></div></div><div id="assistantBody" aria-live="polite"></div>
-    <details class="assist-voice"><summary>${e(text('ميكروفون البحث العادي','Microphone of the ordinary search'))}</summary>${voice()}</details></section>`;}
+  function section(){return `<section class="studio-section" id="assistantSettings"><div class="studio-section-head"><span class="studio-section-icon">${icon('sparkles')}</span><div><h2>${e(text('مساعد Azure','Azure assistant'))}</h2><p>${e(text('بتكلمه بالصوت أو الكتابة، وبيدوّر في مكتبتك ويشغّل ويتحكم في المشغل.','Talk or type to it. It searches your library, plays titles and controls the player.'))}</p></div></div><div id="assistantBody" aria-live="polite"></div></section>`;}
   function paint(){
     const host=box();if(!host||!state)return;const s=state,c=s.chatgpt,on=s.external,job=s.hard,focus=document.activeElement?.closest?.('#assistantBody [data-assistant]'),kept=focus&&[focus.dataset.assistant,focus.dataset.key,focus.dataset.value];
     const account=busy==='login'?row('ChatGPT',e(text('كمّل الدخول في المتصفح، وارجع هنا.','Finish signing in in your browser, then come back.')),button('cancel',text('إلغاء','Cancel'),'btn-ghost')):

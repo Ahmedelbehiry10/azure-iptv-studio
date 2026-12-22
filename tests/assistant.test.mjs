@@ -103,3 +103,17 @@ test('the evening offers long films and the day short ones, from this subscripti
   for(const [name,shown] of [['Battleship [T]','Battleship'],['John Carter [HD] (4K)','John Carter'],['The Office (US)','The Office (US)'],['Up (2009)','Up (2009)'],['فيلم (مدبلج)','فيلم'],['[T]','[T]']])assert.equal(plainTitle(name),shown);
   assert.equal(bigger('https://image.tmdb.org/t/p/w300/a.jpg',true),'https://image.tmdb.org/t/p/w1280/a.jpg');assert.equal(bigger('http://x/a.jpg'),'http://x/a.jpg');
 });
+test('the strip is a straight row that slides without an end',async()=>{
+  const {rowSeats}=await import('../public/shared/living-scene.js'),o={width:1240,card:237,grown:[1]};
+  // Whichever card is the large one, all the gaps are the same and only that card is larger.
+  for(const big of [0,1,2,3,4]){
+    const grown=[];grown[big]=1;const row=rowSeats(5,0,{...o,grown}).map(p=>({...p,l:p.x-p.size*118.5,r:p.x+p.size*118.5})).sort((a,b)=>a.x-b.x);
+    const gaps=row.slice(1).map((p,i)=>p.l-row[i].r);assert.ok(gaps.every(g=>Math.abs(g-23.7)<.01),String(gaps));assert.equal(row.filter(p=>p.size>1).length,1);assert.ok(row.every(p=>p.show>.9));
+  }
+  for(const rtl of [true,false]){
+    const p=rowSeats(5,0,{...o,rtl}),side=rtl?-1:1;assert.ok(Math.abs(p[0].x)<1&&p[0].size>p[1].size);assert.ok(p.every(x=>x.y===undefined&&x.turn===undefined),'no card is tilted or lower');
+    assert.ok(side*p[1].x>200&&side*p[4].x<-200,'the next one is on the reading side');assert.ok(p.every(x=>x.show>.9));
+  }
+  const moved=rowSeats(5,2.5,o);assert.ok(moved.filter(x=>x.show<.05).length===1,'a card changes sides only while it is unseen');
+  assert.deepEqual(rowSeats(5,7,o),rowSeats(5,2,o));assert.equal(rowSeats(6,0,o).filter(x=>x.show>.9).length,5);
+});

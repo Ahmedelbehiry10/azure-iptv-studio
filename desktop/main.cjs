@@ -27,6 +27,8 @@ function seedOnce(from, to, skip = []) {
     fsSync.cpSync(from, to, { recursive: true, errorOnExist: false, filter: src => !skip.some(name => path.basename(src) === name) });
   } catch (error) { console.warn('[AZURE] Preview could not copy', from, error.message); }
 }
+// A tester names the data folder. A run that this app started itself only inherits the name.
+const TESTING = Boolean(process.env.NOVA_DATA_DIR) && !process.env.AZURE_DATA_AUTO;
 if (PREVIEW) {
   const appData = app.getPath('appData');
   const legacy = path.join(appData, 'NOVA IPTV Studio');
@@ -45,9 +47,21 @@ if (PREVIEW) {
   if (!process.env.NOVA_DATA_DIR) {
     const previewData = path.join(os.homedir(), '.nova-iptv-preview');
     seedOnce(path.join(os.homedir(), '.nova-iptv'), previewData, ['airplay-venv', 'LOCK']);
-    process.env.NOVA_DATA_DIR = previewData;
+    process.env.NOVA_DATA_DIR = previewData; process.env.AZURE_DATA_AUTO = '1';
   }
 }
+// The index of the library lives beside the app where that folder is the person's own. A restore that was
+// prepared before the app closed is put in place now, while nothing is open.
+const { indexFolder, keepCopy } = require('./index-folder.cjs'), backupFlow = require('./backup-flow.cjs');
+const DATA_HOME = process.env.NOVA_DATA_DIR || path.join(os.homedir(), '.nova-iptv');
+let INDEX_HOME = DATA_HOME, restored = false;
+/** Called once this is known to be the only copy of the app that is running. */
+function settleData() {
+  INDEX_HOME = TESTING ? DATA_HOME : indexFolder({ exe: process.execPath, packaged: app.isPackaged && PREVIEW, data: DATA_HOME });
+  globalThis.__azureIndexDir = INDEX_HOME;
+  restored = backupFlow.apply(dataDirs());
+}
+const dataDirs = () => ({ user: app.getPath('userData'), data: DATA_HOME, index: INDEX_HOME });
 const { findFfmpeg, isFfmpegExecutable } = require('./ffmpeg.cjs');
 const { DownloadManager } = require('./download-manager.cjs');
 const { WatchProgressStore } = require('./watch-progress.cjs');
@@ -101,7 +115,7 @@ function cleanFileName(name, fallback = 'Azure-video.mp4') {
   return String(name || fallback).replace(/[<>:\"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,130) || fallback;
 }
 
-if (!app.requestSingleInstanceLock({ exe: process.execPath })) app.quit();
+if (!app.requestSingleInstanceLock({ exe: process.execPath })) app.quit(); else settleData();
 app.on('second-instance', (_e,argv,_dir,other) => {if(indexOnly&&!argv.includes('--renewal-reminder')){if(!argv.includes(background.FLAG))leaveBackground(other?.exe);return;}if(argv.includes('--renewal-reminder')){notifyRenewals().catch(()=>{});return;} if (window) { window.show(); window.focus(); } });
 
 function assertSender(event) {
@@ -118,7 +132,7 @@ const watchProgress = new WatchProgressStore(path.join(app.getPath('userData'),'
 const uiStateFile = () => path.join(app.getPath('userData'), 'azure-ui-state-v1.json');
 const UI_STATE_LIMIT = 16 * 1024 * 1024;
 ipcMain.on('azure:uiStateRead', event => {
-  try { assertSender(event); event.returnValue = JSON.parse(fsSync.readFileSync(uiStateFile(), 'utf8')); }
+  try { assertSender(event); const state = JSON.parse(fsSync.readFileSync(uiStateFile(), 'utf8')); event.returnValue = restored === 'whole' ? { ...state, restored: true } : state; restored = false; }
   catch { event.returnValue = null; }
 });
 ipcMain.on('azure:uiStateSave', (event, text) => {
@@ -180,6 +194,43 @@ async function indexAfterClose() {
     onState: s => show(s.paused ? 'الفهرسة واقفة لحد ما توصّل الشاحن' : s.offline ? 'مستني الإنترنت' : s.checked < s.total ? `الفهرسة ${Math.floor(s.checked / s.total * 100)}%` : 'بيكمّل بيانات العناوين العربية')
   });
 }
+// --- backup and restore
+let backupJob = null, restoring = false;
+ipcMain.handle('azure:backup', async (event, action, data = {}) => {
+  assertSender(event);
+  if (action === 'cancel') { backupJob?.abort(); return { ok: true }; }
+  if (backupJob) return { ok: false, reason: 'busy' };
+  const page = event.sender, job = backupJob = new AbortController(); let told = 0;
+  const onProgress = part => { const now = Date.now(); if (now - told > 150 && !page.isDestroyed()) { told = now; page.send('azure:backupProgress', part); } };
+  const filters = [{ name: 'Azure backup', extensions: ['azbackup'] }];
+  try {
+    if (action === 'save') {
+      const day = new Date().toISOString().slice(0, 10), pick = await dialog.showSaveDialog(window, { defaultPath: path.join(app.getPath('documents'), `Azure-${day}.azbackup`), filters });
+      if (pick.canceled || !pick.filePath) return { ok: false, reason: 'cancelled' };
+      const r = await backupFlow.save({ file: pick.filePath, password: String(data.password || ''), subscriptions: data.subscriptions === true, keys: data.keys === true, dirs: dataDirs(), privateParts: backendApi.privateParts, version: app.getVersion(), onProgress, signal: job.signal });
+      return { ok: true, name: path.basename(pick.filePath), size: r.size };
+    }
+    if (action === 'pick') {
+      const pick = await dialog.showOpenDialog(window, { properties: ['openFile'], filters });
+      if (pick.canceled || !pick.filePaths[0]) return { ok: false, reason: 'cancelled' };
+      restoreFile = pick.filePaths[0]; return { ok: true, name: path.basename(restoreFile) };
+    }
+    if (action === 'look') {
+      const { openBackup } = await import('./backup.mjs');
+      return { ok: true, summary: (await openBackup({ file: restoreFile, password: String(data.password || '') })).summary };
+    }
+    if (action === 'restore') {
+      await backupFlow.prepare({ file: restoreFile, password: String(data.password || ''), dirs: dataDirs(), privateParts: backendApi.privateParts, onProgress, signal: job.signal });
+      restoring = true; setTimeout(() => { app.relaunch({ args: background.plainArgs(process.argv) }); app.quit(); }, 600);
+      return { ok: true };
+    }
+    throw Error('Invalid action');
+  } catch (error) {
+    if (!error.reason && error.name !== 'AbortError') console.error('[AZURE] Backup:', error.message);
+    return { ok: false, reason: error.name === 'AbortError' ? 'cancelled' : error.reason || (error.code === 'ENOSPC' ? 'space' : 'failed') };
+  } finally { if (backupJob === job) backupJob = null; }
+});
+let restoreFile = '';
 async function readSettings() {
   try {
     const parsed = JSON.parse(await fs.readFile(settingsFile(), 'utf8'));
@@ -447,12 +498,12 @@ app.on('before-quit', event => {
   if (quitting) return;
   quitting = true;event.preventDefault();
   (async()=>{
-    cancelVoice();if(speech)(await speech).close();await downloads.shutdown();
-    if (indexOnly) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (reopen) app.relaunch(reopen); return; }
-    if (backend && keepIndexing && !sessionEnding && updater?.view().status !== 'installing') {
+    backupJob?.abort();cancelVoice();if(speech)(await speech).close();await downloads.shutdown();
+    if (indexOnly) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (backendApi && !sessionEnding) keepCopy(INDEX_HOME, DATA_HOME); if (reopen) app.relaunch(reopen); return; }
+    if (backend && keepIndexing && !restoring && !sessionEnding && updater?.view().status !== 'installing') {
       try { if (background.hasWork(backendApi.backgroundIndex.state())) app.relaunch({ args: [...background.plainArgs(process.argv), background.FLAG] }); } catch (error) { console.error('[AZURE]', error.message); }
     }
-    if (backend) { await backend.close().catch(()=>{});backend=null; }
+    if (backend) { await backend.close().catch(()=>{});backend=null;if(!sessionEnding&&!restoring)keepCopy(INDEX_HOME,DATA_HOME); }
   })().catch(console.error).finally(()=>app.quit());
 });
 app.on('window-all-closed', () => app.quit());

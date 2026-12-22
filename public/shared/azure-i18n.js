@@ -54,6 +54,7 @@ const rows = [
 ["لسه مفيش عناوين. أضف اشتراك الأول.", "No titles yet. Add a subscription first.", "Aucun titre. Ajoutez d’abord un abonnement.", "Ancora nessun titolo. Aggiungi prima un abbonamento.", "Aún no hay títulos. Añade primero una suscripción."],
 ["مستني الإنترنت، وهيكمّل لوحده.", "Waiting for the internet. It will go on by itself.", "En attente d’Internet. La reprise est automatique.", "In attesa di Internet. Riprenderà da sola.", "Esperando a Internet. Seguirá sola."],
 ["بيفحص العناوين…", "Checking titles…", "Vérification des titres…", "Controllo dei titoli…", "Comprobando títulos…"],
+["بيراجع العناوين اللي ما اتعرّفش عليها…", "Checking the unrecognised titles again…", "Nouvelle vérification des titres non reconnus…", "Nuovo controllo dei titoli non riconosciuti…", "Revisando los títulos no reconocidos…"],
 ["بيكمّل بيانات العناوين العربية…", "Completing the Arabic titles…", "Complément des titres arabes…", "Completamento dei titoli arabi…", "Completando los títulos árabes…"],
 ["خلصت. العناوين الجديدة بتتفحص أول ما تنزل.", "Done. New titles are checked as they arrive.", "Terminé. Les nouveaux titres sont vérifiés dès leur arrivée.", "Fatto. I nuovi titoli vengono controllati appena arrivano.", "Listo. Los títulos nuevos se comprueban al llegar."],
 ["تم فحصه", "Checked", "Vérifiés", "Controllati", "Comprobados"],

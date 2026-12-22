@@ -32,7 +32,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   const settle=db.prepare('UPDATE works SET deep=0,tries=0,due=? WHERE profile=? AND kind=? AND id=?');
   const later=db.prepare('UPDATE works SET due=?,tries=? WHERE profile=? AND kind=? AND id=?');
   const calls=lane({max:5,start:2,gap:40});
-  const flying=new Map(),first=new Map();let closed=false,timer=null,running=0,deepRunning=0,failures=0,resting=0,queue=[],started=0,finished=0,paused=false;
+  const flying=new Map(),first=new Map();let closed=false,timer=null,running=0,deepRunning=0,failures=0,resting=0,counted=null,queue=[],started=0,finished=0,paused=false;
   const keyOf=r=>r.profile+'|'+r.kind+'|'+r.id;
 
   /** `rows` is the subscription's whole list of one kind. */
@@ -180,7 +180,8 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
       }catch(error){
         if(closed)return null;
         if(!(error instanceof SourceDown))console.warn('AZURE library scan:',error.message);
-        failures++;
+        // One question can carry many titles: when it fails, that is one failure, not one for each of them.
+        if(error!==counted){failures++;counted=error;}
         // Many failures in a row mean the connection itself is down: nobody's turn is used up.
         const down=failures>8;if(down&&resting<clock())resting=clock()+Math.min(10,Math.ceil(failures/8))*MINUTE;
         later.run(clock()+(down?2:RETRY[Math.min(row.tries,RETRY.length-1)])*MINUTE,down?row.tries:row.tries+1,row.profile,row.kind,row.id);
@@ -189,7 +190,8 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     })();
     flying.set(key,job);return job;
   }
-  const due=db.prepare('SELECT * FROM works WHERE deep=0 AND due<=? ORDER BY due>0,sort LIMIT 60'),slowDue=db.prepare('SELECT * FROM works WHERE deep=1 AND due<=? ORDER BY due,sort LIMIT 24');
+  // A title nobody has looked at yet goes before one that is looked at again.
+  const due=db.prepare('SELECT * FROM works WHERE deep=0 AND due<=? ORDER BY at>0,due>0,sort LIMIT 60'),slowDue=db.prepare('SELECT * FROM works WHERE deep=1 AND due<=? ORDER BY due,sort LIMIT 24');
   function next(){
     while(first.size){const [key,ref]=first.entries().next().value;first.delete(key);const row=one.get(...ref);if(row&&row.due<=clock()&&!flying.has(key))return row;}
     if(!queue.length)queue=due.all(clock());
@@ -258,7 +260,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     db.prepare('UPDATE works SET hint=?,due=?,deep=0,tries=0 WHERE profile=? AND kind=? AND id=?').run(JSON.stringify(hint),other.length?0:row.due,profile,kind,row.id);return other.length>0;
   }
   function status(){
-    const t=db.prepare("SELECT count(*) total,sum(at>0) checked,sum(deep) slow,sum(json_array_length(data,'$.sources')>0) rated,sum(state='sure' OR state='fixed') sure,sum(state='likely') likely,sum(state='weak') weak,sum(state='none') missing,sum(length(json_extract(data,'$.plot'))>=16) story,sum(json_array_length(data,'$.cast')>0) cast,sum(tmdb<>'') tmdb,sum(imdb<>'') imdb FROM works").get();
+    const t=db.prepare(`SELECT count(*) total,sum(at>0) checked,sum(at>0 AND deep=0 AND due<=${Math.floor(clock())}) again,sum(deep) slow,sum(json_array_length(data,'$.sources')>0) rated,sum(state='sure' OR state='fixed') sure,sum(state='likely') likely,sum(state='weak') weak,sum(state='none') missing,sum(length(json_extract(data,'$.plot'))>=16) story,sum(json_array_length(data,'$.cast')>0) cast,sum(tmdb<>'') tmdb,sum(imdb<>'') imdb FROM works`).get();
     return {...Object.fromEntries(Object.entries(t).map(([k,v])=>[k,v||0])),active:running,paused,nextIn:Math.max(0,(db.prepare('SELECT min(due) d FROM works').get().d??Infinity)-clock()),offline:resting>clock(),limits:{...sources.limits?.(),provider:calls.limit}};
   }
   /** Works a person can pick from when the shown one is wrong. */

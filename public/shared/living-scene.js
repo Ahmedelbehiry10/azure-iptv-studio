@@ -30,6 +30,63 @@ export function stageSeats(count,{width,card,gap=1.06,bend=5.5,lit=-1,rtl=true})
     return {x:side*clamp(o*step+push,-half,half),y:me?-card*.14:-o*o*card*.011,z:me?card*.42:-o*o*card*.022,turn:me?0:-side*o*bend,over:me?40:20-Math.round(Math.abs(o))};
   });
 }
+/** Places in a straight row that slides: `at` is the card in the middle and may be between two cards. The row has no end:
+ *  a card that leaves on one side fades out there and comes back on the other. `grown` says how far each one has grown. */
+const SMALL=.92,GROWTH=.2,GAP=.1;
+export function rowSeats(count,at,{width,card,rtl=true,grown=[]}){
+  const side=rtl?-1:1,edge=count/2,off=Array.from({length:count},(_,i)=>{const d=((i-at)%count+count)%count;return d>edge?d-count:d;});
+  return off.map((d,i)=>{
+    // A card that grows moves the others away by half of what it gained, so every gap stays the same.
+    const push=grown.reduce((sum,g,j)=>j===i?sum:sum+(g||0)*Math.sign(d-off[j]),0)*card*GROWTH/2,x=side*(d*card*(SMALL+GAP)+push),out=(Math.abs(x)+card*.42-width/2)/(card*.4);
+    return {d,x,size:SMALL+(grown[i]||0)*GROWTH,show:count<2?1:clamp(Math.min((edge-Math.abs(d))*2,1-out),0,1),over:30-Math.round(Math.abs(d)*2)+Math.round((grown[i]||0)*8)};
+  });
+}
+/** Slides that row of cards: by the arrows, by dragging, by a sideways wheel and from the keyboard. */
+export function row(box,{size,rtl,still,onturn}){
+  let at=0,goal=0,frame=0,last=0,drag=null,wheel=0,dropped=0,chosen=0,grown=[];
+  const list=()=>[...box.children],wrap=(n,c)=>((n%c)+c)%c;
+  function lay(){
+    const nodes=list(),{card,ratio}=size(),seats=rowSeats(nodes.length,at,{width:box.clientWidth,card,rtl:rtl(),grown});
+    nodes.forEach((n,i)=>{const p=seats[i],s=n.style;s.width=card+'px';s.height=card*ratio+'px';s.zIndex=p.over;s.opacity=p.show.toFixed(2);s.visibility=p.show<.05?'hidden':'visible';s.transform=`translate(${(p.x-card/2).toFixed(1)}px,0) scale(${p.size.toFixed(3)})`});
+  }
+  /** Brings the sizes nearer to where they are going; true while there is still a way to go. */
+  function grow(by){let more=false;grown=list().map((_,i)=>{const to=i===chosen?1:0,now=(grown[i]||0)+(to-(grown[i]||0))*by;if(Math.abs(to-now)<.004)return to;more=true;return now;});return more;}
+  function run(now){
+    const t=Math.min(.05,(now-last)/1000||.016);last=now;
+    if(!drag){at+=(goal-at)*(1-Math.exp(-9*t));if(Math.abs(goal-at)<.002)at=goal;}
+    const more=grow(1-Math.exp(-11*t));lay();frame=box.isConnected&&(drag||at!==goal||more)?requestAnimationFrame(run):0;
+  }
+  const go=()=>{if(still()){if(!drag)at=goal;grow(1);lay();return;}if(!frame){last=performance.now();frame=requestAnimationFrame(run);}};
+  /** The next or the previous of the chosen one comes to the middle and is chosen. */
+  function turn(by){const n=list().length;if(n<2)return;show(wrap(chosen+by,n));chosen=wrap(goal,n);go();onturn(chosen);}
+  function choose(i){if(i<0||i===chosen)return;chosen=i;go();}
+  /** Brings one card to the middle by the shorter way. */
+  function show(i){const n=list().length;if(n<2||i<0)return;let d=wrap(i-Math.round(goal),n);if(d>n/2)d-=n;if(d){goal=Math.round(goal)+d;go();}}
+  box.addEventListener('pointerdown',ev=>{if(ev.button||list().length<2)return;drag={x:ev.clientX,from:at,id:ev.pointerId,moved:false,v:0,t:ev.timeStamp,px:ev.clientX};});
+  const move=ev=>{
+    if(!drag||ev.pointerId!==drag.id)return;const dx=ev.clientX-drag.x;
+    if(!drag.moved){if(Math.abs(dx)<7)return;drag.moved=true;box.setPointerCapture?.(drag.id);box.classList.add('is-dragged');}
+    const step=size().card*(SMALL+GAP)*(rtl()?-1:1),dt=Math.max(1,ev.timeStamp-drag.t);drag.v=drag.v*.6+(ev.clientX-drag.px)/dt*.4;drag.t=ev.timeStamp;drag.px=ev.clientX;
+    at=goal=drag.from-dx/step;go();
+  };
+  const end=ev=>{
+    if(!drag||ev.pointerId!==drag.id)return;const d=drag;drag=null;box.classList.remove('is-dragged');if(!d.moved)return;dropped=ev.timeStamp;
+    const step=size().card*(SMALL+GAP)*(rtl()?-1:1),n=list().length;goal=Math.round(at-clamp(d.v*160/step,-1.4,1.4));chosen=wrap(goal,n);go();onturn(chosen);
+  };
+  box.addEventListener('pointermove',move);box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
+  box.addEventListener('dragstart',ev=>ev.preventDefault());
+  // Letting go of a dragged row is not a choice of the card under the pointer.
+  box.addEventListener('click',ev=>{if(dropped&&ev.timeStamp-dropped<400){dropped=0;ev.stopPropagation();ev.preventDefault();}},true);
+  box.addEventListener('wheel',ev=>{
+    const by=ev.deltaX||(ev.shiftKey?ev.deltaY:0);if(!by||Math.abs(by)<Math.abs(ev.deltaY)&&!ev.shiftKey)return;ev.preventDefault();
+    if(ev.timeStamp-wheel<260)return;wheel=ev.timeStamp;turn((by>0?1:-1)*(rtl()?-1:1));
+  },{passive:false});
+  box.addEventListener('keydown',ev=>{
+    const by={ArrowLeft:rtl()?1:-1,ArrowRight:rtl()?-1:1}[ev.key];if(!by||ev.ctrlKey||ev.altKey||ev.metaKey)return;ev.preventDefault();ev.stopPropagation();
+    turn(by);list()[wrap(goal,list().length)]?.focus({preventScroll:true});
+  });
+  return {lay,turn,choose,start(i){at=goal=chosen=Math.max(0,i);grown=[];grow(1);lay();},get busy(){return Boolean(drag||at!==goal);}};
+}
 /** Keeps the children of a box on that stage and moves them as the pointer or the keyboard goes from one to another. */
 export function curve(box,{size,rtl,onlit}){
   let lit=null;const list=()=>[...box.children].filter(n=>!n.hidden&&!n.classList.contains('is-gone'));

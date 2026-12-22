@@ -13,6 +13,8 @@ const { contextBridge, ipcRenderer } = require('electron');
   let saved = null;
   try { saved = ipcRenderer.sendSync('azure:uiStateRead'); } catch {}
   if (saved && typeof saved === 'object') {
+    // After a restore the page's own store still holds the old lists.
+    if (saved.restored === true) { delete saved.restored; for (const key of Object.keys(snapshot())) localStorage.removeItem(key); }
     try { for (const [key, value] of Object.entries(saved)) if (owned(key) && typeof value === 'string') localStorage.setItem(key, value); } catch {}
   }
   let last = JSON.stringify(snapshot());
@@ -45,6 +47,8 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   offlineKeep: id => ipcRenderer.invoke('azure:offlineKeep',id),
   metadataSource: value=>ipcRenderer.invoke('azure:metadataSource',value),
   getBuildInfo: () => ipcRenderer.invoke('azure:buildInfo'),
+  backup: (action, data) => ipcRenderer.invoke('azure:backup', action, data),
+  onBackupProgress: fn => { const h = (_e, part) => fn(part); ipcRenderer.on('azure:backupProgress', h); return () => ipcRenderer.removeListener('azure:backupProgress', h); },
   keepIndexing: on => ipcRenderer.invoke('azure:keepIndexing', on),
   update: Object.freeze({
     state: () => ipcRenderer.invoke('azure:update', 'state'),

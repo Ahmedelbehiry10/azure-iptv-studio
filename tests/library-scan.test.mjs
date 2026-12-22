@@ -102,3 +102,19 @@ test('titles settled before language and country were kept get only those two, w
   assert.deepEqual((await scan.facts('p','movie')).get('b').country,['US']);await scan.close();
   scan=make();assert.ok(scan.status().nextIn>3600000,'it is not due again');await scan.close();
 });
+test('new titles go before ones that are looked at again, and one failed question does not stop everything',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'scan-order-')),order=[];let down=null,scan;
+  const twin=(n,k)=>({key:n+k,tmdb:n+k,names:[n],year:'',votes:9,full:true,cast:[],director:[],credits:[],sources:[]});
+  const sources={usable:()=>true,tmdbSearch:async t=>{order.push(t);if(down)throw down;return [twin(t,1),twin(t,2)];},tmdbWork:async()=>null,cinemetaSearch:async()=>[],cinemetaWork:async()=>null,named:async()=>[],elcinemaSearch:async()=>[],elcinemaWork:async()=>null};
+  const until=async f=>{for(let i=0;i<300&&!f();i++)await new Promise(r=>setTimeout(r,10));assert.ok(f());};
+  try{
+    scan=libraryScan({file:join(dir,'a.sqlite'),sources,workers:1});const row=n=>({id:n,name:n});
+    await scan.seed('p','movie',['Aaa','Bbb','Ccc'].map(row));scan.start();await until(()=>scan.status().checked===3);
+    await scan.seed('p','movie',['Aaa','Bbb','Ccc','Yyy','Zzz'].map(row));order.length=0;scan.recheck();assert.ok(scan.status().again>=1);await until(()=>scan.status().checked===5);
+    assert.deepEqual(order.slice(0,2),['Yyy','Zzz']);
+    await scan.close();
+    // Twenty titles in one question that fails: the others are still looked up at once.
+    order.length=0;down=new SourceDown('busy');scan=libraryScan({file:join(dir,'b.sqlite'),sources,workers:1});
+    await scan.seed('p','movie',Array.from({length:20},(_,i)=>row('Film '+String.fromCharCode(65+i))));scan.start();await until(()=>order.length>=20);assert.equal(scan.status().offline,false);
+  }finally{await scan.close();await rm(dir,{recursive:true,force:true});}
+});

@@ -10,7 +10,7 @@ const files = [
   'desktop/catalog-ratings.mjs','desktop/tv-receivers.mjs','desktop/title-identity.mjs','desktop/media-range.mjs','desktop/seek-cache.mjs','desktop/realtime-voice.mjs','desktop/renewal-reminders.cjs','desktop/subscriptions.mjs','public/shared/conversation.js','public/shared/player-tooltip.js','public/shared/multilingual.js',
   'public/shared/cast-search.js','desktop/series-family.mjs',
   'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','tools/whisper/whisper-server.exe','desktop/web-discovery.mjs','desktop/speech-session.mjs','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js',
-  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','desktop/title-art.mjs','public/shared/series-seasons.js',
+  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','desktop/title-art.mjs','desktop/backup.mjs','desktop/backup-flow.cjs','desktop/index-folder.cjs','public/shared/backup-view.js','public/shared/series-seasons.js',
   'public/shared/library-presentation.js',
   
   'public/assets/cinema-auditorium.webp',

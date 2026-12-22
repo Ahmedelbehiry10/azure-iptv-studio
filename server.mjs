@@ -67,6 +67,8 @@ const PREFERRED_PORT = Number(process.env.PORT || 4173);
 let PORT = PREFERRED_PORT; // updated after an available port is selected
 const HOST = '127.0.0.1'; // never expose credentials or the stream proxy on the public internet
 const DATA_DIR = process.env.NOVA_DATA_DIR || join(os.homedir(), '.nova-iptv');
+// The library index can live beside the app. Accounts and keys stay in DATA_DIR.
+const INDEX_DIR = globalThis.__azureIndexDir || DATA_DIR;
 const episodeIndex=episodeSearch(join(DATA_DIR,'episode-index-v1.json'));
 export const offlineLibrary = createOfflineLibrary(DATA_DIR);
 export const googleDrive=driveLibrary(DATA_DIR,{library:offlineLibrary});
@@ -105,7 +107,7 @@ const stories=localizedStories({fetchImpl:(...args)=>metadataFetch(...args),file
 let library;
 /** The one queue that identifies every title in the library. */
 function libraryWorks(){
-  return library??=libraryScan({file:join(DATA_DIR,'library-works-v1.sqlite'),
+  return library??=libraryScan({file:join(INDEX_DIR,'library-works-v1.sqlite'),
     sources:titleSources({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey}),
     imdbScore:id=>allRatings().imdb(id),onResult:(work,data)=>discoveries().fill(work,data),
     async provider(row){
@@ -142,7 +144,7 @@ export const backgroundIndex={
 const lookupArgs=(args,work)=>work&&!work.unknown?{...args,title:(work.state==='fixed'&&work.title||titleParts(args.title,args.type).title).slice(0,150),year:work.year||args.year,imdb:work.imdb||'',tmdb:work.tmdb||''}:args;
 let discovery;
 function discoveries(){
-  if(!discovery)discovery=storySearch({file:join(DATA_DIR,'discovery-v1.sqlite'),profiles:()=>profiles,catalog:catalogFor});
+  if(!discovery)discovery=storySearch({file:join(INDEX_DIR,'discovery-v1.sqlite'),profiles:()=>profiles,catalog:catalogFor});
   return discovery;
 }
 const SPEECH_FILE=join(DATA_DIR,'speech.enc.json');
@@ -188,7 +190,7 @@ async function searchLibrary(plan){
   const s=scan.status();return {...found,indexed:s.total?s.checked/s.total:0};
 }
 const speechStatus=()=>({mode:speechOptions.mode||(speechOptions.enabled?'cloud':'local'),realtimeConfigured:Boolean(speechOptions.realtimeKey),enabled:speechOptions.enabled,resource:speechOptions.resource,configured:Boolean(speechOptions.key)});
-export const desktopSpeech={mode:()=>assistant.external()?speechStatus().mode:'local',offer:(sdp,lang,signal)=>realtimeOffer(speechOptions.realtimeKey,sdp,lang,signal,(...a)=>metadataFetch(...a)),enabled:()=>assistant.external()&&speechOptions.enabled,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
+export const desktopSpeech={mode:()=>'local',offer:(sdp,lang,signal)=>realtimeOffer(speechOptions.realtimeKey,sdp,lang,signal,(...a)=>metadataFetch(...a)),enabled:()=>false,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
 const RATINGS_FILE = join(DATA_DIR, 'ratings.enc.json');
 keyUsage=dailyUsage({file:join(DATA_DIR,'rating-usage-v1.json')});
 let watchProgress = new WatchProgressStore(join(DATA_DIR,'watch-progress-v1.json'));
@@ -202,9 +204,9 @@ let ratingKeys={tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZU
 const identityIndex=identities({file:join(DATA_DIR,'title-aliases-v1.json'),fetchImpl:(...a)=>metadataFetch(...a)});
 const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey,matchTitles:works=>discoveries().matchTitles(works),rankWorks:(q,works)=>discoveries().rankWorks(q,works),plan:localQueryPlanner()});
 let workStore;
-const workMetadata=()=>workStore??=openWorkStore(join(DATA_DIR,'library-metadata-v1.sqlite'));
+const workMetadata=()=>workStore??=openWorkStore(join(INDEX_DIR,'library-metadata-v1.sqlite'));
 let ratingDb;
-function allRatings(){return ratingDb??=catalogRatings({background:false,file:join(DATA_DIR,'catalog-ratings-v1.sqlite'),identity:identityIndex,byId:enrichment.cinemaById,fetchImpl:(...a)=>metadataFetch(...a),
+function allRatings(){return ratingDb??=catalogRatings({background:false,file:join(INDEX_DIR,'catalog-ratings-v1.sqlite'),identity:identityIndex,byId:enrichment.cinemaById,fetchImpl:(...a)=>metadataFetch(...a),
  lookup:async a=>{const [one,two]=await Promise.all([ratings.lookup(a),enrichment.lookup(a)]);return {sources:[...(one.sources||[]),...(two.sources||[])]};}});}
 const ratings = createRatingsService({...ratingKeys,fetchImpl:(...a)=>metadataFetch(...a)});
 const MAX_BODY = 512 * 1024;
@@ -299,6 +301,24 @@ function writePrivate(file,content){
   const tmp=file+'.tmp';
   return writeFile(tmp,content,{mode:0o600}).then(()=>rename(tmp,file));
 }
+/** What a backup carries that only this computer's key can read, and the way back into it. */
+export const privateParts={
+  async read({subscriptions,keys}){
+    await Promise.all([profileWrites.catch(()=>{}),speechSave,keysReady]);
+    return {...(subscriptions?{profiles}:{}),...(keys?{ratings:ratingKeys,assistant:otherKeys,openai:speechOptions.realtimeKey||''}:{})};
+  },
+  /** Seals them with the key of this computer into `dir`, ready to take the place of the present ones. */
+  async seal(parts,dir){
+    const plain=v=>v&&typeof v==='object'&&!Array.isArray(v),texts=(v,names)=>Object.fromEntries(names.filter(n=>typeof v[n]==='string'&&v[n].length<=600).map(n=>[n,v[n]]));
+    if(parts.profiles!==undefined){
+      if(!Array.isArray(parts.profiles)||parts.profiles.length>200||!parts.profiles.every(p=>plain(p)&&/^[\w-]{1,80}$/.test(String(p.id||''))))throw Error('الملف تالف');
+      await writeFile(join(dir,'profiles.enc.json'),encrypt(parts.profiles),{mode:0o600});
+    }
+    if(plain(parts.ratings))await writeFile(join(dir,'ratings.enc.json'),encrypt({...ratingKeys,...texts(parts.ratings,['tmdbKey','omdbKey'])}),{mode:0o600});
+    if(plain(parts.assistant))await writeFile(join(dir,'assistant-keys.enc.json'),encrypt({...otherKeys,...texts(parts.assistant,['gemini','claude'])}),{mode:0o600});
+    if(typeof parts.openai==='string'&&parts.openai&&parts.openai.length<=600)await writeFile(join(dir,'speech.enc.json'),encrypt({...speechOptions,realtimeKey:parts.openai}),{mode:0o600});
+  }
+};
 function saveProfiles(invalidate=true) { if(invalidate)discovery?.invalidate();
   const contents=encrypt(profiles);
   profileWrites=profileWrites.catch(()=>{}).then(()=>writePrivate(PROFILES_FILE,contents));
@@ -1539,7 +1559,7 @@ async function route(req, res) {
 await initStore();
 // Reclaim disk space from seek-cache folders a crashed session left in %TEMP%.
 sweepStaleSeekCaches().catch(()=>{});
-try{catalogIndex=await createCatalogIndex(DATA_DIR);}catch(err){console.warn('NOVA indexed catalogs unavailable:',err.message);}
+try{catalogIndex=await createCatalogIndex(INDEX_DIR);}catch(err){console.warn('NOVA indexed catalogs unavailable:',err.message);}
 const server = http.createServer(async (req, res) => {
   try { await route(req, res); }
   catch (error) {
