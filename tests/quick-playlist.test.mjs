@@ -46,7 +46,7 @@ test('desktop playlist downloads directly, never overwrites and never escapes Do
 test('detail views expose one-click movie, series and season M3U actions, no IDM controls',async()=>{
   const root=fileURLToPath(new URL('../public/app.js',import.meta.url));
   const js=await readFile(root,'utf8');
-  assert.match(js,/data-action="quick-playlist-all"/);
+  assert.match(js,/round\('quick-playlist-all'/);
   assert.match(js,/data-action="quick-playlist-season"/);
   assert.match(js,/await downloadQuickPlaylist/);
   assert.doesNotMatch(js,/(?:download-idm|download-season-idm|IDM)/i);

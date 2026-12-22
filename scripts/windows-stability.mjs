@@ -16,8 +16,7 @@ export async function exercisePlayback(page,desktop){
     for(let i=0;i<36;i++){
       const type=i%2?'movie':'live';
       const id=(i%4<2)?(i%2?'128':'10'):(i%2?'118':'11');
-      await page.locator('#mediaNavToggle').click({timeout:10000});
-      await page.locator('#mediaNavPanel [data-view='+type+']').click();
+      await page.locator('#sidebar .nav [data-view='+type+']').click();
       const play=page.locator('.catalog-shell[data-type='+type+'] [data-action="card-play"][data-id="'+id+'"]').first();
       await play.waitFor({state:'attached',timeout:12000});
       const tick=Date.now();

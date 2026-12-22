@@ -21,7 +21,8 @@ test('Tomatometer uses the critic score including zero and rejects absent review
   const html=c=>'<script id="media-scorecard-json" type="application/json">'+JSON.stringify({criticsScore:c,audienceScore:{scorePercent:99}})+'</script>';
   assert.equal(rtScore(html({reviewCount:8,scorePercent:'0%'}),'https://example.com').display,'0%');
   assert.equal(rtScore(html({reviewCount:0,scorePercent:'98%'}),''),null);
-  assert.match(detailScores(null,{rt:null},identity,identity),/Rotten Tomatoes.*غير متاح/);
+  assert.equal(detailScores(null,{rt:null},identity),'');
+  assert.match(detailScores({sources:[{name:'IMDb',rating:7.9}]},{rt:{display:'91%'}},identity),/IMDb.*7\.9.*Rotten Tomatoes.*91%/);
   const service=createRatingsService({omdbKey:'unit',fetchImpl:async()=>Response.json({Response:'True',Title:'Example',Year:'2000',Ratings:[{Source:'Rotten Tomatoes',Value:'0%'}]})});
   assert.equal((await service.lookup({title:'Example',year:'2000',type:'movie'})).sources[0].display,'0%');
 });

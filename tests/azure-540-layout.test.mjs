@@ -7,7 +7,7 @@ test('Azure 5.4: primary navigation is horizontal, with all user sections retain
  const html=read('public/index.html'),css=read('public/azure-core.css')+read('public/azure-theme.css');
  for(const view of ['home','live','movie','series','unified','favorites','downloads','playlist','settings'])
   assert.match(html,new RegExp('data-view="'+view+'"'));
- assert.match(html,/id="mediaNavToggle"/);
+ assert.match(html,/class="nav-item" data-view="movie"/);
  assert.match(html,/id="manageBtn"/);
  assert.doesNotMatch(html,/id="moreNavToggle"/);
  assert.match(css,/\.sidebar \.nav \{[^}]*flex-direction:row/s);

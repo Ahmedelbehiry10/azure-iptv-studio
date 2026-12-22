@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.evaluate(async url=>{const res=await fetch('/api/profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'xtream',name:'UI fixture',url,username:'test',password:'test'})});if(!res.ok)throw Error(await res.text());},provider.url);
-  await page.reload();await page.waitForSelector('#mediaNavToggle');
+  await page.reload();await page.waitForSelector('#navEdit');
   await page.waitForFunction(()=>/2032|٢٠٣٢/.test(document.querySelector('#activeExpiry').textContent));
   async function visualSample(name){
     await page.waitForTimeout(260);
@@ -46,9 +46,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   const tabs=page.locator('.spot-tabs button');
   if(await tabs.count()>1){
     const name=await tabs.nth(1).getAttribute('aria-label');
+    // Pointing at a poster changes the scene; choosing it goes inside.
+    await tabs.nth(1).hover();
+    await page.waitForFunction(name=>document.querySelector('.library-feature h1')?.textContent===name,name);
     await tabs.nth(1).click();
-    assert.equal(await page.locator('.library-feature h1').textContent(),name);
-    await tabs.first().click();
+    await page.waitForSelector('#detailsModal:not(.hidden)');assert.equal(await page.locator('#detailsContent h2').first().textContent(),name);
+    await page.locator('#closeDetails').click();await tabs.first().hover();
   }
   const preview=page.locator('.library-shelf .media-card:has(.home-preview)').first();
   await preview.waitFor();
@@ -59,11 +62,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   assert.ok(!await preview.evaluate(el=>el===document.activeElement));
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('html').getAttribute('data-tv'),'false');
+  // Leaving TV mode smooth-scrolls the page back; hover only once the card has stopped moving.
+  await preview.evaluate(el=>new Promise(done=>{let last='',still=0;const tick=()=>{const r=el.getBoundingClientRect(),now=r.x+','+r.y;still=now===last?still+1:0;last=now;still>=3?done():requestAnimationFrame(tick);};tick();}));
   await preview.hover();
-  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.library-shelf .media-card:hover')).some(el=>getComputedStyle(el,'::after').getPropertyValue('--preview-angle').trim()==='360deg'));
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.library-shelf .media-card:hover .poster')).some(el=>getComputedStyle(el,'::before').getPropertyValue('--preview-angle').trim()==='360deg'));
   assert.ok(await preview.evaluate(el=>el.offsetWidth>0));
   for(const [type,expected,old] of [['live','Live desk','Film shelf'],['movie','Film shelf','Live desk'],['series','Series shelf','Film shelf']]){
-    await page.locator('#mediaNavToggle').click();await page.locator('#mediaNavPanel [data-view='+type+']').click();
+    await page.locator('#sidebar .nav [data-view='+type+']').click();
     await page.waitForFunction(s=>document.querySelector('.catalog-sidebar')?.textContent.includes(s),expected);
     assert.ok(!(await page.locator('.catalog-sidebar').innerText()).includes(old));
   }
@@ -73,12 +78,12 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('.media-card').first().click();await page.waitForSelector('.episode-score');
   assert.match(await page.locator('.episode-score').first().innerText(),/8\.3/);
   assert.deepEqual(await page.locator('#seasonSelect option').evaluateAll(rows=>rows.map(o=>o.value)),['1','2']);
-  await page.locator('[data-action="correct-work"]').click();
+  await page.locator('[data-action="wrong-work"]').click();await page.locator('.work-match [data-match="manual"]').click();
   const editor=page.locator('.work-editor');
   await editor.locator('textarea').fill('اختبار حفظ نبذة العمل');
   await editor.locator('button.btn-primary').click();
   await page.locator('.work-story').filter({hasText:'اختبار حفظ نبذة العمل'}).waitFor();
-  await page.locator('[data-action="correct-work"]').click();
+  await page.locator('[data-action="wrong-work"]').click();await page.locator('.work-match [data-match="manual"]').click();
   await page.locator('#undoMatch').click();
   await visualSample('series');
   assert.ok(await page.locator('.nova-detail-actions').evaluate(el=>Array.from(el.querySelectorAll('button')).every(b=>!b.clientWidth||b.scrollWidth<=b.clientWidth+2)));
@@ -94,7 +99,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('#seasonSelect').selectOption('2');await page.getByText('Next Season Episode',{exact:false}).first().waitFor();
   const episode=page.locator('[data-action=episode]').first();
   if(await episode.count()){await episode.click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());await page.locator('.catalog-shell[data-type=series] .media-card').first().click();await page.locator('#seasonSelect').waitFor();}
-  assert.equal(await page.locator('[data-action=detail-to-list]').innerText(),'إضافة إلى البلايليست');
+  assert.equal((await page.locator('[data-action=detail-to-list]').innerText()).trim(),'للقائمة');
   await page.locator('#closeDetails').click();
   const input=page.locator('#searchInput');await input.fill('هاتلي فيلم لعادل إمام');
   await page.locator('#globalResults .discovery-card').filter({hasText:'النوم في العسل'}).first().waitFor();
@@ -108,7 +113,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
       const grid=document.querySelector('#globalResults');
       const titles=Array.from(grid.querySelectorAll('.discovery-card strong'));
       return document.querySelector('#searchInput').value===query&&grid.getAttribute('aria-busy')==='false'&&titles.some(el=>el.textContent===expectedTitle);
-    },{query,expectedTitle},{timeout:45000});
+    },{query,expectedTitle},{timeout:45000}).catch(async error=>{throw Error('Search '+query+' did not show '+expectedTitle+': '+await page.evaluate(()=>JSON.stringify({value:document.querySelector('#searchInput').value,busy:document.querySelector('#globalResults').getAttribute('aria-busy'),text:document.querySelector('#globalResults').innerText.slice(0,300)})),{cause:error});});
     return titles();
   }
   for(const [ar,en,expected] of [['عادل إمام','Adel Emam','النوم في العسل'],['٧ دوجز','7 Dogs','7 Dogs'],['الفضاء','space','فيلم القمر']]){
@@ -120,14 +125,14 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('#globalResults [data-global-choice]').filter({hasText:'النوم في العسل'}).first().waitFor();
   await input.fill('توم هانكس');
   const actor=page.locator('#globalResults [data-global-choice]').filter({hasText:'Tom Hanks'}).first();await actor.click();
-  const credit=page.locator('[data-action=cast-search]').filter({hasText:'Tom Hanks'});await credit.waitFor();
+  const credit=page.locator('[data-cast]:visible,[data-action=cast-search]:visible').filter({hasText:'Tom Hanks'}).first();await credit.waitFor();
   await page.locator('[data-action=play-detail]').click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());
   await input.fill('القمر');
   const hit=page.locator('#globalResults [data-global-choice]').filter({hasText:'فيلم القمر'}).first();await hit.waitFor();
   const hitBox=await hit.boundingBox();assert.ok(hitBox?.width>0);
   assert.ok(await hit.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}));
   await hit.click();await page.waitForSelector('#detailsModal:not(.hidden)');await page.locator('#closeDetails').click();
-  await page.locator('#mediaNavToggle').click();await page.locator('#mediaNavPanel [data-view=live]').click();
+  await page.locator('#sidebar .nav [data-view=live]').click();
   await input.fill('رشحلي فيلم عن رواد فضاء يبحثون عن كوكب جديد لإنقاذ البشرية');
   const story=page.locator('#globalResults [data-global-choice]').filter({hasText:'ترشيح حسب القصة'}).first();
   await story.waitFor({timeout:90000});assert.match(await story.innerText(),/فيلم القمر/);
@@ -224,37 +229,13 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   console.log('Verified delayed HEVC startup recovery on lower rate.');
   await page.locator('#watchBack').evaluate(el=>el.click());
   await page.locator('#sidebar [data-view=unified]').click();await page.locator('.nova-unified-card').first().waitFor({timeout:12000});
-  assert.equal(await page.locator('#tool-moods').isVisible(),false);
+  assert.equal(await page.locator('[data-pane="moods"],.mood-panel').count(),0);
   const query64=page.locator('#unifiedQuery');
   await query64.fill('7 Dogs');
   await page.waitForFunction(()=>document.querySelector('.nova-unified-grid[aria-busy=false]')&&document.querySelector('.nova-unified-card')&&!document.querySelector('.nova-unified-grid').textContent.includes('النوم في العسل'));
   assert.ok(await query64.evaluate(el=>document.activeElement===el));
   await page.locator('[data-action="library-reset"]').click();
   await page.locator('.nova-unified-card').filter({hasText:'النوم في العسل'}).first().waitFor({timeout:10000});
-  await page.locator('[data-pane="moods"]').click();
-  await page.locator('[data-action="discover-mood"][data-choice="laugh"]').click();
-  await page.locator('[data-action="discover-minutes"][data-choice="90"]').click();
-  await page.locator('.nova-unified-card').filter({hasText:'النوم في العسل'}).first().waitFor({timeout:10000});
-  assert.equal(await page.locator('.nova-unified-card').filter({hasText:'7 Dogs'}).count(),0);
-  const filterTheme=await page.locator('html').getAttribute('data-theme');
-  for(const theme of [filterTheme==='light'?'midnight':'light',filterTheme]){
-    await page.locator('#quickTheme [data-theme-choice="'+theme+'"]').click();
-    await page.waitForFunction(expected=>{
-      if(document.documentElement.dataset.theme!==expected)return false;
-      const active=document.querySelector('[data-pane="moods"][aria-expanded=true]');
-      const inactive=document.querySelector('[data-pane="groups"][aria-expanded=false]');
-      const chosen=document.querySelector('#tool-moods [aria-pressed=true]');
-      const other=document.querySelector('#tool-moods [aria-pressed=false]');
-      if(!active||!inactive||!chosen||!other)return false;
-      const bg=el=>getComputedStyle(el).backgroundColor;
-      return bg(active)!==bg(inactive)&&bg(chosen)!==bg(other)&&bg(chosen)===bg(active)
-        &&getComputedStyle(chosen).color==='rgb(255, 255, 255)';
-    },theme,{timeout:5000});
-  }
-  await page.locator('[data-action="discover-clear"]').click();
-  await page.locator('.nova-unified-card').filter({hasText:'7 Dogs'}).first().waitFor({timeout:10000});
-  await page.locator('[data-pane="groups"]').click();
-  assert.equal(await page.locator('#tool-moods').isVisible(),false);
   await page.locator('#smartName').fill('QA 61');
   await page.locator('[data-action="smart-save"]').click();
   await page.locator('[data-action="smart-open"]').filter({hasText:'QA 61'}).click({timeout:5000});
@@ -329,10 +310,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await snap('offline');
   await page.locator('.offline-card [data-offline=remove]').first().click();await page.locator('[data-offline=remove-confirm]').click();
   await page.waitForFunction(()=>!document.querySelector('.offline-card'));
-  // Settings sits in the Tools menu since 6.5.5; open the menu first when it is there.
-  if(await page.locator('#toolsNavToggle').count())await page.locator('#toolsNavToggle').click();
   await page.locator('#sidebar [data-view=settings]').click();
-  await page.locator('#toolsNavPanel:popover-open').waitFor({state:'detached',timeout:5000}).catch(()=>{});
   // The API-key rows below are advanced settings, hidden in the default basic view.
   if(await page.locator('.settings-mode [data-mode=all]').count())await page.locator('.settings-mode [data-mode=all]').click();
   const layout=page.locator('#homeLayout > div');

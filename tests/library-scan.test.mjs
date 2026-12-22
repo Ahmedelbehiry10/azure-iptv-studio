@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {titleParts,chooseWork} from '../desktop/title-match.mjs';
+import {titleSources,lane,SourceDown,workPage,searchPage} from '../desktop/title-sources.mjs';
+import {libraryScan} from '../desktop/library-scan.mjs';
+import {storySearch} from '../desktop/story-search.mjs';
+
+test('subscription marks are removed and a trailing year is read both ways',()=>{
+  for(const [raw,title] of [['[D] Ramy','Ramy'],['Alien Covenant[SD]','Alien Covenant'],['HD محارب','محارب'],['E.T. the Extra-Terrestrial FR','E.T. the Extra-Terrestrial'],['(AC) حجر جهنم','حجر جهنم'],['فيلم الرسالة','الرسالة'],['AR - The Crown','The Crown'],['راجعين ياهوا FHD H265','راجعين ياهوا'],['SEE','SEE'],['1917','1917'],['[REC]','[REC]']])assert.equal(titleParts(raw,/Ramy|محارب|جهنم/.test(raw)?'series':'movie').title,title,raw);
+  assert.deepEqual(titleParts('Mithya (2022)').variants,[{title:'Mithya',year:'2022'}]);
+  assert.deepEqual(titleParts('Brazil 1985').variants,[{title:'Brazil 1985',year:''},{title:'Brazil',year:'1985'}]);
+  assert.equal(titleParts('Blade Runner 2049').variants.length,1,'a future year is part of the name');
+});
+const film=(key,name,more={})=>({key,tmdb:key,names:[name],year:'',votes:0,...more});
+test('a name alone does not decide between works; length, year and cast do',()=>{
+  const works=[film('1','Sabrina',{year:'1954',minutes:113,votes:1200,cast:['Audrey Hepburn','Humphrey Bogart']}),film('2','Sabrina',{year:'1995',minutes:127,votes:900,cast:['Harrison Ford','Julia Ormond']})];
+  const ask=more=>chooseWork({...titleParts('Sabrina'),type:'movie',...more},works);
+  assert.equal(ask({}).state,'weak');
+  assert.deepEqual([ask({minutes:127}).state,ask({minutes:127}).work.key],['sure','2']);
+  assert.equal(ask({cast:['Audrey Hepburn','Humphrey Bogart']}).work.key,'1');
+  assert.equal(chooseWork({...titleParts('Sabrina (1995)'),type:'movie'},works).work.key,'2');
+  assert.equal(chooseWork({...titleParts('Sabrina (2018)'),type:'movie'},works).state,'none','another year is another film');
+  assert.notEqual(chooseWork({...titleParts('The Squad House'),type:'movie',minutes:45},[film('9','The Squad House',{minutes:120,votes:9000})]).state,'sure','a very different length is not confirmed');
+});
+test('a lane speeds up while answers arrive and slows down after a refusal',async()=>{
+  const run=lane({max:6,start:2});await Promise.all(Array.from({length:40},()=>run(async()=>1)));assert.equal(run.limit,6);
+  await assert.rejects(run(async()=>{throw new SourceDown('busy');}));assert.equal(run.limit,3);
+});
+test('an elCinema page gives year, length, people, score and story',()=>{
+  const html=`<h1><span class="left notranslate" dir="rtl">كيف الحال</span><span class="left"> (2006) </span><span class= "right" dir="ltr">Keif Al-Hal</span></h1>
+   <a title="التقييم : 4.8 - عدد 35 صوت"></a><ul><li><a href="/index/work/category/1">فيلم</a></li><li>97 دقيقة</li></ul><p>يحكي الفيلم عن حياة أسرة سعودية<a href='#' id='read-more'>...اقرأ المزيد</a><span class='hide'> بين جيلين.</span></p>
+   <ul><li>ﺇﺧﺮاﺝ:</li><li><a href="/person/1/">إيزادور مسلم</a></li></ul><ul><li>طاقم العمل:</li><li><a href="/person/2/">ميس حمدان</a></li></ul><hr class="split"/><a href="/person/9/">غريب</a>`;
+  const w=workPage(html,'7');assert.deepEqual([w.type,w.year,w.minutes,w.cast,w.director,w.sources[0].rating,w.sources[0].votes],['movie','2006',97,['ميس حمدان'],['إيزادور مسلم'],4.8,35]);
+  assert.equal(w.plot,'يحكي الفيلم عن حياة أسرة سعودية بين جيلين.');assert.deepEqual(w.names,['كيف الحال','Keif Al-Hal']);assert.equal(workPage('<title>404</title>','7'),null);
+  assert.deepEqual(searchPage('<li><a href="/work/5/">إبراهيم الأبيض</a></li>')[0].elcinema,'5');
+});
+
+const reply=value=>({ok:value!==null,status:value===null?404:200,headers:new Headers(),json:async()=>value,text:async()=>'',body:{cancel:async()=>{}}});
+/** A small TMDb; every other site knows nothing. */
+function world(films,state={}){
+  const calls=[];
+  return {calls,fetchImpl:async(url)=>{
+    calls.push(url);if(state.offline)throw Error('offline');const u=new URL(url);
+    if(u.host!=='api.themoviedb.org')return reply(u.host.includes('wikidata')?{results:{bindings:[]}}:{metas:[]});
+    const row=f=>({id:f.id,title:f.title,release_date:f.year+'-01-01',vote_count:f.votes??100,vote_average:f.rating??7});
+    if(u.pathname.includes('/search/'))return reply({results:films.filter(f=>f.title.toLowerCase()===u.searchParams.get('query').toLowerCase()).map(row)});
+    const f=films.find(x=>String(x.id)===u.pathname.split('/').pop());
+    return reply(f?{...row(f),runtime:f.minutes,original_language:'en',origin_country:['US'],overview:f.plot||'A story long enough to keep.',external_ids:{imdb_id:f.imdb},credits:{cast:(f.cast||[]).map(name=>({name})),crew:[]}}:null);
+  }};
+}
+const wait=async(check,ms=6000)=>{const end=Date.now()+ms;while(!check()){if(Date.now()>end)throw Error('timed out');await new Promise(ok=>setTimeout(ok,15));}};
+async function folder(t){const dir=await mkdtemp(join(tmpdir(),'azure-scan-'));t.after(()=>rm(dir,{recursive:true,force:true,maxRetries:4}));return dir;}
+const FILMS=[{id:1,title:'Sabrina',year:1954,minutes:113,imdb:'tt0047437',cast:['Audrey Hepburn']},{id:2,title:'Sabrina',year:1995,minutes:127,imdb:'tt0114319',cast:['Harrison Ford']},{id:3,title:'Kidnap',year:2017,minutes:95,imdb:'tt1458169'}];
+
+test('one pass fills story, cast and rating, uses the file length, and survives a restart',async t=>{
+  const dir=await folder(t),net=world(FILMS),results=[];let asked=0;
+  const make=()=>libraryScan({file:join(dir,'w.sqlite'),sources:titleSources({fetchImpl:net.fetchImpl,token:()=>'token',wait:1}),imdbScore:id=>id==='tt0114319'?{rating:6.3,votes:50000}:null,
+    provider:async row=>{asked++;return {info:row.id==='a'?{duration_secs:127*60}:{duration_secs:95*60,plot:'The provider wrote this story itself.'}};},onResult:(w,d)=>results.push([w.id,d.state])});
+  let scan=make();await scan.seed('p','movie',[{id:'a',name:'Sabrina [D]'},{id:'b',name:'Kidnap [SD]'},{id:'c',name:'Unheard Of Thing'}]);scan.start();
+  await wait(()=>scan.status().checked===3&&!scan.status().slow);
+  const a=scan.get('p','movie','a');assert.deepEqual([a.state,a.imdb,a.year,a.cast,a.sources[0]],['sure','tt0114319','1995',['Harrison Ford'],{name:'IMDb',rating:6.3,votes:50000,url:'https://www.imdb.com/title/tt0114319/'}]);
+  assert.equal(scan.get('p','movie','b').plot,'The provider wrote this story itself.');assert.equal(scan.get('p','movie','c').state,'none');assert.deepEqual(new Set(results.map(r=>r[0])),new Set(['a','b','c']));
+  await scan.close();const before=asked;scan=make();scan.start();await new Promise(ok=>setTimeout(ok,80));assert.equal(asked,before,'finished work is not repeated');
+  await scan.seed('p','movie',[{id:'a',name:'Sabrina [D]'},{id:'d',name:'Kidnap'}]);scan.start();await wait(()=>scan.status().checked===2);assert.equal(asked,before+1,'only the new title is looked up');
+  assert.equal(scan.get('p','movie','b'),null);await scan.close();
+});
+test('a lost connection is retried in minutes and never recorded as "no data"',async t=>{
+  const dir=await folder(t),state={offline:true},net=world(FILMS,state);let clock=Date.now();
+  const scan=libraryScan({file:join(dir,'w.sqlite'),sources:titleSources({fetchImpl:net.fetchImpl,token:()=>'token',wait:1}),clock:()=>clock});
+  await scan.seed('p','movie',[{id:'b',name:'Kidnap',year:'2017'}]);assert.equal(await scan.now('p','movie','b'),null);assert.equal(scan.status().checked,0);
+  state.offline=false;clock+=3*60000;scan.start();await wait(()=>scan.status().checked===1);assert.equal(scan.get('p','movie','b').state,'sure');await scan.close();
+});
+test('a person can choose the right work, hide wrong data, or let the app decide again',async t=>{
+  const dir=await folder(t),net=world(FILMS),scan=libraryScan({file:join(dir,'w.sqlite'),sources:titleSources({fetchImpl:net.fetchImpl,token:()=>'token',wait:1})});
+  await scan.seed('p','movie',[{id:'a',name:'Sabrina'}]);assert.equal((await scan.now('p','movie','a')).state,'weak');
+  const options=await scan.options('p','movie','a');assert.deepEqual(options.map(o=>o.year),['1954','1995']);
+  const fixed=await scan.fix('p','movie','a',options[0]);assert.deepEqual([fixed.state,fixed.imdb],['fixed','tt0047437']);
+  await scan.seed('p','movie',[{id:'a',name:'Sabrina HD renamed'}]);assert.equal(scan.get('p','movie','a').state,'fixed','a choice is kept');
+  assert.deepEqual((await scan.fix('p','movie','a','nothing')).sources,[]);await assert.rejects(scan.fix('p','movie','a',{imdb:'x'}));
+  await scan.seed('p','movie',[{id:'a',name:'Sabrina'}]);assert.equal((await scan.fix('p','movie','a','auto')).state,'weak');await scan.close();
+});
+test('the search index takes the answer and drops a story that belonged to another work',async t=>{
+  const dir=await folder(t),index=storySearch({file:join(dir,'d.sqlite'),profiles:()=>[{id:'p'}],catalog:async(_,k)=>k==='movie'?[{id:'1',name:'One'},{id:'2',name:'Two',plot:'The list itself carried this story.'}]:[],model:{encode:async rows=>rows.map(()=>[1,0]),close:async()=>{}}});
+  await index.warm();index.fill({profile:'p',kind:'movie',id:'1'},{known:true,asked:true,plot:'Lions guard the river at night.',cast:['Mona Zaki']});
+  let found=await index.search('Mona Zaki');assert.equal(found.rows[0]?.id,'1');
+  index.fill({profile:'p',kind:'movie',id:'1'},{known:false,asked:true,plot:'',cast:[]});index.fill({profile:'p',kind:'movie',id:'2'},{known:false,asked:true,own:true,plot:'',cast:[]});
+  found=await index.search('Mona Zaki');assert.equal(found.rows.length,0);
+  assert.equal((await index.search('film about the list itself carried this story')).rows[0]?.id,'2');await index.close();
+});
+test('titles settled before language and country were kept get only those two, without losing anything',async t=>{
+  const {DatabaseSync}=await import('node:sqlite');
+  const dir=await folder(t),net=world(FILMS),file=join(dir,'w.sqlite');let asked=0;
+  const make=()=>libraryScan({file,sources:titleSources({fetchImpl:net.fetchImpl,token:()=>'token',wait:1}),provider:async()=>{asked++;return {info:{duration_secs:95*60}};}});
+  let scan=make();await scan.seed('p','movie',[{id:'b',name:'Kidnap [SD]'}]);scan.start();await wait(()=>scan.status().checked===1);await scan.close();
+  const db=new DatabaseSync(file);db.exec("UPDATE works SET data=json_set(json_remove(data,'$.lang','$.country'),'$.plot','My own story is kept as it is.')");db.close();
+  const before=asked;scan=make();assert.equal((await scan.facts('p','movie')).get('b').lang,'');scan.start();
+  await wait(()=>scan.get('p','movie','b').lang==='en');const row=scan.get('p','movie','b');
+  assert.deepEqual([row.country,row.plot,row.state],[['US'],'My own story is kept as it is.','sure']);assert.equal(asked,before,'the subscription is not asked again');
+  assert.deepEqual((await scan.facts('p','movie')).get('b').country,['US']);await scan.close();
+  scan=make();assert.ok(scan.status().nextIn>3600000,'it is not due again');await scan.close();
+});

@@ -3,14 +3,14 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const files = [
-  'desktop/party.mjs','public/azure-core.css','public/azure-theme.css','public/azure-ui-655.js','public/azure-epg-656.js','public/azure-update.js','desktop/updater.cjs','desktop/xmltv.mjs','desktop/airplay-requirements.txt','public/party/guest.html','public/party/guest.js','public/party/host.js',
+  'desktop/party.mjs','public/azure-core.css','public/azure-theme.css','public/azure-ui-655.js','public/azure-epg-656.js','public/azure-update.js','public/azure-indexing.js','desktop/chatgpt-login.mjs','desktop/ai-client.mjs','desktop/ai-service.mjs','desktop/smart-search.mjs','public/shared/assistant.js','public/shared/talk.js','public/shared/orbit.js','public/shared/living-scene.js','desktop/assistant-chat.mjs','desktop/gemini-live.mjs','desktop/windows-voice.mjs','public/shared/assistant-settings.js','public/shared/work-match.js','public/azure-nav.js','public/shared/library-side.js','desktop/library-filters.mjs','desktop/rating-keys.mjs','desktop/background-index.cjs','desktop/updater.cjs','desktop/xmltv.mjs','desktop/airplay-requirements.txt','public/party/guest.html','public/party/guest.js','public/party/host.js',
   'public/party/lounge.css','public/party/lounge.js','public/party/online.js',
   'public/party/rtc.js','public/party/social.js','public/party/voice.js','public/party/mic.js',
   'public/party/ticket.js','public/party/qr.js','public/party/qr-license.txt',
   'desktop/catalog-ratings.mjs','desktop/tv-receivers.mjs','desktop/title-identity.mjs','desktop/media-range.mjs','desktop/seek-cache.mjs','desktop/realtime-voice.mjs','desktop/renewal-reminders.cjs','desktop/subscriptions.mjs','public/shared/conversation.js','public/shared/player-tooltip.js','public/shared/multilingual.js',
   'public/shared/cast-search.js','desktop/series-family.mjs',
   'tools/discovery/semantic.onnx','tools/discovery/tokenizer.json','tools/discovery/whisper-small-q5_1.bin','tools/whisper/whisper-cli.exe','tools/whisper/whisper-server.exe','desktop/web-discovery.mjs','desktop/speech-session.mjs','desktop/story-search.mjs','desktop/drive-upload.mjs','public/shared/voice-search.js',
-  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','public/shared/series-seasons.js',
+  'desktop/offline-library.mjs','desktop/episode-search.mjs','desktop/public-metadata.mjs','desktop/title-art.mjs','public/shared/series-seasons.js',
   'public/shared/library-presentation.js',
   
   'public/assets/cinema-auditorium.webp',

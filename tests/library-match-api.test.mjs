@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('details use the work proven by the file length, unknown titles are not guessed, and a choice is kept',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'azure-match-'));process.env.NOVA_DATA_DIR=dir;process.env.NOVA_NO_BROWSER='1';process.env.PORT='4961';process.env.AZURE_TMDB_TOKEN='fixture';
+  const provider=http.createServer((req,res)=>{const u=new URL(req.url,'http://x'),a=u.searchParams.get('action');res.setHeader('content-type','application/json');
+    res.end(JSON.stringify(a==='get_vod_streams'?[{stream_id:1,name:'Sabrina [D]',category_id:'1'},{stream_id:2,name:'Sabrina',category_id:'1'}]:a==='get_vod_info'?{info:u.searchParams.get('vod_id')==='1'?{duration_secs:7620}:{}}:a?[]:{user_info:{auth:1}}));});
+  await new Promise(ok=>provider.listen(0,'127.0.0.1',ok));
+  const films=[{id:1,title:'Sabrina',release_date:'1954-09-01',vote_count:900,vote_average:7.6,runtime:113,external_ids:{imdb_id:'tt0047437'},credits:{cast:[{name:'Audrey Hepburn'}]}},{id:2,title:'Sabrina',release_date:'1995-12-15',vote_count:700,vote_average:6.2,runtime:127,external_ids:{imdb_id:'tt0114319'},credits:{cast:[{name:'Harrison Ford'}]},overview:'An ugly duckling returns from Paris.'}];
+  const asked=[],back=await import('../server.mjs?match=1');
+  back.useMetadataFetch(async url=>{asked.push(String(url));const u=new URL(url),json=v=>new Response(JSON.stringify(v),{headers:{'content-type':'application/json'}});
+    if(u.host!=='api.themoviedb.org')return json(u.host==='query.wikidata.org'?{results:{bindings:[]}}:{metas:[],search:[]});
+    if(u.pathname.includes('/search/'))return json({results:films});const id=u.pathname.split('/')[3],film=films.find(f=>String(f.id)===id);return json(u.pathname.endsWith('/credits')?film.credits:film);});
+  const app=await back.startServer();
+  t.after(async()=>{await app.close();provider.close();delete process.env.AZURE_TMDB_TOKEN;await rm(dir,{recursive:true,force:true,maxRetries:5});});
+  const cookie=(await fetch(app.url+'/')).headers.get('set-cookie').split(';')[0],call=async(path,body)=>{const r=await fetch(app.url+path,{method:body?'POST':'GET',headers:{cookie,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});assert.ok(r.ok,path+' '+r.status);return r.json();};
+  const p=(await call('/api/profiles',{kind:'xtream',name:'Test',url:'http://127.0.0.1:'+provider.address().port,username:'demo-user',password:'demo-secret'})).id;
+  await call('/api/search/story-index',{});
+  for(let i=0;i<200&&(await call('/api/ratings/coverage')).checked<2;i++)await new Promise(ok=>setTimeout(ok,40));
+  const of=(id,more='')=>call(`/api/ratings?title=Sabrina&type=movie&lang=en&profile=${p}&id=${id}${more}`);
+  const sure=await of(1);assert.equal(sure.state,'sure');assert.deepEqual(sure.cast,['Harrison Ford']);assert.match(sure.plot,/Paris/);
+  assert.equal((await of(1,'&light=1')).average,6.2);
+  const unsure=await of(2);assert.deepEqual([unsure.unknown,unsure.average,unsure.cast],[true,null,[]]);
+  assert.equal((await call(`/api/story?title=Sabrina&type=movie&lang=en&profile=${p}&id=2`)).unknown,true);
+  const {options}=await call(`/api/library/match?profile=${p}&type=movie&id=2`);assert.deepEqual(options.map(o=>o.year),['1954','1995']);
+  assert.equal((await call('/api/library/match',{profile:p,type:'movie',id:'2',pick:options[0]})).current.state,'fixed');
+  const chosen=await of(2);assert.deepEqual([chosen.cast,chosen.state,chosen.year],[['Audrey Hepburn'],'fixed','1954']);
+  await call('/api/library/match',{profile:p,type:'movie',id:'1',pick:'nothing'});
+  const hidden=await of(1);assert.deepEqual([hidden.state,hidden.unknown,hidden.plot,hidden.cast,hidden.average],['fixed',true,'',[],null]);
+  assert.equal((await call('/api/library/match',{profile:p,type:'movie',id:'1',pick:'auto'})).current.year,'1995');
+  // The subscription's address and login stay between the app and the subscription.
+  assert.doesNotMatch(asked.join('\n')+(await readFile(join(dir,'library-works-v1.sqlite'),'latin1')),/demo-user|demo-secret|127\.0\.0\.1/);
+});

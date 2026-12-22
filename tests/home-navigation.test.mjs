@@ -13,7 +13,8 @@ function home(hidden=[],order=['latest','movie','series','live','recent']){
  historyArt:()=>1,homeSelection:()=>({feature:null,continuing:[],history:recent,exclude:new Set()}),
  suggestions,latestAdditions,shelfLayout:()=>({hidden,order}),homeWords:()=>['latest'],
  typeLabel:String,t:String,groupSeasonCards:x=>x,homeShelf:(name,html)=>html,
- card:(item,type)=>{built.push(type);return type+':'+item.id+' '},resumeTile:noop,moodPanel:()=>'',followShelf:()=>'',homeSpotlight:()=>'',observeShelves:noop,
+ card:(item,type)=>{built.push(type);return type+':'+item.id+' '},resumeTile:noop,moodPanel:()=>'',followShelf:()=>'',homeSpotlight:()=>'',dayDeck:()=>false,paintSpotlight:noop,observeShelves:noop,
+ smart:{entry:()=>''},royalLaunch:()=>'',royalTopShelf:()=>'',
  $:id=>id==='#mainView'?main:null};
  vm.runInNewContext(src.slice(src.indexOf('function renderHome()'),src.indexOf('async function loadIndexedPage'))+';renderHome()',ctx);
  return {cards:main.innerHTML.match(/(?:movie|series):\d+/g)||[],built};
@@ -34,12 +35,29 @@ test('moving movies before latest fills both with distinct titles',()=>{
  assert.equal(cards.length,28);
  assert.equal(new Set(cards).size,28);
 });
+test('top rated shelf ranks movies and series by provider rating, ten at most',()=>{
+ const rows=(prefix,n)=>Array.from({length:n},(_,i)=>({id:prefix+i,name:prefix+i,rating:String((i*7)%10)}));
+ const app={homeLists:{movie:rows('m',9),series:rows('s',9),live:rows('l',4)}};
+ const ctx={app,label:String,e:String,corrected:x=>x,card:(item,type)=>`[${type}:${item.id}:${item.rating}]`,
+  homeShelf:(title,html)=>`<section class="nova-home-section library-shelf ">${html}</section>`};
+ vm.runInNewContext(src.slice(src.indexOf('function royalTopShelf()'),src.indexOf('function homeShelf(')),ctx);
+ const html=vm.runInNewContext('royalTopShelf()',ctx);
+ const ranks=[...html.matchAll(/\[(movie|series):\w+:(\d)\]/g)];
+ assert.equal(ranks.length,10);
+ const scores=ranks.map(m=>+m[2]);
+ assert.deepEqual(scores,[...scores].sort((a,b)=>b-a));
+ assert.ok(ranks.every(m=>m[1]!=='live'));
+ assert.match(html,/royal-top-shelf/);
+ assert.match(html,/data-rank="1"/);
+ app.homeLists={movie:rows('m',2),series:[],live:[]};
+ assert.equal(vm.runInNewContext('royalTopShelf()',ctx),'');
+});
 test('closing global search cancels only its pending work',()=>{
  const pending=new Set(),listeners={},input={value:'test',addEventListener:(_,cb)=>listeners.global=cb,removeAttribute(){},setAttribute(){}};
  const ctx={document:{addEventListener:(_,cb)=>listeners.local=cb},$:()=>input,
   clearTimeout:id=>pending.delete(id),setTimeout:fn=>{pending.add(fn);return fn},
   app:{},unified:{seq:0},globalRevision:0,searchAbort:null,libraryAbort:null,
-  searchUnifiedLibrary(){},showGlobalResults(){}};
+  smart:{isOpen:()=>false},searchUnifiedLibrary(){},showGlobalResults(){}};
  vm.runInNewContext(src.slice(src.indexOf('let searchDelay'),src.indexOf("$('#profileSelect').addEventListener('change'"))+
  src.slice(src.indexOf('function hideGlobalResults()'),src.indexOf('function isEpisodeResult')),ctx);
  listeners.local({target:{id:'unifiedQuery',value:'فيلم'}});

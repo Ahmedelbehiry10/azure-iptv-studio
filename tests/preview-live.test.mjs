@@ -8,17 +8,17 @@ function clock(){
  const timers=new Map();
  return {timers,setTimeout(fn,ms){timers.set(fn,ms);return fn},clearTimeout(fn){timers.delete(fn)}};
 }
-function preview(){
+function preview(downloads=new Map()){
  const c=clock(),events={},created=[],calls=[];
  const document={addEventListener(k,f){events[k]=f},createElement(k){
-   created.push(k);return {setAttribute(){},pause(){},removeAttribute(){},load(){},remove(){},async play(){}};
+   created.push(k);return {setAttribute(){},style:{setProperty(){}},classList:{add(){}},pause(){},removeAttribute(){},load(){},remove(){},async play(){}};
  }};
  const ctx={...c,document,window:document,$:()=>document,AbortController,MutationObserver:class{observe(){} disconnect(){}},
-   settings:{motionPreview:true,animations:true},matchMedia:()=>({matches:false}),app:{view:'home'},
+   settings:{motionPreview:true,animations:true},matchMedia:()=>({matches:false}),app:{view:'home'},localDownloads:downloads,
    makeUrl:x=>x,request:async (url,opts)=>{calls.push({url,opts});return {}}};
  vm.runInNewContext(part('const previewCache','function homeWorkCard'),ctx);
  function hover(textContent='plot'){
-   const box={dataset:{name:'A',kind:'movie'},textContent,before(){},isConnected:true};
+   const box={dataset:{name:'A',kind:'movie'},textContent,append(){},isConnected:true};
    const card=new EventTarget();
    Object.assign(card,{isConnected:true,contains:()=>false,matches:()=>true,querySelector:()=>box});
    events.pointerover({type:'pointerover',pointerType:'mouse',target:{closest:()=>card}});
@@ -35,7 +35,11 @@ test('fast pointer movement creates no video or pending timers',()=>{
 test('deliberate hover creates one video after delay and releases it on exit',async()=>{
  const p=preview(),exit=p.hover();
  await [...p.timers.keys()][0]();
- assert.deepEqual(p.created,['video']);exit();assert.equal(p.timers.size,0);
+ assert.deepEqual(p.created,['video','span']);exit();assert.equal(p.timers.size,0);
+});
+test('no preview is opened beside a running download',async()=>{
+ const p=preview(new Map([['a',{id:'a',status:'downloading'}]]));p.hover();
+ await [...p.timers.keys()][0]();assert.deepEqual(p.created,[]);
 });
 test('leaving a card cancels story lookup before fallback',async()=>{
  const p=preview(),exit=p.hover('');
