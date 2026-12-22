@@ -292,6 +292,10 @@ function endTalk(){const t=talk;talk=null;voiceConsentUntil=0;voiceSessionUntil=
 ipcMain.handle('azure:talk',async(event,action,data)=>{
   assertSender(event);
   if(action==='arm'){endTalk();cancelVoice();const mode=await backendApi.assistantVoice.mode();voiceConsentUntil=Date.now()+60000;if(mode.mode==='local'){voiceSessionUntil=Date.now()+600000;recognizer().then(e=>e.warm()).catch(()=>{});}return mode;}
+  // Waiting to be called by name. Everything stays on this computer: only the recogniser that runs here is used.
+  if(action==='listen'){if(!(await backendApi.assistantVoice.called()).name&&data?.lesson!==true)return {ok:false};voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+600000;recognizer().then(e=>e.warm()).catch(()=>{});return {ok:true};}
+  if(action==='front'){if(window?.isMinimized())window.restore();window?.show();return;}
+  if(action==='minimize'){window?.minimize();return;}
   if(action==='keep'){if(voiceSessionUntil>Date.now())voiceSessionUntil=Date.now()+600000;return;}
   if(action==='start'){
     if(Date.now()>voiceConsentUntil)throw Error('voice-consent');const mine=talk={session:null},page=event.sender;
@@ -314,10 +318,10 @@ ipcMain.handle('nova:voiceOffer',async(event,sdp,lang)=>{
  assertSender(event);if(Date.now()>voiceConsentUntil||voiceJob||backendApi.desktopSpeech.mode()!=='realtime')throw Error('voice-consent');
  const job=new AbortController();voiceJob=job;voiceConsentUntil=0;try{return await backendApi.desktopSpeech.offer(sdp,lang,job.signal);}finally{if(voiceJob===job)voiceJob=null;}
 });
-ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang,partial=false)=>{
+ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang,partial=false,hint='')=>{
   assertSender(event);if(Date.now()>voiceSessionUntil||voiceJob)throw Error('voice-consent');
   const job=new AbortController();voiceJob=job;
-  try{if(backendApi.desktopSpeech.enabled())return await backendApi.desktopSpeech.transcribe(bytes,lang,job.signal);return await (await recognizer()).transcribe(bytes,lang,{signal:job.signal,partial:partial===true});}
+  try{if(!hint&&backendApi.desktopSpeech.enabled())return await backendApi.desktopSpeech.transcribe(bytes,lang,job.signal);return await (await recognizer()).transcribe(bytes,lang,{signal:job.signal,partial:partial===true,hint:typeof hint==='string'?hint:''});}
   finally{if(voiceJob===job)voiceJob=null;}
 });
 ipcMain.handle('nova:playlistSave', async (event, payload) => {

@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   voiceOffer:(sdp,lang)=>ipcRenderer.invoke('nova:voiceOffer',sdp,lang),
   partyMic:on=>ipcRenderer.invoke('azure:partyMic',on===true),
   voiceArm:()=>ipcRenderer.invoke('nova:voiceArm'),
-  voiceTranscribe:(data,lang,partial=false)=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang,partial),
+  voiceTranscribe:(data,lang,partial=false,hint='')=>ipcRenderer.invoke('nova:voiceTranscribe',data,lang,partial,hint),
   voiceCancel:()=>ipcRenderer.invoke('nova:voiceCancel'),
   savePlaylist: payload => ipcRenderer.invoke('nova:playlistSave',payload),
   startMediaDownload: media => ipcRenderer.invoke('nova:downloadStart',media),

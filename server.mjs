@@ -52,7 +52,7 @@ import {lastFour,dailyUsage,testKey} from './desktop/rating-keys.mjs';
 import {chatgptLogin} from './desktop/chatgpt-login.mjs';
 import {aiClient} from './desktop/ai-client.mjs';
 import {aiService,KEYED} from './desktop/ai-service.mjs';
-import {searchWorks} from './desktop/smart-search.mjs';
+import {searchWorks,readPlan} from './desktop/smart-search.mjs';
 import {titleSources} from './desktop/title-sources.mjs';
 import {titleParts} from './desktop/title-match.mjs';
 import {mergeScores,bestStory} from './public/shared/content-quality.js';
@@ -119,7 +119,7 @@ async function warmLibrary(){
   await discoveries().warm().catch(()=>{});
   const works=libraryWorks(),accounts=[...profiles];works.keepProfiles(accounts.map(p=>p.id));
   for(const p of accounts)for(const kind of ['movie','series'])try{await works.seed(p.id,kind,await catalogFor(p,kind,''));}catch{}
-  works.start();
+  works.start();void people().warm();
 }
 let warming=null;
 /** What the library scan knows about the title a page asks for. `unknown` means: do not guess by name. */
@@ -170,22 +170,33 @@ export const chatgptAccount={connect:(open,options)=>chatgpt.connect(open,option
 const reader=windowsVoice();
 /** The spoken side of the assistant, for the desktop window. The key stays here. */
 export const assistantVoice={
+  called:()=>assistant.called(),
   mode:async()=>{await keysReady;const {key,...v}=await assistant.voice();return v;},
   async start({history,now},emit){
     await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
     const model=await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})});
-    return liveSession({key:v.key,model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{}),
+    return liveSession({key:v.key,model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{}),
       emit:e=>{if(e.type==='closed')void assistant.spoke(e.used,e.reason);emit(e.type==='tool'?{...e,step:callStep(e.name,e.args)}:e);}});
   },
   speak:(text,lang)=>reader.speak(text,lang),close:()=>reader.close()
 };
-async function searchLibrary(plan){
-  const kinds=(plan.type==='all'?['movie','series']:[plan.type]).filter(t=>t!=='live'),scan=libraryWorks(),people=new Map();
-  if(plan.people.length)await Promise.all(profiles.flatMap(p=>kinds.map(async t=>people.set(p.id+'|'+t,await scan.people(p.id,t).catch(()=>new Map())))));
+import {peopleIndex} from './desktop/people-index.mjs';
+let peopleKept;
+const people=()=>peopleKept??=peopleIndex({stamp:()=>libraryWorks().status().checked,async *credits(){yield* libraryWorks().credits();yield* discoveries().credits();}});
+const emptySearch=text=>readPlan({type:text.type,people:[text.text],sort:'rating'});
+/** Ordinary words: the titles of a person, however the name is written, and titles whose original name has the words. */
+async function searchNames(q){
+  const intent=parseQuery(q),who=await people().find(intent.text,{part:true}),other=await people().titled(intent.text);
+  const byName=who.refs.size?await searchLibrary(emptySearch(intent),who):{rows:[],unsure:[]};
+  const byTitle=other.size?await searchLibrary(emptySearch(intent),{refs:new Map([...other].map(r=>[r,'-']))}):{rows:[],unsure:[]};
+  const list=r=>[...r.rows,...r.unsure];
+  return {known:who.known,names:who.names.slice(0,12),people:list(byName),titles:list(byTitle).map(r=>({...r,facts:{...r.facts,actor:''}}))};
+}
+async function searchLibrary(plan,given=null){
+  const scan=libraryWorks(),who=plan.people.length?given||await people().find(plan.people):null;
   const near=plan.story||plan.like.length?await discoveries().nearness(plan.story||plan.like[0]).catch(()=>new Map()):new Map();
   const found=await browseWorks(profiles,new URLSearchParams({facets:'1'}),catalogFor,(profile,type)=>scan.facts(profile,type),(groups,{factOf,ownOf})=>{
-    const cast=s=>[people.get(s.profile+'|'+s.type)?.get(String(s.id)),ownOf(s)?.cast].flatMap(castNames),withCast=row=>({...row,sources:row.sources.map(s=>({...s,cast:castNames(cast(s)).join(', ')}))}),r=searchWorks(groups,plan,{factOf,ownOf,near,cast});
-    return {...r,rows:r.rows.map(withCast),unsure:r.unsure.map(withCast)};
+    return searchWorks(groups,plan,{factOf,ownOf,near,limit:who?3000:400,credited:who&&(s=>who.refs.get(s.profile+'|'+s.type+'|'+s.id))});
   });
   const s=scan.status();return {...found,indexed:s.total?s.checked/s.total:0};
 }
@@ -1201,6 +1212,8 @@ async function route(req, res) {
     const [web,indexed]=await Promise.all([m?.mode==='title'?{rows:[]}:discoverWeb(m?canon(m,i.type):q,lang),m?discoveries().search(q,m):{rows:[]}]);
     return json(res,{...web,actor:m?.mode==='actor'||web.actor,identity:m?{canonical:m.canonical,aliases:m.aliases}:null,rows:[...indexed.rows,...web.rows]});
   }
+  if(req.method==='GET'&&path==='/api/ai/wake')return json(res,await assistant.called());
+  if(req.method==='GET'&&path==='/api/search/names'){const q=(reqUrl.searchParams.get('q')||'').trim();if(!q||q.length>200)return fail(res,'Invalid query',400);return json(res,await searchNames(q));}
   if(req.method==='GET' && path==='/api/search/story'){const q=reqUrl.searchParams.get('q')||'';if(!q.trim()||q.length>800)return fail(res,'Invalid query',400);return json(res,await discoveries().search(q));}
   if (req.method === 'GET' && path === '/api/ratings') {
     const title=reqUrl.searchParams.get('title')||'';
@@ -1331,7 +1344,7 @@ async function route(req, res) {
     const p=findProfile(reqUrl.searchParams.get('profile')),type=reqUrl.searchParams.get('type'),q=normalizeSearchText((reqUrl.searchParams.get('q')||'').slice(0,160));
     if(!validType(type)||!q)return json(res,[]);
     const plan=compileSearch(q),rows=await catalogFor(p,type,'');
-    const found=plan.search(rows,type,70).map(({row,matchedCast})=>{
+    const found=plan.search(rows,type,600).map(({row,matchedCast})=>{
       const {url,...safe}=row;
       return matchedCast?{...safe,matchedCast}:safe;
     });

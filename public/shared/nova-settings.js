@@ -10,13 +10,13 @@ export const DEFAULT_SETTINGS = Object.freeze({
   stats: false, subtitleSize: 100, confirmDelete: true,
   playerFit: 'contain', pauseOnBlur: false, playerTips: true, alwaysOnTop: false
 });
-const ALLOWED = {
+export const ALLOWED = {
   theme: ['midnight', 'light'], language: ['ar','en','fr','it','es'],
   density: ['comfortable', 'compact', 'spacious'], posterSize: ['small', 'medium', 'large'],
   sort: ['default', 'name-asc', 'name-desc', 'newest', 'oldest', 'rating'],
   playerEngine: ['auto', 'web', 'native'], buffer: ['fast', 'balanced', 'stable'], hlsQuality: ['auto','highest','lowest','720','1080'], posterShape: ['portrait', 'square'], playerFit: ['contain','cover','fill']
 };
-const RANGES = {pageSize: [24, 120], catalogCacheMinutes: [1, 30], volume: [0, 100], speed: [0.5, 2], seekStep: [5, 60], subtitleSize: [75, 200]};
+export const RANGES = {pageSize: [24, 120], catalogCacheMinutes: [1, 30], volume: [0, 100], speed: [0.5, 2], seekStep: [5, 60], subtitleSize: [75, 200]};
 export function normalizeSettings(candidate = {}) {
   const result = { ...DEFAULT_SETTINGS };
   if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) return result;

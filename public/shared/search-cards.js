@@ -1,6 +1,6 @@
 export function createCardReconciler(box,pending){
  const cardsByKey=new Map();
- function reconcile(rows,busy,markup){
+ function reconcile(rows,busy,markup,more=''){
    const template=document.createElement('template');
    template.innerHTML=markup;
    const next=new Map();
@@ -20,6 +20,7 @@ export function createCardReconciler(box,pending){
      next.set(key,current);
    }
    while(box.children.length>buttons.length)box.lastElementChild.remove();
+   if(more)box.insertAdjacentHTML('beforeend',more);
    if(busy)box.insertAdjacentHTML('beforeend',pending());
    cardsByKey.clear();
    for(const [key,el] of next)cardsByKey.set(key,el);

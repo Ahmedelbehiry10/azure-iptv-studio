@@ -169,7 +169,7 @@ export function wearLogo(heading,url){
 }
 
 export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,number,find,look,openWork,current,reopen}){
-  const el=document.createElement('div');el.className='film-scene';el.innerHTML='<div class="scene-art" aria-hidden="true"></div><div class="film-cast"></div><section class="film-person" hidden><div class="person-face" aria-hidden="true"></div><div class="person-words"><h2 dir="auto"></h2><p role="status"></p></div><div class="person-films"></div></section><button type="button" class="film-back" hidden></button>';dialog.prepend(el);
+  const el=document.createElement('div');el.className='film-scene';el.innerHTML='<div class="scene-art" aria-hidden="true"></div><div class="film-cast"></div><section class="film-person" hidden><div class="person-face" aria-hidden="true"></div><div class="person-words"><h2 dir="auto"></h2><p role="status"></p><div class="person-kinds" role="group" hidden></div></div><div class="person-films"></div></section><button type="button" class="film-back" hidden></button>';dialog.prepend(el);
   const q=s=>el.querySelector(s),art=q('.scene-art'),box=q('.film-cast'),person=q('.film-person'),face=q('.person-face'),shelf=q('.person-films'),back=q('.film-back'),views=pictures(art,{still});
   let origin=null,from=null,trail=[],stars=new Map(),ready=new Map(),active='',works=[],looking=0,owner=null,shown={},names=[],photos={},timer;
   const tall=()=>clamp(innerHeight*.29,150,300),castStage=curve(box,{rtl,size:()=>({card:tall()*.69,ratio:1/.69})});
@@ -230,8 +230,22 @@ export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,numb
   }
 
   // --- one person
+  const kinds=q('.person-kinds'),below=()=>{if(person.classList.contains('has-many'))shelf.style.top=(kinds.parentElement.offsetTop+kinds.parentElement.offsetHeight+18)+'px';};
+  /** More than a handful stand in a wall that scrolls, all of them. */
+  function wall(kind=''){
+    const list=works.filter(w=>!kind||w.type===kind);person.classList.add('has-many');shelf.textContent='';shelf.scrollTop=0;
+    kinds.hidden=new Set(works.map(w=>w.type)).size<2;kinds.innerHTML=[['',text('الكل','All')],['movie',text('أفلام','Films')],['series',text('مسلسلات','Series')]].map(([v,n])=>`<button type="button" data-kind="${v}" aria-pressed="${v===kind}">${e(n)} <bdi>${e(number(works.filter(w=>!v||w.type===v).length))}</bdi></button>`).join('');
+    for(const w of list){
+      const b=document.createElement('button');b.type='button';b.className='person-work';b.dataset.film=works.indexOf(w);b.setAttribute('aria-label',w.name);b.innerHTML='<span class="stage-face">'+icon(w.type==='series'?'tv':'film')+'</span><b dir="auto">'+e(w.name)+'</b><small>'+e(String(w.year||''))+'</small>';
+      const put=src=>{if(!src)return;const p=image(src,'');p.loading='lazy';p.onerror=()=>p.remove();b.firstChild.querySelector('img')?.remove();b.firstChild.prepend(p);};
+      put(w.art);b.putArt=put;shelf.append(b);if(!w.art)unseen.observe(b);
+    }
+    below();
+  }
+  // Pictures that the library does not have are asked for only when their place is seen.
+  const unseen=new IntersectionObserver(all=>{for(const x of all)if(x.isIntersecting){unseen.unobserve(x.target);const w=works[Number(x.target.dataset.film)];if(w)void look(w).then(a=>{w.art=a?.poster||'';if(x.target.isConnected)x.target.putArt(w.art);},()=>{});}},{root:shelf,rootMargin:'200px'});
   const better=url=>url.replace('/500px-','/960px-').replace('?width=500','?width=960');
-  function closePerson(){looking++;active='';works=[];clearTimeout(timer);person.hidden=true;face.textContent='';shelf.textContent='';filmStage.clear();dialog.classList.remove('has-person');content.inert=false;box.inert=false;}
+  function closePerson(){looking++;active='';works=[];clearTimeout(timer);person.hidden=true;person.classList.remove('has-many');shelf.style.top='';shelf.scrollTop=0;kinds.hidden=true;face.textContent='';shelf.textContent='';filmStage.clear();dialog.classList.remove('has-person');content.inert=false;box.inert=false;}
   function release(){const n=active;closePerson();views.set(shown);back.hidden=!trail.length;castStage.clear();castStage.lay();stars.get(n)?.focus({preventScroll:true});}
   const say=(words,name)=>{const p=person.querySelector('p');p.textContent=words;if(name){const b=document.createElement('button');b.type='button';b.dataset.action='cast-search';b.dataset.name=name;b.textContent=text('عرض الكل','Show all');p.append(' ',b);}};
   async function pick(name){
@@ -249,8 +263,9 @@ export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,numb
     back.focus({preventScroll:true});
     let found;try{found=await find(name);}catch{if(turn===looking)say(text('تعذر البحث في مكتبتك','Your library could not be searched'));return;}
     if(turn!==looking)return;
-    works=found.rows.slice(0,6);if(!works.length)return say(text('مفيش أعمال تانية ليه في مكتبتك','No other titles with them in your library'));
+    works=found.rows;if(!works.length)return say(text('مفيش أعمال تانية ليه في مكتبتك','No other titles with them in your library'));
     say(number(found.total)+' '+text('من أعماله في مكتبتك','of their titles in your library'),found.total>works.length?name:'');
+    if(works.length>6){wall();if(!still())shelf.animate([{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:600,easing:'cubic-bezier(.2,.85,.2,1)'});return;}
     works.forEach((w,i)=>{
       const b=document.createElement('button');b.type='button';b.className='film-work';b.dataset.film=i;b.title=w.name;b.setAttribute('aria-label',w.name);b.innerHTML='<span class="stage-face"><b dir="auto">'+e(w.name)+'</b></span>';const put=src=>{if(!src)return;const p=image(src,'');p.decode().then(()=>{b.querySelector('img')?.remove();b.firstChild.prepend(p);b.classList.add('has-art');},()=>{});};
       put(w.art);shelf.append(b);w.look={};
@@ -265,13 +280,14 @@ export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,numb
     const last=trail.pop();if(!last)return false;void reopen(last);return true;
   }
   el.addEventListener('click',ev=>{
+    const kind=ev.target.closest('[data-kind]');if(kind){wall(kind.dataset.kind);kinds.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});return;}
     const star=ev.target.closest('[data-cast]'),film=ev.target.closest('[data-film]');
     if(star)void pick(star.dataset.cast);
     else if(film){const w=works[Number(film.dataset.film)];trail.push(current());void openWork(w);}
     else if(ev.target.closest('.film-back'))stepBack();
   });
   back.innerHTML=icon('arrow')+'<span></span>';const naming=()=>{back.lastChild.textContent=text('رجوع','Back');};
-  addEventListener('resize',()=>{if(!owner||dialog.dataset.open!=='1')return;seat();if(active)filmStage.lay();});
+  addEventListener('resize',()=>{if(!owner||dialog.dataset.open!=='1')return;seat();if(active)person.classList.contains('has-many')?below():filmStage.lay();});
   // The picture is as tall as the words, however long they are.
   const size=new ResizeObserver(([x])=>{if(x.target.isConnected&&x.target.offsetHeight)el.style.height=x.target.offsetHeight+'px';});
   const fit=hero=>{naming();size.disconnect();if(hero)size.observe(hero);};

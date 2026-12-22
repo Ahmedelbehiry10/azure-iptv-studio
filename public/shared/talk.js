@@ -85,6 +85,8 @@ export function talker({api,language,history,now,answer,run,on}){
         alive(t);if(!frames)return t.idle();const mine=++serial;turn?.abort();const stop=turn=new AbortController();t.busy++;state('thinking');
         chain=chain.catch(()=>{}).then(async()=>{
           if(mine!==serial||s!==t)return;
+          // A word or two may be a goodbye: that is heard much sooner when it is expected.
+          if(frames.length<=26&&on.goodbye){const word=await api.voiceTranscribe(waveform(frames,frames.length),language(),true,language()==='ar'?'سلام اقفل اسكت':'bye stop').catch(()=>'');if(mine!==serial||s!==t)return;if(on.goodbye(word))return;}
           const text=await api.voiceTranscribe(waveform(frames,frames.length),language(),false);if(!text||mine!==serial||s!==t)return;
           on.heard(text);on.heardAll();await answer(stop.signal,line=>say(line,()=>mine===serial&&s===t));
         }).catch(()=>{if(mine===serial&&s===t)on.failed();}).finally(()=>{t.busy--;if(s===t&&!t.busy&&!t.out.busy)t.idle();});

@@ -1826,7 +1826,7 @@ $('#detailsContent').addEventListener('input',ev=>{
 const film=filmScene({dialog:$('#detailsModal .details-dialog'),content:$('#detailsContent'),still:stillScreen,rtl:()=>document.documentElement.dir!=='ltr',escape:e,safe:safeImage,icon,text:(ar,en)=>smartText(ar,en),number,
   async find(name){
     const me=app.currentDetail,r=await request('/api/ai/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:name,plan:{type:'all',people:[name],sort:'rating'}})}),own=aliasKey(cleanTitle(me?.item.name||''));
-    const rows=(r.rows||[]).filter(g=>aliasKey(cleanTitle(g.name||g.sources[0].name))!==own).map(g=>({name:plainTitle(g.name||g.sources[0].name),art:settings.images?g.sources.map(s=>historyArt(corrected(s,s.type,s.profile))).find(Boolean)||'':'',group:g}));
+    const rows=(r.rows||[]).filter(g=>aliasKey(cleanTitle(g.name||g.sources[0].name))!==own).map(g=>({name:plainTitle(g.name||g.sources[0].name),art:settings.images?g.sources.map(s=>historyArt(corrected(s,s.type,s.profile))).find(Boolean)||'':'',type:g.type,year:g.facts?.year||'',group:g}));
     return {rows,total:Math.max(rows.length,(r.total||0)-((r.rows||[]).length-rows.length))};
   },
   look:w=>{const s=w.group.sources[0];return artFor(corrected(s,s.type,s.profile),s.type,s.profile);},
@@ -4415,8 +4415,8 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  const intent=plan.intent;let personOnly=plan.actor;
  const shortName=!mediaOnly&&!intent.actor&&!intent.recommend&&intent.type==='all'&&/^[\p{L}]+(?: [\p{L}]+){1,2}$/u.test(intent.text);
  let resolvingPerson=shortName&&!meaning;
- const groups={local:[],catalog:[],downloads:[],stories:[],web:[]};
- const emit=()=>{const all=personOnly?[...groups.catalog,...groups.stories,...groups.web].filter(r=>r.data?.matchedCast):[...basic,...groups.stories,...groups.local,...groups.downloads,...groups.catalog,...groups.web].filter(r=>!resolvingPerson||r.data?.matchedCast||normalizeSearchText(r.name)===q);
+ const groups={local:[],catalog:[],downloads:[],people:[],named:[],stories:[],plots:[],web:[]},covered=new Set();
+ const emit=()=>{const people=[...groups.people,...groups.stories,...groups.catalog,...groups.web].filter(r=>r.data?.matchedCast),all=(personOnly?people:[...basic,...groups.stories,...groups.local,...groups.downloads,...groups.catalog,...groups.named,...groups.people,...groups.plots,...groups.web].filter(r=>!resolvingPerson||r.data?.matchedCast||normalizeSearchText(r.name)===q)).filter(r=>r.group||!covered.has(r.key));
    const rows=cleanRows(all.filter(r=>r.kind!=='media'||plan.accepts(r.data,r.data.type)));
    update(rows.filter(r=>!isEpisodeResult(r)));
  };
@@ -4435,12 +4435,19 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
    ops.push((async()=>{
      for(let attempt=0;attempt<18&&!signal?.aborted;attempt++){
        const found=await request(makeUrl('/api/search/story',{q:original}),{signal});if(signal?.aborted)return;
-       personOnly ||= found.actor;groups.stories=found.rows.map(r=>({kind:'media',name:r.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:r.matchedCast?'الممثلون':found.recommend?'ترشيح حسب القصة':'مطابقة للوصف',snippet:r.matchedCast||detailSnippets.get(JSON.stringify([r.profile,r.type,String(r.id),settings.language]))||''}));
-       progress(found);emit();if(!found.pending||found.modelAvailable===false||(!intent.descriptive&&!intent.actor)||groups.stories.length>=6)break;
+       personOnly ||= found.actor;const place=found.word&&!found.actor?'plots':'stories';groups[place]=found.rows.map(r=>({kind:'media',name:r.name,data:r,key:['m',r.profile,r.type,r.id].join(':'),category:r.matchedCast?'الممثلون':found.recommend?'ترشيح حسب القصة':'مطابقة للوصف',snippet:r.matchedCast||detailSnippets.get(JSON.stringify([r.profile,r.type,String(r.id),settings.language]))||''}));
+       progress(found);emit();if(!found.pending||found.modelAvailable===false||(!intent.descriptive&&!intent.actor)||groups[place].length>=6)break;
        await new Promise(resolve=>setTimeout(resolve,1100));
      }
    })().catch(()=>{if(!signal?.aborted)sourceFailure=true;}));
  }
+ // Everybody's titles at once, whichever way the name is spelled, and titles known by another name.
+ if(intent.text.length>=2&&app.profiles.length)ops.push(request(makeUrl('/api/search/names',{q:original}),{signal}).then(found=>{
+   if(signal?.aborted)return;const card=(g,category)=>{const s=g.sources[0],type=g.type;for(const x of g.sources)covered.add(['m',x.profile,type,x.id].join(':'));return {kind:'media',name:plainTitle(g.name||s.name),group:g,data:{...s,type,matchedCast:g.facts?.actor||'',year:s.year||g.facts?.year||''},snippet:g.facts?.actor||'',key:['m',s.profile,type,s.id].join(':'),category};};
+   groups.people=found.people.map(g=>card(g,'الممثلون'));groups.named=found.titles.filter(g=>!g.sources.some(s=>covered.has(['m',s.profile,g.type,s.id].join(':')))).map(g=>card(g,typeLabel(g.type)));
+   // A full name of two words or more is a person; one word may be a title too.
+   if(found.known&&intent.text.includes(' ')){personOnly=true;resolvingPerson=false;}emit();
+ }).catch(()=>{}));
  if(q&&app.profiles.length){
    const profiles=[...app.profiles].sort((a,b)=>Number(b.id===app.activeProfile)-Number(a.id===app.activeProfile));
    const types=[...new Set([app.view,'movie','series','live'])].filter(x=>['movie','series','live'].includes(x));
@@ -4456,7 +4463,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
  await Promise.allSettled(ops);return sourceFailure;
 }
 function resultButtons(rows,attribute){
- if(attribute==='global-choice')return rows.slice(0,100).map((r,i)=>{
+ if(attribute==='global-choice')return rows.slice(0,globalShown).map((r,i)=>{
    const poster=settings.images?safeImage(r.data?.logo||r.data?.cover):'';
    const glyph=r.kind==='view'?'menu':r.kind==='setting'?'sliders':r.data?.type==='live'?'tv':'film';
    return `<button type="button" id="global-choice-r-${i}" data-global-choice="${i}" class="discovery-card"><span class="discovery-art">${poster?`<img src="${e(poster)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:icon(glyph)}</span><span class="discovery-copy"><strong dir="auto">${e(r.name)}</strong><small>${e(label(r.category))}${r.data?.year?' · '+e(r.data.year):''}</small>${r.snippet?`<span class="discovery-snippet" dir="auto">${e(r.snippet)}</span>`:''}</span></button>`;
@@ -4464,7 +4471,10 @@ function resultButtons(rows,attribute){
 
  return rows.slice(0,100).map((r,i)=>`<button type="button" role="option" id="${attribute}-r-${i}" data-${attribute}="${i}"><span>${icon(r.kind==='offline'?'download':r.kind==='view'?'menu':r.kind==='setting'?'sliders':'film')}</span><strong dir="auto">${e(r.name)}${r.snippet?'<span class="story-snippet">'+e(r.snippet)+'</span>':''}</strong><small>${e(label(r.category))}</small></button>`).join('');
 }
-let previousSearch=null;
+let previousSearch=null,globalShown=100;
+/** The next results are drawn as the end of the page comes near. */
+const moreResults=new IntersectionObserver(seen=>{if(seen.some(x=>x.isIntersecting)&&globalShown<globalChoices.length){globalShown+=100;redrawResults?.();}},{rootMargin:'900px'});
+let redrawResults=null;
 function refineSearch(query){
   if(!previousSearch || previousSearch.owner!==app.activeProfile)return null;
   const text=query.toLowerCase().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/^(طيب|طب|okay|ok)\s+/,'').trim();
@@ -4486,7 +4496,7 @@ function refineSearch(query){
 async function showGlobalResults(exclude=[],onResults=null){
  const excluded=new Set((Array.isArray(exclude)?exclude:[]).map(aliasKey));
  const input=$('#searchInput'),q=input.value.trim();if(!q){hideGlobalResults();return;}smart.close();
- searchAbort?.abort();searchAbort=new AbortController();const rev=++globalRevision;globalCursor=-1;globalChoices=[];
+ searchAbort?.abort();searchAbort=new AbortController();const rev=++globalRevision;globalCursor=-1;globalChoices=[];globalShown=100;redrawResults=null;
  const box=$('#globalResults');box.setAttribute('aria-busy','true');box.hidden=false;$('#mainView').hidden=true;
  const narrowed=refineSearch(q);
  if(narrowed){
@@ -4506,7 +4516,8 @@ async function showGlobalResults(exclude=[],onResults=null){
      previousSearch={query:q,owner:app.activeProfile,rows:rows.filter(row=>row.data?.type==='movie'||row.data?.type==='series')};
    }
    onResults?.(rows);
-   const markup=resultButtons(rows,'global-choice'),html=markup+(busy?pending():'');if(html!==lastMarkup){const focused=focusKey;lastMarkup=html;reconcile(rows,busy,markup);if(focused){const i=rows.findIndex(r=>r.key===focused);if(i>=0)box.querySelector('[data-global-choice="'+i+'"]')?.focus({preventScroll:true});}}};
+   redrawResults=()=>draw(globalChoices,busy);const more=rows.length>globalShown?'<p class="empty-note results-more" role="status">'+e(number(globalShown)+' / '+number(rows.length))+'</p>':'';
+   const markup=resultButtons(rows,'global-choice'),html=markup+more+(busy?pending():'');if(html!==lastMarkup){const focused=focusKey;lastMarkup=html;reconcile(rows,busy,markup,more);moreResults.disconnect();const tail=box.querySelector('.results-more');if(tail)moreResults.observe(tail);if(focused){const i=rows.findIndex(r=>r.key===focused);if(i>=0)box.querySelector('[data-global-choice="'+i+'"]')?.focus({preventScroll:true});}}};
  try{const failed=await findEverything(q,rows=>draw(rows,true),{signal:searchAbort.signal,progress});if(rev===globalRevision){draw(globalChoices,false);if(!globalChoices.length)box.innerHTML=`<p class="empty-note" role="status">${e(label(failed?'تعذر البحث في بعض الاشتراكات':indexed?'فهرسة النبذات مستمرة':'لا توجد نتائج'))}</p>`;}}
  catch(err){if(rev===globalRevision)box.textContent=err.message;}
  finally{if(rev===globalRevision)box.setAttribute('aria-busy','false');}
@@ -4586,7 +4597,7 @@ async function chooseSearch(r){
  if(r.kind==='download'){downloadQuery=r.name;return setView('downloads');}
  if(r.kind==='offline'){const row=offlineQueueRow(r.data);return play(row.item,'movie',row.id,row.ext,{queue:[row],profile:'offline'});}
  if(r.kind==='episode'){return playRow({...r.data,item:{id:r.data.parentId,name:r.data.series},type:'series'},null);}
- return openWorkSource(r.data);
+ return openWorkSource(r.data,r.group||null);
 }
 // The assistant speaks Arabic and English; the other interface languages fall back to English.
 const smartText=(ar,en)=>{if(settings.language==='ar')return ar;if(settings.language==='en')return en;const said=label(ar);return said===ar?en:said;};
@@ -4603,8 +4614,20 @@ function duckPlayer(on){
   if(on){if(ducked||!cinemaOpen())return;const base=playerVolume();if(base<12)return;ducked={base,saved:settings.volume,of:app.currentPlayback};set(Math.round(base*.22));}
   else if(ducked){const d=ducked;ducked=null;if(cinemaOpen())set(settings.volume!==d.saved?settings.volume:d.base);}
 }
-function playerAct(action,value=0){
+/** Chooses in one of the player's lists by what was said, or tells what there is. */
+function chooseTrack(select,words,nothing){
+  const all=[...(select?.options||[])];if(all.filter(o=>o.value&&o.value!=='off').length===0)return {ok:false,error:nothing};
+  const w=aliasKey(words||''),names={ar:/عرب|arab|\bara?\b/i,en:/انجل|إنجل|engl|\beng?\b/i,fr:/فرنس|fren|fran|\bfr[ae]?\b/i,tr:/ترك|turk|\btur?\b/i,es:/اسبان|إسبان|span|espa|\b(?:es|spa)\b/i},same=Object.values(names).find(re=>re.test(words||''));
+  const hit=/^(?:off|none|بدون|من غير|اقفل)/i.test(words||'')?all.find(o=>['off','no','0','-1',''].includes(o.value)):all.find(o=>w&&aliasKey(o.text).includes(w))||same&&all.find(o=>same.test(o.text))||(!w?all.find(o=>o.value&&o.value!=='off'):null);
+  if(!hit)return {ok:false,error:'That one is not there.',choices:all.map(o=>o.text)};select.value=hit.value;select.dispatchEvent(new Event('change',{bubbles:true}));return {ok:true,chosen:hit.text};
+}
+function playerAct(action,value=0,words=''){
   if(!cinemaOpen())return {ok:false,error:'Nothing is playing.'};
+  if(action==='speed'){const speeds=[...$('#speedSelect').options].map(o=>Number(o.value)),n=speeds.reduce((a,b)=>Math.abs(b-(value||1))<Math.abs(a-(value||1))?b:a);$('#speedSelect').value=String(n);$('#speedSelect').dispatchEvent(new Event('change',{bubbles:true}));return {ok:true,speed:n};}
+  if(action==='captions'||action==='audio'){const embedded=app.nativeActive&&$(action==='audio'?'#nativeAudio':'#nativeSubtitle');return chooseTrack(embedded||$(action==='audio'?'#novaAudioSelect':'#novaCaptionSelect'),words,action==='audio'?'There is only one sound track.':'This video has no subtitles of its own. The person can add a file with the subtitle button.');}
+  if(action==='small_window'){void togglePip();return {ok:true};}
+  if(action==='television'){void openTelevisions().catch(err=>toast(err.message,true));return {ok:true,note:'The list of televisions is on the screen and fills up in a few seconds. Use look to see it, then press.'};}
+  if(action==='next_channel'||action==='previous_channel'){if(app.currentPlayback?.type!=='live')return {ok:false,error:'This is not a channel.'};switchChannel(action==='next_channel'?1:-1);return {ok:true};}
   const level=v=>{setCinemaVolume(v);if(ducked)ducked.base=settings.volume;},base=ducked?.base??playerVolume(),toggle=()=>app.nativeActive?nativeAction('toggle'):toggleCinemaPlay();
   if(['forward','back','seek','restart'].includes(action)&&!cinemaSeekable())return {ok:false,error:'This cannot be moved forward or back.'};
   if(action==='pause'){if(cinemaPlaying())toggle();}
@@ -4619,7 +4642,58 @@ function playerAct(action,value=0){
   else if(action==='close'){ducked=null;closePlayer();return {ok:true};}
   return action==='status'?{ok:true,...nowPlaying()}:{ok:true};
 }
-const smart=installAssistant({request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,
+/** What the assistant does in the app beside its screens. */
+const appControl={
+  async back(){
+    const dialog=[...document.querySelectorAll('dialog[open]')].at(-1),menu=document.querySelector(':popover-open');
+    if(menu)menu.hidePopover();else if(dialog)dialog.close();else if(!$('#profileModal').classList.contains('hidden'))closeProfiles();
+    else if(cinemaOpen()&&!miniMode){ducked=null;closePlayer();}else if(!$('#detailsModal').classList.contains('hidden')){if(!film.stepBack())closeDetails();}
+    else if(!$('#globalResults').hidden){$('#searchInput').value='';hideGlobalResults();}else if(app.view!=='home')await setView('home');else return {ok:false,error:'This is the first page.'};
+    return {ok:true};
+  },
+  async refresh(){const b=$('#mainView [data-action=refresh],[data-action=refresh]');if(b)b.click();else await setView(app.view);return {ok:true};},
+  async search(words){
+    const q=String(words||'').trim();if(!q)return {ok:false,error:'Say what to search for.'};
+    if(cinemaOpen()&&!miniMode){ducked=null;closePlayer();}if(!$('#detailsModal').classList.contains('hidden'))closeDetails(true);
+    $('#searchInput').value=q;await Promise.race([showGlobalResults(),new Promise(done=>setTimeout(done,6000))]);
+    return {ok:true,total:globalChoices.length,first:globalChoices.slice(0,10).map(r=>r.name),note:'The results are on the screen. To open one use look and press.'};
+  },
+  showAll(rows,title){
+    const box=$('#globalResults');hideGlobalResults();globalChoices=rows.map(g=>{const s=g.sources[0];return {kind:'media',name:plainTitle(g.name||s.name),group:g,data:{...s,type:g.type,matchedCast:g.facts?.actor||'',year:s.year||g.facts?.year||''},snippet:g.facts?.actor||'',key:['m',s.profile,g.type,s.id].join(':'),category:typeLabel(g.type)};});
+    globalShown=100;const rev=globalRevision;box.textContent='';const reconcile=createCardReconciler(box,()=>''),draw=redrawResults=()=>{if(rev!==globalRevision)return;const more=globalChoices.length>globalShown?'<p class="empty-note results-more"></p>':'';reconcile(globalChoices,false,resultButtons(globalChoices,'global-choice'),more);moreResults.disconnect();const tail=box.querySelector('.results-more');if(tail)moreResults.observe(tail);};
+    if(cinemaOpen()&&!miniMode){ducked=null;closePlayer();}if(!$('#detailsModal').classList.contains('hidden'))closeDetails(true);
+    box.hidden=false;$('#mainView').hidden=true;draw();scrollTo({top:0,behavior:'instant'});$('#searchInput').placeholder=title||label('ابحث في التطبيق');
+  },
+  async download(row,season,episode){
+    const s=row.sources[0];if(row.type==='live')return {ok:false,error:'A channel cannot be downloaded.'};selectSourceProfile(s.profile);
+    if(row.type==='movie'){await downloadOne('movie',String(s.id),s.extension||'mp4',s.name,s);return {ok:true,downloading:row.name||s.name};}
+    const from=(season&&row.sources.find(x=>seasonParts(x.name).number===season))||s,rows=await playableRows({...from,type:'series'}),part=seasonParts(from.name).number;
+    if(episode){const hit=rows.find(r=>(!season||Number(r.season)===season||part===season)&&Number(r.episode)===episode);if(!hit)return {ok:false,error:'That episode is not in the library.'};await downloadOne('series',String(hit.id),hit.ext,hit.label,from);return {ok:true,downloading:hit.label};}
+    await openWorkSource(from,row);for(let i=0;i<40&&!app.currentInfo?.episodes;i++)await new Promise(done=>setTimeout(done,150));
+    const seasons=Object.keys(app.currentInfo?.episodes||{});if(season&&seasons.includes(String(season)))app.activeSeason=String(season);else if(season&&part!==season)return {ok:false,error:'That season is not in the library.',seasons};
+    await downloadSeason(!season);return {ok:true,downloading:season?'season '+season:'all seasons'};
+  },
+  async follow(row){
+    if(row.type!=='series')return {ok:false,error:'Only series can be followed.'};await openWorkSource(row.sources[0],row);
+    for(let i=0;i<40;i++){const b=$('#detailsContent [data-action=follow-toggle]');if(b){b.click();await new Promise(done=>setTimeout(done,200));return {ok:true,followed:Boolean(watching(row.sources[0].id))};}await new Promise(done=>setTimeout(done,150));}
+    return {ok:false,error:'The page of the series did not open.'};
+  },
+  accounts(){openProfiles();return {ok:true,subscriptions:app.profiles.length,note:'Adding one needs its address and password, which the person writes by hand.'};},
+  /** Accounts are matched here; their names are not sent anywhere. */
+  async account(words){
+    const w=aliasKey(words||''),n=Number(String(words||'').match(/\d+/)?.[0]),list=app.profiles,hit=list.find(p=>w&&aliasKey(p.name)===w)||list.find(p=>w.length>1&&(aliasKey(p.name).includes(w)||w.includes(aliasKey(p.name))))||list[n-1];
+    if(!hit)return {ok:false,error:'No subscription has that name.',subscriptions:list.length,now:list.findIndex(p=>p.id===app.activeProfile)+1};
+    const pick=$('#profileSelect');pick.value=hit.id;pick.dispatchEvent(new Event('change',{bubbles:true}));return {ok:true,number:list.indexOf(hit)+1};
+  },
+  setting(key,words){
+    if(!(key in DEFAULT_SETTINGS))return {ok:false,error:'Unknown setting.'};const was=settings[key],v=String(words??'').trim();
+    const value=typeof DEFAULT_SETTINGS[key]==='boolean'?/^(?:on|true|yes|1|شغل|افتح|ايوه|أيوه)$/i.test(v)?true:/^(?:off|false|no|0|اقفل|وقف|لا)$/i.test(v)?false:null:typeof DEFAULT_SETTINGS[key]==='number'?Number(v):v;
+    const next=normalizeSettings({...settings,[key]:value});if(value===null||next[key]!==value&&typeof value!=='number'||Number.isNaN(value))return {ok:false,error:'That value does not fit this setting.',now:was};
+    if(key==='volume'&&cinemaOpen())return playerAct('volume',next.volume);
+    Object.assign(settings,next);persistSettings();if(app.view==='settings')renderSettings();return {ok:true,setting:key,from:was,now:settings[key]};
+  }
+};
+const smart=installAssistant({control:appControl,accounts:()=>app.profiles.map(p=>p.name),request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,
   image:s=>historyArt(s.profile?corrected(s,s.type,s.profile):s),openSettings:()=>smart.settings(),openWork:(s,group)=>openWorkSource(s,group),mark:img=>film.mark(img),
   opened:()=>{const d=!$('#detailsModal').classList.contains('hidden')&&app.currentDetail;return d&&['movie','series'].includes(d.type)?{type:d.type,name:d.item.name,sources:[{...d.item,type:d.type,profile:d.owner}],facts:{},resume:Boolean(resumeRecord({type:d.type,item:d.item},app.progressMeta,app.seriesProgress))}:null;},closeWork:()=>closeDetails(true),
   play:(s,group)=>{takeSource(s,group);return play(s,s.type,s.id,s.extension);},
@@ -4643,7 +4717,7 @@ $('#searchInput').addEventListener('keydown',ev=>{
  if(!globalChoices.length)return;
  if(ev.key==='Enter'){ev.preventDefault();chooseSearch(globalChoices[Math.max(0,globalCursor)]).catch(err=>toast(err.message,true));return;}
  if(!['ArrowDown','ArrowUp'].includes(ev.key))return;
- ev.preventDefault();globalCursor=Math.max(0,Math.min(Math.min(globalChoices.length,100)-1,globalCursor+(ev.key==='ArrowDown'?1:-1)));
+ ev.preventDefault();globalCursor=Math.max(0,Math.min(Math.min(globalChoices.length,globalShown)-1,globalCursor+(ev.key==='ArrowDown'?1:-1)));
  const opt=$('#global-choice-r-'+globalCursor);$('#searchInput').setAttribute('aria-activedescendant',opt.id);for(const row of $('#globalResults').children)row.setAttribute('aria-selected',String(row===opt));opt.scrollIntoView({block:'nearest'});
 });
 

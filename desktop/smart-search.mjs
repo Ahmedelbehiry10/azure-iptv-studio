@@ -63,7 +63,7 @@ const named=(names,keys)=>{let best=0;for(const name of names){const n=aliasKey(
 const keysOf=list=>[...new Set(list.map(n=>aliasKey(cleanTitle(n))).filter(Boolean))];
 
 /** groups: one entry for a work with all its copies. `cast(source)` and `near` (story likeness, 0 to 1) come from the indexes. */
-export function searchWorks(groups,plan,{factOf=()=>null,ownOf=()=>null,cast=()=>'',near=new Map(),limit=40}={}){
+export function searchWorks(groups,plan,{factOf=()=>null,ownOf=()=>null,cast=()=>'',near=new Map(),limit=40,credited=null}={}){
   const titles=keysOf(plan.titles),like=keysOf(plan.like),people=keysOf(plan.people),sure=[],open=[];
   for(const g of groups){
     if(plan.type!=='all'?g.type!==plan.type:g.type==='live'&&!titles.length)continue;
@@ -86,7 +86,8 @@ export function searchWorks(groups,plan,{factOf=()=>null,ownOf=()=>null,cast=()=
     }
     let actor='';
     if(people.length){
-      for(const s of g.sources){actor=castNames(cast(s)).find(n=>{const k=aliasKey(n);return people.some(p=>k===p||p.includes(' ')&&(' '+k+' ').includes(' '+p+' '));})||'';if(actor)break;}
+      if(credited)actor=g.sources.map(credited).find(Boolean)||'';
+      else for(const s of g.sources){actor=castNames(cast(s)).find(n=>{const k=aliasKey(n);return people.some(p=>k===p||p.includes(' ')&&(' '+k+' ').includes(' '+p+' '));})||'';if(actor)break;}
       if(!actor)continue;
     }
     const shared=plan.genres.filter(x=>genres.includes(x)),story=Math.max(0,...g.sources.map(s=>near.get(s.profile+'|'+s.type+'|'+s.id)||0));

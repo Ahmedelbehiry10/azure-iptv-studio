@@ -1,0 +1,97 @@
+// Calling the assistant by its name. The microphone is followed on this computer only: a short piece of what was said
+// is written down here, looked at for the name, and forgotten. Nothing is sent anywhere until the name has been heard.
+import {captureMicrophone} from './microphone-capture.js';
+import {waveform} from './voice-search.js';
+import {normalizeSearchText} from './nova-search.js';
+import {samePerson} from './person-names.js';
+
+const plain=v=>normalizeSearchText(String(v||'').normalize('NFKD').replace(/\p{M}/gu,'')).trim();
+// Letters that sound alike to the recogniser, and endings that it adds.
+const tone=v=>plain(v).replace(/ /g,'').replace(/[ةه]$/,'ا').replace(/[صث]/g,'س').replace(/ض/g,'د').replace(/ط/g,'ت').replace(/[ذظ]/g,'ز').replace(/ق/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/چ/g,'ج').replace(/(.)\1+/g,'$1').replace(/ون$/,'').replace(/[اوي]$/,'');
+function away(a,b){let row=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];}
+const CALLS=/^(?:يا|ايه|اي|هاي|هي|هيه|اه|الو|طيب|طب|hey|hi|ok|okay|oh|yeah|ya|o)$/;
+const near=(said,name)=>{const a=tone(said),b=tone(name);if(a.length<2||b.length<2)return false;if(a===b)return true;const d=away(a,b);return b.length>=7?d<=2&&a.length>4:b.length>=4&&d<=1&&a[0]===b[0];};
+/** Whether a sentence starts by calling the name. Gives what was said after it, or null. */
+export function nameHeard(sentence,name,learned=[]){
+  const words=plain(sentence).split(' ').filter(Boolean),names=[name,...learned].filter(n=>plain(n).length>1);if(!words.length||!names.length)return null;
+  let from=0;while(from<2&&from<words.length-1&&CALLS.test(words[from]))from++;
+  for(const start of from?[from,0]:[0])for(let n=1;n<=Math.min(4,words.length-start);n++){
+    const said=words.slice(start,start+n).join(' ');
+    // The recogniser often joins the call to the name: "ينور" for "يا نور".
+    if(names.some(x=>near(said,x)||tone('يا'+plain(x))===tone(said)||tone('ي'+plain(x))===tone(said)||/[a-z]/i.test(said)!==/[a-z]/i.test(x)&&samePerson(said,x)))return words.slice(start+n).join(' ');
+  }
+  return null;
+}
+const STOPS=new Set(['سلام','يلا سلام','مع السلامه','اقفل','اقفلي','اسكت','اسكتي','اسكوت','باي','باي باي','تصبح علي خير','تصبحي علي خير','bye','bye bye','goodbye','good bye','stop','stop talking','be quiet','shut up','close','go to sleep','نام','روح نام'].map(plain));
+const STOP_TONES=new Set(['سلام','اقفل','اسكت','باي'].map(tone));
+const SOFT=/^(?:خلاص|طيب|طب|شكرا|متشكر|متشكره|تسلم|تمام|اوكي|يلا|ok|okay|thanks|thank you|please|بقي|بقا|لو سمحت|دلوقتي)$/;
+/** «سلام», «اقفل» or «اسكت» by itself, with or without the name. "Close the film" is a request, not a goodbye. */
+export function isGoodbye(sentence,name='',learned=[]){
+  let words=plain(sentence).split(' ').filter(Boolean);if(!words.length||words.length>7)return false;
+  const names=[name,...learned].filter(Boolean);
+  if(names.length){const after=nameHeard(words.join(' '),name,learned);if(after!==null)words=after.split(' ').filter(Boolean);else for(let n=1;n<=3&&n<words.length;n++)if(names.some(x=>near(words.slice(-n).join(' '),x))){words=words.slice(0,-n);if(words.at(-1)==='يا')words.pop();break;}}
+  while(words.length>1&&SOFT.test(words[0]))words.shift();while(words.length>1&&SOFT.test(words.at(-1)))words.pop();
+  return STOPS.has(words.join(' '))||words.length===1&&STOP_TONES.has(tone(words[0]))||words.length===2&&words[0]===words[1]&&STOPS.has(words[0]);
+}
+export const fitName=v=>{const n=String(v||'').replace(/[^\p{L}\p{M} ]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);return tone(n).length>=2&&!STOPS.has(plain(n))&&!CALLS.test(plain(n))?n:'';};
+
+/** Follows bursts of speech in 100 ms frames. A long one is looked at in pieces, so that a name in the middle of other sound is found too. */
+export function bursts({onPiece,first=26,pause=7,longest=80}){
+  let noise=.004,frames=[],voiced=0,quiet=0,on=false,checked=0;
+  const reset=()=>{frames=[];voiced=quiet=checked=0;on=false;};
+  return {reset,push(pcm,level){
+    const loud=level>Math.max(.006,Math.min(.05,noise*2.8));frames.push(pcm);
+    if(!on){if(!loud){noise=.95*noise+.05*level;voiced=0;}else if(++voiced>=2)on=true;if(!on&&frames.length>5)frames.shift();return;}
+    if(loud){voiced++;quiet=0;}else{quiet++;noise=.995*noise+.005*level;}
+    if(quiet>=pause){if(voiced>=3)onPiece(frames,true);reset();}
+    else if(frames.length-checked>=first){checked=frames.length;onPiece(frames.slice(),false);if(frames.length>=longest){frames=frames.slice(-12);checked=0;noise=Math.max(noise,level*.5);}}
+  }};
+}
+/** Listens for the name whenever `wanted()` says so and nobody is being listened to. */
+export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
+  let s=null,lesson=null,retry=0;
+  const can=()=>Boolean(api?.talk&&navigator.mediaDevices?.getUserMedia),wanted=()=>{const o=options();return can()&&(Boolean(lesson)||o.wake&&Boolean(o.name))&&free();};
+  function stop(){const t=s;s=null;if(!t)return;t.stop.abort();clearInterval(t.keep);t.stream?.getTracks().forEach(x=>x.stop());t.ctx?.close().catch(()=>{});onState(false);}
+  async function start(){
+    if(s||!wanted())return;const t=s={stop:new AbortController(),busy:false,next:null,rest:0};
+    try{
+      await api.talk('listen');if(s!==t)return;
+      t.ctx=new AudioContext({latencyHint:'playback'});t.ctx.resume().catch(()=>{});
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      if(s!==t){stream.getTracks().forEach(x=>x.stop());return;}t.stream=stream;
+      const cut=bursts({onPiece:(frames,whole)=>{t.next={frames,whole};void check(t);}});
+      await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(s===t)cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});
+      if(s!==t)return;t.cut=cut;t.keep=setInterval(()=>{if(s===t)void api.talk('listen').catch(()=>{});},60000);retry=0;onState(true);
+    }catch{if(s===t){stop();again();}}
+  }
+  // A microphone that is unplugged or in use is tried again, less and less often.
+  let timer=null;function again(){clearTimeout(timer);timer=setTimeout(refresh,Math.min(60000,3000*2**retry++));}
+  async function check(t){
+    // One piece at a time, the latest one, and with room to breathe when the sound around never ends.
+    if(t.busy||s!==t)return;const wait=t.rest-Date.now();if(wait>0){clearTimeout(t.later);t.later=setTimeout(()=>void check(t),wait);return;}
+    const piece=t.next;t.next=null;if(!piece)return;t.busy=true;const at=Date.now(),o=options(),name=lesson?.name||o.name;
+    try{
+      const text=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+name);if(s!==t)return;
+      if(lesson){if(piece.whole)lesson.heard(text);}
+      else{
+        const rest=nameHeard(text,name,o.heard);
+        if(rest!==null){
+          // Called in the middle of a sentence: the rest of it is waited for.
+          if(!piece.whole){const more=await new Promise(done=>{const end=Date.now()+4500,w=setInterval(()=>{if(t.next?.whole||Date.now()>end||s!==t){clearInterval(w);done(t.next?.whole?t.next:null);}},80);});
+            if(s!==t)return;let words=rest;if(more){const full=await api.voiceTranscribe(waveform(more.frames,more.frames.length),language(),true,'يا '+name).catch(()=>'');if(s!==t)return;words=nameHeard(full,name,o.heard)??rest;}
+            stop();return onWake(words);}
+          stop();return onWake(rest);
+        }
+      }
+    }catch{}finally{t.busy=false;}
+    const took=Date.now()-at;t.misses=piece.whole?0:(t.misses||0)+1;t.rest=Date.now()+(t.misses>2?Math.min(8000,took*2):0);if(t.next)void check(t);
+  }
+  function refresh(){clearTimeout(timer);if(wanted())void start();else stop();}
+  /** Hears the name a few times, to know how this voice and this microphone say it. */
+  function learn(name,onHeard){return new Promise(done=>{
+    const all=[];const end=ok=>{clearTimeout(t);lesson=null;stop();refresh();done(ok?all:null);},t=setTimeout(()=>end(all.length>0),45000);
+    lesson={name,cancel:()=>end(false),heard(text){const w=plain(text).split(' ').filter(x=>!CALLS.test(x)).join(' ');if(w.length<2||w.split(' ').length>3||STOPS.has(w))return onHeard(all.length,'');all.push(w);onHeard(all.length,w);if(all.length>=3)end(true);}};
+    stop();refresh();
+  });}
+  return {refresh,stop,learn,cancel:()=>lesson?.cancel(),get on(){return Boolean(s);},get learning(){return Boolean(lesson);}};
+}

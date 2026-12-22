@@ -83,12 +83,16 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
     const r=db.prepare("SELECT count(*) total,count(vec) ready,sum(CASE WHEN vec IS NULL AND (length(plot)>=16 OR checked<?) THEN 1 ELSE 0 END) pending FROM docs WHERE "+scope(ids)+(kind==='all'?'':' AND kind=?')).get(Date.now()-7*86400000,...ids,...(kind==='all'?[]:[kind]));
     return {total:r.total,ready:r.ready,pending:r.pending||0};
   }
+  /** The casts that came with the lists or with the stories. */
+  function* credits(){const ids=active();if(ids.length&&!closed)for(const r of db.prepare("SELECT profile,kind,id,cast_names FROM docs WHERE length(cast_names)>0 AND "+scope(ids)).all(...ids))yield {ref:r.profile+'|'+r.kind+'|'+r.id,cast:r.cast_names,title:''};}
   async function search(raw,meaning=localMeaning(raw)){
     const intent=discoveryIntent(raw),ids=active();if(meaning){intent.text=meaning.canonical;intent.actor=meaning.mode==='actor';intent.descriptive=meaning.mode==='topic';}const alternatives=(meaning?.aliases||[]).map(aliasKey);if(!ids.length||!intent.text)return {rows:[],total:0,ready:0,pending:0};
     warm().catch(()=>{});if(!counts(ids,intent.type).total&&assembling)await Promise.race([assembling,new Promise(r=>{const t=setTimeout(r,2200);t.unref?.();})]);
     schedule();const term=intent.text.slice(0,440);let q=queryVectors.get(term);
     if(intent.descriptive&&!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
     const candidates=[],lexical=plotMatcher(term);let actorKnown=intent.actor;
+    // One word is looked for as a word of the story.
+    const word=!intent.descriptive&&!intent.actor&&!meaning&&aliasKey(term).length>=3?' '+aliasKey(term)+' ':'';
     const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,cast_names,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?');
     let seen=0;for(const row of db.prepare(sql).iterate(...ids,...(intent.type==='all'?[]:[intent.type]))){
       if(!allowsWork(intent.filters,row))continue;
@@ -103,17 +107,17 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       if(match&&term.includes(' '))actorKnown=true;
       let semantic=0;if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}semantic=sum/(Math.sqrt(mag)||1);}
       const name=aliasKey(row.name).replace(/\s+(?:19|20)\d\d$/,''),exact=meaning?.mode==='title'&&alternatives.includes(name);
-      const body=' '+aliasKey(row.name+' '+row.genre+' '+row.plot)+' ',topic=meaning?.mode==='topic'&&alternatives.some(a=>body.includes(' '+a+' '));const lex=topic ? .96 : intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):0;
+      const body=' '+aliasKey(row.name+' '+row.genre+' '+row.plot)+' ',topic=meaning?.mode==='topic'&&alternatives.some(a=>body.includes(' '+a+' '));const lex=topic ? .96 : intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):word&&row.plot&&(body.includes(word)||body.includes(' ال'+word.trim()+' '))?.5:0;
       const relevance=Math.max(semantic+(lex>.32?.07:0),lex);
-      if(exact||match||(!intent.actor&&intent.descriptive&&(topic||row.plot)&&relevance>=.34)){
+      if(exact||match||(!intent.actor&&(word?lex>0:intent.descriptive&&(topic||row.plot)&&relevance>=.34))){
         candidates.push({score:exact?2.1:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,genre:row.genre,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
-        if(candidates.length>120){candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));candidates.length=32;}
+        if(candidates.length>6000){candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));candidates.length=3000;}
       }
       if(++seen%240===0)await tick();
     }
     candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));const used=new Set(),rows=[];
-    for(const r of candidates){if(actorKnown&&!r.matchedCast)continue;const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===10)break;}
-    const c=counts(ids,intent.type);return {rows,actor:actorKnown,...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
+    for(const r of candidates){if(actorKnown&&!r.matchedCast)continue;const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===(actorKnown?2000:word?300:60))break;}
+    const c=counts(ids,intent.type);return {rows,actor:actorKnown,word:Boolean(word),...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
   }
   /** How near every story in the library is to some words: 'profile|kind|id' to a number between 0 and 1. */
   async function nearness(words){
@@ -143,5 +147,5 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       if(++i%1000===0)await tick();
     }return out;
   }
-  return {warm,fill,pending:()=>closed||Date.now()<modelFailedUntil?0:db.prepare('SELECT count(*) n FROM docs WHERE vec IS NULL AND length(plot)>=16').get().n,search,nearness,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
+  return {warm,fill,pending:()=>closed||Date.now()<modelFailedUntil?0:db.prepare('SELECT count(*) n FROM docs WHERE vec IS NULL AND length(plot)>=16').get().n,search,credits,nearness,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
 }

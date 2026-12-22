@@ -244,6 +244,11 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     for(let last='';!closed;){const rows=page.all(profile,kind,last);for(const r of rows)if(r.c&&r.c!=='[]')out.set(r.id,JSON.parse(r.c));if(rows.length<2000)break;last=rows.at(-1).id;await tick();}
     return out;
   }
+  /** Everyone in every title, and the name that the sources know it by. */
+  async function* credits(){
+    const page=db.prepare("SELECT profile,kind,id,json_extract(data,'$.cast') c,json_extract(data,'$.title') t FROM works WHERE (profile,kind,id)>(?,?,?) AND at>0 ORDER BY profile,kind,id LIMIT 1000");
+    for(let last=['','',''];!closed;){const rows=page.all(...last);for(const r of rows)if(r.t||r.c&&r.c!=='[]')yield {ref:r.profile+'|'+r.kind+'|'+r.id,cast:r.c?JSON.parse(r.c):[],title:r.t||''};if(rows.length<1000)break;const end=rows.at(-1);last=[end.profile,end.kind,end.id];await tick();}
+  }
   /** Titles that the ordinary search could not place, one row for each name. */
   function hard(limit=100){
     const seen=new Set(),rows=[];
@@ -284,7 +289,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     const base={imdb,tmdb,elcinema,names:[clean(pick.title,200)],year:String(pick.year||'').match(/(?:19|20)\d{2}/)?.[0]||'',type:kind},work=await full(base,kind,arabic(row.name)?'ar':'en',true);
     await finish(row,'fixed',{...work,elcinema:work.elcinema||elcinema},null,null);return get(profile,kind,id);
   }
-  return {seed,keepProfiles,start,hurry,get,now,scores,facts,people,hard,suggest,status,options,fix,
+  return {seed,keepProfiles,start,hurry,get,now,scores,facts,people,credits,hard,suggest,status,options,fix,
     pause(value){paused=value;if(!value)start();},recheck(){db.prepare("UPDATE works SET due=0 WHERE state IN('weak','none','')").run();queue=[];start();},
     async close(){closed=true;clearTimeout(timer);await Promise.allSettled([...flying.values()].map(job=>Promise.race([job,new Promise(ok=>setTimeout(ok,1500))])));db.close();}};
 }
