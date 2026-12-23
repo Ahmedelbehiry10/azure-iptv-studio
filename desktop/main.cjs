@@ -20,48 +20,25 @@ globalThis.__azureKeyProtector = {
   encrypt: buf => safeStorage.encryptString(buf.toString('base64')),
   decrypt: buf => Buffer.from(safeStorage.decryptString(buf), 'base64')
 };
-// Copies a stable-channel folder into the preview folder once, without touching the original.
-function seedOnce(from, to, skip = []) {
-  if (fsSync.existsSync(to) || !fsSync.existsSync(from)) return;
-  try {
-    fsSync.cpSync(from, to, { recursive: true, errorOnExist: false, filter: src => !skip.some(name => path.basename(src) === name) });
-  } catch (error) { console.warn('[AZURE] Preview could not copy', from, error.message); }
-}
 // A tester names the data folder. A run that this app started itself only inherits the name.
 const TESTING = Boolean(process.env.NOVA_DATA_DIR) && !process.env.AZURE_DATA_AUTO;
-if (PREVIEW) {
-  const appData = app.getPath('appData');
-  const legacy = path.join(appData, 'NOVA IPTV Studio');
-  const stableUserData = fsSync.existsSync(legacy) ? legacy : path.join(appData, 'Azure IPTV Studio');
-  // AZURE_USER_DATA lets testers run the preview against a throwaway profile folder.
-  const previewUserData = process.env.AZURE_USER_DATA || path.join(appData, 'Azure IPTV Studio Preview');
-  // Only user state is copied: watch history, ffmpeg choice and the renderer's local storage.
-  if (!fsSync.existsSync(previewUserData) && fsSync.existsSync(stableUserData)) {
-    fsSync.mkdirSync(previewUserData, { recursive: true });
-    for (const file of ['azure-watch-progress-v1.json', 'nova-desktop.json', 'azure-ui-state-v1.json']) {
-      try { fsSync.copyFileSync(path.join(stableUserData, file), path.join(previewUserData, file)); } catch {}
-    }
-    seedOnce(path.join(stableUserData, 'Local Storage'), path.join(previewUserData, 'Local Storage'), ['LOCK']);
-  }
-  app.setPath('userData', previewUserData);
-  if (!process.env.NOVA_DATA_DIR) {
-    const previewData = path.join(os.homedir(), '.nova-iptv-preview');
-    seedOnce(path.join(os.homedir(), '.nova-iptv'), previewData, ['airplay-venv', 'LOCK']);
-    process.env.NOVA_DATA_DIR = previewData; process.env.AZURE_DATA_AUTO = '1';
-  }
+const { dataHome, settled, takeBack } = require('./data-home.cjs'), backupFlow = require('./backup-flow.cjs');
+let HOME = null;
+if (TESTING) { if (process.env.AZURE_USER_DATA) app.setPath('userData', process.env.AZURE_USER_DATA); }
+else {
+  // Every version of the app, wherever it was unzipped, reads the same folder.
+  const place = process.env.AZURE_TEST_HOME || '';
+  try { HOME = dataHome({ home: place || os.homedir(), appData: place ? path.join(place, 'AppData', 'Roaming') : app.getPath('appData'), exe: process.execPath }); }
+  catch (error) { console.error('[AZURE]', error.message); if (!indexOnly && !reminderOnly) dialog.showErrorBox('Azure IPTV Studio', error.message); app.exit(1); process.exit(1); }
+  app.setPath('userData', HOME.user);
+  process.env.NOVA_DATA_DIR = HOME.data; process.env.AZURE_DATA_AUTO = '1';
 }
-// The index of the library lives beside the app where that folder is the person's own. A restore that was
-// prepared before the app closed is put in place now, while nothing is open.
-const { indexFolder, keepCopy } = require('./index-folder.cjs'), backupFlow = require('./backup-flow.cjs');
-const DATA_HOME = process.env.NOVA_DATA_DIR || path.join(os.homedir(), '.nova-iptv');
-let INDEX_HOME = DATA_HOME, restored = false;
-/** Called once this is known to be the only copy of the app that is running. */
-function settleData() {
-  INDEX_HOME = TESTING ? DATA_HOME : indexFolder({ exe: process.execPath, packaged: app.isPackaged && PREVIEW, data: DATA_HOME });
-  globalThis.__azureIndexDir = INDEX_HOME;
-  restored = backupFlow.apply(dataDirs());
-}
-const dataDirs = () => ({ user: app.getPath('userData'), data: DATA_HOME, index: INDEX_HOME });
+const DATA_HOME = process.env.NOVA_DATA_DIR;
+let restored = false;
+/** Called once this is known to be the only copy of the app that is running. A restore that was prepared before the app
+ *  closed is put in place now, while nothing is open. */
+function settleData() { restored = backupFlow.apply(dataDirs()); }
+const dataDirs = () => ({ user: app.getPath('userData'), data: DATA_HOME, index: DATA_HOME });
 const { findFfmpeg, isFfmpegExecutable } = require('./ffmpeg.cjs');
 const { DownloadManager } = require('./download-manager.cjs');
 const { WatchProgressStore } = require('./watch-progress.cjs');
@@ -77,10 +54,6 @@ let openingWindow = false;
 let savedFfmpegPath = '';
 let backendApi = null;
 let quitting = false;
-// Preserve existing Electron download settings across the product rename.
-// Xtream accounts remain in ~/.nova-iptv; neither directory is deleted or renamed.
-const legacyUserData = path.join(app.getPath('appData'), 'NOVA IPTV Studio');
-if (!PREVIEW && fsSync.existsSync(legacyUserData)) app.setPath('userData', legacyUserData);
 let awake = null;
 // Windows must not put the laptop to sleep in the middle of a download, and the taskbar button shows how far it got.
 function reflectDownloads() {
@@ -199,6 +172,8 @@ let backupJob = null, restoring = false;
 ipcMain.handle('azure:backup', async (event, action, data = {}) => {
   assertSender(event);
   if (action === 'cancel') { backupJob?.abort(); return { ok: true }; }
+  if (action === 'where') return { ok: Boolean(HOME), dir: HOME?.root || '' };
+  if (action === 'show') { if (HOME) await shell.openPath(HOME.root); return { ok: Boolean(HOME) }; }
   if (backupJob) return { ok: false, reason: 'busy' };
   const page = event.sender, job = backupJob = new AbortController(); let told = 0;
   const onProgress = part => { const now = Date.now(); if (now - told > 150 && !page.isDestroyed()) { told = now; page.send('azure:backupProgress', part); } };
@@ -453,6 +428,7 @@ async function createWindow() {
       if(net?.fetch)backendApi.useMetadataFetch((url,options)=>net.fetch(url,options));
       backend = await backendApi.startServer();
       origin = backend.url;
+      if (HOME) settled(HOME.root);
       ytdlp = new YtdlpUpdater({ dir: path.join(app.getPath('userData'), 'yt-dlp'), bundled: () => locateTool('yt-dlp'), notify: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:ytdlpState', state); } });
       downloads.configure({storeFile:path.join(app.getPath('userData'),'download-queue.json'), renewUrl:source=>backendApi.renewDownloadSource(source), resolveFfmpeg:()=>findFfmpeg(savedFfmpegPath), resolveYtdlp:()=>ytdlp.file(), connectionLimit:id=>backendApi.connectionLimit(id)});
       await downloads.initialize();
@@ -496,18 +472,21 @@ app.whenReady().then(async () => { if(indexOnly)return indexAfterClose(); if(rem
   await createWindow();
   updater.start().catch(console.error);
   if (app.isPackaged) ytdlp.start().catch(console.error); })
-  .catch(err => { dialog.showErrorBox('Azure IPTV Studio — Error', err.message); app.quit(); });
+  .catch(err => {
+    // Copied just now and the keys did not open: Windows shows another AppData to an app that was started from inside some programs.
+    const again = !backend && HOME && takeBack(HOME.root);
+    dialog.showErrorBox('Azure IPTV Studio — Error', again ? 'ما قدرناش نفتح مفاتيحك المحفوظة. بياناتك القديمة زي ما هي. اقفل التطبيق وافتحه من فولدره على ويندوز، مش من جوه برنامج تاني.' : err.message); app.quit(); });
 app.on('activate', () => { if (!window) createWindow().catch(console.error); });
 app.on('before-quit', event => {
   if (quitting) return;
   quitting = true;event.preventDefault();
   (async()=>{
     backupJob?.abort();cancelVoice();if(speech)(await speech).close();await downloads.shutdown();
-    if (indexOnly) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (backendApi && !sessionEnding) keepCopy(INDEX_HOME, DATA_HOME); if (reopen) app.relaunch(reopen); return; }
+    if (indexOnly) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (reopen) app.relaunch(reopen); return; }
     if (backend && keepIndexing && !restoring && !sessionEnding && updater?.view().status !== 'installing') {
       try { if (background.hasWork(backendApi.backgroundIndex.state())) app.relaunch({ args: [...background.plainArgs(process.argv), background.FLAG] }); } catch (error) { console.error('[AZURE]', error.message); }
     }
-    if (backend) { await backend.close().catch(()=>{});backend=null;if(!sessionEnding&&!restoring)keepCopy(INDEX_HOME,DATA_HOME); }
+    if (backend) { await backend.close().catch(()=>{});backend=null; }
   })().catch(console.error).finally(()=>app.quit());
 });
 app.on('window-all-closed', () => app.quit());

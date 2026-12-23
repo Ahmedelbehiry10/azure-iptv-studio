@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createRequire} from 'node:module';
 import {DatabaseSync} from 'node:sqlite';
-const require=createRequire(import.meta.url),flow=require('../desktop/backup-flow.cjs'),index=require('../desktop/index-folder.cjs');
+const require=createRequire(import.meta.url),flow=require('../desktop/backup-flow.cjs');
 const PASS='كلمة سر طويلة';
 async function place(root,name,{title='x',favorite='1'}={}){
   const dirs={user:join(root,name,'user'),data:join(root,name,'data'),index:join(root,name,'app','Azure-Index')};for(const d of Object.values(dirs))await mkdir(d,{recursive:true});
@@ -66,21 +66,5 @@ test('a file that names other places cannot write there, and a failed swap puts 
     assert.equal(flow.apply(a.dirs),false);assert.match(readFileSync(join(a.dirs.data,'assistant-v1.json'),'utf8'),/gemini/);assert.equal(words(a.dirs),'mine0');
     await writeBackup({file,password:PASS,summary:{},parts:[{name:'index/library-works-v1.sqlite',data:Buffer.from('not a database at all')}]});
     await assert.rejects(flow.prepare({file,password:PASS,dirs:a.dirs,privateParts:a.privateParts}),e=>e.reason==='damaged');
-  }finally{await rm(root,{recursive:true,force:true});}
-});
-test('the index moves beside the app, a newer app in a new folder carries on, and an installed one stays put',async()=>{
-  const root=await mkdtemp(join(tmpdir(),'azure-place-'));
-  try{
-    const data=join(root,'home'),one=join(root,'v1'),two=join(root,'v2'),three=join(root,'v3');for(const d of [data,one,two,three])mkdirSync(d);
-    const name='library-works-v1.sqlite',open=d=>new DatabaseSync(join(d,name)),room=()=>1e12,at=(dir,more={})=>index.indexFolder({exe:join(dir,'Azure.exe'),packaged:true,data,env:{},room,...more});
-    let db=open(data);db.exec("PRAGMA journal_mode=WAL;CREATE TABLE works(name TEXT);INSERT INTO works VALUES('old')");
-    const first=at(one);assert.equal(first,join(one,'Azure-Index'));db.close();assert.equal(words({index:first}),'old','unfinished writes come along');
-    db=open(first);db.exec("UPDATE works SET name='newer'");db.close();assert.equal(at(one),first);assert.equal(words({index:first}),'newer','it is filled once');
-    assert.equal(words({index:at(two)}),'newer','the newest index is the one that is carried on');
-    assert.equal(index.keepCopy(join(two,'Azure-Index'),data),1);await rm(one,{recursive:true});await rm(two,{recursive:true});
-    assert.equal(words({index:at(three)}),'newer','deleting the old folders loses nothing');
-    writeFileSync(join(three,'Uninstall Azure IPTV Studio.exe'),'');assert.equal(at(three),data);
-    assert.equal(at(three,{packaged:false}),data);const small=join(root,'v4');mkdirSync(small);assert.equal(at(small,{room:()=>1000}),data,'a full disk leaves it where it was');
-    assert.equal(at(small,{env:{PORTABLE_EXECUTABLE_DIR:root}}),join(root,'Azure-Index'));
   }finally{await rm(root,{recursive:true,force:true});}
 });

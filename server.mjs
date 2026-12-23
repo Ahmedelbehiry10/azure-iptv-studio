@@ -150,7 +150,9 @@ function discoveries(){
 const SPEECH_FILE=join(DATA_DIR,'speech.enc.json');
 let speechOptions={enabled:false,resource:'',key:''},speechSave=Promise.resolve();
 // The ChatGPT session and the assistant's settings. The tokens stay in the encrypted file and never reach the page.
-const sealedStore=file=>({read:async()=>existsSync(file)?decrypt(await readFile(file,'utf8')):null,write:value=>writePrivate(file,encrypt(value))});
+// Private files can only be read once the key of this computer is there.
+let keyOpened;const keyOpen=new Promise((ok,no)=>{keyOpened={ok,no};});keyOpen.catch(()=>{});
+const sealedStore=file=>({read:async()=>{await keyOpen;return existsSync(file)?decrypt(await readFile(file,'utf8')):null;},write:value=>writePrivate(file,encrypt(value))});
 const plainStore=file=>({read:async()=>existsSync(file)?JSON.parse(await readFile(file,'utf8')):null,write:value=>writePrivate(file,JSON.stringify(value))});
 const aiHosts=process.env.AZURE_AI_TEST_HOST&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.AZURE_AI_TEST_HOST)?process.env.AZURE_AI_TEST_HOST:'';
 const aiFetch=(...args)=>metadataSource(...args);
@@ -305,6 +307,7 @@ export async function initStore() {
     }
   }
   if (key.length !== 32) throw new Error('مفتاح التشفير المحلي غير صالح');
+  keyOpened.ok();
   if (existsSync(IMPORT_FILE)) importedMedia=decrypt(await readFile(IMPORT_FILE,'utf8'));
   if (existsSync(PROFILES_FILE)) profiles = decrypt(await readFile(PROFILES_FILE, 'utf8'));
   for(const p of profiles){try{p.url=normalizeUrl(p.url||p.server||p.baseUrl,p.kind==='m3u');}catch{/* Other accounts remain usable if a saved address is incomplete. */}}

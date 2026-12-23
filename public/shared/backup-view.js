@@ -2,7 +2,7 @@
 const MIN=8;
 export function backupSettings({escape:e,icon,text,number}){
   const app=()=>window.novaDesktop?.backup,box=()=>document.querySelector('#azureBackup .backup-body');
-  let mode='',name='',summary=null,secret='',busy='',note=null,part=0;
+  let mode='',home='',name='',summary=null,secret='',busy='',note=null,part=0;
   const WHY={short:text('كلمة السر لازم تكون 8 حروف أو أكتر.','The password needs 8 characters or more.'),password:text('كلمة السر غلط.','Wrong password.'),format:text('ده مش ملف نسخة احتياطية من Azure.','This is not an Azure backup.'),damaged:text('الملف تالف أو ناقص. إعداداتك الحالية زي ما هي.','The file is damaged or incomplete. Your present settings are unchanged.'),newer:text('الملف من نسخة أحدث. حدّث التطبيق الأول.','The file is from a newer version. Update the app first.'),space:text('مفيش مساحة كفاية على القرص.','There is not enough room on the disk.'),missing:text('الملف مش موجود.','The file is gone.'),busy:text('فيه عملية شغالة.','Something is still running.')};
   const size=n=>n>1e9?number(Math.round(n/1e8)/10)+' GB':number(Math.max(1,Math.round(n/1e6)))+' MB';
   const field=(id,title)=>`<label>${e(title)}<input id="${id}" type="password" dir="ltr" autocomplete="new-password" maxlength="200"></label>`;
@@ -22,14 +22,14 @@ export function backupSettings({escape:e,icon,text,number}){
       const has=[summary.subscriptions?.length?text('الاشتراكات: ','Subscriptions: ')+summary.subscriptions.join('، '):'',summary.keys?.length?text('المفاتيح: ','Keys: ')+summary.keys.join(' · '):'',summary.index?text('فهرسة المكتبة وسجل المشاهدة','Library index and watch history'):'',text('الإعدادات','Settings')].filter(Boolean);
       html=`<p>${e(text('نسخة يوم ','Copy of '))}${e(new Date(summary.at).toLocaleDateString(document.documentElement.lang||'ar',{dateStyle:'long'}))}</p><ul class="backup-list">${has.map(x=>`<li>${e(x)}</li>`).join('')}</ul>
       <p class="backup-warn">${e(summary.subscriptions?.length?text('الحاجات دي هتاخد مكان الموجود دلوقتي، والاشتراكات الحالية هتتشال. التطبيق هيقفل ويفتح لوحده.','These take the place of what is here now, and the present subscriptions are removed. The app closes and opens by itself.'):text('الحاجات دي هتاخد مكان الموجود دلوقتي. التطبيق هيقفل ويفتح لوحده.','These take the place of what is here now. The app closes and opens by itself.'))}</p><div class="studio-tools">${button('do-restore',text('استرجع','Restore'),'btn-primary')}${button('back',text('إلغاء','Cancel'),'btn-ghost')}</div>`;
-    }else html=`<p>${e(text('دخول ChatGPT مش بيتحفظ في الملف، وبيتعمل تاني بضغطة.','The ChatGPT sign-in is not in the file. You sign in again with one press.'))}</p><div class="studio-tools">${button('save',text('نسخة احتياطية','Back up'))}${button('pick',text('استعادة من ملف','Restore from a file'),'btn-ghost')}</div>`;
+    }else html=`${home?`<p>${e(text('كل بياناتك ومفاتيحك والفهرسة محفوظة هنا، وأي نسخة جديدة من التطبيق بتقرا منه لوحدها: ','Your data, keys and index are kept here, and every new version of the app reads them by itself: '))}<bdi dir="ltr">${e(home)}</bdi></p>`:''}<p>${e(text('دخول ChatGPT مش بيتحفظ في الملف، وبيتعمل تاني بضغطة.','The ChatGPT sign-in is not in the file. You sign in again with one press.'))}</p><div class="studio-tools">${button('save',text('نسخة احتياطية','Back up'))}${button('pick',text('استعادة من ملف','Restore from a file'),'btn-ghost')}${home?button('show',text('افتح الفولدر','Open the folder'),'btn-ghost'):''}</div>`;
     host.innerHTML=html+`<p class="backup-note${note?note.good?' is-good':' is-bad':''}" role="status">${e(note?.message||'')}</p>`;
   }
   const fail=r=>{note=r.reason==='cancelled'?null:{message:WHY[r.reason]||text('ما نفعش. جرّب تاني.','That did not work. Try again.')};};
   const first=()=>box()?.querySelector('input,button')?.focus({preventScroll:true});
   async function act(name_){
     note=null;const value=id=>document.getElementById(id)?.value||'';
-    if(name_==='cancel')return void app()('cancel');
+    if(name_==='cancel'||name_==='show')return void app()(name_);
     if(name_==='back'){mode='';secret='';summary=null;paint();return first();}
     if(name_==='save'){mode='save';paint();return first();}
     if(name_==='pick'){const r=await app()('pick');if(r.ok){name=r.name;mode='open';}else fail(r);paint();return first();}
@@ -54,5 +54,5 @@ export function backupSettings({escape:e,icon,text,number}){
   document.addEventListener('click',ev=>{const b=ev.target.closest?.('[data-backup]');if(!b)return;act(b.dataset.backup).catch(()=>{busy='';fail({});paint();});});
   document.addEventListener('keydown',ev=>{if(ev.key!=='Enter'||!ev.target.matches?.('#azureBackup input[type=password]'))return;ev.preventDefault();box().querySelector('.btn-primary')?.click();});
   window.novaDesktop?.onBackupProgress?.(p=>{part=p;const bar=box()?.querySelector('progress');if(bar)bar.value=p;});
-  return {section,mount(){if(!busy){mode='';summary=null;secret='';note=null;}paint();}};
+  return {section,mount(){if(!busy){mode='';summary=null;secret='';note=null;}paint();if(!home)app()?.('where').then(r=>{if(r?.dir){home=r.dir;if(!mode&&!busy)paint();}}).catch(()=>{});}};
 }

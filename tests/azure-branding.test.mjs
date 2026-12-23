@@ -26,8 +26,9 @@ test('Legacy NOVA user data and settings remain readable after rebranding', asyn
   const main = await read('desktop/main.cjs');
   const server = await read('server.mjs');
   const app = await read('public/app.js');
-  assert.match(main, /legacyUserData/);
-  assert.match(main, /app\.setPath\('userData', legacyUserData\)/);
+  // Earlier folders are copied into the one that every version reads; tests/data-home.test.mjs follows the move itself.
+  assert.match(main, /app\.setPath\('userData', HOME\.user\)/);
+  assert.match(await read('desktop/data-home.cjs'), /NOVA IPTV Studio/);
   assert.match(server, /\.nova-iptv/);
   assert.match(app, /loadLocal\('nova\.studio\.settings'/);
   assert.match(app, /Azure IPTV Studio', 'NOVA Studio'/);
