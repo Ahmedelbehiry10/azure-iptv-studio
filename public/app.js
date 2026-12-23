@@ -30,6 +30,7 @@ import {resumeRecord,homeSelection,categoryWindow,matchEpisode,nextUpState} from
 import {mountArtPlayer} from './shared/artplayer-host.js';
 import {translateInterface,translateLabel} from './shared/azure-i18n.js';
 import { flattenEpisodes, isDirectDownloadExtension } from './shared/nova-core.js';
+import {tvRemote,typeInfo} from './shared/tv-remote.js';
 import { DEFAULT_SETTINGS, normalizeSettings, sortItems, srtToVtt, prettyTime, chooseHlsLevel } from './shared/nova-settings.js';
 import { playlistText } from './shared/playlist-export.js';
 import { quickPlaylistRequest, quickPlaylistFilename, validateQuickPlaylist } from './shared/quick-playlist.js';
@@ -2494,8 +2495,12 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   clearPlaybackNotice();
   queueView.reset();
   $('#azureQueueSearch').value='';
-  if(app.currentPlayback?.casting)await request('/api/tv/session',{method:'DELETE'}).catch(()=>{});
+  // What follows a film on the television plays there too.
+  const carry=app.currentPlayback?.casting&&!options.here?app.currentPlayback.tvDevice||'':'';
+  if(tvBox?.on)tvBox.close();
+  if(app.currentPlayback?.casting&&!carry)await request('/api/tv/session',{method:'DELETE'}).catch(()=>{});
   if(requestId!==playbackRequest)return;
+  if(carry){selected.casting=true;selected.tvDevice=carry;selected.pauseWhenReady=true;}
   const prior=releaseLive(app.currentPlayback);
   app.currentPlayback=selected;
   selected.manualRate=!!options.manualRate;
@@ -2525,7 +2530,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
     try {
       artPlayer = mountArtPlayer(video, {
         previous:()=>playCinemaQueueOffset(-1),next: () => playCinemaQueueOffset(1), queue: () => showNovaSidebar('queue'),
-        sources: () => {openChoiceMenu('sourceChoices');}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen, pip:togglePip, cast:openTelevisions,
+        sources: () => {openChoiceMenu('sourceChoices');}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen, pip:togglePip, cast:()=>openTelevisions(),
         captions: () => cinemaOpenAdvancedAt('#novaCaptionSelect'), quality: () => cinemaOpenAdvancedAt('#qualitySelect'),
         volume: setCinemaVolume, mute: toggleCinemaMute
       }, settings.language);
@@ -2597,7 +2602,8 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
   selected.connectLive=connect;
   if(prior)await prior;
   if(requestId!==playbackRequest||app.currentPlayback!==selected)return;
-  try{await connect();}catch(error){if(app.currentPlayback===selected){if(type==='live')recoverLive(selected,error.message,error.status);else handlePlaybackSourceFailure(selected,error.message);}}
+  if(carry)void carryOn(selected);
+  try{await connect();}catch(error){if(app.currentPlayback===selected&&!selected.casting){if(type==='live')recoverLive(selected,error.message,error.status);else handlePlaybackSourceFailure(selected,error.message);}}
   function attach(url,isHls){
   if(type==='live')selected.network={};
   let networkRetries = 0;
@@ -2710,10 +2716,11 @@ let cinemaScrubbing=false;
 let cinemaNativePreviousVolume=85;
 let cinemaHintTimer=null;
 function cinemaOpen(){return !$('#playerModal').classList.contains('hidden')&&!!app.currentPlayback;}
-function cinemaPosition(){return app.nativeActive?Number(app.nativeState?.position)||0:Number($('#video').currentTime)||0;}
-function cinemaDuration(){return app.nativeActive?Number(app.nativeState?.duration):Number($('#video').duration);}
+const onTv=()=>Boolean(app.currentPlayback?.casting&&tvBox?.on);
+function cinemaPosition(){if(onTv())return tvBox.place();return app.nativeActive?Number(app.nativeState?.position)||0:Number($('#video').currentTime)||0;}
+function cinemaDuration(){if(onTv()&&tvBox.now?.duration)return tvBox.now.duration;return app.nativeActive?Number(app.nativeState?.duration):Number($('#video').duration);}
 function cinemaSeekable(){return cinemaOpen()&&app.currentPlayback?.type!=='live'&&Number.isFinite(cinemaDuration())&&cinemaDuration()>0;}
-function cinemaPlaying(){return app.nativeActive ? !app.nativeState?.paused : !$('#video').paused;}
+function cinemaPlaying(){if(onTv())return Boolean(tvBox.now)&&tvBox.now.phase!=='paused';return app.nativeActive ? !app.nativeState?.paused : !$('#video').paused;}
 function cinemaUiHint(message){const el=$('#cinemaSeekHint');el.textContent=message;el.classList.remove('hidden');clearTimeout(cinemaHintTimer);cinemaHintTimer=setTimeout(()=>el.classList.add('hidden'),1100);}
 function transportIcon(id,symbol,text){
   const button=$('#'+id);
@@ -2769,6 +2776,7 @@ function updateCinemaUI(){
 }
 function toggleCinemaPlay(){
   if(!cinemaOpen())return;
+  if(app.currentPlayback.casting){if(onTv())void tvBox.act(cinemaPlaying()?'pause':'play');return;}
 
   const v=$('#video');if(v.paused)v.play().catch(()=>toast('تعذر بدء التشغيل؛ جرّب تغيير محرك الفيديو',true));else v.pause();
   updateCinemaUI();
@@ -2777,6 +2785,7 @@ function seekCinemaTo(target){
   if(!cinemaSeekable())return;
   const time=Math.max(0,Math.min(cinemaDuration(),Number(target)));
   if(!Number.isFinite(time))return;
+  if(app.currentPlayback?.casting){if(onTv())void tvBox.act('seek',time);return;}
   const v=$('#video'),p=app.currentPlayback;
   try{if(p)p.seekRequest={target:time,paused:v.paused};v.currentTime=time;}catch{if(p)delete p.seekRequest;}
   cinemaUiHint(`انتقال إلى ${prettyTime(time)}`);updateCinemaUI();
@@ -2993,6 +3002,7 @@ function adjustCinemaVolume(delta){
 }
 function setCinemaVolume(value){
   const volume=Math.max(0,Math.min(100,Number(value)));
+  if(onTv()){void tvBox.act('volume',Math.round(volume));return;}
   $('#cinemaVolume').value=String(volume);
   $('#volumeSlider').value=String(volume);$('#volumeText').textContent=volume+'%';
   settings.volume=volume;saveLocal('nova.studio.settings',settings);
@@ -3001,6 +3011,7 @@ function setCinemaVolume(value){
   updateCinemaUI();
 }
 function toggleCinemaMute(){
+  if(onTv()){void tvBox.act('mute',!tvBox.now?.muted);return;}
   if(app.nativeActive){
     const current=Number(app.nativeState?.volume)||0;
     if(current>0)cinemaNativePreviousVolume=current;
@@ -3109,9 +3120,10 @@ function currentResumeTarget(p,duration){
 }
 function saveCurrentPlaybackProgress(){
   const p=app.currentPlayback;
-  if(!p||p.type==='live'||p.catchup||!p.playbackReady||p.finished)return false;
-  const position=app.nativeActive?Number(app.nativeState?.position):Number($('#video').currentTime);
-  const duration=app.nativeActive?Number(app.nativeState?.duration):Number($('#video').duration);
+  if(!p||p.type==='live'||p.catchup||!(p.playbackReady||p.casting)||p.finished)return false;
+  if(p.casting&&!(onTv()&&tvBox.now?.position>0))return false;
+  const position=p.casting?tvBox.place():app.nativeActive?Number(app.nativeState?.position):Number($('#video').currentTime);
+  const duration=p.casting?cinemaDuration():app.nativeActive?Number(app.nativeState?.duration):Number($('#video').duration);
   const pendingNative=app.nativeActive && Number(p.nativeResumePending)>5;
   if(pendingNative && position<Number(p.nativeResumePending)-3)return false;
   if(!mayCheckpoint({position,duration,target:currentResumeTarget(p,duration),resumeApplied:app.nativeActive?p.nativeResumeApplied&&!pendingNative:p.resumeApplied,ended:!app.nativeActive&&$('#video').ended}))return false;
@@ -3168,13 +3180,14 @@ function monitorLive(){
 for(const ev of ['playing','timeupdate','waiting','stalled'])$('#video').addEventListener(ev,monitorLive);
 
 function closePlayer() {
+  saveCurrentPlaybackProgress();
   if(app.currentPlayback?.casting)request('/api/tv/session',{method:'DELETE'}).catch(()=>{});
   closeChoiceMenus();
   releaseLive(app.currentPlayback);
   if(miniMode)miniState(false,true);
   ++playbackRequest;
   const video = $('#video');
-  saveCurrentPlaybackProgress();
+  if(tvBox?.on)tvBox.close();
   video.pause();
   clearTimeout(app.sleepTimer); app.sleepTimer = null;
   clearLocalSubtitle();clearPlaybackNotice();queueView.reset();
@@ -3426,6 +3439,7 @@ async function choosePlaybackSource(index,{automatic=false}={}){
   return true;
 }
 async function handlePlaybackSourceFailure(selected,detail=''){
+  if(selected?.casting)return;
   if(selected===app.currentPlayback)showPlaybackNotice(detail||(selected?.profile==='offline'?'تعذرت قراءة الملف المحلي':'المصدر لم يُكمل طلب التشغيل'),true);
   if(selected?.profile==='offline')return;
   if(!selected||app.currentPlayback!==selected)return;
@@ -3467,6 +3481,7 @@ $('#novaFitSelect').addEventListener('change',async ev=>{
   settings.playerFit=fit;$('#video').style.objectFit=fit;persistSettings();
 });
 function seekInVideo(seconds) {
+  if(onTv()){seekCinemaTo(cinemaPosition()+seconds);return;}
   if(app.nativeActive){nativeAction('seek',seconds);return;}
   const v=$('#video');if(!Number.isFinite(v.duration)||v.duration<=0)return;
   seekCinemaTo(v.currentTime+seconds);
@@ -4189,7 +4204,7 @@ function clearLocalSubtitle(){
   const video=$('#video');
   for(const track of video.querySelectorAll('track[data-nova-local]')){if(track.track)track.track.mode='disabled';track.remove();}
   if(app.subtitleBlob)URL.revokeObjectURL(app.subtitleBlob);
-  app.subtitleBlob=null;localCaption=null;captionChoice='off';
+  app.subtitleBlob=null;localCaption=null;captionChoice='off';localWords='';
 }
 function refreshCaptions(tracks=app.hls?.subtitleTracks||[]){
   const select=$('#novaCaptionSelect');
@@ -4242,6 +4257,7 @@ async function selectSubtitle() {
   });
   input.click();
 }
+let localWords='';
 function loadSubtitle(name,text){
   if(!/\.(?:srt|vtt)$/i.test(name) || !String(text||'').trim())return toast('اختر ملف SRT أو VTT صالحًا',true);
   clearLocalSubtitle();
@@ -4249,7 +4265,8 @@ function loadSubtitle(name,text){
   track.kind='subtitles';track.label=name;track.srclang='und';track.dataset.novaLocal='1';
   const lang=name.match(/[._-](ar|en|fr|es|it|de|tr|ur|hi|ja|ko|zh)(?=[._-](?:srt|vtt)$)/i);
   if(lang)track.srclang=lang[1].toLowerCase();
-  app.subtitleBlob=URL.createObjectURL(new Blob([srtToVtt(text)],{type:'text/vtt'}));
+  localWords=srtToVtt(text);
+  app.subtitleBlob=URL.createObjectURL(new Blob([localWords],{type:'text/vtt'}));
   localCaption=track;
   track.addEventListener('load',()=>{
     if(localCaption!==track)return;
@@ -4294,6 +4311,7 @@ $('#subtitleBtn').addEventListener('click', () => selectSubtitle().catch(err => 
 $('#statsBtn').addEventListener('click', () => { $('#playerStats').classList.toggle('hidden'); updateStats(); });
 async function pauseActivePlayer(){
   if(!app.currentPlayback)return false;
+  if(app.currentPlayback.casting)return false;
   if(app.nativeActive)return nativeAction('pause');
   const selected=app.currentPlayback;
   if(app.nativeSwitchPending || !selected.playbackReady){
@@ -4551,37 +4569,74 @@ async function fillVisibleSnippets(rows,revision,signal){
  }
  await Promise.all([worker(),worker()]);
 }
-function receiverPanel(result){
- const info=result.receiver;showPicker('عرض على التلفزيون',`<p>افتح العنوان من متصفح التلفزيون على نفس الشبكة، وأدخل الرمز.</p><p dir="ltr"><strong>${e(info.url)}</strong></p><p dir="ltr"><strong>${e(info.code)}</strong></p><p data-receiver-status role="status">في انتظار تشغيل الفيديو على التلفزيون…</p><button class="btn btn-secondary" data-tv-stop>إيقاف العرض</button>`);
- const target=$('[data-receiver-status]'),check=async()=>{if(!target.isConnected||!$('#libraryPicker').open)return;const s=await request('/api/tv/session').catch(()=>null);if(!target.isConnected)return;if(!s?.receiver){target.textContent='انتهت جلسة العرض';return;}if(s.receiver.playing){target.textContent='بدأ تشغيل الفيديو على التلفزيون';return;}setTimeout(check,1500);};setTimeout(check,1000);
+const tvText=(ar,en)=>settings.language==='ar'?ar:label(en);
+let tvSaved=0;
+/** Back to this computer, at the place where the television was. */
+async function backHere(p,last,resume){
+ if(!p||app.currentPlayback!==p)return;p.casting=false;p.tvDevice='';
+ if(p.type==='live'){await p.connectLive().catch(err=>recoverLive(p,err.message,err.status));return;}
+ const v=$('#video');if(last?.position>0){p.resumeApplied=true;try{v.currentTime=last.position;}catch{}}
+ if(resume&&v.src)v.play().catch(()=>{});
+ updateCinemaUI();
 }
-async function openTelevisions(){
- const current=app.currentPlayback;if(!current)return;const status=await request('/api/tv/session');
- if(status.receiver){receiverPanel(status);return;}
- const controls=status.device?`<p>${e(label('يعرض الآن على'))} <bdi>${e(status.device)}</bdi></p><button class="btn btn-secondary" data-tv-stop>${e(label('إيقاف العرض'))}</button>`:'';
- showPicker('عرض على التلفزيون',controls+`<p role="status">${e(label('جاري البحث عن التلفزيونات على نفس شبكة Wi-Fi…'))}</p>`);
- const body=$('#pickerBody'),stamp=String(performance.now());body.dataset.tvScan=stamp;
- const [rows,apple]=await Promise.all([request('/api/tv/devices',{method:'POST'}),request('/api/tv/airplay')]);
- if(!$('#libraryPicker').open||body.dataset.tvScan!==stamp||app.currentPlayback!==current||!body.querySelector('[role=status]'))return;
- body.innerHTML=controls+rows.map(d=>`<button class="btn btn-secondary tv-device" data-tv-device="${e(d.id)}">${icon('cast')} <bdi>${e(d.name)}</bdi> <small>${e(d.type)}</small></button>${d.type==='AirPlay'&&apple.installed?`<button class="btn btn-ghost" data-tv-pair="${e(d.id)}">اقتران AirPlay برمز التلفزيون</button>`:''}`).join('')+(rows.length?'':`<p>${e(label('لم يظهر تلفزيون. وصّل الجهازين بنفس الشبكة وفعّل Google Cast أو DLNA على التلفزيون.'))}</p>`)+`<button class="btn btn-ghost" data-tv-refresh>${e(label('تحديث'))}</button>${window.novaDesktop?.wirelessDisplay?'<button class="btn btn-secondary" data-tv-mirror>عرض شاشة ويندوز · Miracast (Win + K)</button>':''}${!apple.installed?'<button class="btn btn-ghost" data-tv-apple>إعداد AirPlay للأجهزة التي تطلب اقترانًا</button>':''}`;lanAccessNotice(body,settings.language);
+const tvBox=tvRemote({host:$('#playerModal .player-dialog'),request,icon,escape:e,toast,text:tvText,
+ onDevices:()=>void openTelevisions(true).catch(err=>toast(err.message,true)),
+ onStep:step=>app.currentPlayback?.type==='live'?(switchChannel(step),true):playCinemaQueueOffset(step),
+ onChange(now){if(now&&Date.now()-tvSaved>10000){tvSaved=Date.now();saveCurrentPlaybackProgress();}if(cinemaOpen())updateCinemaUI();},
+ onEnded(last){const p=app.currentPlayback;if(!p?.casting)return;finishPlayback(p,last?.duration);if(app.currentPlayback===p){p.casting=false;p.tvDevice='';}},
+ onStopped(last,why){const p=app.currentPlayback;if(!p?.casting)return;void backHere(p,last,why==='here').then(()=>saveCurrentPlaybackProgress());}});
+function receiverPanel(result,p){
+ const info=result.receiver;if(info.playing||info.paired){if($('#libraryPicker').open)$('#libraryPicker').close();tvBox.open(result);return;}
+ showPicker('عرض على التلفزيون',`<ol class="tv-steps"><li>${e(tvText('افتح متصفح الإنترنت على التلفزيون، على نفس الشبكة.','Open the web browser of the TV, on the same network.'))}</li><li>${e(tvText('اكتب العنوان ده:','Type this address:'))}<strong class="tv-code">${e(info.url)}</strong></li><li>${e(tvText('واكتب الرمز:','Then this code:'))}<strong class="tv-code">${e(info.code)}</strong></li></ol><p data-receiver-status role="status">${e(tvText('مستني التلفزيون…','Waiting for the TV…'))}</p><button class="btn btn-secondary" data-tv-stop>${e(label('إيقاف العرض'))}</button>`);
+ const target=$('[data-receiver-status]'),check=async()=>{if(!target.isConnected||!$('#libraryPicker').open||app.currentPlayback!==p)return;const s=await request('/api/tv/session').catch(()=>null);if(!target.isConnected)return;if(s&&!s.receiver){target.textContent=tvText('انتهت جلسة العرض','The session ended');void backHere(p,null,false);return;}if(s?.receiver.paired){receiverPanel(s,p);return;}setTimeout(check,1200);};setTimeout(check,1000);
 }
+/** Starts what is open on that television. */
+async function sendToTv(p,device,place){
+ const duration=Number($('#video').duration);
+ const result=await request('/api/tv/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device,profile:p.profile,type:p.type,id:p.id,ext:p.ext,title:episodeTitle(p)||p.item.name,compatible:p.compatActive,position:place,duration:Number.isFinite(duration)?duration:Number(app.progressMeta[watchKey(p.profile||app.activeProfile,p.type,p.id)]?.duration)||0,subtitle:captionChoice==='local'?localWords:''})});
+ if(p!==app.currentPlayback){if(!app.currentPlayback?.casting)await request('/api/tv/session',{method:'DELETE'});return;}
+ p.casting=true;p.tvDevice=device;tvSaved=Date.now();
+ if(result.receiver){receiverPanel(result,p);return;}if($('#libraryPicker').open)$('#libraryPicker').close();tvBox.open(result);
+}
+async function carryOn(p){
+ // The length is known once the film is opened here. A television does not need to wait long for it.
+ if(p.type!=='live')for(let i=0;i<50&&!p.playbackReady&&app.currentPlayback===p;i++)await new Promise(done=>setTimeout(done,120));
+ if(app.currentPlayback!==p||!p.casting)return;$('#video').pause();$('#playerLoading').classList.add('hidden');
+ try{await sendToTv(p,p.tvDevice,p.type==='live'?0:currentResumeTarget(p,cinemaDuration()||1e9)||0);}
+ catch(err){toast(err.message,true);if(app.currentPlayback===p)await backHere(p,null,true);}
+}
+async function openTelevisions(other=false){
+ const current=app.currentPlayback;if(!current)return;
+ if(!other){if(tvBox.on){$('#tvRemote .is-main')?.focus();return;}const status=await request('/api/tv/session');if(status.receiver&&!status.receiver.paired){receiverPanel(status,current);return;}}
+ showPicker('عرض على التلفزيون',`<div id="tvList"></div><p role="status" data-tv-search>${e(label('جاري البحث عن التلفزيونات على نفس شبكة Wi-Fi…'))}</p><details class="tv-more"><summary>${e(tvText('طرق تانية','Other ways'))}</summary><div></div></details>`);
+ const body=$('#pickerBody'),stamp=String(performance.now()),still=()=>$('#libraryPicker').open&&body.dataset.tvScan===stamp&&app.currentPlayback===current&&$('#tvList');body.dataset.tvScan=stamp;
+ let apple={installed:false};const ar=settings.language==='ar';
+ const draw=rows=>{if(!still()||$('#tvList input'))return;const card=d=>{const t=typeInfo(d.type,ar);return `<div class="tv-row${d.saved?' is-saved':''}"><button class="tv-device" data-tv-device="${e(d.id)}">${icon(t.icon)}<span><bdi>${e(d.name)}</bdi><small>${e(d.saved?tvText('استعملته قبل كده، وبندوّر عليه…','Used before, looking for it…'):(d.name!==d.model?d.model+' · ':'')+t.name)}</small></span></button>${d.type==='Browser'?'':`<button class="icon-btn" data-tv-rename="${e(d.id)}" data-name="${e(d.name)}" aria-label="${e(tvText('سمّيه','Name it'))}" title="${e(tvText('سمّيه','Name it'))}">${icon('edit')}</button>`}${d.type==='AirPlay'&&apple.installed?`<button class="btn btn-ghost" data-tv-pair="${e(d.id)}">${e(tvText('اقتران برمز','Pair with a code'))}</button>`:''}</div>`;};
+  $('#tvList').innerHTML=rows.filter(d=>d.type!=='Browser').map(card).join('');
+  $('.tv-more>div').innerHTML=rows.filter(d=>d.type==='Browser').map(card).join('')+`${window.novaDesktop?.wirelessDisplay?`<button class="btn btn-secondary" data-tv-mirror>${e(tvText('عرض شاشة ويندوز كلها · Miracast','Show the whole Windows screen · Miracast'))}</button>`:''}${!apple.installed?`<button class="btn btn-ghost" data-tv-apple>${e(tvText('إعداد AirPlay للأجهزة اللي بتطلب رمز','Set up AirPlay for devices that ask for a code'))}</button>`:''}`;};
+ draw(await request('/api/tv/devices').catch(()=>[]));
+ const [rows,support]=await Promise.all([request('/api/tv/devices',{method:'POST'}),request('/api/tv/airplay').catch(()=>apple)]);apple=support;if(!still())return;draw(rows);
+ const found=rows.some(d=>d.type!=='Browser'),line=$('[data-tv-search]');line.innerHTML=`${found?'':e(label('لم يظهر تلفزيون. وصّل الجهازين بنفس الشبكة وفعّل Google Cast أو DLNA على التلفزيون.'))} <button class="btn btn-ghost" data-tv-refresh>${e(label('تحديث'))}</button>`;if(!found)$('.tv-more').open=true;
+ lanAccessNotice(body,settings.language);
+}
+document.addEventListener('submit',async ev=>{if(ev.target.id!=='tvNameForm')return;ev.preventDefault();const f=ev.target;try{await request('/api/tv/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:f.dataset.device,name:f.elements[0].value})});await openTelevisions(true);}catch(err){toast(err.message,true);}});
 document.addEventListener('click',async ev=>{
- const b=ev.target.closest('[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin]');if(!b)return;const p=app.currentPlayback;if(!p)return;
- const restore=async()=>{if(app.currentPlayback!==p)return;p.casting=false;if(p.type==='live')await p.connectLive();else $('#video').play().catch(()=>{});};
+ const b=ev.target.closest('[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin],[data-tv-rename]');if(!b)return;const p=app.currentPlayback;if(!p)return;
+ if(b.hasAttribute('data-tv-rename')){const row=b.closest('.tv-row');row.innerHTML=`<form id="tvNameForm" class="assist-key" data-device="${e(b.dataset.tvRename)}"><input type="text" maxlength="40" dir="auto" value="${e(b.dataset.name)}" aria-label="${e(tvText('اسم التلفزيون','Name of the TV'))}"><button class="btn btn-primary">${e(tvText('حفظ','Save'))}</button></form>`;row.querySelector('input').select();return;}
+ let began=false;const here=p.casting;
  try{
    const apple=(action,extra={})=>request('/api/tv/airplay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
    if(b.hasAttribute('data-tv-mirror')){await window.novaDesktop.wirelessDisplay();$('#libraryPicker').close();return;}
-   if(b.hasAttribute('data-tv-apple')){b.disabled=true;b.textContent='جاري إعداد مكوّن AirPlay…';await apple('setup');await openTelevisions();return;}
+   if(b.hasAttribute('data-tv-apple')){b.disabled=true;b.textContent='جاري إعداد مكوّن AirPlay…';await apple('setup');await openTelevisions(true);return;}
    if(b.hasAttribute('data-tv-pair')){b.disabled=true;await apple('pair',{device:b.dataset.tvPair});showPicker('اقتران AirPlay',`<label>رمز التلفزيون <input id="airPin" dir="ltr" inputmode="numeric" maxlength="4"></label><button class="btn btn-primary" data-tv-pin="${e(b.dataset.tvPair)}">تأكيد</button>`);return;}
-   if(b.hasAttribute('data-tv-pin')){b.disabled=true;await apple('confirm',{device:b.dataset.tvPin,pin:$('#airPin').value});await openTelevisions();return;}
-   if(b.hasAttribute('data-tv-refresh')){await openTelevisions();return;}
-   b.disabled=true;if(b.hasAttribute('data-tv-stop')){await request('/api/tv/session',{method:'DELETE'});$('#libraryPicker').close();await restore();return;}
-   const position=$('#video').currentTime||0;p.castWasPlaying=!$('#video').paused;p.casting=true;$('#video').pause();
+   if(b.hasAttribute('data-tv-pin')){b.disabled=true;await apple('confirm',{device:b.dataset.tvPin,pin:$('#airPin').value});await openTelevisions(true);return;}
+   if(b.hasAttribute('data-tv-refresh')){await openTelevisions(true);return;}
+   b.disabled=true;if(b.hasAttribute('data-tv-stop')){await request('/api/tv/session',{method:'DELETE'});$('#libraryPicker').close();await backHere(p,null,true);return;}
+   const position=cinemaPosition();began=true;if(!here)p.castWasPlaying=!$('#video').paused;p.casting=true;$('#video').pause();tvBox.close();
+   b.classList.add('is-busy');const small=b.querySelector('small');if(small)small.textContent=tvText('بنوصّل…','Connecting…');
    if(p.type==='live'){app.hls?.destroy();app.hls=null;await releaseLive(p);}
-   const result=await request('/api/tv/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:b.dataset.tvDevice,profile:p.profile,type:p.type,id:p.id,ext:p.ext,title:p.item.name,compatible:p.compatActive,position,duration:cinemaDuration()})});
-   if(p!==app.currentPlayback){await request('/api/tv/session',{method:'DELETE'});return;}
-   if(result.receiver){receiverPanel(result);return;}$('#libraryPicker').close();toast(label('يعرض الآن على')+' '+result.device);
- }catch(err){if(p.casting){p.casting=false;if(app.currentPlayback===p){if(p.type==='live')await p.connectLive().catch(()=>{});else if(p.castWasPlaying)$('#video').play().catch(()=>{});}}toast(err.message,true);}
+   try{await sendToTv(p,b.dataset.tvDevice,p.type==='live'?0:position);}catch(err){if(app.currentPlayback===p)await backHere(p,{position},here||p.castWasPlaying);throw err;}
+ }catch(err){toast(err.message,true);if(began&&$('#libraryPicker').open)void openTelevisions(true).catch(()=>{});}
  finally{b.disabled=false;}
 });
 function selectSourceProfile(id){if(!id||id==='offline')return;app.activeProfile=id;$('#profileSelect').value=id;localStorage.setItem('nova.activeProfile',id);}
@@ -4606,12 +4661,12 @@ const nowPlaying=()=>{
   const p=app.currentPlayback;if(!cinemaOpen())return null;const ep=p.playingEpisode,at=cinemaPosition(),length=cinemaDuration(),live=p.type==='live';
   return {title:p.item?.name||'',type:p.type,...(ep?{season:Number(ep.season||ep.season_number)||1,episode:Number(ep.episode||ep.episode_num)||undefined}:{}),...(live?{}:{minute:Math.floor(at/60),...(Number.isFinite(length)&&length>0?{of_minutes:Math.round(length/60)}:{})}),paused:!cinemaPlaying(),volume:ducked?.base??playerVolume()};
 };
-const playerVolume=()=>app.nativeActive?Number(app.nativeState?.volume)||0:Math.round($('#video').volume*100);
+const playerVolume=()=>onTv()?Number(tvBox.now?.volume??50):app.nativeActive?Number(app.nativeState?.volume)||0:Math.round($('#video').volume*100);
 let ducked=null;
 /** Lowers the film while somebody speaks. The saved volume stays as it is, and a change made meanwhile wins. */
 function duckPlayer(on){
   const set=v=>{if(app.nativeActive)nativeAction('volume',v);else $('#video').volume=v/100;};
-  if(on){if(ducked||!cinemaOpen())return;const base=playerVolume();if(base<12)return;ducked={base,saved:settings.volume,of:app.currentPlayback};set(Math.round(base*.22));}
+  if(on){if(ducked||!cinemaOpen()||app.currentPlayback.casting)return;const base=playerVolume();if(base<12)return;ducked={base,saved:settings.volume,of:app.currentPlayback};set(Math.round(base*.22));}
   else if(ducked){const d=ducked;ducked=null;if(cinemaOpen())set(settings.volume!==d.saved?settings.volume:d.base);}
 }
 /** Chooses in one of the player's lists by what was said, or tells what there is. */
@@ -4624,6 +4679,8 @@ function chooseTrack(select,words,nothing){
 function playerAct(action,value=0,words=''){
   if(!cinemaOpen())return {ok:false,error:'Nothing is playing.'};
   if(action==='speed'){const speeds=[...$('#speedSelect').options].map(o=>Number(o.value)),n=speeds.reduce((a,b)=>Math.abs(b-(value||1))<Math.abs(a-(value||1))?b:a);$('#speedSelect').value=String(n);$('#speedSelect').dispatchEvent(new Event('change',{bubbles:true}));return {ok:true,speed:n};}
+  if(onTv()&&action==='captions'&&tvBox.now){void tvBox.act('captions',!/^(?:off|none|بدون|من غير|اقفل)/i.test(words||''));return {ok:true};}
+  if(onTv()&&['speed','audio','small_window'].includes(action))return {ok:false,error:'That cannot be changed while it plays on the television.'};
   if(action==='captions'||action==='audio'){const embedded=app.nativeActive&&$(action==='audio'?'#nativeAudio':'#nativeSubtitle');return chooseTrack(embedded||$(action==='audio'?'#novaAudioSelect':'#novaCaptionSelect'),words,action==='audio'?'There is only one sound track.':'This video has no subtitles of its own. The person can add a file with the subtitle button.');}
   if(action==='small_window'){void togglePip();return {ok:true};}
   if(action==='television'){void openTelevisions().catch(err=>toast(err.message,true));return {ok:true,note:'The list of televisions is on the screen and fills up in a few seconds. Use look to see it, then press.'};}
@@ -4637,7 +4694,7 @@ function playerAct(action,value=0,words=''){
   else if(action==='seek'||action==='restart')seekInVideo((action==='seek'?Math.max(0,value)*60:0)-cinemaPosition());
   else if(action==='next'||action==='previous'){if(!playCinemaQueueOffset(action==='next'?1:-1))return {ok:false,error:'There is no other episode in that direction.'};}
   else if(action==='volume')level(value);else if(action==='louder')level(Math.min(100,base+(value||15)));else if(action==='quieter')level(Math.max(0,base-(value||15)));
-  else if(action==='mute'||action==='unmute'){const muted=app.nativeActive?playerVolume()===0:$('#video').muted;if(muted!==(action==='mute'))toggleCinemaMute();}
+  else if(action==='mute'||action==='unmute'){const muted=onTv()?Boolean(tvBox.now?.muted):app.nativeActive?playerVolume()===0:$('#video').muted;if(muted!==(action==='mute'))toggleCinemaMute();}
   else if(action==='fullscreen')void toggleCinemaFullscreen();
   else if(action==='close'){ducked=null;closePlayer();return {ok:true};}
   return action==='status'?{ok:true,...nowPlaying()}:{ok:true};

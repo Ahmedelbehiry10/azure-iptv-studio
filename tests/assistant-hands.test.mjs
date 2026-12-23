@@ -24,10 +24,14 @@ test('goodbye is one of the closing words by itself, not a request that begins w
   for(const t of ['السلام عليكم','سلام عليكم','اقفل الفيلم','اسكت الصوت','وقف','شغل سلام','سلامات','كملا.','شغل الاولي.','',null])assert.ok(!isGoodbye(t,'جارفيس'),String(t));
   assert.deepEqual(['ا','سلام','يا','<b>نور</b>',' زيزو  '].map(fitName),['','','','bنورb','زيزو']);
 });
+test('a name that the recogniser joined to its call is still the name',()=>{
+  for(const t of ['ياربكيزة.','يربكيزة','ياباكيزة شغلي فيلم','يبكيزتي عوز مسلسل جديد'])assert.notEqual(nameHeard(t,'بكيزة'),null,t);
+  for(const t of ['يا محمد تعالى','يلا بينا نمشي','بكرة نشوف','يا كريمة','يمكن بكرة','ياريت نتفرج'])assert.equal(nameHeard(t,'بكيزة'),null,t);
+});
 test('a burst of speech is given whole, and a long one in pieces as well',()=>{
   const got=[],b=bursts({onPiece:(f,whole)=>got.push([f.length,whole])}),push=(n,l)=>{for(let i=0;i<n;i++)b.push(new Int16Array(1600),l);};
   push(20,.002);push(9,.08);push(9,.002);assert.equal(got.length,1);assert.equal(got[0][1],true);push(1,.08);push(9,.002);assert.equal(got.length,1);
-  push(60,.08);push(9,.002);assert.deepEqual(got.slice(1).map(x=>x[1]),[false,false,true]);
+  push(60,.08);push(9,.002);assert.deepEqual(got.slice(1).map(x=>x[1]),[false,false,false,true]);
 });
 test('the assistant may work the whole app, with known actions and settings only',()=>{
   const c=callStep('app',{action:'scroll_down',text:'x'});assert.deepEqual([c.tool,c.action],['app','scroll_down']);assert.equal(callStep('app',{action:'format'}).action,'');

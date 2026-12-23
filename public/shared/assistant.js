@@ -150,7 +150,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(step.tool==='player'){return player.act(step.player,step.value,step.text);}
     if(step.tool==='setting'){const r=control.setting(step.setting,step.text);paint();return r;}
     // From here on it works in the page itself, so the posters of the conversation make room.
-    if(['look','press','write'].includes(step.tool)){await toWork();return step.tool==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:step.tool==='press'?hands.press(step.control,step.confirmed):hands.write(step.control,step.text);}
+    if(['look','press','write'].includes(step.tool)){await toWork();return step.tool==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:step.tool==='press'?hands.press(step.control,step.confirmed,step.text):hands.write(step.control,step.text);}
     if(step.tool==='app'){
       const a=step.action;if(!a)return {ok:false,error:'Unknown action.'};
       if(['download','follow'].includes(a)){const w=at(step.ref);if(!w)return {ok:false,error:'There is no title with that number. Use find first.'};if(a==='follow')await leavePage();return control[a](w,step.season,step.episode);}
@@ -178,7 +178,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       for(let i=0;i<16;i++){
         const r=await request('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,now:context()}),signal});if(signal?.aborted||busy!==current)return;
         if(!r.ok){setup(r.reason,r.chosen);const q=messages.at(-1)?.content;messages.pop();if(q&&!q.startsWith('[app]'))await plainSearch(q,signal);return;}
-        const {step}=r;messages.push({role:'assistant',content:JSON.stringify(step.tool==='none'?{say:step.say,tool:'none'}:{...step,find:step.tool==='find'?step.find:undefined})});
+        const {step}=r;messages.push({role:'assistant',content:r.wrote});
         if(step.say){said=step.say;caption(said);if(speak)void speak(said);if(!speak||!aloud)point(said,true);}
         if(step.tool==='none')return;
         let result;try{result=await run(step,signal);}catch(error){if(signal?.aborted)return;result={ok:false,error:String(error.message||error).slice(0,200)};}
@@ -219,12 +219,11 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
         paint();if(['asleep','opening'].includes(name))wakeup.refresh();}}});
 
   // --- called by name
-  const wakeup=wakeListener({api,language,options:()=>called,free:()=>!talk.on,onWake:rest=>void byName(rest),onState:on=>{waiting=on&&!wakeup.learning;paint();}});
+  const wakeup=wakeListener({api,language,options:()=>called,free:()=>!talk.on,onWake:(rest,lead)=>void byName(rest,lead),onState:on=>{waiting=on&&!wakeup.learning;paint();}});
   function chime(){try{const c=new AudioContext(),g=c.createGain();g.connect(c.destination);g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.12,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.55);for(const [f,t] of [[660,0],[990,.12]]){const o=c.createOscillator();o.frequency.value=f;o.connect(g);o.start(c.currentTime+t);o.stop(c.currentTime+.6);}setTimeout(()=>c.close(),900);}catch{}}
-  async function byName(rest){
-    chime();void api.talk('front').catch(()=>{});if(isGoodbye(rest))return wakeup.refresh();
-    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();caption(text('أيوه، سامعك','Yes, I am listening'));if(!rest)scene.actions(ideas());}await talk.start();}
-    if(rest&&talk.on)await ask(rest);
+  async function byName(rest,lead){
+    chime();void api.talk('front').catch(()=>{});if(isGoodbye(rest)){lead();return wakeup.refresh();}
+    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();caption(text('أيوه، سامعك','Yes, I am listening'));if(!rest)scene.actions(ideas());}await talk.start(lead);}else lead();
   }
   function setCalled(v){called={name:v.name||'',wake:Boolean(v.wake),heard:v.heard||[]};wakeup.refresh();if(!called.wake)waiting=false;paint();}
   if(api?.talk)setTimeout(()=>request('/api/ai/wake').then(setCalled).catch(()=>{}),2500);

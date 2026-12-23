@@ -1305,3 +1305,20 @@ html[data-theme] #detailsModal#detailsModal#detailsModal .person-work>b{display:
 #globalResults .results-more{grid-column:1/-1;text-align:center}
 /* The assistant is waiting to be called by name */
 #smartOpen{position:relative}#smartOpen.is-waiting::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:9px;height:9px;border-radius:50%;background:#7be0a4;box-shadow:0 0 0 2px #17120b;pointer-events:none}
+/* The remote of the television, over the player */
+#tvRemote{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,#241c10,#0b0a08 70%);color:#f6efe0;overflow:auto}
+#tvRemote [hidden]{display:none !important}
+#tvRemote .tv-card{width:min(620px,100%);display:grid;gap:20px;justify-items:center;text-align:center}
+#tvRemote .tv-where{display:flex;align-items:center;gap:10px;margin:0;color:#e8c98a;font-size:15px}#tvRemote .tv-where svg{width:22px;height:22px}
+#tvRemote h2{margin:0;font-size:clamp(20px,3vw,30px);color:#fff;overflow-wrap:anywhere}#tvRemote .tv-phase{margin:0;min-height:1.6em;color:#bfb49d;font-size:14px}
+#tvRemote .tv-line{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+#tvRemote input[type=range]{width:100%;height:24px;margin:0;accent-color:#e0b765;cursor:pointer}
+#tvRemote .tv-keys,#tvRemote .tv-sound,#tvRemote .tv-end{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}#tvRemote .tv-sound input{width:200px}
+#tvRemote .tv-key{display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#f6efe0;cursor:pointer}#tvRemote .tv-key:hover{background:rgba(255,255,255,.16)}
+#tvRemote .tv-key:focus-visible{outline:2px solid #e8c98a;outline-offset:3px}#tvRemote .tv-key svg{width:24px;height:24px}#tvRemote .tv-key.is-main{width:76px;height:76px;background:#e0b765;color:#1b1408}#tvRemote .tv-key.is-main svg{width:32px;height:32px}
+#tvRemote .tv-sound .tv-key{width:44px;height:44px}#tvRemote .tv-key[aria-pressed=true]{color:#e8c98a}
+#tvList,.tv-more>div{display:grid;gap:8px}.tv-row{display:flex;align-items:center;gap:8px}.tv-row form{flex:1}
+html[data-theme] .tv-row .tv-device{flex:1;display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 16px;border:1px solid var(--line,rgba(224,183,101,.25));border-radius:16px;background:var(--elevated);color:var(--ink);text-align:start;cursor:pointer}
+html[data-theme] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#e0b765}.tv-device span{display:grid;gap:2px}.tv-device small{color:var(--quiet);font-size:12.5px}.tv-row.is-saved .tv-device{opacity:.75}
+.tv-more{margin-top:14px}.tv-more summary{cursor:pointer;padding:8px 0;color:var(--quiet)}.tv-steps{display:grid;gap:12px;padding-inline-start:22px}.tv-steps strong{display:block;font-size:22px}
+html[data-theme] #tvRemote#tvRemote .tv-end .btn-ghost{background:rgba(255,255,255,.06)!important;border-color:rgba(255,255,255,.12)!important;color:inherit}

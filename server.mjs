@@ -80,7 +80,7 @@ const livePlayer=createLivePlayer({fetchSource:safeFetch,rewrite:rewriteM3u,reso
   return {url:grant+'/live.m3u8',sample:timing.sample,close:()=>externalPlayGrants.delete(token)};
 }});
 const airplay=appleSupport(DATA_DIR);
-const television=tvOutput({apple:airplay,async sourceFor(item){
+const television=tvOutput({apple:airplay,memory:{read:async()=>JSON.parse(await readFile(join(DATA_DIR,'televisions-v1.json'),'utf8')),write:v=>writeFile(join(DATA_DIR,'televisions-v1.json'),JSON.stringify(v),{mode:0o600})},async sourceFor(item){
   const {profile,type}=item,id=String(item.id||''),ext=String(item.ext||'mp4').toLowerCase();
   const p=profile==='offline'?{id:'offline',kind:'offline'}:findProfile(profile);
   if(!validType(type)||!/^[a-z0-9]{2,5}$/.test(ext))throw Error('مصدر غير صالح');
@@ -169,20 +169,23 @@ const assistant=aiService({login:chatgpt,key:source=>(source==='key'?speechOptio
 export const chatgptAccount={connect:(open,options)=>chatgpt.connect(open,options).then(result=>{assistant.clearPause();return result;}),cancel:()=>chatgpt.cancel(),disconnect:()=>chatgpt.disconnect()};
 const reader=windowsVoice();
 /** The spoken side of the assistant, for the desktop window. The key stays here. */
+// Google's list of models changes rarely; asking for it before every conversation only makes the person wait.
+let liveKept=null;
 export const assistantVoice={
   called:()=>assistant.called(),
   mode:async()=>{await keysReady;const {key,...v}=await assistant.voice();return v;},
   async start({history,now},emit){
     await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
-    const model=await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})});
+    if(liveKept?.key!==v.key||liveKept.until<Date.now())liveKept={key:v.key,until:Date.now()+6*3600000,model:await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})})};
+    const {model}=liveKept;let opened=false;
     return liveSession({key:v.key,model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{}),
-      emit:e=>{if(e.type==='closed')void assistant.spoke(e.used,e.reason);emit(e.type==='tool'?{...e,step:callStep(e.name,e.args)}:e);}});
+      emit:e=>{if(e.type==='ready')opened=true;if(e.type==='closed'&&!opened)liveKept=null;if(e.type==='closed')void assistant.spoke(e.used,e.reason);emit(e.type==='tool'?{...e,step:callStep(e.name,e.args)}:e);}});
   },
   speak:(text,lang)=>reader.speak(text,lang),close:()=>reader.close()
 };
 import {peopleIndex} from './desktop/people-index.mjs';
 let peopleKept;
-const people=()=>peopleKept??=peopleIndex({stamp:()=>libraryWorks().status().checked,async *credits(){yield* libraryWorks().credits();yield* discoveries().credits();}});
+const people=()=>peopleKept??=peopleIndex({stamp:()=>libraryWorks().progress().checked,async *credits(){yield* libraryWorks().credits();yield* discoveries().credits();}});
 const emptySearch=text=>readPlan({type:text.type,people:[text.text],sort:'rating'});
 /** Ordinary words: the titles of a person, however the name is written, and titles whose original name has the words. */
 async function searchNames(q){
@@ -198,7 +201,7 @@ async function searchLibrary(plan,given=null){
   const found=await browseWorks(profiles,new URLSearchParams({facets:'1'}),catalogFor,(profile,type)=>scan.facts(profile,type),(groups,{factOf,ownOf})=>{
     return searchWorks(groups,plan,{factOf,ownOf,near,limit:who?3000:400,credited:who&&(s=>who.refs.get(s.profile+'|'+s.type+'|'+s.id))});
   });
-  const s=scan.status();return {...found,indexed:s.total?s.checked/s.total:0};
+  const s=scan.progress();return {...found,indexed:s.total?s.checked/s.total:0};
 }
 const speechStatus=()=>({mode:speechOptions.mode||(speechOptions.enabled?'cloud':'local'),realtimeConfigured:Boolean(speechOptions.realtimeKey),enabled:speechOptions.enabled,resource:speechOptions.resource,configured:Boolean(speechOptions.key)});
 export const desktopSpeech={mode:()=>'local',offer:(sdp,lang,signal)=>realtimeOffer(speechOptions.realtimeKey,sdp,lang,signal,(...a)=>metadataFetch(...a)),enabled:()=>false,transcribe:(bytes,lang,signal)=>cloudVoice(speechOptions,bytes,lang,signal,(...args)=>metadataFetch(...args))};
@@ -1096,11 +1099,14 @@ async function route(req, res) {
   if(path==='/api/tv/airplay'&&req.method==='GET')return json(res,{installed:await airplay.installed()});
   if(path==='/api/tv/airplay'&&req.method==='POST'){const {device,pin,action}=await readJson(req);
     if(action==='setup')await airplay.setup();else if(action==='pair')await television.pair(device);else if(action==='confirm')await television.confirm(device,pin);else if(action==='cancel')airplay.cancel();else return fail(res,'Invalid action',400);return json(res,{ok:true});}
+  if(path==='/api/tv/devices'&&req.method==='GET')return json(res,await television.known());
+  if(path==='/api/tv/name'&&req.method==='POST'){const {device,name}=await readJson(req);return json(res,await television.rename(String(device),name));}
+  if(path==='/api/tv/control'&&req.method==='POST'){const {action,value}=await readJson(req);return json(res,await television.control(action,value));}
   if(path==='/api/tv/devices'&&req.method==='POST')return json(res,await television.list());
   if(path==='/api/tv/session'){
-    if(req.method==='GET')return json(res,television.status());
+    if(req.method==='GET')return json(res,await television.live());
     if(req.method==='DELETE'){await television.stop();return json(res,{ok:true});}
-    if(req.method==='POST'){const item=await readJson(req);return json(res,await television.start(item.device,item));}
+    if(req.method==='POST'){const item=await readJson(req,4e6);return json(res,await television.start(item.device,item));}
   }
   if(path==='/api/offline/manage'&&req.method==='POST')return json(res,{id:await offlineLibrary.manage(await readJson(req))});
   if(path==='/api/drive/status'&&req.method==='GET')return json(res,{connected:await googleDrive.connected(),upload:await googleDrive.canUpload(),uploadAccount:await googleDrive.uploadAccount()});
@@ -1224,7 +1230,7 @@ async function route(req, res) {
     const light=reqUrl.searchParams.get('light')==='1',work=await knownWork({profile:reqUrl.searchParams.get('profile'),id:reqUrl.searchParams.get('id'),type},!light);
     // Cards need one number, and the scan already has it.
     if(work&&(light||work.unknown||!work.imdb&&!work.tmdb)){const known=mergeScores(work.sources);return json(res,{configured:ratings.getKeys(),unknown:work.unknown,state:work.state,cast:light?[]:work.cast||[],plot:light?'':work.plot||'',credit:work.credit||'',year:work.year||'',genre:work.genre||'',url:/^\d+$/.test(work.elcinema||'')?'https://elcinema.com/work/'+work.elcinema+'/':'',sources:known,average:known[0]?.rating??null});}
-    if(light&&libraryWorks().status().total)libraryWorks().hurry(reqUrl.searchParams.get('profile'),type,[reqUrl.searchParams.get('id')]);
+    if(light&&libraryWorks().progress().total)libraryWorks().hurry(reqUrl.searchParams.get('profile'),type,[reqUrl.searchParams.get('id')]);
     const args=lookupArgs({title,year,type,lang,imdb:reqUrl.searchParams.get('imdb')||'',tmdb:reqUrl.searchParams.get('tmdb')||''},work);
     const [configured,publicData,extra]=await Promise.all([ratings.lookup(args).catch(()=>({sources:[]})),enrichment.lookup(args).catch(()=>({})),allRatings().score(args).catch(()=>[])]);
     const synopsis=bestStory([configured,publicData,...(work?.plot?[{plot:work.plot,credit:work.credit}]:[])],lang);
@@ -1258,7 +1264,7 @@ async function route(req, res) {
   if(req.method==='POST'&&path==='/api/library/probe')return json(res,await probeCatalogSource(await readJson(req)));
   if(req.method==='GET'&&path==='/api/library/works'){
     const data=await browseWorks(profiles,reqUrl.searchParams,catalogFor,(profile,type)=>libraryWorks().facts(profile,type));
-    if(data.health){const s=libraryWorks().status();data.health.indexed=s.total?s.checked/s.total:0;}
+    if(data.health){const s=libraryWorks().progress();data.health.indexed=s.total?s.checked/s.total:0;}
     return json(res,data);
   }
   if (req.method === 'GET' && path === '/api/library/search') return json(res, await unifiedLibrarySearch(reqUrl.searchParams));

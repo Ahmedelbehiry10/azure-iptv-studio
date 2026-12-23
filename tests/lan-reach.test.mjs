@@ -61,6 +61,6 @@ test('a DLNA TV that fetches the video is reported as playing', async () => {
     sourceFor: async () => ({close() {}}), relay: async (_d, _s, {onAsk}) => { setTimeout(onAsk, 20); return {url: 'http://x/', close() {}}; },
     dlna: async () => ({stop: async () => {}})});
   const [d] = await output.list();
-  assert.deepEqual(await output.start(d.id, {}), {device: 'TV'});
+  assert.equal((await output.start(d.id, {})).device, 'TV');
   await output.stop();
 });

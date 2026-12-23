@@ -68,7 +68,7 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
     if(!ids.length)throw new AiError('not-eligible');
     lists.set(who,{ids,until:clock()+3600000});return ids;
   }
-  async function ask({token,who,quality,instructions,input,schema,name='answer',signal}){
+  async function ask({token,who,quality,instructions,input,schema,flat,name='answer',signal}){
     const again=async run=>{let key=await token();try{return await run(key);}catch(error){if(error.reason!=='denied')throw error;key=await token(true);return run(key);}};
     return again(async key=>{
       const model=chooseModel(await models(key,who),quality);if(!model)throw new AiError('not-eligible');
@@ -77,6 +77,7 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
         const r=await call(api+'/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify({model,instructions,input,store:false,stream:true,...extra})},45000,signal);
         if(r.ok){let out;try{out=await readStream(r.body);}catch(error){throw error instanceof AiError?error:new AiError(signal?.aborted?'cancelled':'offline');}return {data:parse(out.text),usage:out.usage,model};}
         const data=await body(r),param=String(data?.error?.param||'').split('.')[0];
+        if(r.status===400&&param==='text'&&flat)throw new AiError('schema');
         // An option that this model does not take is left out from then on.
         if(r.status===400&&['reasoning','text'].includes(param)&&!dropped.has(param)){dropped.add(param);continue;}
         throw new AiError(reasonOf(r.status,data));
@@ -89,7 +90,7 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
     const r=await call(url,{headers},15000),data=await body(r);if(!r.ok)throw new AiError(keyReason(r.status,data));
     const ids=read(data||{});lists.set(who,{ids,until:clock()+3600000});return ids;
   }
-  async function askGemini({key,quality,instructions,input,schema,signal}){
+  async function askGemini({key,quality,instructions,input,schema,flat,signal}){
     const headers={'x-goog-api-key':key,'Content-Type':'application/json'};
     const model=chooseGemini(await listed('gemini',gemini+'/models?pageSize=1000',headers,d=>(d.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''))),quality);if(!model)throw new AiError('none-listed');
     for(const thinking of dropped.has('thinking:'+model)?[false]:[true,false]){
@@ -99,15 +100,16 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
         const c=data?.candidates?.[0],u=data?.usageMetadata||{};if(c?.finishReason!=='STOP')throw new AiError('service');
         return {data:parse((c.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('')),usage:{input:u.promptTokenCount||0,output:(u.candidatesTokenCount||0)+(u.thoughtsTokenCount||0)},model};
       }
-      const why=keyReason(r.status,data);if(thinking&&r.status===400&&why==='service'){dropped.add('thinking:'+model);continue;}
+      const why=keyReason(r.status,data);if(flat&&r.status===400&&why==='service'&&/schema/i.test(JSON.stringify(data)))throw new AiError('schema');
+      if(thinking&&r.status===400&&why==='service'){dropped.add('thinking:'+model);continue;}
       throw new AiError(why);
     }
   }
-  async function askClaude({key,quality,instructions,input,schema,signal}){
+  async function askClaude({key,quality,instructions,input,schema,flat,signal}){
     const headers={'x-api-key':key,'anthropic-version':'2026-10-21','Content-Type':'application/json'};
     const model=chooseClaude(await listed('claude',claude+'/models?limit=100',headers,d=>(d.data||[]).map(m=>String(m.id))),quality);if(!model)throw new AiError('none-listed');
     const r=await call(claude+'/messages',{method:'POST',headers,body:JSON.stringify({model,max_tokens:8000,system:instructions,messages:input,output_config:{effort:'low',format:{type:'json_schema',schema}}})},45000,signal),data=await body(r);
-    if(!r.ok)throw new AiError(keyReason(r.status,data));
+    if(!r.ok)throw new AiError(flat&&r.status===400&&/schema/i.test(JSON.stringify(data))?'schema':keyReason(r.status,data));
     // Any other ending (cut short, refused, or not to the schema) is not an answer.
     if(data?.stop_reason!=='end_turn')throw new AiError('service');
     return {data:parse((data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('')),usage:{input:data.usage?.input_tokens||0,output:data.usage?.output_tokens||0},model};
@@ -118,10 +120,10 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
     try{const r=await fetchImpl(local+'/api/tags',{redirect:'error',signal:AbortSignal.timeout(500)});if(r.ok)name=((await r.json()).models||[]).filter(m=>!m.name.includes('embed')&&/qwen|llama|mistral|gemma|phi/i.test(m.name)).sort((a,b)=>b.size-a.size)[0]?.name||'';}catch{}
     seen={until:clock()+60000,name};return name;
   }
-  async function askLocal({instructions,input,schema,signal}){
+  async function askLocal({instructions,input,schema,flat,signal}){
     const model=await localModel();if(!model)throw new AiError('none');
     const r=await call(local+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:instructions},...input],format:schema,stream:false,options:{temperature:0,num_predict:500}})},60000,signal);
-    const data=await body(r);if(!r.ok)throw new AiError('service');return {data:parse(data?.message?.content),usage:{input:0,output:0},model};
+    const data=await body(r);if(!r.ok)throw new AiError(flat?'schema':'service');return {data:parse(data?.message?.content),usage:{input:0,output:0},model};
   }
   return {ask,askGemini,askClaude,askLocal,localModel,models,forget:()=>lists.clear()};
 }

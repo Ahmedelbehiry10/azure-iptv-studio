@@ -11,6 +11,8 @@ const tone=v=>plain(v).replace(/ /g,'').replace(/[ةه]$/,'ا').replace(/[صث]/
 function away(a,b){let row=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];}
 const CALLS=/^(?:يا|ايه|اي|هاي|هي|هيه|اه|الو|طيب|طب|hey|hi|ok|okay|oh|yeah|ya|o)$/;
 const near=(said,name)=>{const a=tone(said),b=tone(name);if(a.length<2||b.length<2)return false;if(a===b)return true;const d=away(a,b);return b.length>=7?d<=2&&a.length>4:b.length>=4&&d<=1&&a[0]===b[0];};
+// "ياربكيزة" for "يا بكيزة": the call and the name in one word, with a letter too many.
+const joined=(said,name)=>{const a=tone(said),b=tone(name);return a===tone('يا'+plain(name))||a===tone('ي'+plain(name))||b.length>=4&&a[0]==='ي'&&!/ /.test(said)&&['يا','ي'].some(c=>away(a,tone(c+plain(name)))<=1);};
 /** Whether a sentence starts by calling the name. Gives what was said after it, or null. */
 export function nameHeard(sentence,name,learned=[]){
   const words=plain(sentence).split(' ').filter(Boolean),names=[name,...learned].filter(n=>plain(n).length>1);if(!words.length||!names.length)return null;
@@ -18,7 +20,7 @@ export function nameHeard(sentence,name,learned=[]){
   for(const start of from?[from,0]:[0])for(let n=1;n<=Math.min(4,words.length-start);n++){
     const said=words.slice(start,start+n).join(' ');
     // The recogniser often joins the call to the name: "ينور" for "يا نور".
-    if(names.some(x=>near(said,x)||tone('يا'+plain(x))===tone(said)||tone('ي'+plain(x))===tone(said)||/[a-z]/i.test(said)!==/[a-z]/i.test(x)&&samePerson(said,x)))return words.slice(start+n).join(' ');
+    if(names.some(x=>near(said,x)||joined(said,x)||/[a-z]/i.test(said)!==/[a-z]/i.test(x)&&samePerson(said,x)))return words.slice(start+n).join(' ');
   }
   return null;
 }
@@ -36,7 +38,7 @@ export function isGoodbye(sentence,name='',learned=[]){
 export const fitName=v=>{const n=String(v||'').replace(/[^\p{L}\p{M} ]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);return tone(n).length>=2&&!STOPS.has(plain(n))&&!CALLS.test(plain(n))?n:'';};
 
 /** Follows bursts of speech in 100 ms frames. A long one is looked at in pieces, so that a name in the middle of other sound is found too. */
-export function bursts({onPiece,first=26,pause=7,longest=80}){
+export function bursts({onPiece,first=22,pause=6,longest=80}){
   let noise=.004,frames=[],voiced=0,quiet=0,on=false,checked=0;
   const reset=()=>{frames=[];voiced=quiet=checked=0;on=false;};
   return {reset,push(pcm,level){
@@ -51,16 +53,22 @@ export function bursts({onPiece,first=26,pause=7,longest=80}){
 export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
   let s=null,lesson=null,retry=0;
   const can=()=>Boolean(api?.talk&&navigator.mediaDevices?.getUserMedia),wanted=()=>{const o=options();return can()&&(Boolean(lesson)||o.wake&&Boolean(o.name))&&free();};
-  function stop(){const t=s;s=null;if(!t)return;t.stop.abort();clearInterval(t.keep);t.stream?.getTracks().forEach(x=>x.stop());t.ctx?.close().catch(()=>{});onState(false);}
+  const quit=t=>{t.over=true;clearTimeout(t.left);t.stop.abort();clearInterval(t.keep);t.stream?.getTracks().forEach(x=>x.stop());t.ctx?.close().catch(()=>{});};
+  function stop(){const t=s;s=null;if(!t)return;quit(t);onState(false);}
+  /** The microphone stays with this until the conversation has its own, so that nothing said meanwhile is lost. */
+  function handOver(t,from){
+    s=null;t.kept=t.recent.slice(Math.max(0,t.recent.length-(t.count-from)));t.recent=[];t.left=setTimeout(()=>quit(t),20000);onState(false);
+    return ()=>{if(t.over)return [];const all=t.kept;t.kept=[];quit(t);return all;};
+  }
   async function start(){
-    if(s||!wanted())return;const t=s={stop:new AbortController(),busy:false,next:null,rest:0};
+    if(s||!wanted())return;const t=s={stop:new AbortController(),busy:false,next:null,rest:0,recent:[],count:0};
     try{
       await api.talk('listen');if(s!==t)return;
       t.ctx=new AudioContext({latencyHint:'playback'});t.ctx.resume().catch(()=>{});
       const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
       if(s!==t){stream.getTracks().forEach(x=>x.stop());return;}t.stream=stream;
-      const cut=bursts({onPiece:(frames,whole)=>{t.next={frames,whole};void check(t);}});
-      await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(s===t)cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});
+      const cut=bursts({onPiece:(frames,whole)=>{t.next={frames,whole,end:t.count};void check(t);}});
+      await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(t.kept){t.kept.push(f);return;}if(s!==t)return;t.recent.push(f);t.count++;if(t.recent.length>160)t.recent.shift();cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});
       if(s!==t)return;t.cut=cut;t.keep=setInterval(()=>{if(s===t)void api.talk('listen').catch(()=>{});},60000);retry=0;onState(true);
     }catch{if(s===t){stop();again();}}
   }
@@ -76,11 +84,8 @@ export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
       else{
         const rest=nameHeard(text,name,o.heard);
         if(rest!==null){
-          // Called in the middle of a sentence: the rest of it is waited for.
-          if(!piece.whole){const more=await new Promise(done=>{const end=Date.now()+4500,w=setInterval(()=>{if(t.next?.whole||Date.now()>end||s!==t){clearInterval(w);done(t.next?.whole?t.next:null);}},80);});
-            if(s!==t)return;let words=rest;if(more){const full=await api.voiceTranscribe(waveform(more.frames,more.frames.length),language(),true,'يا '+name).catch(()=>'');if(s!==t)return;words=nameHeard(full,name,o.heard)??rest;}
-            stop();return onWake(words);}
-          stop();return onWake(rest);
+          // Called and nothing more: only what comes after the name goes on. Otherwise the whole sentence does, as sound.
+          return onWake(rest,handOver(t,piece.whole&&!rest?piece.end:piece.end-piece.frames.length));
         }
       }
     }catch{}finally{t.busy=false;}

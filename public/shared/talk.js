@@ -29,21 +29,27 @@ export function talker({api,language,history,now,answer,run,on}){
     return {add,pcm(bytes,rate){const count=bytes.byteLength>>1;if(!count)return;const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),b=t.ctx.createBuffer(1,count,rate),out=b.getChannelData(0);for(let i=0;i<count;i++)out[i]=v.getInt16(i*2,true)/32768;add(b);},
       lead(){return playing.size?Math.max(0,at-t.ctx.currentTime):0;},stop(){for(const n of playing){n.onended=null;try{n.stop();}catch{}}playing.clear();at=0;},get busy(){return playing.size>0;}};
   }
-  function release(t){t.unsay?.();clearInterval(t.watch);t.stop.abort();t.off?.();t.out?.stop();t.stream?.getTracks().forEach(x=>x.stop());t.ctx?.close().catch(()=>{});}
+  function release(t){t.lead?.();t.unsay?.();clearInterval(t.watch);t.stop.abort();t.off?.();t.out?.stop();t.stream?.getTracks().forEach(x=>x.stop());t.ctx?.close().catch(()=>{});}
   function end(reason='',detail=''){const t=s;if(!t)return;s=null;release(t);api.talk('stop').catch(()=>{});on.duck(false);state('asleep',{reason,detail});}
 
-  async function start(){
-    if(s)return;
-    if(!api?.talk||!navigator.mediaDevices?.getUserMedia)return state('asleep',{reason:'desktop'});
-    const t=s={stop:new AbortController(),muted:false,heardAt:Date.now(),busy:0};state('opening');
+  /** `lead` gives the frames that were heard before this microphone opened. */
+  async function start(lead=null){
+    if(s)return void lead?.();
+    if(!api?.talk||!navigator.mediaDevices?.getUserMedia)return void lead?.(),state('asleep',{reason:'desktop'});
+    const t=s={lead,stop:new AbortController(),muted:false,heardAt:Date.now(),busy:0};state('opening');
     try{
       t.ctx=new AudioContext({latencyHint:'interactive'});t.ctx.resume().catch(()=>{});t.out=speaker(t);
       const mode=await api.talk('arm');if(s!==t)return;t.mode=mode.mode;t.why=mode.reason||'';
+      // The line to Gemini and the microphone open side by side.
+      const linked=t.mode==='gemini'?live(t):null;linked?.catch(()=>{});
       const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
       if(s!==t){stream.getTracks().forEach(x=>x.stop());return;}t.stream=stream;
-      if(t.mode==='gemini'&&!await live(t)){if(s!==t)return;t.mode='local';await api.talk('arm').catch(()=>{});}
+      // What is said before the line is open is kept, and sent as soon as it is.
+      const hold=[],hear=f=>{if(t.lead){hold.push(...t.lead());t.lead=null;}hold.push(f);if(t.feed)for(const x of hold.splice(0))t.feed?.(x);};
+      const capture=captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(s===t&&!t.muted){on.level(f.level);hear(f);}},()=>{if(s===t)end('microphone');});capture.catch(()=>{});
+      if(linked&&!await linked){if(s!==t)return;t.mode='local';await api.talk('arm').catch(()=>{});}
       if(s!==t)return;if(t.mode==='local')local(t);
-      await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(s===t&&!t.muted){on.level(f.level);t.feed?.(f);}},()=>{if(s===t)end('microphone');});
+      await capture;
       if(s!==t)return;state('listening',{mode:t.mode,reason:t.why});
       t.watch=setInterval(()=>{if(s!==t)return;if(t.mode==='local')void api.talk('keep');if(t.out.busy||t.busy)alive(t);else if(Date.now()-t.heardAt>QUIET)end('quiet');},5000);
     }catch(error){if(s===t)end(error.name==='NotAllowedError'?'permission':'microphone');}

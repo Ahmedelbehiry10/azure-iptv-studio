@@ -2,7 +2,7 @@
  *  Holds the person's choices, one monthly limit for all API keys, and the order of what is tried. */
 import {aiClient,AiError,priceOf,guessTokens,reasonFrom} from './ai-client.mjs';
 import {planSchema,planRules,planInput,readPlan,emptyPlan} from './smart-search.mjs';
-import {typedRules,chatInput,stepSchema,readStep} from './assistant-chat.mjs';
+import {typedRules,chatInput,stepSchema,briefSchema,readStep} from './assistant-chat.mjs';
 import {SPEAKERS} from './gemini-live.mjs';
 import {lastFour} from './rating-keys.mjs';
 import {fitName} from '../public/shared/wake-name.js';
@@ -27,7 +27,14 @@ export function aiService({login,key,options,usage,works,search,client=aiClient(
     if(typeof v.name==='string'){out.name=fitName(v.name);if(out.name!==set.name)out.heard=[];if(!out.name)out.wake=false;}if(typeof v.wake==='boolean')out.wake=v.wake&&Boolean(out.name??set.name);if(Array.isArray(v.heard))out.heard=[...new Set(v.heard.map(fitName).filter(Boolean))].slice(0,8);return out;}
   const turn=()=>{const m=month(clock());if(spent.month!==m)spent={month:m,cost:0,asks:0,plan:0,voice:0};};
   async function record(source,result){turn();if(KEYED[source]){spent.cost+=priceOf(result.model,result.usage.input,result.usage.output);spent.asks++;}else if(source==='chatgpt')spent.plan++;await usage.write(spent).catch(()=>{});}
+  // `flat` is a simpler form of the same schema, for a service that refuses the first one. It is remembered.
+  const simple=new Set();
   async function ask(source,request){
+    const plain=()=>{const {flat,...rest}=request;return {...rest,schema:flat||rest.schema};};
+    if(simple.has(source))return askOnce(source,plain());
+    try{return await askOnce(source,request);}catch(error){if(error?.reason!=='schema')throw error;simple.add(source);return askOnce(source,plain());}
+  }
+  async function askOnce(source,request){
     if(source==='local')return client.askLocal(request);
     if(!set.external)throw new AiError('off');
     if((pause[source]||0)>clock())throw new AiError('limit');
@@ -57,7 +64,7 @@ export function aiService({login,key,options,usage,works,search,client=aiClient(
   /** The next step of a typed conversation. The page carries it out and comes back with what happened. */
   async function chat(messages,now,signal){
     const input=chatInput(messages,now);if(!input.length)return {ok:false,reason:'unclear'};
-    const {failed,...r}=await answer({instructions:typedRules(year(),set.name),input,schema:stepSchema,name:'assistant_step',signal},data=>({step:readStep(data)}));
+    const {failed,...r}=await answer({instructions:typedRules(year(),set.name),input,schema:briefSchema,flat:stepSchema,name:'assistant_step',signal},data=>({step:readStep(data),wrote:JSON.stringify(data).slice(0,1900)}));
     return failed?{ok:false,reason:r.reason,chosen:set.source}:{ok:true,...r};
   }
   /** How the next spoken conversation runs: with Gemini when its key is there and usable, otherwise on this computer. */

@@ -117,3 +117,14 @@ test('the strip is a straight row that slides without an end',async()=>{
   const moved=rowSeats(5,2.5,o);assert.ok(moved.filter(x=>x.show<.05).length===1,'a card changes sides only while it is unseen');
   assert.deepEqual(rowSeats(5,7,o),rowSeats(5,2,o));assert.equal(rowSeats(6,0,o).filter(x=>x.show>.9).length,5);
 });
+test('a typed step carries only what its tool uses, and a service that refuses that form gets the plain one from then on',async()=>{
+  const {briefSchema}=await import('../desktop/assistant-chat.mjs'),{AiError}=await import('../desktop/ai-client.mjs');
+  const tools=briefSchema.properties.do.anyOf.map(o=>o.properties.tool.enum[0]);assert.deepEqual(tools,stepSchema.properties.tool.enum);
+  for(const o of briefSchema.properties.do.anyOf)assert.deepEqual(o.required,Object.keys(o.properties));
+  assert.deepEqual((({say,tool,ref,season})=>({say,tool,ref,season}))(readStep({say:'حاضر',do:{tool:'play',ref:3,season:2,episode:0}})),{say:'حاضر',tool:'play',ref:3,season:2});
+  const f=readStep({say:'',do:{tool:'find',type:'movie',genres:['comedy']}});assert.deepEqual([f.tool,f.find.type,f.find.genres],['find','movie',['comedy']]);
+  const asked=[],store=()=>({read:async()=>({source:'gemini'}),write:async()=>{}}),client={localModel:async()=>'',forget(){},askGemini:async r=>{asked.push(r.schema===briefSchema);if(r.schema===briefSchema)throw new AiError('schema');return {data:{say:'أهلا',tool:'none'},model:'m',usage:{input:1,output:1}};}};
+  const s=aiService({login:{status:async()=>({})},key:()=>'k',options:store(),usage:{read:async()=>null,write:async()=>{}},client});
+  for(let i=0;i<2;i++){const r=await s.chat([{role:'user',content:'أهلا'}],null);assert.equal(r.step.say,'أهلا');assert.equal(JSON.parse(r.wrote).tool,'none');}
+  assert.deepEqual(asked,[true,false,false]);
+});

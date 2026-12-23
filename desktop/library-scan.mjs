@@ -19,7 +19,8 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     CREATE TABLE IF NOT EXISTS works(profile TEXT,kind TEXT,id TEXT,name TEXT NOT NULL,sort TEXT NOT NULL DEFAULT '',hint TEXT NOT NULL DEFAULT '{}',
       state TEXT NOT NULL DEFAULT '',due INTEGER NOT NULL DEFAULT 0,tries INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL DEFAULT 0,
       imdb TEXT NOT NULL DEFAULT '',tmdb TEXT NOT NULL DEFAULT '',data TEXT NOT NULL DEFAULT '{}',ver INTEGER NOT NULL DEFAULT 0,deep INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(profile,kind,id)) WITHOUT ROWID;
-    CREATE INDEX IF NOT EXISTS works_due ON works(deep,due,sort);`);
+    CREATE INDEX IF NOT EXISTS works_due ON works(deep,due,sort);
+    CREATE INDEX IF NOT EXISTS works_at ON works(at);`);
   // A better matching method looks again at everything it did not settle for certain.
   db.prepare("UPDATE works SET due=0,ver=? WHERE ver<? AND state NOT IN('sure','fixed')").run(VERSION,VERSION);
   // Titles settled before language and country were kept: only those two are asked for, after everything new.
@@ -264,6 +265,8 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     const hint={...JSON.parse(row.hint||'{}'),asked:1},other=names.map(n=>clean(n,150)).filter(n=>nameKey(n).length>1).slice(0,3);if(other.length)hint.other=other;
     db.prepare('UPDATE works SET hint=?,due=?,deep=0,tries=0 WHERE profile=? AND kind=? AND id=?').run(JSON.stringify(hint),other.length?0:row.due,profile,kind,row.id);return other.length>0;
   }
+  /** How far it has come, cheap enough to ask at every search. */
+  const tally=db.prepare('SELECT (SELECT count(*) FROM works) total,(SELECT count(*) FROM works WHERE at>0) checked'),progress=()=>({...tally.get()});
   function status(){
     const t=db.prepare(`SELECT count(*) total,sum(at>0) checked,sum(at>0 AND deep=0 AND due<=${Math.floor(clock())}) again,sum(deep) slow,sum(json_array_length(data,'$.sources')>0) rated,sum(state='sure' OR state='fixed') sure,sum(state='likely') likely,sum(state='weak') weak,sum(state='none') missing,sum(length(json_extract(data,'$.plot'))>=16) story,sum(json_array_length(data,'$.cast')>0) cast,sum(tmdb<>'') tmdb,sum(imdb<>'') imdb FROM works`).get();
     return {...Object.fromEntries(Object.entries(t).map(([k,v])=>[k,v||0])),active:running,paused,nextIn:Math.max(0,(db.prepare('SELECT min(due) d FROM works').get().d??Infinity)-clock()),offline:resting>clock(),limits:{...sources.limits?.(),provider:calls.limit}};
@@ -289,7 +292,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     const base={imdb,tmdb,elcinema,names:[clean(pick.title,200)],year:String(pick.year||'').match(/(?:19|20)\d{2}/)?.[0]||'',type:kind},work=await full(base,kind,arabic(row.name)?'ar':'en',true);
     await finish(row,'fixed',{...work,elcinema:work.elcinema||elcinema},null,null);return get(profile,kind,id);
   }
-  return {seed,keepProfiles,start,hurry,get,now,scores,facts,people,credits,hard,suggest,status,options,fix,
+  return {seed,keepProfiles,start,hurry,get,now,scores,facts,people,credits,hard,suggest,status,progress,options,fix,
     pause(value){paused=value;if(!value)start();},recheck(){db.prepare("UPDATE works SET due=0 WHERE state IN('weak','none','')").run();queue=[];start();},
     async close(){closed=true;clearTimeout(timer);await Promise.allSettled([...flying.values()].map(job=>Promise.race([job,new Promise(ok=>setTimeout(ok,1500))])));db.close();}};
 }

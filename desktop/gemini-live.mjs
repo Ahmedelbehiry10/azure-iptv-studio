@@ -24,7 +24,7 @@ export async function liveModel(key,{fetchImpl=fetch,list=LIST}={}){
   if(!model)throw Object.assign(Error('none-listed'),{reason:'none-listed'});return model;
 }
 export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST,Socket=WebSocket,clock=Date.now}){
-  let ws=null,open=false,over=false,handle='',leaving=false,tries=0,heardMs=0,saidMs=0,turnOpen=false;
+  let ws=null,open=false,over=false,handle='',leaving=false,tries=0,heardMs=0,saidMs=0,turnOpen=false,told=false;
   const send=packet=>{if(open&&ws?.readyState===1)ws.send(JSON.stringify(packet));};
   function finish(reason,detail=''){if(over)return;over=true;open=false;const old=ws;ws=null;try{old?.close(1000);}catch{}emit({type:'closed',reason,detail:String(detail).slice(0,200),used:used()});}
   const used=()=>({heard:Math.round(heardMs/1000),said:Math.round(saidMs/1000)});
@@ -44,7 +44,7 @@ export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST
     };
   }
   function read(m,timer){
-    if(m.setupComplete){clearTimeout(timer);const first=!handle&&!tries;open=true;if(first)emit({type:'ready',model});return;}
+    if(m.setupComplete){clearTimeout(timer);const first=!told;open=told=true;if(first)emit({type:'ready',model});return;}
     if(m.sessionResumptionUpdate?.resumable&&m.sessionResumptionUpdate.newHandle)handle=m.sessionResumptionUpdate.newHandle;
     if(m.goAway){leaving=true;if(!turnOpen&&handle)renew();}
     const c=m.serverContent;

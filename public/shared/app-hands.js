@@ -67,7 +67,12 @@ export function appHands({accounts=()=>[],talkUi='#talkScene,.talk-mini,[data-ta
     try{await act();await wait(settle);}finally{window.confirm=real;}
     return question;
   }
-  async function press(n,confirmed=false){
+  /** One control by the words on it. Nothing is guessed when several could be meant. */
+  function called(words){
+    const key=aliasKey(words);if(!key)return 0;list=gather();const names=list.map(el=>aliasKey(nameOf(el))),exact=names.flatMap((n,i)=>n===key?[i+1]:[]),near=exact.length?exact:names.flatMap((n,i)=>n.includes(key)?[i+1]:[]);return near.length===1?near[0]:0;
+  }
+  async function press(n,confirmed=false,words=''){
+    if(!n&&words){n=called(words);if(!n)return {ok:false,error:'No single control has these words. Press one of these by its number.',...look()};}
     const el=list[n-1];if(!el||!seen(el))return {ok:false,error:'That control is not on the screen now. Look again.',...look()};
     const name=nameOf(el);if(secret(el)||byHand(el))return {ok:false,error:'The person has to do this one by hand: it is about signing in or a private key.'};
     if(el.disabled)return {ok:false,error:'This control is switched off now.'};
