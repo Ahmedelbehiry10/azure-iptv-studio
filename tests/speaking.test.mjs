@@ -10,8 +10,8 @@ test('the words follow the sound that has been heard, not the network',()=>{
 test('a voice over the answer holds it, then stops it; a short noise does not',()=>{
   const b=bargeIn(),say=(...l)=>l.map(x=>b.push(x)).filter(Boolean);
   assert.deepEqual(say(...Array(30).fill(.003),.02,.003,.003),[]);
-  assert.deepEqual(say(.1,.1,.1,...Array(8).fill(.003)),['maybe','over']);b.reset();
-  assert.deepEqual(say(.1,.2,.1,.01,.15,.2,.01,.1,.1),['maybe','sure']);b.reset();
+  assert.deepEqual(say(.1,.1,.1,.1,...Array(8).fill(.003)),['maybe','over']);b.reset();
+  assert.deepEqual(say(.1,.2,.1,.1,.01,.15,.2,.01,.1,.1),['maybe','sure']);b.reset();
   // A steady rest of the film's sound is no voice.
   assert.deepEqual(say(...Array(200).fill(.011)),[]);
 });
@@ -29,6 +29,7 @@ async function stage(t){
   t.after(()=>{for(const [k,d] of Object.entries(saved))d?Object.defineProperty(globalThis,k,d):delete globalThis[k];});
   const ctxs=[];let emit,frame,asked=[],sent=[],log=[];
   class Ctx{constructor(){this.currentTime=0;this.nodes=[];this.destination={};this.on=true;ctxs.push(this);}resume(){this.on=true;return Promise.resolve();}suspend(){this.on=false;return Promise.resolve();}close(){return Promise.resolve();}
+    createGain(){const g={connect(){},gain:{value:1,cancelScheduledValues(){},setTargetAtTime(v){g.gain.value=v;}}};this.volume=g.gain;return g;}
     createBuffer(_c,n,rate){return {duration:n/rate,getChannelData:()=>new Float32Array(n)};}
     createBufferSource(){const c=this,n={connect(){},start(at){n.end=at+n.buffer.duration;c.nodes.push(n);},stop(){c.nodes=c.nodes.filter(x=>x!==n);}};return n;}
     move(secs){if(!this.on)return;this.currentTime+=secs;for(const n of this.nodes.filter(n=>n.end<=this.currentTime)){this.nodes=this.nodes.filter(x=>x!==n);n.onended?.();}}}
@@ -50,14 +51,20 @@ test('a page opens only when what was said before it has been heard, once, and t
   const s=await stage(t);assert.deepEqual(s.asked,['all']);
   s.emit({type:'said',text:'ده فيلم حلو'});s.sound(4);s.emit({type:'tool',id:'1',name:'find',step:{tool:'find'}});s.emit({type:'tool',id:'2',name:'details',step:{tool:'details'}});s.emit({type:'tool',id:'2',name:'details',step:{tool:'details'}});
   await s.wait(90);assert.deepEqual(s.sent.map(x=>x.name),['find']);assert.ok(!has(s.log,'cards')&&!has(s.log,'details'));
-  await s.hear(2);assert.ok(!has(s.log,'details'));await s.hear(2.2);
+  await s.hear(2);assert.ok(!has(s.log,'details'));await s.hear(2.3);
   assert.ok(s.log.indexOf('cards')>=0&&s.log.indexOf('cards')<s.log.indexOf('details'));assert.equal(s.log.filter(x=>x==='details').length,1);assert.deepEqual(s.sent.map(x=>x.name),['find','details']);assert.match(s.sent[1].response.already_said,/Do not say it again/);
 });
 test('a voice stops the answer even when the service has already sent all of it',async t=>{
   const s=await stage(t);s.emit({type:'said',text:'كلام طويل '.repeat(12)});s.sound(9);s.emit({type:'tool',id:'1',name:'play',step:{tool:'play'}});s.emit({type:'turn'});await s.hear(3);
-  for(let i=0;i<4;i++)s.frame(.2);await s.wait(30);assert.equal(s.out.on,false);for(let i=0;i<6;i++)s.frame(.2);await s.wait(30);
-  const cut=s.log.find(x=>x.startsWith('cut '));assert.ok(cut.length>20&&cut.length<90);assert.equal(s.out.nodes.length,0);await s.wait(450);assert.ok(!has(s.log,'play'));assert.equal(s.sent[0].response.ok,false);
-  s.emit({type:'heard',text:'لا، هات كوميدي'});s.emit({type:'said',text:'حاضر'});s.sound(1);await s.hear(1.1);assert.ok(has(s.log,'said حاضر'));
+  for(let i=0;i<5;i++)s.frame(.2);await s.wait(30);assert.ok(s.out.on&&s.out.volume.value<.5,'lower at first');for(let i=0;i<5;i++)s.frame(.2);await s.wait(30);assert.equal(s.out.on,false,'then it waits');assert.equal(s.out.nodes.length,1,'nothing is lost yet');
+  s.emit({type:'heard',text:'لا'});await s.wait(30);assert.equal(s.out.on,true);
+  const cut=s.log.find(x=>x.startsWith('cut '));assert.ok(cut.length>15&&cut.length<90);assert.equal(s.out.nodes.length,0);await s.wait(450);assert.ok(!has(s.log,'play'));assert.equal(s.sent[0].response.ok,false);
+  s.emit({type:'heard',text:'لا، هات كوميدي'});s.emit({type:'said',text:'حاضر'});s.sound(1);await s.hear(1.3);assert.ok(has(s.log,'said حاضر'));
+});
+test('a noise that was no word takes nothing away, and sound that comes in jerks is not chopped',async t=>{
+  const s=await stage(t);s.emit({type:'said',text:'كلام طويل '.repeat(12)});s.sound(9);await s.hear(2);
+  for(let i=0;i<12;i++)s.frame(.2);await s.wait(30);assert.equal(s.out.on,false);await s.wait(2900);assert.equal(s.out.on,true);assert.equal(s.out.volume.value,1);assert.equal(s.out.nodes.length,1);assert.ok(!s.log.some(x=>x.startsWith('cut')));
+  await s.hear(8);const at=s.out.currentTime;s.sound(1);const first=s.out.nodes[0].end-1-at;assert.ok(first>.2,'more is kept in hand after it ran dry');s.sound(1);assert.equal(s.out.nodes[1].end-s.out.nodes[0].end,1);
 });
 test('the rest of an answer that was cut is never heard, and a question written late cuts nothing',async t=>{
   const s=await stage(t);s.emit({type:'said',text:'أول الكلام وبعده كلام'});s.sound(5);await s.hear(.5);s.emit({type:'heard',text:'سؤالي'});assert.ok(has(s.log,'late سؤالي'));assert.equal(s.out.nodes.length,1);

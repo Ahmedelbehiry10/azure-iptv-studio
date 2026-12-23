@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {titleParts,chooseWork} from '../desktop/title-match.mjs';
+import {titleParts,chooseWork,mended} from '../desktop/title-match.mjs';
+import {posterMatch} from '../desktop/poster-match.mjs';
+import {indexReport} from '../public/shared/index-report.js';
 import {titleSources,lane,SourceDown,workPage,searchPage} from '../desktop/title-sources.mjs';
 import {libraryScan} from '../desktop/library-scan.mjs';
 import {storySearch} from '../desktop/story-search.mjs';
@@ -117,4 +119,31 @@ test('new titles go before ones that are looked at again, and one failed questio
     order.length=0;down=new SourceDown('busy');scan=libraryScan({file:join(dir,'b.sqlite'),sources,workers:1});
     await scan.seed('p','movie',Array.from({length:20},(_,i)=>row('Film '+String.fromCharCode(65+i))));scan.start();await until(()=>order.length>=20);assert.equal(scan.status().offline,false);
   }finally{await scan.close();await rm(dir,{recursive:true,force:true});}
+});
+test('marks of other languages go, dots become spaces, and one wrong letter with the same length is enough',()=>{
+  for(const [raw,title] of [['Only Fools Rush In RU','Only Fools Rush In'],['REC2 SP','REC2'],['Police Story 2 [as]','Police Story 2'],['Beyond The Edge [V]','Beyond The Edge'],['The.Kerala.Story.2.Goes.Beyond','The Kerala Story 2 Goes Beyond'],['S.W.A.T.','S.W.A.T.'],['It','It']])assert.equal(titleParts(raw).title,title);
+  const ask=(name,works,more={})=>chooseWork({...titleParts(name),type:'movie',...more},works);
+  assert.equal(ask('Django Unchaine [D]',[film('1','Django Unchained',{minutes:165,votes:9000})],{minutes:166}).state,'likely');
+  assert.equal(ask('Django Unchaine',[film('1','Django Unchained',{minutes:165,votes:9000})]).state,'weak','the length has to agree');
+  assert.notEqual(ask('Star Warrior 2',[film('1','Star Warrior 3',{minutes:100,votes:900})],{minutes:100}).state,'likely','another number is another film');
+  assert.equal(ask('The Two Towers',[film('1','The Two Towers',{minutes:179,votes:9000})],{minutes:236}).state,'likely','a longer cut');
+  assert.deepEqual(mended('The Bearr'),['The Bear']);assert.deepEqual(mended('الشك'),[]);
+});
+test('the poster decides between works of one name, and an unclear picture decides nothing',async t=>{
+  const picture=seed=>{let x=seed;return Uint8Array.from({length:272},()=>(x=x*48271%2147483647)&255);},a=picture(11),b=picture(9001),pics={'https://l/a':a,'https://t/1':b,'https://t/2':a.map(v=>v*.9),'https://t/3':a,'https://l/flat':new Uint8Array(272)};
+  const match=posterMatch({fetchImpl:async url=>({ok:true,headers:new Headers(),arrayBuffer:async()=>pics[url].buffer.slice(0)}),read:async bytes=>bytes}),w=n=>({key:n,poster:'https://t/'+n});
+  assert.equal((await match('https://l/a',[w('1'),w('2')])).key,'2');assert.equal(await match('https://l/a',[w('2'),w('3')]),null,'two alike');
+  assert.equal(await match('https://l/a',[w('1')]),null);assert.equal(await match('https://l/flat',[w('1')]),null);assert.equal(await match('',[w('1')]),null);
+  const dir=await folder(t),net=world(FILMS.slice(0,2)),asked=[];
+  const scan=libraryScan({file:join(dir,'w.sqlite'),sources:titleSources({fetchImpl:async(...x)=>{const r=await net.fetchImpl(...x),j=r.json;return {...r,json:async()=>{const d=await j();for(const m of d?.results?.length?d.results:[])m.poster_path='/'+m.id;return d;}};},token:()=>'token',wait:1}),
+    provider:async()=>({info:{movie_image:'https://l/a'}}),samePoster:async(logo,works)=>{asked.push(logo,works.length);return works.find(x=>x.tmdb==='2');}});
+  await scan.seed('p','movie',[{id:'a',name:'Sabrina'}]);const found=await scan.now('p','movie','a');assert.deepEqual([found.state,found.year],['sure','1995']);assert.deepEqual(asked,['https://l/a',2]);
+  assert.equal(scan.status().left,0);await scan.close();
+});
+test('the indexing says whether it works, waits or has finished',()=>{
+  const tools={label:x=>x,number:String},base={total:100,checked:100,left:0,active:0,weak:5,missing:2,key:true};
+  assert.deepEqual([indexReport(base,[],tools).state,indexReport(base,[],tools).working],['done',false]);
+  const busy=indexReport({...base,left:40,active:3,current:'Sabrina'},[{at:0,left:60},{at:60000,left:40}],tools);
+  assert.equal(busy.working,true);assert.match(busy.head,/40/);assert.match(busy.now,/Sabrina.*2/);assert.equal(busy.part,.6);
+  assert.equal(indexReport({...base,offline:true},[],tools).state,'waiting');
 });

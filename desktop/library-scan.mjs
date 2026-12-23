@@ -4,16 +4,16 @@ import {DatabaseSync} from 'node:sqlite';
 import {setImmediate as tick} from 'node:timers/promises';
 import {castNames} from '../public/shared/cast-search.js';
 import {filmMinutes} from '../public/shared/film-length.js';
-import {titleParts,nameKey,chooseWork,weighWork} from './title-match.mjs';
+import {titleParts,nameKey,chooseWork,weighWork,mended} from './title-match.mjs';
 import {lane,urgent,SourceDown} from './title-sources.mjs';
 
 const MINUTE=60000,DAY=86400000,RETRY=[2,5,15,60,240,720];
 const AGAIN={sure:60*DAY,likely:21*DAY,weak:14*DAY,none:14*DAY,fixed:60*DAY};
-const VERSION=1;
+const VERSION=2;
 const arabic=value=>/[\u0600-\u06ff]/.test(value);
 const clean=(value,max)=>String(value||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,max);
 
-export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>null,onResult=()=>{},workers=40,clock=Date.now,idle=5*MINUTE}){
+export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>null,onResult=()=>{},samePoster=async()=>null,workers=40,clock=Date.now,idle=5*MINUTE}){
   const db=new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;PRAGMA synchronous=NORMAL;
     CREATE TABLE IF NOT EXISTS works(profile TEXT,kind TEXT,id TEXT,name TEXT NOT NULL,sort TEXT NOT NULL DEFAULT '',hint TEXT NOT NULL DEFAULT '{}',
@@ -37,7 +37,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   const settle=db.prepare('UPDATE works SET deep=0,tries=0,due=? WHERE profile=? AND kind=? AND id=?');
   const later=db.prepare('UPDATE works SET due=?,tries=? WHERE profile=? AND kind=? AND id=?');
   const calls=lane({max:5,start:2,gap:40});
-  const flying=new Map(),first=new Map();let closed=false,timer=null,running=0,deepRunning=0,failures=0,resting=0,counted=null,queue=[],started=0,finished=0,paused=false;
+  const flying=new Map(),first=new Map();let closed=false,timer=null,running=0,deepRunning=0,failures=0,resting=0,counted=null,current='',told=null,queue=[],started=0,finished=0,paused=false;
   const keyOf=r=>r.profile+'|'+r.kind+'|'+r.id;
 
   /** `rows` is the subscription's whole list of one kind. */
@@ -65,7 +65,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
       let raw;try{raw=await provider(row);}catch(error){throw new SourceDown('provider: '+error.message);}
       const info=raw?.info&&!Array.isArray(raw.info)?raw.info:{},movie=raw?.movie_data||{};
       return {year:String(info.releasedate||info.releaseDate||info.release_date||movie.year||info.year||'').match(/(?:19|20)\d{2}/)?.[0]||'',minutes:row.kind==='movie'?filmMinutes(info)||filmMinutes(movie):0,
-        cast:castNames(info.cast||info.actors),director:castNames(info.director),plot:clean(info.plot||info.description,2800),genre:clean(info.genre,160),other:clean(info.o_name||info.original_name,200),
+        cast:castNames(info.cast||info.actors),director:castNames(info.director),plot:clean(info.plot||info.description,2800),genre:clean(info.genre,160),other:clean(info.o_name||info.original_name,200),poster:clean([info.movie_image,info.cover_big,info.cover].find(u=>/^https?:/.test(u||''))||'',600),
         imdb:/^tt\d{5,12}$/.test(info.imdb_id||info.imdb||'')?info.imdb_id||info.imdb:'',tmdb:/^[1-9]\d{0,9}$/.test(info.tmdb_id||info.tmdb||'')?String(info.tmdb_id||info.tmdb):''};
     });
   }
@@ -74,7 +74,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     if(deep&&work.elcinema){const w=await sources.elcinemaWork(work.elcinema,type);if(w)return {...w,names:[...new Set([...w.names,...(work.names||[])])],imdb:work.imdb||'',key:work.key,votes:work.votes||0,year:w.year||work.year};}
     return brief(work,type,lang);
   }
-  const brief=async(work,type,lang)=>work.tmdb?sources.tmdbWork(work.tmdb,type,lang).then(w=>w?{...w,byId:work.byId}:work):work.imdb?sources.cinemetaWork(work.imdb,type).then(w=>w?{...w,names:[...new Set([...w.names,...work.names])],byId:work.byId,elcinema:work.elcinema,votes:work.votes,year:work.year||w.year}:work):work;
+  const brief=async(work,type,lang)=>work.tmdb?sources.tmdbWork(work.tmdb,type,lang).then(w=>w?{...w,poster:w.poster||work.poster,byId:work.byId,samePoster:work.samePoster}:work):work.imdb?sources.cinemetaWork(work.imdb,type).then(w=>w?{...w,names:[...new Set([...w.names,...work.names])],byId:work.byId,samePoster:work.samePoster,poster:work.poster,elcinema:work.elcinema,votes:work.votes,year:work.year||w.year}:work):work;
 
   async function candidates(item,type,lang){
     const out=[];
@@ -87,9 +87,15 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   }
   /** Compares the promising ones on every fact, not on their name only. */
   async function compare(item,rows,type,lang,deep=false){
+    const first=await weigh(item,rows,type,lang,deep);if(first.state!=='weak'||!item.poster)return first;
+    // The same name more than once and nothing else to go by: the poster tells which one it is.
+    const alike=first.rows.filter(r=>r.score>=25&&r.work.poster),same=alike.length?await samePoster(item.poster,alike.map(r=>r.work)):null;
+    return same?weigh(item,rows.map(w=>w.key===same.key?{...w,samePoster:true}:w),type,lang,deep):first;
+  }
+  async function weigh(item,rows,type,lang,deep){
     const hopeful=[...new Map(rows.map(w=>[w.key,w])).values()].map(w=>({w,...weighWork(item,w)})).filter(r=>!r.no&&r.score>=25).sort((a,b)=>b.score-a.score||(b.w.votes||0)-(a.w.votes||0));
-    const detailed=await Promise.all(hopeful.slice(0,4).map(r=>full(r.w,type,lang,deep)));
-    return chooseWork(item,[...detailed,...hopeful.slice(4).map(r=>r.w)]);
+    const detailed=await Promise.all(hopeful.slice(0,6).map(r=>full(r.w,type,lang,deep)));
+    return chooseWork(item,[...detailed,...hopeful.slice(6).map(r=>r.w)]);
   }
   async function identify(row,deep){
     const hint=JSON.parse(row.hint||'{}'),type=row.kind,parts=titleParts(row.name,type,hint.year);
@@ -97,7 +103,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     let info=null;
     try{info=await ask(row);}catch(error){if(row.tries<3)throw error;}
     if(info){
-      item.minutes||=info.minutes;item.director=info.director;if(info.cast.length)item.cast=info.cast;
+      item.poster=info.poster;item.minutes||=info.minutes;item.director=info.director;if(info.cast.length)item.cast=info.cast;
       if(!item.year&&info.year){item.year=info.year;item.variants=item.variants.map(v=>v.year?v:{...v,year:info.year});}
       if(info.other&&nameKey(info.other)!==nameKey(parts.title)&&nameKey(info.other).length>1)item.variants=[...item.variants,{title:titleParts(info.other,type).title,year:item.year}];
     }
@@ -122,6 +128,12 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
       for(const w of rows)if(w.imdb)w.votes=imdbScore(w.imdb)?.votes||w.votes||0;
       const next=await compare(item,rows.map(w=>imdbId&&w.imdb===imdbId?{...w,byId:true}:w),type,lang);
       if(next.state!=='none'&&!(best.state==='weak'&&next.state==='likely'))better(next);
+    }
+    if(!before&&best.state==='none'&&lang==='en'){
+      // Nothing of this name: some lists write a letter twice.
+      const again={...item,variants:mended(parts.title).map(title=>({title,year:item.year}))};
+      if(again.variants.length){const rows=sources.usable()?await candidates(again,type,lang):[];if(!rows.length)for(const v of again.variants)rows.push(...await sources.cinemetaSearch(v.title,type));for(const w of rows)if(w.imdb&&!w.votes)w.votes=imdbScore(w.imdb)?.votes||0;
+        const next=await compare({...again,title:again.variants[0].title},rows,type,lang);if(['sure','likely'].includes(next.state)&&(next.why.some(w=>['length','cast','director','poster'].includes(w))||(next.work.votes||0)>=500))better({...next,state:'likely'});}
     }
     // elCinema knows most Arabic titles. It is asked slowly, and only about what the others did not answer.
     if(deep&&lang==='ar'&&best.state!=='sure'){
@@ -211,7 +223,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     if(resting>clock()){wake(resting-clock());return;}
     while(running<workers){
       const row=next();if(!row){if(!running)wake(soonest());return;}
-      running++;started++;if(row.deep)deepRunning++;scan(row).finally(()=>{running--;if(row.deep)deepRunning--;setImmediate(pump);});
+      running++;started++;current=row.name;if(row.deep)deepRunning++;scan(row).finally(()=>{running--;if(row.deep)deepRunning--;setImmediate(pump);});
     }
   }
   function soonest(){const at=db.prepare('SELECT min(due) d FROM works').get().d;return at==null?idle:Math.max(1000,Math.min(idle,at-clock()));}
@@ -274,8 +286,14 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   /** How far it has come, cheap enough to ask at every search. */
   const tally=db.prepare('SELECT (SELECT count(*) FROM works) total,(SELECT count(*) FROM works WHERE at>0) checked'),progress=()=>({...tally.get()});
   function status(){
+    // It reads every title, so while it is asked often it answers from memory most of the time.
+    const now=clock(),wall=performance.now();if(!told||wall-told.wall>told.took*30||now<told.now){const t=count();told={t,wall,now,took:performance.now()-wall};}
+    const left=db.prepare('SELECT count(*) n FROM works WHERE due<=?').get(Math.floor(now)).n,{total,checked}=progress();
+    return {...told.t,total,checked,left,current:running?current:'',active:running,paused,nextIn:Math.max(0,(db.prepare('SELECT min(due) d FROM works').get().d??Infinity)-now),offline:resting>now,key:Boolean(sources.usable?.()),limits:{...sources.limits?.(),provider:calls.limit}};
+  }
+  function count(){
     const t=db.prepare(`SELECT count(*) total,sum(at>0) checked,sum(at>0 AND deep=0 AND due<=${Math.floor(clock())}) again,sum(deep) slow,sum(json_array_length(data,'$.sources')>0) rated,sum(state='sure' OR state='fixed') sure,sum(state='likely') likely,sum(state='weak') weak,sum(state='none') missing,sum(length(json_extract(data,'$.plot'))>=16) story,sum(json_array_length(data,'$.cast')>0) cast,sum(tmdb<>'') tmdb,sum(imdb<>'') imdb FROM works`).get();
-    return {...Object.fromEntries(Object.entries(t).map(([k,v])=>[k,v||0])),active:running,paused,nextIn:Math.max(0,(db.prepare('SELECT min(due) d FROM works').get().d??Infinity)-clock()),offline:resting>clock(),limits:{...sources.limits?.(),provider:calls.limit}};
+    return Object.fromEntries(Object.entries(t).map(([k,v])=>[k,v||0]));
   }
   /** Works a person can pick from when the shown one is wrong. */
   async function options(profile,kind,id,query=''){
@@ -299,6 +317,6 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     await finish(row,'fixed',{...work,elcinema:work.elcinema||elcinema},null,null);return get(profile,kind,id);
   }
   return {seed,keepProfiles,start,hurry,get,now,scores,facts,people,credits,hard,suggest,status,progress,options,fix,
-    pause(value){paused=value;if(!value)start();},recheck(){db.prepare("UPDATE works SET due=0 WHERE state IN('weak','none','')").run();queue=[];start();},
+    pause(value){paused=value;if(!value)start();},recheck(){told=null;resting=0;failures=0;db.prepare("UPDATE works SET due=0,tries=0 WHERE state IN('weak','none','')").run();queue=[];start();},
     async close(){closed=true;clearTimeout(timer);await Promise.allSettled([...flying.values()].map(job=>Promise.race([job,new Promise(ok=>setTimeout(ok,1500))])));db.close();}};
 }

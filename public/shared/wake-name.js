@@ -24,9 +24,9 @@ export function nameHeard(sentence,name,learned=[]){
   }
   return null;
 }
-const STOPS=new Set(['سلام','يلا سلام','مع السلامه','اقفل','اقفلي','اسكت','اسكتي','اسكوت','باي','باي باي','تصبح علي خير','تصبحي علي خير','bye','bye bye','goodbye','good bye','stop','stop talking','be quiet','shut up','close','go to sleep','نام','روح نام'].map(plain));
-const STOP_TONES=new Set(['سلام','اقفل','اسكت','باي'].map(tone));
-const SOFT=/^(?:خلاص|طيب|طب|شكرا|متشكر|متشكره|تسلم|تمام|اوكي|يلا|ok|okay|thanks|thank you|please|بقي|بقا|لو سمحت|دلوقتي)$/;
+const STOPS=new Set(['سلام','يلا سلام','مع السلامه','اقفل','اقفلي','اسكت','اسكتي','اسكوت','اطفي','اطفى','اطفئ','طفي','انطفي','اتقفل','اقفل نفسك','اطفي نفسك','كفايه كلام','بطل كلام','turn off','switch off','go away','باي','باي باي','تصبح علي خير','تصبحي علي خير','bye','bye bye','goodbye','good bye','stop','stop talking','be quiet','shut up','close','go to sleep','نام','روح نام'].map(plain));
+const STOP_TONES=new Set(['سلام','اقفل','اسكت','باي','اطفي'].map(tone));
+const SOFT=/^(?:خلاص|طيب|طب|شكرا|متشكر|متشكره|تسلم|تمام|اوكي|يلا|ok|okay|thanks|thank you|please|بقي|بقا|لو سمحت|دلوقتي|خالص|بس|شويه|يابني|يا)$/;
 /** «سلام», «اقفل» or «اسكت» by itself, with or without the name. "Close the film" is a request, not a goodbye. */
 export function isGoodbye(sentence,name='',learned=[]){
   let words=plain(sentence).split(' ').filter(Boolean);if(!words.length||words.length>7)return false;
@@ -34,6 +34,18 @@ export function isGoodbye(sentence,name='',learned=[]){
   if(names.length){const after=nameHeard(words.join(' '),name,learned);if(after!==null)words=after.split(' ').filter(Boolean);else for(let n=1;n<=3&&n<words.length;n++)if(names.some(x=>near(words.slice(-n).join(' '),x))){words=words.slice(0,-n);if(words.at(-1)==='يا')words.pop();break;}}
   while(words.length>1&&SOFT.test(words[0]))words.shift();while(words.length>1&&SOFT.test(words.at(-1)))words.pop();
   return STOPS.has(words.join(' '))||words.length===1&&STOP_TONES.has(tone(words[0]))||words.length===2&&words[0]===words[1]&&STOPS.has(words[0]);
+}
+/** The recogniser is told the name, so noise may come out as that name. The same sound is written down again with another
+ *  name as the hint: a voice that called says something like the real one again, noise gives the other one, or nothing. */
+export const DECOYS=['شمندوره','فرقيعه'];
+export function reallyCalled(second,name,decoy,learned=[]){
+  const words=plain(second).split(' ').filter(Boolean);if(!words.length)return false;
+  if(nameHeard(second,decoy)!==null&&nameHeard(second,name,learned)===null)return false;
+  return [name,...learned].filter(n=>plain(n).length>1).some(n=>{
+    const want=tone(n);for(let i=0;i<Math.min(3,words.length);i++)for(let k=1;k<=3&&i+k<=words.length;k++){const said=words.slice(i,i+k).join(' '),got=tone(said.replace(/^يا ?(?=\S{2})/,''));
+      if(got.length>1&&away(got,want)<=Math.floor(want.length*.45)||near(said,n)||joined(said,n)||/[a-z]/i.test(said)!==/[a-z]/i.test(n)&&samePerson(said,n))return true;}
+    return false;
+  });
 }
 export const fitName=v=>{const n=String(v||'').replace(/[^\p{L}\p{M} ]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);return tone(n).length>=2&&!STOPS.has(plain(n))&&!CALLS.test(plain(n))?n:'';};
 
@@ -84,6 +96,8 @@ export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
       else{
         const rest=nameHeard(text,name,o.heard);
         if(rest!==null){
+          const decoy=DECOYS.find(d=>away(tone(d),tone(name))>3)||DECOYS[0],second=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+decoy);if(s!==t)return;
+          if(!reallyCalled(second,name,decoy,o.heard)){t.rest=Date.now()+1500;return;}
           // Called and nothing more: only what comes after the name goes on. Otherwise the whole sentence does, as sound.
           return onWake(rest,handOver(t,piece.whole&&!rest?piece.end:piece.end-piece.frames.length));
         }

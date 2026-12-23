@@ -48,6 +48,8 @@ import {localQueryPlanner} from './desktop/query-planner.mjs';
 import {webDiscovery} from './desktop/web-discovery.mjs';
 import {storySearch} from './desktop/story-search.mjs';
 import {libraryScan} from './desktop/library-scan.mjs';
+import {posterMatch} from './desktop/poster-match.mjs';
+import ffmpegTool from './desktop/ffmpeg.cjs';
 import {lastFour,dailyUsage,testKey} from './desktop/rating-keys.mjs';
 import {chatgptLogin} from './desktop/chatgpt-login.mjs';
 import {aiClient} from './desktop/ai-client.mjs';
@@ -109,7 +111,7 @@ let library;
 function libraryWorks(){
   return library??=libraryScan({file:join(INDEX_DIR,'library-works-v1.sqlite'),
     sources:titleSources({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey}),
-    imdbScore:id=>allRatings().imdb(id),onResult:(work,data)=>discoveries().fill(work,data),
+    samePoster:posterMatch({fetchImpl:(...args)=>metadataFetch(...args),ffmpeg:()=>ffmpegTool.findFfmpeg()}),imdbScore:id=>allRatings().imdb(id),onResult:(work,data)=>discoveries().fill(work,data),
     async provider(row){
       const p=profiles.find(x=>x.id===row.profile);if(p?.kind!=='xtream')return null;
       return row.kind==='series'?providerJson(p,'get_series_info',{series_id:row.id},{brief:true}):providerJson(p,'get_vod_info',{vod_id:row.id},{brief:true});
@@ -1144,6 +1146,7 @@ async function route(req, res) {
     return json(res,{current:await libraryWorks().fix(p.id,type,id,q.pick)});
   }
   if(path==='/api/ratings/coverage'&&req.method==='GET')return json(res,libraryWorks().status());
+  if(path==='/api/library/rescan'&&req.method==='POST'){if(!warming)libraryWorks().recheck();return json(res,libraryWorks().status());}
   if(path==='/api/ratings/imdb'&&req.method==='POST'){const result=await allRatings().importIMDb();libraryWorks().recheck();return json(res,result);}
   if(req.method==='GET'&&path==='/api/ratings/keys'){
     const s=libraryWorks().status(),use=await keyUsage.read(),part=n=>s.total?n/s.total:0;
@@ -1187,7 +1190,10 @@ async function route(req, res) {
     if(path==='/api/ai/search'){
       const q=typeof body.q==='string'?body.q.trim():'';if(!q||q.length>500)return fail(res,'اكتب طلبك في حدود 500 حرف',400);
       const stop=new AbortController();res.once('close',()=>stop.abort());
-      return json(res,await assistant.find(q,body.previous,stop.signal,body.plan||null));
+      const got=await assistant.find(q,body.previous,stop.signal,body.plan||null);
+      // The story goes along, so that the assistant can tell what each title is about.
+      for(const row of [...(got.rows||[]),...(got.unsure||[])].slice(0,10))if(row.facts&&row.type!=='live')for(const s of row.sources||[]){const plot=s.plot||libraryWorks().get(s.profile||s.profileId,row.type,s.id)?.plot;if(plot){row.facts.story=String(plot).slice(0,320);break;}}
+      return json(res,got);
     }
   }
   if(req.method==='GET'&&path==='/api/episode-ratings'){

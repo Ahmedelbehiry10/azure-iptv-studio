@@ -33,7 +33,7 @@ export function orbit({icon,labels,still}){
   const el=document.createElement('section');el.className='orbit';el.hidden=true;
   el.innerHTML='<div class="orbit-glow" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div class="orbit-stage"></div><p class="orbit-tag"></p><div class="orbit-foot"><p class="orbit-words" dir="auto" aria-live="polite"></p><div class="orbit-actions"></div><p class="orbit-state" role="status"></p></div>';
   const $=s=>el.querySelector(s),stage=$('.orbit-stage'),canvas=$('canvas'),g=canvas.getContext('2d'),glow=$('.orbit-glow'),words=$('.orbit-words');
-  let cards=[],ring=false,lit=-1,peek=-1,phase=0,over=false,beat=0,rest=0,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0;
+  let label='',cards=[],ring=false,lit=-1,peek=-1,phase=0,over=false,beat=0,rest=0,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0;
   const size=()=>({width:el.clientWidth||innerWidth,height:el.clientHeight||innerHeight});
 
   function face(c){
@@ -70,6 +70,7 @@ export function orbit({icon,labels,still}){
   function drop(list){list.forEach((c,i)=>{put(c,{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
   /** Puts new cards in place of those that are there. A card that stays keeps its element, so it travels. */
   function set(next,{tag='',around=false}={}){
+    label=tag;
     const old=new Map(cards.map(c=>[c.key,c])),base=seats(next.length,{...size(),ring:around});
     const made=next.map(c=>{
       const was=old.get(c.key);if(was&&!c.rect){old.delete(c.key);const e=face(c);e.style.cssText=was.el.style.cssText;was.el.replaceWith(e);return {...c,el:e};}
@@ -83,7 +84,7 @@ export function orbit({icon,labels,still}){
     if(old){old.classList.remove('is-on');setTimeout(()=>old.remove(),1000);}
     if(art){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.dataset.art=art;i.src=art;glow.append(i);void i.offsetWidth;i.classList.add('is-on');}
   }
-  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;peek=-1;stage.classList.remove('is-turning');arrange();colour(i<0?'':cards[i].art||'');}
+  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;peek=-1;stage.classList.remove('is-turning');arrange();colour(i<0?'':cards[i].art||'');$('.orbit-tag').textContent=i<0||cards.length<2?label:[label,(i+1)+' / '+cards.length].filter(Boolean).join(' · ');}
   function say(value,mine=false){
     value=String(value||'').trim();if(words.dataset.mine!==String(mine)){spoken='';words.textContent='';words.dataset.mine=String(mine);}
     const s=wordSteps(spoken,value);while(words.childElementCount>s.keep+(s.change!==null?1:0))words.lastElementChild.remove();if(s.change!==null)words.lastElementChild.textContent=s.change+' ';
@@ -107,7 +108,7 @@ export function orbit({icon,labels,still}){
       g.lineWidth=1.3;for(const w of waves){g.strokeStyle=`rgba(${gold},${.4*(1-w/620)})`;g.beginPath();g.ellipse(x,y,R+w,(R+w)*.6,0,0,6.2832);g.stroke();}
       const n=quality>1?54:24;g.fillStyle=`rgba(${gold},.5)`;for(let i=0;i<n;i++){const a=i*2.4,r=(i*67+t/26)%520;g.globalAlpha=(1-r/520)*(.25+amp);g.fillRect(x+Math.cos(a)*r*1.5,y-Math.abs(Math.sin(a))*r,2,2);}g.globalAlpha=1;
     }
-    const n=quality>1?380:200,spin=t/(mood==='thinking'?700:2600);
+    const n=quality>1?mood==='speaking'?230:320:150,spin=t/(mood==='thinking'?700:2600);
     for(let i=0;i<n;i++){const p=Math.acos(1-2*(i+.5)/n),q=i*2.39996+spin,s=R*(1+amp*.4*Math.sin(p*5+t/210)*Math.cos(q*3-t/300)),z=Math.sin(p)*Math.sin(q);g.fillStyle=`rgba(${z>0?near:gold},${.3+.34*(z+1)})`;g.fillRect(x+s*1.2*Math.sin(p)*Math.cos(q),y+s*1.2*Math.cos(p),1.7+z*.6,1.7+z*.6);}
     lean[0]+=(point[0]-lean[0])*.06;lean[1]+=(point[1]-lean[1])*.06;stage.style.transform=`rotateY(${(lean[0]*5).toFixed(2)}deg) rotateX(${(-lean[1]*3).toFixed(2)}deg)`;
     if(!still())frame=requestAnimationFrame(draw);

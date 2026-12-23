@@ -26,10 +26,16 @@ export function seasonSources(sources,season,seasonOf){
 }
 /** What the assistant is told about a title that was found. */
 export function brief(row,ref){
-  const f=row.facts||{};return {ref,name:row.name||row.sources[0].name,type:row.type,...(f.year||row.year?{year:f.year||row.year}:{}),...(f.rating?{rating:f.rating}:{}),...(f.minutes?{minutes:f.minutes}:{}),...(f.genres?.length?{genres:f.genres.slice(0,4)}:{}),...(f.actor?{with:f.actor}:{}),...(f.unknown?.length?{not_known:f.unknown}:{})};
+  const f=row.facts||{};return {ref,name:row.name||row.sources[0].name,type:row.type,...(f.year||row.year?{year:f.year||row.year}:{}),...(f.rating?{rating:f.rating}:{}),...(f.minutes?{minutes:f.minutes}:{}),...(f.genres?.length?{genres:f.genres.slice(0,4)}:{}),...(f.actor?{with:f.actor}:{}),...(f.story?{about:f.story}:{}),...(f.unknown?.length?{not_known:f.unknown}:{})};
 }
 
-
+/** Words that go through several titles, cut where each one begins. */
+export function passages(words,hits){
+  const cuts=hits.filter((h,i)=>!i||h.ref!==hits[i-1].ref);if(new Set(cuts.map(h=>h.ref)).size<3)return [];
+  // A piece starts with its sentence, not in the middle of it.
+  const start=h=>{const before=words.slice(0,h.at),m=/[.!?؟\n…][^.!?؟\n…]*$/.exec(before);return m&&before.length-m.index<=24?m.index+1:h.at;},at=cuts.map(start);at.forEach((v,i)=>{if(i&&v<=at[i-1])at[i]=cuts[i].at;});
+  const out=[];if(words.slice(0,at[0]).trim())out.push({ref:0,text:words.slice(0,at[0]).trim()});cuts.forEach((h,i)=>out.push({ref:h.ref,text:words.slice(at[i],at[i+1]??words.length).trim()}));return out;
+}
 /** The titles that a sentence names, in the order in which it names them. */
 export const mentions=(sentence,titles)=>spots(sentence,titles).map(h=>h.ref).filter((r,i,all)=>r!==all[i-1]);
 /** Whether what was typed in the search box is said to the assistant rather than a title to look up. */
@@ -47,7 +53,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   const launch=document.querySelector('#smartOpen');if(launch)launch.innerHTML=`<span class="talk-orb" aria-hidden="true">${bars}</span>`;
   let called={name:'',wake:false,heard:[]},heardTurn=0,heardWords='',everything={rows:[],tag:''},waiting=false,byeTimer=null,atWork=false;
   const hands=appHands({accounts,lastWords:()=>({turn:heardTurn,words:heardWords})});
-  let messages=[],found=[],busy=null,mine='',answer='',aloud=localStorage.getItem('azure.talk.aloud')!=='off',now='asleep',sleepWhy='',used=false,captionTimer=null,shelf=null,returning='',idleTimer=null,ending=null,tour=[],pointed=0,openRef=0,reached=0,openAt=0;
+  let messages=[],found=[],busy=null,mine='',answer='',aloud=localStorage.getItem('azure.talk.aloud')!=='off',now='asleep',sleepWhy='',used=false,captionTimer=null,shelf=null,returning='',idleTimer=null,ending=null,tour=[],shelves=[],led={ref:0,at:0},pointed=0,openRef=0,reached=0,openAt=0;
   const language=()=>{const v=localStorage.getItem(langKey)||settings().language;return ['ar','en','fr','it','es'].includes(v)?v:'ar';};
   const $=s=>page.querySelector(s),over=()=>{const f=document.querySelector('#playerModal');return Boolean(f)&&!f.classList.contains('hidden');},inside=()=>!over()&&Boolean(opened());
 
@@ -89,28 +95,46 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   /** The scene goes, the conversation stays: for another page or a film. */
   function close(){if(!scene.isOpen)return;scene.close();leave();if(!returning)origin=null;place();}
   function show(rows,tag=''){
-    shelf={rows,tag};pointed=openRef=0;if(over())return;if(inside())closeWork();atWork=false;if(!scene.isOpen)open();scene.actions('');
+    shelf={rows,tag};shelves=[...shelves.filter(s=>s.rows!==rows),shelf].slice(-12);pointed=openRef=0;if(over())return;if(inside())closeWork();atWork=false;if(!scene.isOpen)open();scene.actions('');
     scene.set(rows.map(({ref,row})=>({key:row.type+':'+(row.key||nameOf(row)),ref,name:nameOf(row),about:about(row),live:row.type==='live',art:settings().images?row.sources.map(image).find(Boolean)||'':''})),{tag});
   }
   /** Lights the title that is being spoken of. Between two titles the scene goes through the cards by itself. */
   function point(words,all=false){
-    tour.forEach(clearTimeout);tour=[];const refs=mentions(words,shelfNames());if(!refs.length)return;
+    tour.forEach(clearTimeout);tour=[];const parts=all&&!still()?passages(words,spots(words,shelfNames())):[];
+    if(parts.length>2){
+      // Several titles in writing: each card comes forward with the words about it, long enough to read them.
+      let at=300;for(const {ref,text:t} of parts){tour.push(setTimeout(()=>{caption(t);if(ref)scene.light(ref);},at));at+=Math.max(2600,t.length*62);}return;
+    }
+    const refs=mentions(words,shelfNames());if(!refs.length)return;
     if(!all)return scene.light(refs.at(-1));refs.slice(0,4).forEach((r,i)=>tour.push(setTimeout(()=>scene.light(r),350+i*1900)));
+  }
+  /** Every title that was found in this conversation; those on the screen first. */
+  const allNames=()=>{const seen=new Set(),out=[];for(const s of [shelf,...shelves.toReversed()])for(const {ref,row} of s?.rows||[]){const name=nameOf(row);if(!seen.has(name)){seen.add(name);out.push({ref,name});}}return out;};
+  let read={key:'',hits:[]};
+  /** Where the words name titles. The words grow while they are spoken, the answer is worked out once for each piece. */
+  function named(words){const key=(shelf?.rows[0]?.ref||0)+'|'+shelves.length+'|'+words;if(read.key!==key)read={key,hits:spots(words,allNames())};return read.hits;}
+  /** Puts one title in front, and first the cards that it belongs to when others are on the screen. */
+  function bring(ref){
+    if(over())return;const has=s=>s?.rows.some(r=>r.ref===ref);
+    if(!has(shelf)){const s=shelves.findLast(has)||{rows:[{ref,row:found[ref-1]}],tag:''};show(s.rows,s.tag);}else if(!scene.isOpen||inside())show(shelf.rows,shelf.tag);
+    tour.forEach(clearTimeout);tour=[];scene.light(ref);
   }
   const shelfNames=()=>(shelf?.rows||[]).map(({ref,row})=>({ref,name:nameOf(row)}));
   /** The voice has come this far: these words are written, and the title that it is at stands in front. */
   function follow(words,at){
-    if(mine)heardDone();if(at<reached)openAt=0;reached=at;answer=words;const end=words.slice(at).search(/\s/);caption(end<0?words:words.slice(0,at+end));
-    const hits=spots(words,shelfNames()).filter(h=>h.at<=at+2),hit=hits.at(-1);if(!hit)return;const key=hits.length+':'+hit.ref;
+    if(mine)heardDone();if(at<reached)openAt=led.at=0;reached=at;answer=words;const end=words.slice(at).search(/\s/);caption(end<0?words:words.slice(0,at+end));
+    const hits=named(words).filter(h=>h.at<=at+2),hit=hits.at(-1);if(!hit)return;
+    // It said itself which title it speaks of: another name in passing does not take the card away.
+    if(led.ref&&led.ref!==hit.ref&&(hit.at<led.at||hit.at-led.at<90))return;const key=hits.length+':'+hit.ref;
     if(openRef){
       // It opened a page, and has gone on to talk about another title: the cards come back.
-      if(hit.at<openAt||hit.ref===openRef||at-hit.at<45||!inside())return;show(shelf.rows,shelf.tag);
+      if(hit.at<openAt||hit.ref===openRef||at-hit.at<45||!inside())return;
     }
-    if(!scene.isOpen||pointed===key)return;pointed=key;tour.forEach(clearTimeout);tour=[];scene.light(hit.ref);
+    if(pointed===key||!openRef&&!scene.isOpen)return;bring(hit.ref);pointed=key;
   }
   /** Everything goes back to its place, and the page is as it was. */
   function finish(){
-    typing?.abort();busy=null;atWork=false;pointed=openRef=0;clearTimeout(byeTimer);clearInterval(ending);ending=null;clearTimeout(idleTimer);tour.forEach(clearTimeout);tour=[];talk.end();used=false;returning='';shelf=null;sleepWhy=hint='';now='asleep';mine=answer='';
+    typing?.abort();busy=null;atWork=false;pointed=openRef=0;clearTimeout(byeTimer);clearInterval(ending);ending=null;clearTimeout(idleTimer);tour.forEach(clearTimeout);tour=[];talk.end();used=false;returning='';shelf=null;shelves=[];led={ref:0,at:0};sleepWhy=hint='';now='asleep';mine=answer='';
     if(scene.isOpen){if(origin!==null)scrollTo({top:origin,behavior:'instant'});if(!still())scene.set(homes.map(({rect,...c})=>c),{around:true});scene.close(placeOf);leave();}origin=null;paint();wakeup.refresh();
   }
   /** The person is done: the last words are still heard, then the page comes back. */
@@ -141,13 +165,17 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   async function toWork(){if(scene.isOpen)await leavePage();atWork=true;place();}
   /** `stage` puts something on the screen when the words said before it have been heard. */
   async function run(step,signal,stage=fn=>fn()){
-    const row=['play','details','favorite'].includes(step.tool)?at(step.ref):null;
+    const row=['play','details','favorite','show'].includes(step.tool)?at(step.ref):null;
     if(['play','details','favorite'].includes(step.tool)&&!row)return {ok:false,error:'There is no title with that number. Use find first.'};
     if(step.tool==='find'){
       const r=await request('/api/ai/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'-',plan:step.find}),signal});
       if(!r.ok)return {ok:false,error:'The conditions were empty. Say what to look for.'};
       const rows=keep([...r.rows,...r.unsure].slice(0,10));everything={rows:[...r.rows,...r.unsure],tag:planWords(step.find)};if(rows.length)stage(()=>show(rows,planWords(step.find)));
       return {ok:true,total:r.total,titles:rows.map(({ref,row})=>brief(row,ref)),...(r.indexed<.98?{note:'The library is still being indexed; more may be found later.'}:{})};
+    }
+    if(step.tool==='show'){
+      if(!row)return {ok:false,error:'There is no title with that number. Use find first.'};const ref=found.indexOf(row)+1;
+      stage(()=>{led={ref,at:reached};bring(ref);});return {ok:true,...brief(row,ref)};
     }
     if(step.tool==='recent'){const rows=keep(recent().slice(0,8));if(rows.length)stage(()=>show(rows,text('أكمل المشاهدة','Continue watching')));return {ok:true,titles:rows.map(({ref,row})=>({...brief(row,ref),...(row.stopped?{stopped:row.stopped}:{})}))};}
     if(step.tool==='play')return playRow(row,step.season,step.episode);
@@ -219,7 +247,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     answer:async(signal,speak)=>{if(isGoodbye(heardWords,called.name,called.heard))return finish();return reply(signal,speak);},
     on:{aloud:()=>aloud,goodbye(w){if(!isGoodbye(w,called.name,called.heard))return false;finish();return true;},level(v){const n=Math.min(1,v*9);scene.level(n);mini.style.setProperty('--talk-level',n.toFixed(2));launch?.style.setProperty('--talk-level',n.toFixed(2));},duck:v=>player.duck(v),
       film:()=>Boolean(player.now()),
-      heard(w,late){if(late){const m=messages.findLast(x=>x.role==='user');if(m)m.content+=w;heardWords+=w;return;}if(answer)saidDone();pointed=0;alive();if(!mine)heardTurn++;mine+=w;heardWords=mine;scene.actions('');caption(mine,true);farewell();},heardAll:heardDone,
+      heard(w,late){if(late){const m=messages.findLast(x=>x.role==='user');if(m)m.content+=w;heardWords+=w;return;}if(answer)saidDone();pointed=0;led={ref:0,at:0};alive();if(!mine)heardTurn++;mine+=w;heardWords=mine;scene.actions('');caption(mine,true);farewell();},heardAll:heardDone,
       spoken:follow,
       /** Cut short: only what was really heard is remembered. */
       cut(words){typing?.abort();if(words)answer=words;saidDone();},turn(){heardDone();saidDone();},failed(){setup('service','voice');},

@@ -5,7 +5,7 @@ import {speechScript,bargeIn} from './speech-script.js';
 import {waveform} from './voice-search.js';
 export const QUIET=120000;
 // These do not take the screen away from what is being said, so they need not wait for it.
-const AT_ONCE=['find','recent','end','player','favorite','setting'];
+const AT_ONCE=['find','show','recent','end','player','favorite','setting'];
 
 /** Finds where a sentence starts and ends in 100 ms frames. */
 export function sentences({onStart,onEnd,max=260,pause=8}){
@@ -27,12 +27,17 @@ export function talker({api,language,history,now,answer,run,on}){
   function alive(t){t.heardAt=Date.now();}
   /** Plays pieces of sound one after the other, can hold its breath, and can fall silent at once. */
   function speaker(t){
-    const ctx=t.voice,playing=new Set();let at=0,total=0;
+    const ctx=t.voice,playing=new Set(),volume=ctx.createGain();volume.connect(ctx.destination);let at=0,total=0,spare=.16,first=true;
+    const loud=(v,secs)=>{const now=ctx.currentTime;volume.gain.cancelScheduledValues(now);volume.gain.setTargetAtTime(v,now,secs);};
     const lead=()=>playing.size?Math.max(0,at-ctx.currentTime):0;
-    function add(buffer){const n=ctx.createBufferSource();n.buffer=buffer;n.connect(ctx.destination);at=Math.max(ctx.currentTime+.04,at);n.start(at);at+=buffer.duration;total+=buffer.duration;playing.add(n);n.onended=()=>playing.delete(n);return buffer.duration;}
+    function add(buffer){const n=ctx.createBufferSource();n.buffer=buffer;n.connect(volume);
+      // Sound comes over the network in uneven steps. A little is kept in hand, and more once it has run dry.
+      if(at<ctx.currentTime+.01){if(!first)spare=Math.min(.6,spare+.12);first=false;at=ctx.currentTime+spare;}
+      n.start(at);at+=buffer.duration;total+=buffer.duration;playing.add(n);n.onended=()=>playing.delete(n);return buffer.duration;}
     return {add,pcm(bytes,rate){const count=bytes.byteLength>>1;if(!count)return 0;const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),b=ctx.createBuffer(1,count,rate),out=b.getChannelData(0);for(let i=0;i<count;i++)out[i]=v.getInt16(i*2,true)/32768;return add(b);},
-      hold(){ctx.suspend().catch(()=>{});},go(){ctx.resume().catch(()=>{});},
-      stop(){for(const n of playing){n.onended=null;try{n.stop();}catch{}}playing.clear();at=total=0;ctx.resume().catch(()=>{});},
+      /** Quieter while somebody may be speaking; silent, with nothing lost, while that is being made sure of. */
+      dip(){loud(.22,.05);},hold(){ctx.suspend().catch(()=>{});},go(){loud(1,.08);ctx.resume().catch(()=>{});},
+      stop(){for(const n of playing){n.onended=null;try{n.stop();}catch{}}playing.clear();at=total=0;first=true;loud(1,.01);ctx.resume().catch(()=>{});},
       /** Seconds of sound given so far, and heard so far. */
       get total(){return total;},get played(){return Math.max(0,total-lead());},get busy(){return playing.size>0;}};
   }
@@ -47,7 +52,7 @@ export function talker({api,language,history,now,answer,run,on}){
     t.silence=()=>{const words=t.heardSoFar();t.out.stop();t.script=null;t.held=0;for(const d of t.due.splice(0))d.drop();return words;};
     t.clock=setInterval(()=>{
       if(s!==t)return;
-      if(t.held&&Date.now()-t.held>4000){t.held=0;t.out.go();}
+      if(t.held&&Date.now()-t.held>2600){t.held=0;t.out.go();}
       if(!t.script)return;const at=t.script.at(t.out.played);if(at!==told){told=at;on.spoken(t.script.text,at);}
       while(t.due.length&&t.script&&(t.out.played>=t.due[0].at-.05||!t.out.busy))t.due.shift().go();
       if(t.script&&!t.out.busy&&!t.due.length&&t.done()){on.spoken(t.script.text,t.script.text.length);pace=t.script.end();t.script=null;t.out.stop();t.idle();}
@@ -62,7 +67,7 @@ export function talker({api,language,history,now,answer,run,on}){
     if(!api?.talk||!navigator.mediaDevices?.getUserMedia)return void lead?.(),state('asleep',{reason:'desktop'});
     const t=s={lead,stop:new AbortController(),muted:false,heardAt:Date.now(),busy:0};state('opening');
     try{
-      t.ctx=new AudioContext({latencyHint:'interactive'});t.ctx.resume().catch(()=>{});t.voice=new AudioContext({latencyHint:'interactive'});t.voice.resume().catch(()=>{});t.out=speaker(t);follow(t);
+      t.ctx=new AudioContext({latencyHint:'interactive'});t.ctx.resume().catch(()=>{});t.voice=new AudioContext({latencyHint:'playback'});t.voice.resume().catch(()=>{});t.out=speaker(t);follow(t);
       const mode=await api.talk('arm');if(s!==t)return;t.mode=mode.mode;t.why=mode.reason||'';
       // The line to Gemini and the microphone open side by side.
       const linked=t.mode==='gemini'?live(t):null;linked?.catch(()=>{});
@@ -82,10 +87,10 @@ export function talker({api,language,history,now,answer,run,on}){
   async function live(t){
     let ready,settled=false;const opened=new Promise(ok=>{ready=v=>{if(!settled){settled=true;ok(v);}};});
     // turnDone: the service has nothing more to send. dropping: the rest of an answer that was cut is still on its way.
-    let turnDone=true,dropping=false,wasCut=false,cutAt=0,voiceAt=0,trust=true,proof=null;const cancelled=new Set(),calls=new Set(),barge=bargeIn();
+    let turnDone=true,dropping=false,wasCut=false,cutAt=0,voiceAt=0,sure=false;let falseHolds=0;const cancelled=new Set(),calls=new Set(),barge=bargeIn();
     t.done=()=>turnDone;t.idle=()=>{if(s!==t)return;barge.reset();on.turn();on.duck(false);state('listening',{mode:'gemini'});};
     /** The person speaks: silence at once, and nothing of the old answer is heard or done any more. */
-    t.cut=(tell=true)=>{const speaking=Boolean(t.script);cutAt=Date.now();dropping=!turnDone;wasCut=true;barge.reset();const words=t.silence();if(speaking&&tell)on.cut(words);if(s===t)state('listening',{mode:'gemini'});};
+    t.cut=(tell=true)=>{const speaking=Boolean(t.script);cutAt=Date.now();dropping=!turnDone;wasCut=true;sure=false;barge.reset();const words=t.silence();if(speaking&&tell)on.cut(words);if(s===t)state('listening',{mode:'gemini'});};
     t.off=api.onTalk(async e=>{
       if(s!==t)return;
       if(e.type==='ready')return ready(true);
@@ -96,9 +101,9 @@ export function talker({api,language,history,now,answer,run,on}){
       if(e.type==='audio'){if(dropping)return;if(!t.script)barge.reset();turnDone=false;wasCut=false;alive(t);on.duck(true);state('speaking');t.write().sound(t.out.pcm(e.pcm,e.rate));}
       else if(e.type==='said'){if(!dropping){turnDone=false;wasCut=false;t.write().words(e.text);}}
       else if(e.type==='heard'){
-        alive(t);clearTimeout(proof);trust=true;
+        alive(t);falseHolds=0;
         // The written form of the question may come after the answer has begun. That is no interruption.
-        const late=t.script&&!t.held&&Date.now()-voiceAt>2500&&t.out.played<2.5;if(t.script&&!late)t.cut();on.duck(true);on.heard(e.text,Boolean(late));
+        const late=t.script&&!sure&&Date.now()-voiceAt>2500&&t.out.played<2.5;if(t.script&&!late)t.cut();on.duck(true);on.heard(e.text,Boolean(late));
       }
       else if(e.type==='interrupted'){turnDone=true;if(t.script)t.cut();else state('listening',{mode:'gemini'});dropping=false;wasCut=true;cutAt=Date.now();}
       else if(e.type==='turn'){turnDone=true;dropping=false;t.script?.end();if(!t.script&&!wasCut)t.idle();wasCut=false;}
@@ -111,7 +116,7 @@ export function talker({api,language,history,now,answer,run,on}){
         let response=dropping&&!['find','recent'].includes(step.tool)?not:AT_ONCE.includes(step.tool)?await work():await new Promise(ok=>t.after(()=>ok(work()),()=>ok(not)));t.busy--;
         // After an interruption the service may take the call back; an answer to it would only make it speak again.
         if(cutAt>=asked)await new Promise(ok=>setTimeout(ok,400));
-        if(s!==t||!response||cancelled.has(e.id))return;if(announced&&response.ok)response={...response,already_said:'What you said before this call has been heard. Do not say it again.'};
+        if(s!==t||!response||cancelled.has(e.id))return;if(announced&&response.ok&&step.tool!=='show')response={...response,already_said:'What you said before this call has been heard. Do not say it again.'};
         void api.talk('result',{id:e.id,name:e.name,response});
       }
     });
@@ -120,11 +125,12 @@ export function talker({api,language,history,now,answer,run,on}){
     if(!await opened){t.off?.();t.off=null;return false;}
     t.feed=({pcm,level})=>{
       api.talkAudio(pcm);if(!t.script||!t.out.busy&&!t.held)return;
-      // It holds its breath at the first sound of a voice, stops when it is one, and goes on when it was not.
+      // It speaks lower at the first sound of a voice, waits when it goes on, and stops when words were heard. If none were, it goes on where it was.
       const now=barge.push(level);if(now)voiceAt=Date.now();
-      if(now==='maybe'){t.held=Date.now();t.out.hold();}
-      else if(now==='sure'&&trust&&!on.film?.()){t.cut();on.duck(true);proof=setTimeout(()=>{trust=false;},4000);}
-      else if(now==='over'&&t.held){t.held=0;t.out.go();}
+      if(now==='maybe'){t.held=Date.now();t.out.dip();}
+      else if(now==='sure'&&falseHolds<2&&!on.film?.()){sure=true;falseHolds++;t.held=Date.now();t.out.hold();}
+      else if(now==='over'&&t.held&&!sure){t.held=0;t.out.go();}
+      if(!t.held)sure=false;
     };return true;
   }
 

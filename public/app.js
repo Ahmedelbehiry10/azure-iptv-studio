@@ -589,7 +589,7 @@ function libraryCard(group,idx){
 document.addEventListener('error',ev=>{const box=ev.target.closest?.('.lib-open');if(box)box.innerHTML=icon(TYPE_ICONS[unified.groups[Number(box.dataset.groupIndex)]?.type]||'film');},true);
 function libraryTools(){
   const title=followText('البحث في المكتبة','Search library');
-  return libraryTabs()+'<section class="lib-health" aria-label="'+followText('صحة المكتبة','Library health')+'" hidden></section><section class="compact-library"><div class="library-bar"><input type="search" class="studio-select" id="unifiedQuery" aria-label="'+title+'" placeholder="'+title+'" value="'+e(app.search)+'">'+
+  return libraryTabs()+'<section class="lib-health" aria-label="'+followText('صحة المكتبة','Library health')+'" hidden></section><section class="lib-index" id="libIndexLine" aria-label="'+followText('فهرسة القصص والممثلين','Stories and cast indexing')+'" hidden></section><section class="compact-library"><div class="library-bar"><input type="search" class="studio-select" id="unifiedQuery" aria-label="'+title+'" placeholder="'+title+'" value="'+e(app.search)+'">'+
     '<div class="lib-layout" role="group" aria-label="'+followText('طريقة العرض','View')+'">'+[['grid',followText('شبكة','Grid')],['list',followText('قائمة','List')]].map(([k,n])=>'<button type="button" data-action="lib-layout" data-layout="'+k+'">'+n+'</button>').join('')+'</div>'+
     '<button class="btn btn-secondary" data-action="lib-pick" aria-pressed="false">'+followText('تحديد','Select')+'</button>'+
     '<button class="btn btn-secondary" data-action="library-quality">'+followText('استكمال النواقص','Fill missing details')+'</button>'+

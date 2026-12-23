@@ -23,14 +23,14 @@ export function speechScript(pace=14){
   };
 }
 
-/** Finds a person's voice in 100 ms frames while the assistant itself is speaking: maybe (0.3 s of it), sure (some 0.6 s, with the gaps of speech), over. */
+/** Finds a person's voice in 100 ms frames while the assistant itself is speaking: maybe (0.4 s of it), sure (some 0.7 s, with the gaps of speech), over. */
 export function bargeIn(){
   let floor=.004,score=0,quiet=0,on=false,told=false;
   return {reset(){score=quiet=0;on=told=false;},push(level){
     const loud=level>Math.max(.012,floor*(on?2.5:3.5));floor+=(level-floor)*(loud?.02:.12);
     score=loud?score+1:Math.max(0,score-(on?.3:1));quiet=loud?0:quiet+1;
-    if(!on){if(score<3)return '';on=true;return 'maybe';}
-    if(!told&&score>=6){told=true;return 'sure';}
+    if(!on){if(score<4)return '';on=true;return 'maybe';}
+    if(!told&&score>=7){told=true;return 'sure';}
     if(quiet>=7){score=0;on=told=false;return 'over';}
     return '';
   }};

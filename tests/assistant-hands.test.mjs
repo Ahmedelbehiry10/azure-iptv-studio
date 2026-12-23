@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isLasting,hidePrivate,saysNo} from '../public/shared/app-hands.js';
-import {nameHeard,isGoodbye,fitName,bursts} from '../public/shared/wake-name.js';
+import {reallyCalled,DECOYS,nameHeard,isGoodbye,fitName,bursts} from '../public/shared/wake-name.js';
 import {readStep,callStep,typedRules,chatInput} from '../desktop/assistant-chat.mjs';
 import {aiService} from '../desktop/ai-service.mjs';
 
@@ -45,4 +45,10 @@ test('the name is kept with the settings; another name forgets what was learned'
   await s.change({wake:true});assert.equal((await s.called()).wake,false,'nothing to listen for without a name');
   await s.change({name:'جارفيس',wake:true});await s.change({heard:['جهه الافيز','<x>','سلام']});assert.deepEqual(await s.called(),{name:'جارفيس',wake:true,heard:['جهه الافيز','x'].filter(x=>x.length>1)});
   await s.change({name:'نور'});assert.deepEqual(await s.called(),{name:'نور',wake:true,heard:[]});await s.change({name:'سلام'});assert.deepEqual(await s.called(),{name:'',wake:false,heard:[]});
+});
+test('switching off is understood, and noise that comes out as the name does not wake it',()=>{
+  for(const w of ['اطفي','اقفل','اسكت','اطفي خالص','طب اقفل بقى','جارفيس اطفي'])assert.equal(isGoodbye(w,'جارفيس'),true,w);
+  for(const w of ['اطفي الترجمة','اقفل الفيلم'])assert.equal(isGoodbye(w,'جارفيس'),false,w);
+  const [d]=DECOYS;assert.equal(reallyCalled('يا '+d,'جارفيس',d),false);assert.equal(reallyCalled('','جارفيس',d),false);assert.equal(reallyCalled('شكرا للمشاهدة','جارفيس',d),false);
+  for(const w of ['يا جارفيس','جارفس شغل فيلم','يا جرفيز','Jarvis'])assert.equal(reallyCalled(w,'جارفيس',d),true,w);
 });
