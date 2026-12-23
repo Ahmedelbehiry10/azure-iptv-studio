@@ -37,7 +37,7 @@ test('the assistant may work the whole app, with known actions and settings only
   const c=callStep('app',{action:'scroll_down',text:'x'});assert.deepEqual([c.tool,c.action],['app','scroll_down']);assert.equal(callStep('app',{action:'format'}).action,'');
   assert.equal(callStep('setting',{setting:'theme',text:'light'}).setting,'theme');assert.equal(callStep('setting',{setting:'__proto__',text:'1'}).setting,'');
   const p=callStep('press',{control:7});assert.deepEqual([p.control,p.confirmed],[7,false]);assert.equal(readStep({tool:'press',control:2,confirmed:'yes'}).confirmed,false);
-  const rules=typedRules(2026,'نور');assert.match(rules,/Your name is نور/);assert.match(rules,/theme \(midnight\|light\)/);assert.doesNotMatch(typedRules(2026),/Your name/);
+  const rules=typedRules(2026,'نور');assert.match(rules,/Your name is نور/);assert.match(rules,/theme \(midnight\|light\|space\)/);assert.doesNotMatch(typedRules(2026),/Your name/);
   const long='[app] '+'x'.repeat(5000),m=[{role:'user',content:'a'}];for(let i=0;i<4;i++)m.push({role:'assistant',content:'s'},{role:'user',content:long});const sent=chatInput(m);assert.ok(sent.filter(x=>x.content.length>4000).length<=2);
 });
 test('the name is kept with the settings; another name forgets what was learned',async()=>{

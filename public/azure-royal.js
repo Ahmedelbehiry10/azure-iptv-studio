@@ -27,7 +27,7 @@
   const calm = () => document.documentElement.classList.contains('azure-calm');
   const frame = now => {
     requestAnimationFrame(frame);
-    if (now - last < 33 || document.hidden || moving() || calm() || playing()) return; // ~30 fps, idle while watching
+    if (now - last < 33 || document.hidden || moving() || calm() || playing() || document.documentElement.dataset.world) return; // ~30 fps, idle while watching
     last = now;
     const root = getComputedStyle(document.documentElement);
     const rgb = root.getPropertyValue('--star').trim() || '255,238,205';
@@ -124,8 +124,8 @@
 
   // Command palette.
   const T = {
-    ar: { ph: 'اكتب أمر أو اسم قناة أو فيلم…', search: 'ابحث عن', go: 'اذهب إلى', theme: 'بدّل المظهر (ليلي / نهاري)', add: 'إضافة اشتراك', tv: 'وضع التلفزيون' },
-    en: { ph: 'Type a command, channel or title…', search: 'Search for', go: 'Go to', theme: 'Switch theme (night / day)', add: 'Add subscription', tv: 'TV mode' },
+    ar: { ph: 'اكتب أمر أو اسم قناة أو فيلم…', search: 'ابحث عن', go: 'اذهب إلى', theme: 'بدّل المظهر (نهاري / ليلي / فضائي)', add: 'إضافة اشتراك', tv: 'وضع التلفزيون' },
+    en: { ph: 'Type a command, channel or title…', search: 'Search for', go: 'Go to', theme: 'Switch theme (day / night / space)', add: 'Add subscription', tv: 'TV mode' },
   };
   const tr = () => T[$('#interfaceLanguage')?.value] || (($('#interfaceLanguage')?.value || 'ar') === 'ar' ? T.ar : T.en);
   const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -136,7 +136,7 @@
       if (!label || seen.has(key)) continue; seen.add(key);
       list.push({ label, hint: t.go, icon: b.querySelector('use')?.getAttribute('href')?.slice(1) || 'i-arrow', run: () => b.click() });
     }
-    list.push({ label: t.theme, icon: 'i-sun', run: () => { const cur = document.documentElement.dataset.theme; $(`#quickTheme [data-theme-choice="${cur === 'light' ? 'midnight' : 'light'}"]`)?.click(); } });
+    list.push({ label: t.theme, icon: 'i-sun', run: () => { const all = [...document.querySelectorAll('#quickTheme [data-theme-choice]')], i = all.findIndex(b => b.getAttribute('aria-pressed') === 'true'); all[(i + 1) % all.length]?.click(); } });
     if ($('#addBtn')) list.push({ label: t.add, icon: 'i-plus', run: () => $('#addBtn').click() });
     if ($('#tvModeButton')) list.push({ label: t.tv, icon: 'i-tv', run: () => $('#tvModeButton').click() });
     return list;

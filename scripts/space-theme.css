@@ -1,0 +1,103 @@
+
+/* The space theme by hand. A black city drawn in light: ice blue edges, glass, cut corners, and one warm orange. */
+:root:root:root[data-world=grid]{
+  --canvas:#02070a;--surface:#06141a;--elevated:#0a2029;--ink:#effcff;--quiet:#a9ccd6;--border:#164452;
+  --control-accent:#8cecff;--control-fill:#8cecff;--control-on:#01161d;--selection:#0c3340;--link:#a4f0ff;--focus:#fff;
+  --gold-1:#c4f5ff;--gold-2:#8cecff;--gold-3:#3cb4d2;--gold-glow:rgba(95,224,255,.26);--gold-line:rgba(140,236,255,.2);--gold-line-2:rgba(140,236,255,.46);--royal-fill:linear-gradient(100deg,#b9f4ff,#7ce6fd);
+  --royal-glass:rgba(3,15,20,.74);--royal-sheen:rgba(190,245,255,.07);--star:160,235,255;--hot:#ff8b3d;
+  --edge:0 0 14px -3px rgba(95,224,255,.6),inset 0 0 14px -6px rgba(140,236,255,.5);--cut:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);
+}
+html[data-world=grid] body{background:linear-gradient(rgba(140,236,255,.05) 1px,transparent 1px) 0 0/100% 64px,linear-gradient(90deg,rgba(140,236,255,.05) 1px,transparent 1px) 0 0/64px 100%,radial-gradient(50% 60% at 50% 40%,#06222c,transparent 75%),#02070a fixed !important}
+html[data-world=grid] #azureStars{display:none}
+#azureGrid{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s}
+#azureGrid.is-ready{opacity:.5}html[data-place=home] #azureGrid.is-ready{opacity:.86}html[data-world=grid][data-deep] #azureGrid.is-ready{opacity:.34}
+/* Text keeps a quiet ground wherever it stands over the city. */
+html[data-world=grid] body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgba(1,6,9,.72),transparent 30% 70%,rgba(1,6,9,.72)),linear-gradient(0deg,rgba(1,5,8,.8),transparent 46%)}
+html[data-world=grid]:not([data-place=home]) body::before{background:rgba(1,7,10,.5)}
+html[data-world=grid] ::selection{background:#8cecff;color:#01161d}
+
+/* Header: a pane of glass with a line of light under it. */
+html[data-world=grid] body .app-shell > aside#sidebar.sidebar{background:linear-gradient(180deg,rgba(2,12,16,.94),rgba(2,14,19,.74)) !important;box-shadow:0 18px 44px -28px rgba(60,200,240,.5) !important}
+html[data-world=grid] body .app-shell > aside#sidebar.sidebar::after{height:2px;background:linear-gradient(90deg,transparent,rgba(140,236,255,.25) 12%,#c4f5ff 50%,rgba(140,236,255,.25) 88%,transparent);box-shadow:0 0 14px rgba(95,224,255,.8)}
+html[data-world=grid] body #sidebar .brand .azure-brand-copy strong{letter-spacing:.02em;text-shadow:0 0 16px rgba(95,224,255,.55)}
+html[data-world=grid] body #sidebar .brand :is(.brand-emblem,.azure-brand-mark) :is(img,svg){filter:grayscale(1) brightness(1.5) sepia(1) hue-rotate(150deg) saturate(3.2) drop-shadow(0 0 8px rgba(95,224,255,.65)) !important}
+html[data-world=grid] body #sidebar.sidebar :is(.search-wrap,.azure-subscription-card,.azure-theme-segments,.azure-theme-segments button,.icon-btn,.topbar-actions .btn){border-radius:3px !important}
+html[data-world=grid] body #sidebar.sidebar .search-wrap{background:rgba(4,22,29,.8) !important;border-color:rgba(140,236,255,.3) !important;box-shadow:inset 0 0 18px -8px rgba(140,236,255,.6) !important}
+html[data-world=grid] body #sidebar .azure-theme-segments button[aria-pressed=true]{background:#8cecff !important;color:#01161d !important;border-color:transparent !important}html[data-world=grid] body #sidebar .azure-theme-segments button[aria-pressed=true] :is(svg,span){color:#01161d !important;stroke:currentColor}
+
+/* The dock: slanted keys, the current one lit. */
+@media (min-width:900px){
+  html[data-world=grid] body #sidebar#sidebar.sidebar .nav{border-radius:3px !important;border:1px solid rgba(140,236,255,.34) !important;background:linear-gradient(180deg,rgba(4,24,31,.88),rgba(2,12,16,.88)) !important;box-shadow:0 0 26px -6px rgba(95,224,255,.55),inset 0 0 22px -12px rgba(140,236,255,.7) !important;clip-path:none}
+  html[data-world=grid] body #sidebar#sidebar.sidebar .nav .royal-ink{border-radius:0;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);background:#8cecff !important}
+  html[data-world=grid] body #sidebar#sidebar.sidebar .nav .nav-item{border-radius:2px !important}
+  html[data-world=grid] body #sidebar#sidebar.sidebar .nav .nav-item:not(.active):hover svg{filter:drop-shadow(0 0 7px #5fe0ff)}
+}
+
+/* Keys: a lit plate with two cut corners; the quiet ones are glass with a lit edge. */
+html[data-world=grid] :is(body,#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn){border-radius:0 !important;clip-path:var(--cut);background:var(--royal-fill) !important;color:#01161d !important;border-color:transparent !important;font-weight:700}
+html[data-world=grid] :is(body,#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn):hover{background:#fff !important}
+html[data-world=grid] :is(body,#x#x) .btn:is(.btn-ghost,.btn-secondary){border-radius:3px !important;border-color:rgba(140,236,255,.38) !important}
+html[data-world=grid] :is(body,#x#x) .btn:is(.btn-ghost,.btn-secondary):hover{border-color:#c4f5ff !important;box-shadow:var(--edge) !important}
+html[data-world=grid] :is(input[type=checkbox],input[type=range],progress){accent-color:#8cecff}
+
+/* Panes: cards, sections, tiles. */
+html[data-world=grid] #mainView#mainView :is(.studio-section,.compact-library,.lib-health,.lib-index,.lib-side,.royal-tile,.nova-glance-card){border-radius:3px !important;border:1px solid rgba(140,236,255,.24) !important;background:linear-gradient(160deg,rgba(8,32,41,.9),rgba(3,14,19,.93)) !important;box-shadow:0 24px 50px -34px rgba(60,200,240,.6),inset 0 1px 0 rgba(190,245,255,.16)}
+html[data-world=grid] #mainView#mainView .royal-tile:hover{border-color:#8cecff !important;box-shadow:var(--edge)}
+html[data-world=grid] #mainView#mainView .royal-tile{clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+html[data-world=grid] #mainView :is(h1,h2):not(.sr-only){text-shadow:0 0 22px rgba(95,224,255,.42)}
+html[data-world=grid] #mainView :is(.section-head,.shelf-head,.row-head) h2{position:relative;padding-inline-start:16px}html[data-world=grid] #mainView :is(.section-head,.shelf-head,.row-head) h2::before{content:"";position:absolute;inset-block:.35em;inset-inline-start:0;width:4px;background:#8cecff;box-shadow:0 0 12px #5fe0ff}
+/* Posters: panels with a thin lit frame that brightens under the hand, and a glow at the foot. */
+html[data-world=grid] #mainView#mainView .media-card .poster{border-radius:2px !important;box-shadow:0 0 0 1px rgba(140,236,255,.34),0 0 18px -6px rgba(95,224,255,.6),0 22px 34px -20px #000 !important}
+html[data-world=grid] #mainView#mainView .media-card:is(:hover,:focus-within) .poster{box-shadow:0 0 0 1.5px #c4f5ff,0 0 30px -2px rgba(95,224,255,.75),0 26px 40px -20px #000 !important}
+html[data-world=grid] #mainView#mainView .media-card .poster :is(img,.poster-art){border-radius:2px !important}
+html[data-world=grid] #mainView#mainView :is(progress,.progress){--fill:var(--hot)}html[data-world=grid] progress::-webkit-progress-value{background:var(--hot) !important;box-shadow:0 0 10px var(--hot)}
+
+/* Home: the street runs through the page, and tonight's film stands in the ring of light above it. */
+html[data-world=grid] :is(.app-shell.app-shell.app-shell,#mainView#mainView#mainView.page-content,#mainView#mainView#mainView .library-feature){background:transparent !important}
+html[data-world=grid] :is(body,#x#x#x#x) #mainView .library-feature.library-feature{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
+html[data-world=grid] .scene-layer{background:#03141a}
+@keyframes space-turn{to{rotate:360deg}}
+@media (min-width:900px) and (min-height:620px){
+  html[data-world=grid] #mainView .scene-art{container-type:size}
+  html[data-world=grid] #mainView .scene-art::after{display:none}
+  html[data-world=grid] #mainView .scene-layers{inset:auto;left:calc(50% - 26cqh);top:3.4cqh;width:52cqh;height:52cqh;border-radius:50%;background:#02090d}
+  html[data-world=grid] #mainView .scene-layers::after{content:"";position:absolute;inset:0;z-index:4;border-radius:50%;background:linear-gradient(0deg,rgba(1,10,14,.95) 8%,rgba(1,10,14,.62) 48%,rgba(1,10,14,.12) 78%),radial-gradient(transparent 58%,rgba(1,10,14,.7));box-shadow:inset 0 0 60px rgba(95,224,255,.35)}
+  html[data-world=grid] #mainView .scene-card{inset:0;width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;-webkit-box-reflect:unset}
+  html[data-world=grid] #mainView .scene-card>img{object-position:50% 22%}
+  html[data-world=grid] #mainView .scene-art::before{content:"";position:absolute;z-index:5;left:calc(50% - 30.65cqh);top:-1.25cqh;width:61.3cqh;height:61.3cqh;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 330 330' fill='none'%3E%3Ccircle cx='165' cy='165' r='140' stroke='%235fe0ff' stroke-opacity='.18' stroke-width='14'/%3E%3Ccircle cx='165' cy='165' r='140' stroke='%23dffaff' stroke-width='2.4'/%3E%3Ccircle cx='165' cy='165' r='152' stroke='%238cecff' stroke-opacity='.65' stroke-width='5' stroke-dasharray='2 8'/%3E%3Cpath d='M165 3a162 162 0 0 1 114 48M165 327a162 162 0 0 1-140-81' stroke='%238cecff' stroke-width='2'/%3E%3Ccircle cx='165' cy='165' r='127' stroke='%238cecff' stroke-opacity='.5' stroke-dasharray='90 34 14 34'/%3E%3Cpath d='M165 38a127 127 0 0 1 63 17' stroke='%23ff8b3d' stroke-width='4'/%3E%3C/svg%3E") center/contain no-repeat;filter:drop-shadow(0 0 14px rgba(95,224,255,.75));animation:space-turn 70s linear infinite}
+  html[data-world=grid] #mainView#mainView#mainView .is-living .feature-copy{position:absolute !important;z-index:2;top:3.4%;left:50%;right:auto;width:min(400px,50vh) !important;max-width:none !important;height:52%;margin:0 !important;padding:0 0 clamp(20px,5.4vh,64px) !important;translate:-50% 0;display:flex !important;flex-direction:column;align-items:center !important;justify-content:flex-end !important;gap:10px;text-align:center !important}
+  html[data-world=grid] #mainView#mainView#mainView .is-living .feature-copy h1:not(.has-logo){font-size:clamp(26px,2.5vw,42px) !important;line-height:1.25 !important;text-align:center !important;margin:0 !important;max-width:92% !important}
+  html[data-world=grid] #mainView#mainView#mainView .is-living .feature-copy .film-logo{max-width:min(290px,78%);height:clamp(54px,10vh,96px);object-position:center;margin:0}
+  html[data-world=grid] #mainView#mainView#mainView .is-living .feature-copy :is(.feature-meta,.feature-actions){justify-content:center !important;margin:0 !important;text-align:center !important}
+  html[data-world=grid] #mainView#mainView#mainView .is-living .feature-copy .feature-actions .btn{min-height:40px !important;padding-inline:13px !important;font-size:13.5px !important}
+  html[data-world=grid] #mainView#mainView#mainView .is-living .feature-copy .feature-context{padding:2px 10px !important;min-height:0 !important;border:0 !important;background:none !important}
+}
+/* Small readings at both sides of the street. */
+.space-hud{display:none}
+@media (min-width:1180px) and (min-height:620px){html[data-world=grid] .space-hud{position:absolute;z-index:2;top:11%;display:grid;gap:14px;width:150px;pointer-events:none}}
+.space-hud>span{display:block;padding:9px 10px 6px;background:linear-gradient(rgba(1,8,11,.86),rgba(1,8,11,.5));border-top:1px solid rgba(140,236,255,.5);color:#a9d3dd;font:500 12.5px/1.5 var(--ui-font)}.space-hud>span>b{display:block;color:#effcff;font:300 26px/1.25 var(--ui-font);font-variant-numeric:tabular-nums;text-shadow:0 0 14px rgba(95,224,255,.7)}
+.space-hud.is-start{inset-inline-start:128px}.space-hud.is-end{inset-inline-end:58px}
+html[data-world=grid] :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face{border-radius:2px;box-shadow:0 0 0 1px rgba(140,236,255,.5),0 0 20px -5px rgba(95,224,255,.7),0 22px 44px rgba(0,0,0,.6)}
+html[data-world=grid] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button[aria-pressed=true]>.stage-face,html[data-world=grid] :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .is-lit>.stage-face{box-shadow:0 0 0 2px #dffaff,0 0 44px rgba(95,224,255,.6),0 26px 50px rgba(0,0,0,.7)}
+html[data-world=grid] #mainView#mainView#mainView .library-feature h1{text-shadow:0 0 34px rgba(95,224,255,.6),0 3px 20px #000}
+
+/* The assistant speaks from the ring; its cards are panels. */
+html[data-world=grid] .orbit{background:rgba(1,7,10,.8)}
+html[data-world=grid] .orbit-card .orbit-open{border-radius:2px;border-color:rgba(140,236,255,.5);box-shadow:0 0 18px -5px rgba(95,224,255,.6),0 22px 50px rgba(0,0,0,.5)}html[data-world=grid] .orbit-card.is-lit .orbit-open{border-color:#dffaff;box-shadow:0 0 0 1px #dffaff,0 0 60px rgba(95,224,255,.55)}
+html[data-world=grid] .orbit-words{text-shadow:0 0 20px rgba(95,224,255,.5),0 2px 18px #02070a}
+html[data-world=grid] .orbit-card.is-lit .orbit-open>img{filter:none}
+
+/* Over a film everything is drawn thin, and what is moving is orange. */
+html[data-world=grid] #detailsModal .royal-round,html[data-world=grid] #detailsModal .film-back{border-radius:3px !important;border-color:rgba(140,236,255,.4) !important}
+html[data-world=grid] ::-webkit-scrollbar-thumb{border-radius:0;background:#2a7f95}
+
+html[data-world=grid][data-motion=off] *::before{animation:none !important}
+@media (prefers-reduced-motion:reduce){html[data-world=grid] .scene-layer::before{animation:none !important}}
+html[data-world=grid]:has(#playerModal:not(.hidden)) #azureGrid{visibility:hidden}
+
+/* No soft corners anywhere: fields, chips, badges, tabs, windows. */
+html[data-world=grid] :is(body,#x#x#x#x) :is(.media-card,.media-card>*,.home-work-poster,.resume-art,.azure-home-work,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,kbd,.poster,.poster>*,.score59,.rt-score,.poster-tag,.spot-score,.library-tabs,.library-tabs button,.nova-unified-source,.nova-unified-poster,.azure-subscription-state,.playlist-source-section,.playlist-source-list label,.nova-projects,.nova-project-counter,.playlist-queue-panel,.playlist-step-tag,.playlist-queue-count,.playlist-order-empty,.playlist-warning,.empty,.chatgpt-button,.segment-switch,.segment-switch button,.orbit-asks button,.orbit button:not(.orbit-round),.toast,.dialog,.modal,#interfaceLanguage){border-radius:3px !important}
+html[data-world=grid] #detailsModal#detailsModal#detailsModal .royal-round,html[data-world=grid] #mainView#mainView#mainView .deck-turn{border-radius:0 !important;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);background:rgba(20,72,90,.82) !important}
+/* The colour of tonight's film only tints the street. */
+html[data-world=grid] #homeAir{background:transparent;opacity:.2}
+html[data-world=grid]:is([data-place=settings],[data-place=playlist],[data-place=unified]) #azureGrid.is-ready{opacity:.3}

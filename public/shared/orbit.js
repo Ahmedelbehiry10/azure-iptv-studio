@@ -99,7 +99,7 @@ export function orbit({icon,labels,still}){
     if(gap>0&&gap<400&&!document.hidden){slow=slow*.96+gap*.04;if(slow>27&&quality>0&&t-born>2500){quality--;slow=16;born=t;el.dataset.quality=quality;}}
     const {width:W,height:H}=size(),d=Math.min(devicePixelRatio||1,quality>1?1.5:1);if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);}
     g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
-    const day=document.documentElement.dataset.theme==='light',gold=day?'150,104,34':'224,184,112',near=day?'96,62,12':'255,241,208';
+    const day=document.documentElement.dataset.theme==='light',grid=document.documentElement.dataset.world==='grid',gold=grid?'120,228,255':day?'150,104,34':'224,184,112',near=grid?'236,253,255':day?'96,62,12':'255,241,208';
     const want=mood==='listening'?.12+Math.min(1,level*1.25)*.88:mood==='speaking'?.42+.2*Math.sin(t/140)+.12*Math.sin(t/57):mood==='thinking'||mood==='opening'?.24:.08;
     amp+=(want-amp)*.14;live+=(1-live)*.05;const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
     const halo=g.createRadialGradient(x,y,R*.4,x,y,R*5.5);halo.addColorStop(0,`rgba(${gold},${.3*live})`);halo.addColorStop(1,`rgba(${gold},0)`);g.fillStyle=halo;g.fillRect(x-R*6,y-R*6,R*12,R*12);
@@ -107,6 +107,13 @@ export function orbit({icon,labels,still}){
       if(['listening','speaking'].includes(mood)&&Math.random()<amp*.1)waves.push(0);waves=waves.map(w=>w+gap*.2).filter(w=>w<620);
       g.lineWidth=1.3;for(const w of waves){g.strokeStyle=`rgba(${gold},${.4*(1-w/620)})`;g.beginPath();g.ellipse(x,y,R+w,(R+w)*.6,0,0,6.2832);g.stroke();}
       const n=quality>1?54:24;g.fillStyle=`rgba(${gold},.5)`;for(let i=0;i<n;i++){const a=i*2.4,r=(i*67+t/26)%520;g.globalAlpha=(1-r/520)*(.25+amp);g.fillRect(x+Math.cos(a)*r*1.5,y-Math.abs(Math.sin(a))*r,2,2);}g.globalAlpha=1;
+    }
+    if(grid){
+      // The assistant of the space theme is a disc of light: a bright ring, marks that run round it, and one warm arc.
+      const r=R+16+amp*10,ring=(radius,from,to,width,ink)=>{g.lineWidth=width;g.strokeStyle=ink;g.beginPath();g.arc(x,y,radius,from,to);g.stroke();},a=t/2600;
+      ring(r,0,6.2832,9,`rgba(${gold},${.13*live})`);ring(r,0,6.2832,2.2,`rgba(${near},${.95*live})`);
+      g.setLineDash([2,7]);ring(r+9,a,a+6.2832,5,`rgba(${gold},${(.4+amp*.5)*live})`);g.setLineDash([]);
+      ring(r+15,-a*1.6,1.3-a*1.6,2,`rgba(${gold},${.8*live})`);ring(r+15,3.1-a*1.6,4.2-a*1.6,2,`rgba(${gold},${.8*live})`);ring(r-9,a*2.2,.7+a*2.2+amp,3.5,`rgba(255,139,61,${live})`);
     }
     const n=quality>1?mood==='speaking'?230:320:150,spin=t/(mood==='thinking'?700:2600);
     for(let i=0;i<n;i++){const p=Math.acos(1-2*(i+.5)/n),q=i*2.39996+spin,s=R*(1+amp*.4*Math.sin(p*5+t/210)*Math.cos(q*3-t/300)),z=Math.sin(p)*Math.sin(q);g.fillStyle=`rgba(${z>0?near:gold},${.3+.34*(z+1)})`;g.fillRect(x+s*1.2*Math.sin(p)*Math.cos(q),y+s*1.2*Math.cos(p),1.7+z*.6,1.7+z*.6);}

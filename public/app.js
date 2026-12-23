@@ -3961,8 +3961,8 @@ $('#interfaceLanguage').addEventListener('change',event=>{
 });
 $('#quickTheme').addEventListener('click',ev=>{const button=ev.target.closest('[data-theme-choice]');if(!button||button.dataset.themeChoice===settings.theme)return;settings.theme=button.dataset.themeChoice;persistSettings();if(app.view==='settings')renderSettings();});
 function syncThemeSegments(){
-  const words={ar:['نهاري','ليلي','تبديل المظهر'],en:['Day','Night','Appearance'],fr:['Jour','Nuit','Apparence'],it:['Giorno','Notte','Aspetto'],es:['Día','Noche','Apariencia']}[settings.language]||['Day','Night','Appearance'];
-  $('#quickTheme').setAttribute('aria-label',words[2]);
+  const words={ar:['نهاري','ليلي','فضائي','تبديل المظهر'],en:['Day','Night','Space','Appearance'],fr:['Jour','Nuit','Espace','Apparence'],it:['Giorno','Notte','Spazio','Aspetto'],es:['Día','Noche','Espacio','Apariencia']}[settings.language]||['Day','Night','Space','Appearance'];
+  $('#quickTheme').setAttribute('aria-label',words[3]);
   $$('#quickTheme [data-theme-choice]').forEach((button,i)=>{
     button.setAttribute('aria-pressed',String(button.dataset.themeChoice===settings.theme));
     button.setAttribute('aria-label',words[i]);button.title=words[i];button.querySelector('span').textContent=words[i];
@@ -4037,7 +4037,9 @@ function applySettings() {
   tvButton.setAttribute('aria-pressed',String(settings.tvMode));
   tvButton.innerHTML=icon('tv')+(settings.tvMode?'<span>'+e(tvLabel())+'</span>':'');
   $('#interfaceLanguage').value=settings.language;
-  document.documentElement.dataset.theme = settings.theme;
+  // The space theme is the night one in another light: everything made for the night holds there too.
+  document.documentElement.dataset.theme = settings.theme==='space'?'midnight':settings.theme;
+  if(settings.theme==='space')document.documentElement.dataset.world='grid';else delete document.documentElement.dataset.world;
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
   document.documentElement.dataset.poster = settings.posterSize;
@@ -4060,7 +4062,7 @@ function applySettings() {
 const deleteConfirmation=['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''];
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sparkles', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
-    ['theme','المظهر العام','select',[['midnight','Azure Night — ليلي غامق'],['light','Azure Day — نهاري فاتح']]],
+    ['theme','المظهر العام','select',[['midnight','Azure Night — ليلي غامق'],['light','Azure Day — نهاري فاتح'],['space','Azure Grid — فضائي']]],
     ['language','لغة الواجهة','select',[['ar','العربية'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']]],
     ['density','كثافة العرض','select',[['comfortable','مريح'],['compact','مضغوط'],['spacious','واسع']]],
     ['posterSize','حجم البوسترات','select',[['small','صغير'],['medium','متوسط'],['large','كبير']]],
