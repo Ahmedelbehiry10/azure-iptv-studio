@@ -6,7 +6,7 @@ export const PAGES=['home','live','movie','series','unified','favorites','recent
 export const PLAYER=['status','pause','resume','forward','back','seek','restart','next','previous','volume','louder','quieter','mute','unmute','fullscreen','speed','captions','audio','small_window','television','next_channel','previous_channel','close'];
 export const ACTIONS=['back','refresh','search','show_all','scroll_down','scroll_up','top','bottom','download','follow','account','accounts','minimize'];
 export const SETTINGS=Object.keys(DEFAULT_SETTINGS);
-const settingList=SETTINGS.map(k=>k+' ('+(ALLOWED[k]?ALLOWED[k].join('|'):RANGES[k]?RANGES[k].join(' to '):'on|off')+')').join(', ');
+const settingList=SETTINGS.map(k=>k+' ('+(ALLOWED[k]?ALLOWED[k].join('|'):RANGES[k]?RANGES[k].join(' to '):'on|off')+(k==='theme'?'; stark is the Iron Man workshop':'')+')').join(', ');
 const TOOLS=['none','find','recent','play','details','player','page','favorite','setting','app','look','press','write','end'];
 const str={type:'string'},whole={type:'integer'},flag={type:'boolean'};
 const shape=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -35,12 +35,16 @@ Settings and their values: ${settingList}. Change a setting only when the person
 Search conditions for find: titles only for a work or channel that the person or you name: its usual spellings in Arabic and English. like: a work given as an example, with genres and story filled to match it. people: actors or directors, in Arabic and English spelling. countries: ISO alpha-2. languages: ISO 639-1. year_from, year_to, minutes_min, minutes_max, rating_min, season, episode: 0 when not relevant. story: plot or mood in a few English words, then in Arabic. "قديم" means year_to 1990. type live is a TV channel. Follow-ups such as "newer than those" keep the earlier conditions.
 Player values: forward and back take seconds, seek takes the minute to go to, volume takes 0 to 100, speed takes 0.5 to 2. captions and audio take the wanted language or name in "text", and captions takes "off". television opens the list of televisions to show on.`;
 const TYPED='Each reply is one JSON step. say: what the person reads now. tool (inside "do" when there is one): what the app should do next, or "none". After a tool other than "none" and "end" the app answers with a message that starts with [app]; then write the next step. When you use a tool whose result you need before speaking, leave say empty. Fields that the tool does not use: 0, "", [] or any allowed value.';
-export const typedRules=(year,name)=>RULES(year,name)+'\n'+TYPED;
+// The person chose the workshop theme and wants to feel like the inventor who owns it.
+const BUTLER='\nYour manner now: the person is an inventor in their own high-tech workshop, and you are the computer that runs it. Be calm, exact, courteous and quick, with a touch of dry wit, never silly. In Arabic call the person «يا فندم», in English "boss", about once in a reply at most. Report what you do like a system: short and sure. All the other rules stay as they are, and never claim to do anything that the tools do not do.';
+const manner=now=>now?.manner==='butler'?BUTLER:'';
+const shown=now=>{if(!now||typeof now!=='object')return now;const {manner:_,...rest}=now;return Object.keys(rest).length?rest:null;};
+export const typedRules=(year,name,now)=>RULES(year,name)+manner(now)+'\n'+TYPED;
 /** Earlier talk goes in as quoted lines, so that speaking carries on from typing. */
 export function spokenRules(year,{history=[],now=null,name=''}={}){
   const lines=(Array.isArray(history)?history:[]).slice(-14).map(m=>(m.role==='assistant'?'You: ':'Person: ')+clean(m.content,300).replace(/\s+/g,' ')).filter(l=>l.length>8);
-  return RULES(year,name)+'\nYou are speaking aloud over a microphone that stays open. The person may interrupt you and change their mind at any moment: drop what you were saying, never finish or repeat it, and answer the new words. Sounds from the film or from people who are not talking to you need no answer: stay silent then. Use the functions for everything that the app should do, and wait for their result. Before you speak about any title, each time you go on to another one, call "show" with its ref: its poster then comes to the front as your words about it begin. When the person tells you to be quiet, stop, close or switch off (اسكت، اقفل، اطفي، سلام), call "end" at once and say nothing.'+
-    (now?'\nOn screen now: '+clean(JSON.stringify(now),500):'')+(lines.length?'\nThe conversation so far, for context only:\n'+lines.join('\n'):'');
+  return RULES(year,name)+manner(now)+'\nYou are speaking aloud over a microphone that stays open. The person may interrupt you and change their mind at any moment: drop what you were saying, never finish or repeat it, and answer the new words. Sounds from the film or from people who are not talking to you need no answer: stay silent then. Use the functions for everything that the app should do, and wait for their result. Before you speak about any title, each time you go on to another one, call "show" with its ref: its poster then comes to the front as your words about it begin. When the person tells you to be quiet, stop, close or switch off (اسكت، اقفل، اطفي، سلام), call "end" at once and say nothing.'+
+    (shown(now)?'\nOn screen now: '+clean(JSON.stringify(shown(now)),500):'')+(lines.length?'\nThe conversation so far, for context only:\n'+lines.join('\n'):'');
 }
 export function readStep(raw){
   const whole=raw&&typeof raw==='object'?raw:{},act=whole.do&&typeof whole.do==='object'?whole.do:null,r=act?{...act,say:whole.say,find:act.tool==='find'?{...act,action:'find'}:{}}:whole,int=v=>{const n=Math.trunc(Number(v));return n>0&&n<1e5?n:0;};
@@ -54,7 +58,7 @@ export function chatInput(messages,now){
   // Services expect the two sides to take turns.
   const out=[];for(const m of list){const last=out.at(-1);if(last?.role===m.role)last.content+='\n'+m.content;else out.push(m);}
   if(out.at(-1)?.role!=='user')return [];
-  if(now)out.at(-1).content+='\n[app] on screen now: '+clean(JSON.stringify(now),500);
+  const screen=shown(now);if(screen)out.at(-1).content+='\n[app] on screen now: '+clean(JSON.stringify(screen),500);
   return out;
 }
 

@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   playerFit: 'contain', pauseOnBlur: false, playerTips: true, alwaysOnTop: false
 });
 export const ALLOWED = {
-  theme: ['midnight', 'light', 'space'], language: ['ar','en','fr','it','es'],
+  theme: ['midnight', 'light', 'space', 'stark'], language: ['ar','en','fr','it','es'],
   density: ['comfortable', 'compact', 'spacious'], posterSize: ['small', 'medium', 'large'],
   sort: ['default', 'name-asc', 'name-desc', 'newest', 'oldest', 'rating'],
   playerEngine: ['auto', 'web', 'native'], buffer: ['fast', 'balanced', 'stable'], hlsQuality: ['auto','highest','lowest','720','1080'], posterShape: ['portrait', 'square'], playerFit: ['contain','cover','fill']

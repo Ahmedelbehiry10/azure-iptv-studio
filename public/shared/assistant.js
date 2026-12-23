@@ -199,7 +199,9 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(step.tool==='end'){soon();return {ok:true};}
     return {ok:true};
   }
-  const context=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:n;};
+  // In the workshop theme the assistant speaks like the computer of the house.
+  const context=()=>{const c=seen();return document.documentElement.dataset.world==='stark'?{...(c||{}),manner:'butler'}:c;};
+  const seen=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:n;};
 
   // --- typed conversation
   function setup(reason,source){

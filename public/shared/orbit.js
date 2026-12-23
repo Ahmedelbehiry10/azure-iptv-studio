@@ -99,9 +99,12 @@ export function orbit({icon,labels,still}){
     if(gap>0&&gap<400&&!document.hidden){slow=slow*.96+gap*.04;if(slow>27&&quality>0&&t-born>2500){quality--;slow=16;born=t;el.dataset.quality=quality;}}
     const {width:W,height:H}=size(),d=Math.min(devicePixelRatio||1,quality>1?1.5:1);if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d);}
     g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
-    const day=document.documentElement.dataset.theme==='light',grid=document.documentElement.dataset.world==='grid',gold=grid?'120,228,255':day?'150,104,34':'224,184,112',near=grid?'236,253,255':day?'96,62,12':'255,241,208';
+    const day=document.documentElement.dataset.theme==='light',world=document.documentElement.dataset.world,grid=world==='grid',gold=grid?'120,228,255':day?'150,104,34':'224,184,112',near=grid?'236,253,255':day?'96,62,12':'255,241,208';
     const want=mood==='listening'?.12+Math.min(1,level*1.25)*.88:mood==='speaking'?.42+.2*Math.sin(t/140)+.12*Math.sin(t/57):mood==='thinking'||mood==='opening'?.24:.08;
-    amp+=(want-amp)*.14;live+=(1-live)*.05;const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
+    amp+=(want-amp)*.14;live+=(1-live)*.05;
+    // In the workshop theme the reactor of the page's scene is the assistant; it only needs to know how strong the voice is.
+    if(world==='stark'&&document.getElementById('starkScene')){document.documentElement.dispatchEvent(new CustomEvent('azure:voice-level',{detail:amp}));if(!still())frame=requestAnimationFrame(draw);return;}
+    const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
     const halo=g.createRadialGradient(x,y,R*.4,x,y,R*5.5);halo.addColorStop(0,`rgba(${gold},${.3*live})`);halo.addColorStop(1,`rgba(${gold},0)`);g.fillStyle=halo;g.fillRect(x-R*6,y-R*6,R*12,R*12);
     if(quality>0){
       if(['listening','speaking'].includes(mood)&&Math.random()<amp*.1)waves.push(0);waves=waves.map(w=>w+gap*.2).filter(w=>w<620);

@@ -1,0 +1,333 @@
+/* Made by scripts/make-space-theme.mjs. Change scripts/stark-theme.css or azure-royal.css, then run it again. */
+html:where([data-world=stark]) body .more-nav-panel{border-radius:3px !important}
+html[data-world=stark] .poster .play-circle{color:#0c1517 !important}
+html[data-world=stark] #mainView .nova-featured.library-feature{border-radius:3px !important}
+html[data-world=stark] #mainView .nova-featured .feature-context{border-radius:3px !important;border:1px solid rgba(224,242,246,.18) !important;color:#d4ebf1 !important}
+html[data-world=stark] #mainView .nova-featured h1{color:#f5fbfc !important}
+html[data-world=stark] #mainView .nova-featured .feature-meta,html[data-world=stark] #mainView .nova-featured .feature-intro{color:#d2e0e3 !important}
+html[data-world=stark] #mainView .nova-featured .feature-actions .btn{border-radius:3px !important}
+html[data-world=stark] #mainView .nova-featured .feature-actions .btn-ghost{border:1px solid rgba(224,242,246,.22) !important;color:#f5fbfc !important}
+html[data-world=stark] #mainView .shelf-paging button,html[data-world=stark] #mainView .shelf-actions > button{border-radius:3px !important}
+html[data-world=stark] .media-card .poster{border-radius:3px !important}
+html[data-world=stark] .media-card .poster::after{background:radial-gradient(260px circle at var(--mx,50%) var(--my,40%),rgba(238,248,250,.75),transparent 45%)}
+html[data-world=stark] .media-card .poster-favorite{background:rgba(7,12,13,.55) !important;border:1px solid rgba(224,242,246,.18) !important;color:#f5fbfc !important}
+html[data-world=stark] .media-card .score59{background:rgba(7,12,13,.6) !important}
+html[data-world=stark] .tone-0{--art-base:#203236;--art-tint:#a66824}
+html[data-world=stark] .tone-1{--art-base:#1d2628;--art-tint:#546e74}
+html[data-world=stark] .tone-3{--art-base:#1d2122;--art-tint:#566467}
+html[data-world=stark] .tone-4{--art-base:#212f32;--art-tint:#be7e32}
+html[data-world=stark] .tone-5{--art-tint:#8a5229}
+@media (min-width:900px){html[data-world=stark] body #sidebar.sidebar .nav{border-radius:3px}
+html[data-world=stark] body #sidebar#sidebar.sidebar .nav > .nav-item.nav-item{border-radius:3px !important}
+html[data-world=stark] body #sidebar#sidebar.sidebar .nav > .nav-item.nav-item > span{border-radius:3px}
+html[data-world=stark] body #sidebar.sidebar .nav .royal-ink{border-radius:3px}
+}
+:where(html[data-world=stark]) #royalPalette{border-radius:3px}
+:where(html[data-world=stark]) #royalPalette::backdrop{background:rgba(3,5,6,.5)}
+:where(html[data-world=stark]) #royalPalette kbd{border-radius:3px}
+:where(html[data-world=stark]) #royalPalette li{border-radius:3px}
+@media (min-width:900px){html[data-world=stark] #mainView > .nova-featured.library-feature{border-radius:0 0 3px 3px !important}
+}
+html[data-world=stark] #mainView .royal-tile{border-radius:3px}
+html[data-world=stark] #mainView .royal-tile-icon{border-radius:3px}
+html[data-world=stark] #mainView .catalog-sidebar{border-radius:3px !important}
+html[data-world=stark] #mainView .catalog-sidebar .catalog-search{border-radius:3px !important}
+html[data-world=stark] #mainView .catalog-sidebar .catalog-pills .pill{border-radius:3px !important}
+:where(html[data-world=stark]) #playerModal{--pg:#ffc162;--pg2:#d98f35;--pglass:rgba(9,16,18,.6);--pline:rgba(255,193,98,.2)}
+html[data-world=stark] body #playerModal#playerModal.azure-art-ready{--player-accent:#ffc162;--player-glass:rgba(9,16,18,.6);--player-rim:rgba(255,193,98,.28)}
+html[data-world=stark] #playerModal#playerModal .art-video-player{--art-theme:#efa84c !important}
+html[data-world=stark] #playerModal#playerModal .watch-heading :is(strong,h2,h1){color:#f5fbfc !important}
+html[data-world=stark] #playerModal#playerModal .watch-heading :is(small,span,p){color:#cfe0e3 !important}
+html[data-world=stark] #playerModal#playerModal #watchLive{border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal #watchBack,html[data-world=stark] #playerModal#playerModal .watch-head-actions .btn{color:#f5fbfc !important;border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal #watchBack:hover{background:rgba(17,31,34,.78) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-bottom .art-progress .art-control-progress-inner{background:rgba(241,249,251,.16) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-bottom .art-progress .art-progress-loaded{background:rgba(241,249,251,.3) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-bottom .art-progress .art-progress-indicator{background:#ecf7fa !important;box-shadow:0 0 0 3px rgba(255,193,98,.3),0 2px 8px rgba(0,0,0,.5) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-control-time{color:#dceef2 !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls{border-radius:3px;box-shadow:0 26px 60px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(224,242,246,.08)}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls :is(button.azure-art-button,.art-icon){color:#d5e7eb !important;border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls :is(button.azure-art-button,.art-icon):hover{color:#f5fbfc !important;background:rgba(224,242,246,.1) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon{color:#0c1517 !important;background:linear-gradient(135deg,#ffc96d,#eea74b) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon:hover{background:linear-gradient(135deg,#ffd37d,#f8b458) !important;color:#0c1517 !important}
+html[data-world=stark] #playerModal#playerModal .azure-volume-level{color:#dceef2 !important}
+html[data-world=stark] #playerModal#playerModal .hint--top::after,html[data-world=stark] #playerModal#playerModal [class*=hint--]::after{border-radius:3px !important;color:#f5fbfc !important}
+html[data-world=stark] #playerModal#playerModal .art-state .art-icon-state{color:#deedf1 !important;background:rgba(9,16,18,.5) !important;box-shadow:inset 0 0 0 1.5px rgba(255,193,98,.7),0 20px 50px -24px #000 !important}
+html[data-world=stark] #playerModal#playerModal .art-state .art-icon-state::before{background:#0c1517;background:linear-gradient(135deg,#ffce76,#eea74b) !important}
+html[data-world=stark] #playerModal#playerModal .cinema-center-play{color:#deedf1 !important;background:rgba(9,16,18,.5) !important;box-shadow:inset 0 0 0 1.5px rgba(255,193,98,.7),0 20px 50px -24px #000 !important}
+html[data-world=stark] #playerModal#playerModal #playerLoading .spinner{border-color:rgba(251,186,91,0.11) !important}
+html[data-world=stark] #playerModal#playerModal .watch-notice{border-radius:3px !important;color:#f5fbfc !important}
+html[data-world=stark] #playerModal#playerModal .watch-notice .btn{border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal .watch-notice :is(#noticeRetry,.btn-primary,.btn-danger){background:linear-gradient(135deg,#ffc96d,#eea74b) !important;color:#0c1517 !important}
+html[data-world=stark] #playerModal#playerModal .watch-notice .btn-secondary,html[data-world=stark] #playerModal#playerModal .watch-notice .btn-ghost{background:rgba(224,242,246,.08) !important;color:#f5fbfc !important}
+html[data-world=stark] #playerModal#playerModal .cinema-seek-hint{border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal .azure-epg-now,html[data-world=stark] #playerModal#playerModal .next-up{border-radius:3px !important;color:#f5fbfc}
+html[data-world=stark] #playerModal#playerModal .azure-epg-progress{background:linear-gradient(90deg,var(--pg2),var(--pg)) 0 0/var(--p,0%) 100% no-repeat,rgba(241,249,251,.14) !important}
+html[data-world=stark] #playerModal#playerModal .watch-notice #noticeSources{background:rgba(224,242,246,.08) !important;color:#f5fbfc !important;border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal .nova-player-sidebar{background:rgba(8,15,17,.78) !important;border-radius:3px !important;color:#f5fbfc}
+html[data-world=stark] #playerModal#playerModal .nova-player-sidebar :is(.azure-sidebar-pin,#novaSidebarCollapse){background:rgba(224,242,246,.08) !important;color:#dceef2 !important;border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal .nova-player-side-tabs button[aria-selected=true],html[data-world=stark] #playerModal#playerModal .nova-player-side-tabs button.active{background:linear-gradient(135deg,#ffd37d,#f8b458) !important;color:#0c1517 !important}
+html[data-world=stark] #playerModal#playerModal :is(.player-choices,.art-settings,.art-contextmenus,.art-info){background:rgba(8,15,17,.84) !important;border-radius:3px !important;color:#f5fbfc}
+html[data-world=stark] #playerModal#playerModal .player-choices :is(button[aria-pressed=true],button.active,[aria-checked=true]){background:linear-gradient(135deg,rgba(251,186,91,0.143),rgba(181,109,31,.2)) !important;color:#f5fbfc !important}
+html[data-world=stark] #playerModal#playerModal .cinema-queue button.active{color:#f5fbfc !important}
+html[data-world=stark] #playerModal#playerModal .cinema-queue-row.current{border-color:rgba(251,186,91,0.303) !important;background:linear-gradient(135deg,rgba(251,186,91,0.077),rgba(181,109,31,.08)) !important}
+html[data-world=stark] #playerModal#playerModal .cinema-queue-row{border-radius:3px !important}
+html[data-world=stark] #playerModal#playerModal .cinema-queue-row:hover{background:rgba(224,242,246,.06) !important}
+html[data-world=stark] #playerModal#playerModal .cinema-queue .btn{border-radius:3px !important;background:rgba(224,242,246,.07) !important;color:#f5fbfc !important}
+html[data-world=stark] body.mini-playback #playerModal#playerModal #miniStrip :is(button,.btn){background:rgba(8,15,17,.72) !important;border:1px solid rgba(251,186,91,0.165) !important;color:#f5fbfc !important;border-radius:3px !important}
+html[data-world=stark] body.mini-playback #playerModal#playerModal #miniStrip #restoreMini{background:linear-gradient(135deg,#ffc96d,#eea74b) !important;color:#0c1517 !important}
+:where(html[data-world=stark]) body.mini-playback #playerModal#playerModal .player-dialog{border-radius:3px !important;border:1px solid rgba(251,186,91,0.193) !important}
+html[data-world=stark] #detailsModal#detailsModal.overlay{background:rgba(3,5,6,.72) !important}
+html[data-world=stark] #detailsModal#detailsModal .details-dialog{border-radius:3px !important}
+html[data-world=stark] #detailsModal#detailsModal .details-close{background:rgba(7,12,13,.55) !important;border:1px solid rgba(224,242,246,.22) !important;color:#f5fbfc !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-cinema-hero{background:#070d0e !important;color:#f5fbfc}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-cinema-hero.no-cover::before{background:radial-gradient(55% 70% at 78% 30%,rgba(239,168,76,.28),transparent 70%),radial-gradient(45% 60% at 10% 90%,rgba(199,135,55,.18),transparent 70%),linear-gradient(160deg,#101d1f,#070d0e)}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-cinema-hero .nova-cinema-shade{background:linear-gradient(0deg,var(--canvas) 0%,color-mix(in srgb,var(--canvas) 55%,transparent) 32%,transparent 70%),linear-gradient(270deg,rgba(5,9,10,.72),rgba(5,9,10,.2) 60%,transparent) !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-cinema-poster{border-radius:3px !important;background:linear-gradient(155deg,#1d2628,#0a1315) !important;border:1px solid rgba(224,242,246,.16) !important;box-shadow:0 40px 80px -30px #000,0 0 0 8px rgba(224,242,246,.035) !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-cinema-copy h2{color:#f5fbfc !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .cinema-stats > span{border-radius:3px !important;background:rgba(224,242,246,.08) !important;border:1px solid rgba(224,242,246,.14) !important;color:#ddecf0 !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .cinema-stats > span[title=التقييم]{color:#0d171a !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .work-story :is(p,.cinema-description){color:#cedcdf !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .work-story :is(small,.story-source,a){color:#9eafb3 !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-detail-actions > button{border-radius:3px !important;background:rgba(224,242,246,.07) !important;border:1px solid rgba(224,242,246,.16) !important;color:#def1f6 !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-detail-actions > button:hover{background:rgba(239,168,76,.14) !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-detail-actions > button.btn-primary{color:#0d171a !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .season-rail > button{border-radius:3px !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .cinema-season-toolbar :is(.btn,select){border-radius:3px !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .episode-search{border-radius:3px !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-episode{border-radius:3px !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-episode .episode-buttons .icon-btn{background:rgba(224,242,246,.06) !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-episode .episode-buttons .icon-btn[data-action=episode]{color:#0d171a !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .cinema-data-grid > div{border-radius:3px}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .nova-cinema-hero .nova-cinema-shade{background:linear-gradient(0deg,var(--canvas) 0,color-mix(in srgb,var(--canvas) 60%,transparent) 70px,transparent 190px),linear-gradient(0deg,rgba(7,13,14,.9) 120px,rgba(7,13,14,.5) 50%,transparent 82%),linear-gradient(270deg,rgba(5,9,10,.7),rgba(5,9,10,.15) 60%,transparent) !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .work-story :is(details,summary){color:#b6c7cb !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .follow-tools .btn{border-radius:3px !important;border:1px dashed rgba(224,242,246,.3) !important;color:#ddecf0 !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .royal-round{background:rgba(224,242,246,.07) !important;border:1px solid rgba(224,242,246,.18) !important;color:#def1f6 !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .royal-round:hover{background:rgba(239,168,76,.14) !important;color:#f5fbfc !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .royal-round[aria-pressed=true]{color:#0d171a !important}
+html[data-world=stark] #detailsModal#detailsModal #detailsContent#detailsContent .royal-follow-count{border-radius:3px;color:#0d171a}
+:where(html[data-world=stark]) #royalTip{border-radius:3px;color:#f5fbfc;background:rgba(10,17,19,.92);border:1px solid rgba(255,193,98,.3)}
+html[data-world=stark] #profileModal#profileModal.overlay{background:rgba(3,5,6,.7) !important}
+html[data-world=stark] #profileModal#profileModal .profile-dialog{border-radius:3px !important}
+html[data-world=stark] #profileModal#profileModal .dialog-top .eyebrow{border-radius:3px}
+html[data-world=stark] #profileModal#profileModal .existing-profile{border-radius:3px !important}
+html[data-world=stark] #profileModal#profileModal .existing-profile header span{border-radius:3px}
+html[data-world=stark] #profileModal#profileModal .existing-profile dl > div{border-radius:3px}
+html[data-world=stark] #profileModal#profileModal .existing-profile footer .btn{border-radius:3px !important}
+html[data-world=stark] #profileModal#profileModal #profileForm :is(input:not([type=checkbox]):not([type=hidden]),select){border-radius:3px !important}
+html[data-world=stark] #profileModal#profileModal #profileForm .renew-check{border-radius:3px}
+html[data-world=stark] #profileModal#profileModal #profileForm .submit-btn{border-radius:3px !important}
+html[data-world=stark] #profileModal#profileModal #profileForm #profileEditCancel{border-radius:3px !important}
+:where(html[data-world=stark]) #royalProfileMenu{border-radius:3px}
+:where(html[data-world=stark]) #royalProfileMenu [role=option]{border-radius:3px}
+:where(html[data-world=stark]) #royalProfileMenu .royal-pm-manage{border-radius:3px}
+html[data-world=stark] #playerModal .azure-loading-mark{filter:drop-shadow(0 4px 18px rgba(239,168,76,.35)) !important}
+html[data-world=stark] #mainView#mainView > .studio-heading{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView > .studio-heading .settings-mark{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView > .settings-search{border-radius:3px}
+html[data-world=stark] #mainView#mainView .settings-mode{border-radius:3px}
+html[data-world=stark] #mainView#mainView .settings-mode button{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView #settingsSearch{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView > .settings-jump{border-radius:3px}
+html[data-world=stark] #mainView#mainView > .settings-jump > button{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView > .settings-jump .royal-jump-icon{border-radius:3px}
+html[data-world=stark] #mainView#mainView .studio-groups > .studio-section{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView .studio-section-head .studio-section-icon{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView .setting-row:hover{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView .setting-row .studio-select{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView .studio-tools .btn{border-radius:3px !important}
+html[data-world=stark] #mainView#mainView .shortcut-grid > div{border-radius:3px}
+html[data-world=stark] #mainView#mainView .shortcut-grid kbd{border-radius:3px}
+:where(html[data-world=stark]) .lan-access{border-radius:3px;border:1px solid rgba(239,168,76,.45);background:linear-gradient(180deg,rgba(239,168,76,.14),rgba(239,168,76,.06))}
+:where(html[data-world=stark]) .lan-access button{border-radius:3px;color:#0c1618;background:var(--royal-fill,linear-gradient(180deg,#ffc564,#e59b39))}
+:where(html[data-world=stark]) #partyPanel #partyNetwork{border-radius:3px;border:1px solid rgba(239,168,76,.4)}
+html[data-world=stark] #mainView#mainView .dl-pill,html[data-world=stark] #mainView#mainView .dl-round{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-options{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-tabs button{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-search{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-row{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-grip{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-poster{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-bar{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-none{border-radius:3px}
+html[data-world=stark] #mainView#mainView .dl-foot button{border-radius:3px}
+html[data-world=stark] #mainView#mainView .up-next{border-top:1px solid rgba(224,242,246,.16)}
+html[data-world=stark] #mainView#mainView .up-next h2{color:#ffc96d}
+html[data-world=stark] #mainView#mainView .up-next .spot-tabs button{border-radius:3px;color:#def1f6;background:rgba(10,19,21,.74);border:1px solid rgba(224,242,246,.16)}
+html[data-world=stark] #mainView#mainView .up-next .spot-tabs button:hover{background:rgba(30,40,42,.86);border-color:rgba(255,201,109,.5)}
+html[data-world=stark] #mainView#mainView .up-next .spot-tabs button:focus-visible{outline:2px solid #ffc96d}
+html[data-world=stark] #mainView#mainView .up-next .spot-tabs button[aria-pressed=true]{border-color:#efa84c;background:rgba(34,51,54,.88)}
+html[data-world=stark] #mainView#mainView .up-next .spot-tabs .next-art{border-radius:3px;color:#ffc96d;background:#1d2628 !important}
+html[data-world=stark] #mainView#mainView .up-next .next-copy small{color:#b1c3c7}
+html[data-world=stark] #mainView#mainView .up-next .next-copy progress{background:rgba(224,242,246,.2)}
+html[data-world=stark] #mainView#mainView .up-next .next-copy progress::-webkit-progress-value{background:#efa84c}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cinema-kicker{color:#bacdd2 !important}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cinema-stats > .score-chip{color:#ffc96d !important}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .story-more{color:#ffc96d}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent :is(.story-more,.cast-chips button):focus-visible{outline:2px solid #ffc96d}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cast-chips h3{color:#ffc96d}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cast-chips button{color:#ddecf0}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cast-chips button i{color:#ffc96d;background:#1d2628;border:1px solid rgba(224,242,246,.16)}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cast-chips button:hover i{border-color:#efa84c;background:#243337}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent .cast-credit{color:#8fa0a4}
+html[data-world=stark] #mainView#mainView .media-card :is(.poster-tag,.poster-favorite,.score59){background:rgba(10,17,19,.78) !important}
+:where(html[data-world=stark]) .lib-index{border-radius:3px}
+:where(html[data-world=stark]) .work-match{border-radius:3px}
+:where(html[data-world=stark]) .work-match-note{border-radius:3px}
+:where(html[data-world=stark]) .work-match-find input{border-radius:3px}
+:where(html[data-world=stark]) .work-match-row{border-radius:3px}
+:where(html[data-world=stark]) .work-match-art{border-radius:3px}
+html[data-world=stark] #mainView#mainView :is(.poster,.home-work-poster)>.score59{background:rgba(10,17,19,.82) !important;color:#ffc162 !important}
+html[data-world=stark] #mainView#mainView .library-shelf .home-work-poster{border-radius:3px !important}
+html[data-world=stark] .clip-line{background:rgba(234,247,249,.28)}
+@media (min-width:900px){html[data-world=stark] body #sidebar#sidebar#sidebar.sidebar .nav>:is(.nav-item.nav-item,#navEdit){border-radius:3px !important}
+html[data-world=stark] body #sidebar#sidebar#sidebar.sidebar .nav>#navEdit>span{border-radius:3px}
+html[data-world=stark] body #sidebar#sidebar.sidebar .nav .royal-ink{border-radius:3px}
+}
+:where(html[data-world=stark]) .nav-editor{border-radius:3px}
+:where(html[data-world=stark]) .nav-editor li{border-radius:3px}
+:where(html[data-world=stark]) .nav-editor li button{border-radius:3px}
+:where(html[data-world=stark]) .nav-editor li input{border-radius:3px}
+:where(html[data-world=stark]) .lib-health{border-radius:3px}
+:where(html[data-world=stark]) .lib-meter.lib-meter{border-radius:3px}
+:where(html[data-world=stark]) .lib-side{border-radius:3px}
+html[data-world=stark] #mainView#mainView .lib-opt{border-radius:3px}
+html[data-world=stark] #mainView#mainView .lib-years input{border-radius:3px}
+:where(html[data-world=stark]) .lib-layout{border-radius:3px}
+html[data-world=stark] #mainView#mainView .lib-layout button{border-radius:3px}
+html[data-world=stark] #mainView#mainView .nova-unified-card{border-radius:3px}
+html[data-world=stark] #mainView#mainView .nova-unified-poster{border-radius:3px}
+html[data-world=stark] #mainView#mainView .nova-unified-poster>.score59{background:rgba(10,17,19,.82) !important;color:#ffc162 !important}
+html[data-world=stark] #mainView#mainView .nova-unified-pill{border-radius:3px;background:rgba(10,17,19,.78) !important}
+html[data-world=stark] #mainView#mainView .nova-unified-provider-list button{border-radius:3px}
+:where(html[data-world=stark]) .nova-unified-provider-list b{border-radius:3px}
+html[data-world=stark] #mainView#mainView .lib-bulk{border-radius:3px}
+html[data-world=stark] #mainView#mainView .rating-key-row{border-radius:3px}
+html[data-world=stark] #mainView#mainView .rating-key-row [data-key-status]{border-radius:3px}
+:where(html[data-world=stark]) .orbit-name{background:linear-gradient(transparent,rgba(5,8,9,.92))}
+:where(html[data-world=stark]) .orbit-name small{color:#cbe0e4}
+:where(html[data-world=stark]) .talk-orb i{background:#0e181b}
+html[data-world=stark] .talk-mini>p{border-radius:3px;background:rgba(9,16,18,.88)}
+html[data-world=stark] .talk-end{background:rgba(9,16,18,.88)}
+:where(html[data-world=stark]) .assist-pick{border-radius:3px}
+:where(html[data-world=stark]) .assist-pick button{border-radius:3px}
+html[data-world=stark] #mainView#mainView .assist-key input{border-radius:3px}
+:where(html[data-world=stark]) .scene-layer{background:#070d0e}
+:where(html[data-world=stark]) .scene-card{border-radius:3px;border:1px solid rgba(255,216,130,.3)}
+:where(html[data-world=stark]) .scene-art::after{background:linear-gradient(var(--shade,270deg),rgba(5,9,10,.84),rgba(5,9,10,.46) 36%,transparent 62%),linear-gradient(0deg,rgba(5,9,10,.95),rgba(5,9,10,.52) 25%,transparent 54%)}
+:where(html[data-world=stark]) .film-flight{border-radius:3px}
+:where(html[data-world=stark]) :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face{border-radius:3px;background:#0f1a1d;box-shadow:0 0 0 1px rgba(255,216,130,.22),0 22px 44px rgba(0,0,0,.6)}
+:where(html[data-world=stark]) :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .is-lit>.stage-face{box-shadow:0 0 0 2px #ffcf6d,0 0 46px rgba(255,192,84,.4),0 26px 50px rgba(0,0,0,.7)}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button[aria-pressed=true]>.stage-face{box-shadow:0 0 0 2px #ffcf6d,0 0 40px rgba(255,192,84,.34),0 22px 44px rgba(0,0,0,.65)}
+:where(html[data-world=stark]) :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face>svg{color:#ffc96d}
+:where(html[data-world=stark]) :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face>.clip-poster{border-radius:3px}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .next-copy{background:linear-gradient(0deg,rgba(5,9,10,.86),transparent 68%) !important}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .next-copy strong{color:#f0f9fb}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .next-copy small{color:#c9dbe0}
+html[data-world=stark] #mainView#mainView#mainView .is-living .feature-actions .btn:focus-visible,html[data-world=stark] #detailsModal#detailsModal#detailsModal :is(.btn,.royal-round,.film-back,.film-names button,.person-words button):focus-visible{outline:2px solid #ffcf6d !important}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal.overlay{background:#070d0e !important}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .film-names>span{color:#ffc96d}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .film-names>button{color:#d0e1e4}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .film-names>button:hover{color:#ffcf6d}
+:where(html[data-world=stark]) :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face>b{background:linear-gradient(0deg,rgba(5,9,10,.95) 8%,rgba(5,9,10,.5) 55%,transparent);color:#f0f9fb}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-face.is-small{box-shadow:0 0 0 1px rgba(255,216,130,.3),0 40px 90px rgba(0,0,0,.75)}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-words h2{color:#f0f9fb}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-words p{color:#ffcf7a}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-words button{color:#ffcf6d}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .film-back{border:1px solid rgba(224,242,246,.22);border-radius:3px;background:rgba(7,12,13,.6);color:#f5fbfc}
+html[data-world=stark] #mainView#mainView#mainView .library-feature.is-living{background:#070d0e !important}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .film-scene{background:#070d0e}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #closeDetails:focus-visible{outline:2px solid #ffc96d !important}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal #detailsContent#detailsContent#detailsContent .is-living+.nova-cinema-body{border-radius:3px 3px 0 0}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .deck-turn{color:#e2f3f7;background:rgba(11,20,22,.72);box-shadow:0 0 0 1px rgba(255,210,119,.38),0 8px 22px rgba(0,0,0,.5)}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .deck-turn:hover{background:#fbb555;color:#0d171a}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .deck-turn:focus-visible{outline:2px solid #ffcf6d}
+html[data-world=stark] #mainView#mainView#mainView #azureBackup input[type=password]{border-radius:3px}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-kinds button{border:1px solid rgba(255,216,130,.26);border-radius:3px;background:rgba(7,13,14,.55);color:#d6ecf1}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-kinds button[aria-pressed=true]{background:#ffc260;border-color:#ffc260;color:#0c1618}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .has-many .person-films{scrollbar-color:rgba(255,194,96,.5) transparent}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work:is(:hover,:focus-visible) .stage-face{box-shadow:0 0 0 2px #ffcf6d,0 18px 36px rgba(0,0,0,.6)}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work>b{color:#ebf7f9}
+html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work>small{color:#e9b66c}
+:where(html[data-world=stark]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #0c1618}
+:where(html[data-world=stark]) #tvRemote{background:radial-gradient(circle at 50% 35%,#132225,#070d0e 70%);color:#e3f4f7}
+:where(html[data-world=stark]) #tvRemote .tv-where{color:#fbbb61}
+:where(html[data-world=stark]) #tvRemote .tv-phase{color:#a6b7bb}
+:where(html[data-world=stark]) #tvRemote input[type=range]{accent-color:#f2aa47}
+:where(html[data-world=stark]) #tvRemote .tv-key{color:#e3f4f7}
+:where(html[data-world=stark]) #tvRemote .tv-key:focus-visible{outline:2px solid #fbbb61}
+:where(html[data-world=stark]) #tvRemote .tv-key.is-main{background:#f2aa47;color:#0d1719}
+:where(html[data-world=stark]) #tvRemote .tv-key[aria-pressed=true]{color:#fbbb61}
+html[data-world=stark] .tv-row .tv-device{border:1px solid var(--line,rgba(242,170,71,.25));border-radius:3px}
+html[data-world=stark] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#f2aa47}
+
+/* The workshop theme by hand: a dark room where everything is drawn with light. Ice blue is what the machine shows, amber is what the person can start. */
+:root:root:root[data-world=stark]{
+  scrollbar-color:#27424f transparent;--canvas:#020406;--surface:#060c11;--elevated:#0b151c;--ink:#f1f8fc;--quiet:#9fbccb;--border:#1d3440;
+  --control-accent:#ffb454;--control-fill:#ffb454;--control-on:#1a0d02;--selection:#2a1a07;--link:#8fdcff;--focus:#ffd9a0;
+  --gold-1:#ffcf94;--gold-2:#ffb454;--gold-3:#c07a26;--gold-glow:rgba(255,180,84,.18);--gold-line:rgba(150,210,240,.16);--gold-line-2:rgba(150,210,240,.32);--royal-fill:#ffb454;
+  --royal-glass:rgba(4,10,15,.8);--royal-sheen:rgba(190,235,255,.05);--star:150,220,255;--hair:rgba(150,210,240,.2);--hair-2:rgba(150,210,240,.45);--digits:Bahnschrift,"Segoe UI",sans-serif;
+}
+html[data-world=stark] body{background:radial-gradient(70% 60% at 40% 45%,#07121a,transparent),#020406 !important}html[data-world=stark] :is(#azureStars,#homeAir){display:none !important}
+html[data-world=stark] :is(.app-shell.app-shell.app-shell,#mainView#mainView#mainView.page-content){background:transparent !important}
+#starkScene{position:fixed;inset:0;z-index:0;width:100%;height:100%;pointer-events:none;opacity:0;transition:opacity 1s}#starkScene.is-ready{opacity:1}
+.film-scene>#starkScene,.orbit>#starkScene{position:absolute;inset:0 auto auto 0;width:100%;height:100vh}
+html[data-world=stark]:has(#playerModal:not(.hidden)) #starkScene{visibility:hidden}
+
+/* Header and dock: hairlines instead of boxes. */
+html[data-world=stark] body .app-shell > aside#sidebar.sidebar{background:linear-gradient(180deg,rgba(2,4,6,.94),rgba(2,4,6,.72)) !important;box-shadow:none !important;border-color:transparent !important}
+html[data-world=stark] body .app-shell > aside#sidebar.sidebar::after{height:1px;background:linear-gradient(90deg,transparent,var(--hair-2) 20%,var(--hair) 80%,transparent)}
+html[data-world=stark] body #sidebar.sidebar :is(.search-wrap,.azure-subscription-card,.azure-theme-segments){background:rgba(4,11,16,.6) !important;border-color:var(--hair) !important;box-shadow:none !important}
+html[data-world=stark] body #sidebar .azure-theme-segments button[aria-pressed=true]{background:rgba(255,180,84,.14) !important;color:#ffcf94 !important;border-color:transparent !important;box-shadow:inset 0 -2px 0 #ffb454 !important}html[data-world=stark] body #sidebar .azure-theme-segments button[aria-pressed=true] :is(svg,span){color:#ffcf94 !important}
+@media (min-width:900px){
+  html[data-world=stark] body #sidebar#sidebar.sidebar .nav{border:0 !important;border-radius:0 !important;background:none !important;box-shadow:none !important;backdrop-filter:none !important}
+  html[data-world=stark] body #sidebar#sidebar.sidebar .nav::before{content:"" !important;display:block !important;position:absolute;inset:8px 0 8px auto;width:1px;height:auto;background:var(--hair-2);opacity:1}html[dir=ltr][data-world=stark] body #sidebar#sidebar.sidebar .nav::before{inset:8px auto 8px 0}
+  html[data-world=stark] body #sidebar#sidebar.sidebar .nav .royal-ink{background:none !important;box-shadow:none !important}html[data-world=stark] body #sidebar#sidebar.sidebar .nav .royal-ink::after{content:"";position:absolute;top:50%;inset-inline-start:-10px;width:22px;height:2px;margin-top:-1px;background:#ffb454;box-shadow:0 0 12px #ffb454}
+  html[data-world=stark] body #sidebar#sidebar.sidebar .nav .nav-item{border-radius:3px !important;border-color:transparent !important;background:none !important;box-shadow:none !important}html[data-world=stark] body #sidebar#sidebar.sidebar .nav .nav-item:not(.active) svg{color:#7fa3b6}html[data-world=stark] body #sidebar#sidebar.sidebar .nav .nav-item:not(.active):hover svg{color:#e2f5ff}html[data-world=stark] body #sidebar#sidebar.sidebar .nav .nav-item.active :is(svg,svg *){color:#ffb454 !important}
+}
+/* One amber plate for what starts something; everything else is glass with a hairline. */
+html[data-world=stark] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn){border-radius:3px !important;background:#ffb454 !important;color:#1a0d02 !important;border-color:transparent !important;box-shadow:0 0 34px -10px rgba(255,180,84,.7) !important;font-weight:700;text-shadow:none}html[data-world=stark] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn) svg{color:#1a0d02 !important}html[data-world=stark] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn):hover{background:#ffc77e !important}
+html[data-world=stark] :is(body,#x#x) .btn:is(.btn-ghost,.btn-secondary){border-radius:3px !important;background:rgba(5,14,20,.7) !important;border-color:var(--hair) !important;color:#dff1fa !important;box-shadow:none !important}html[data-world=stark] :is(body,#x#x) .btn:is(.btn-ghost,.btn-secondary):hover{border-color:#9adcff !important}
+
+/* Panes: thin glass. */
+html[data-world=stark] #mainView#mainView :is(.studio-section,.compact-library,.lib-health,.lib-index,.lib-side,.royal-tile,.nova-glance-card,.catalog-sidebar,.settings-jump,.settings-tools){border-radius:3px !important;border:0 !important;border-top:1px solid var(--hair-2) !important;background:linear-gradient(180deg,rgba(8,20,28,.9),rgba(4,10,15,.86)) !important;box-shadow:none !important}
+html[data-world=stark] #mainView#mainView .royal-tile:hover{border-top-color:#ffb454 !important}html[data-world=stark] #mainView#mainView .royal-tile-icon{border-radius:3px;background:none !important;border-color:transparent !important;color:#8fdcff !important}html[data-world=stark] #mainView#mainView .royal-tile small{font:400 20px/1.2 var(--digits);color:#fff !important}
+html[data-world=stark] #mainView#mainView .studio-section-icon{background:none !important;color:#8fdcff !important;border-color:var(--hair) !important}
+html[data-world=stark] #mainView :is(.section-heading,.section-head,.shelf-head,.row-head) h2{font-weight:400 !important;letter-spacing:0}
+html[data-world=stark] #mainView#mainView .media-card .poster{border-radius:3px !important;box-shadow:0 0 0 1px var(--hair) !important}html[data-world=stark] #mainView#mainView .media-card:is(:hover,:focus-within) .poster{box-shadow:0 0 0 1px #9adcff,0 0 36px -8px rgba(110,200,255,.7) !important}
+html[data-world=stark] :is(body,#x#x#x#x) :is(.media-card,.media-card>*,.home-work-poster,.resume-art,.azure-home-work,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,kbd,.poster,.poster>*,.score59,.rt-score,.poster-tag,.spot-score,.library-tabs,.library-tabs button,.nova-unified-source,.nova-unified-poster,.playlist-source-section,.playlist-source-list label,.nova-projects,.playlist-queue-panel,.empty,.segment-switch,.segment-switch button,.orbit-asks button,.toast){border-radius:3px !important}
+html[data-world=stark] :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face{border-radius:3px;box-shadow:0 0 0 1px var(--hair-2),0 22px 44px rgba(0,0,0,.6)}
+html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button[aria-pressed=true]>.stage-face,html[data-world=stark] :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .is-lit>.stage-face{box-shadow:0 0 0 1px #ffb454,0 0 44px -6px rgba(110,200,255,.55),0 26px 50px rgba(0,0,0,.7)}
+html[data-world=stark] #mainView#mainView#mainView .deck-turn{border-radius:3px !important;background:rgba(3,9,13,.86) !important;box-shadow:0 0 0 1px var(--hair-2) !important;color:#d9f1fd !important}
+
+/* A section begins with its name beside its instrument. */
+#starkHead{position:relative;z-index:1;display:grid;align-content:end;gap:6px;height:clamp(160px,27vh,260px);padding:0 118px 26px;pointer-events:none}#starkHead strong{font:300 clamp(38px,4vw,64px)/1.25 var(--ui-font);color:#fff}#starkHead span{color:#9fbccb;font:400 15px/1.6 var(--ui-font)}#starkHead span:empty{display:none}
+html[data-world=stark] #starkHead~#mainView#mainView#mainView :is(.studio-heading,.catalog-sidebar>h3,.catalog-content>.section-heading),html[data-world=stark]:is([data-place=favorites],[data-place=recent]) #mainView#mainView#mainView>.section-heading:first-child{position:absolute !important;width:1px !important;height:1px !important;min-height:0 !important;padding:0 !important;overflow:hidden !important;clip-path:inset(50%)}
+
+/* Home: the film of tonight is a picture that the reactor throws into the air. */
+.stark-say{display:none}
+html[data-world=stark] :is(body,#x#x#x#x) #mainView .library-feature.library-feature{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
+@media (min-width:1100px) and (min-height:620px){
+  html[data-world=stark] #mainView .scene-art::after,html[data-world=stark] #mainView .scene-art>canvas{display:none}
+  html[data-world=stark] #mainView .scene-art{overflow:visible}
+  html[data-world=stark] #mainView .scene-layers{inset:auto;top:64px;inset-inline-end:7%;width:min(38%,78vh);height:auto;aspect-ratio:16/9;background:#050d13;-webkit-mask:url(/assets/stark-edge.png) 0 0/100% 100%;mask:url(/assets/stark-edge.png) 0 0/100% 100%}
+  html[data-world=stark] #mainView .scene-layers::after{content:"";position:absolute;inset:0;z-index:4;background:repeating-linear-gradient(rgba(150,225,255,.05) 0 1px,transparent 1px 3px),linear-gradient(90deg,rgba(40,120,180,.4),transparent 18% 82%,rgba(40,120,180,.4))}
+  html[data-motion=on][data-world=stark] #mainView .scene-layers::before{content:"";position:absolute;inset:0 0 auto;z-index:5;height:1px;background:rgba(160,225,255,.5);animation:stark-scan 14s linear infinite}@keyframes stark-scan{to{transform:translateY(44vh)}}
+  html[data-world=stark] #mainView .scene-card{inset:0;width:100%;height:100%;max-height:none !important;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;-webkit-box-reflect:unset;translate:none}html[data-world=stark] #mainView .scene-card>img{width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+  html[data-world=stark] #mainView#mainView#mainView .is-living .feature-copy{align-self:start;max-width:min(38%,560px) !important;padding-top:22px}html[data-world=stark] #mainView#mainView#mainView .is-living h1{font-weight:300 !important}
+  html[data-world=stark] #mainView#mainView#mainView .is-living .feature-context{background:none !important;border:0 !important;padding-inline:0 !important;color:#9fbccb !important}
+  html[data-world=stark] #mainView#mainView#mainView .is-living .up-next{inset-inline:0 50%}html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .spot-tabs{margin-inline:118px 0;overflow-x:clip;overflow-y:visible}
+  html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"]{inset-inline-end:8px}
+  html[data-world=stark] .stark-say{all:unset;position:absolute;z-index:3;top:20px;inset-inline-end:7%;display:flex;align-items:center;gap:3px;height:30px;cursor:pointer;color:#a9c8d7;font:400 14px/1.6 var(--ui-font)}.stark-say:hover{color:#fff}.stark-say:focus-visible{outline:1px solid #ffd9a0;outline-offset:6px}.stark-say span{margin-inline-start:12px}.stark-say i{width:2px;height:16px;background:#ffb454;transform:scaleY(.3);animation:stark-wave 1.7s ease-in-out infinite alternate}.stark-say i:nth-child(3n){animation-duration:1.1s;animation-delay:-.6s}.stark-say i:nth-child(4n+1){animation-duration:2.1s;animation-delay:-1.2s}.stark-say i:nth-child(5n){animation-delay:-.3s}@keyframes stark-wave{to{transform:scaleY(1)}}
+}
+.stark-tags{position:absolute;inset:0;z-index:1;pointer-events:none}.stark-tags svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:rgba(165,220,248,.55)}.stark-tags span{position:absolute;transform:translateY(-50%);color:#9cc3d6;font:400 12.5px/1.5 var(--ui-font);white-space:nowrap}.stark-tags .is-left{transform:translate(-100%,-50%)}.stark-tags b{display:block;color:#fff;font:400 21px/1.15 var(--digits)}
+
+/* Inside a film the reactor stands taken apart before the picture. */
+html[data-world=stark] #detailsModal#detailsModal#detailsModal :is(.royal-round,.film-back,#closeDetails){border-color:var(--hair-2) !important;background:rgba(3,9,13,.7) !important}
+/* The assistant is the reactor itself. */
+html[data-world=stark] .orbit{background:rgba(2,4,6,.95)}html[data-world=stark] .orbit.is-leaving{background:transparent}
+html[data-world=stark] .orbit-card :is(.orbit-open,.orbit-back){border-radius:3px;border-color:var(--hair-2)}html[data-world=stark] .orbit-card .orbit-open{box-shadow:0 22px 50px rgba(0,0,0,.5)}html[data-world=stark] .orbit-card.is-lit .orbit-open{border-color:#ffb454;box-shadow:0 0 60px -6px rgba(110,200,255,.55)}
+html[data-world=stark] :is(body,#x#x#x) .talk-orb{background:#071118 !important;box-shadow:0 0 0 1px var(--hair-2),0 0 16px -2px rgba(255,180,84,.8) !important}html[data-world=stark] :is(body,#x#x#x) .talk-orb>*{background:#ffb454 !important}
+html[data-world=stark] #detailsModal#detailsModal .film-scene .stark-tags{z-index:1;text-shadow:0 0 3px #020406,0 0 12px #020406,0 0 20px #020406}html[data-world=stark] #detailsModal .film-scene .stark-tags span{color:#d8edf7}
+
+html[data-world=stark][data-motion=off] :is(#starkScene,.stark-say i,.scene-layers::before){animation:none !important;transition:none !important}@media (prefers-reduced-motion:reduce){:is(#starkScene,.stark-say i){animation:none !important;transition:none !important}}
