@@ -23,8 +23,8 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
   const sealedPath=file=>file+'.protected';
   async function seal(file,text){
     const p=protector();if(!p)return false;
-    const box=p.encrypt(Buffer.from(text,'utf8'));
-    if(p.decrypt(box).toString('utf8')!==text)throw Error('تعذر حماية بيانات Google Drive');
+    const box=await p.encrypt(Buffer.from(text,'utf8'));
+    if((await p.decrypt(box)).toString('utf8')!==text)throw Error('تعذر حماية بيانات Google Drive');
     const tmp=sealedPath(file)+'.'+randomUUID()+'.tmp';
     await writeFile(tmp,box,{mode:0o600});await rename(tmp,sealedPath(file));
     await Promise.all([file,file+'.old'].map(f=>rm(f,{force:true})));
@@ -34,7 +34,7 @@ export function driveLibrary(directory,{binary=exe,fetchImpl=fetch,run=runHelper
   async function readFile(file){
     const p=protector();
     if(p){
-      try{return p.decrypt(await readPlain(sealedPath(file))).toString('utf8');}catch(error){if(error?.code!=='ENOENT')throw error;}
+      try{return (await p.decrypt(await readPlain(sealedPath(file)))).toString('utf8');}catch(error){if(error?.code!=='ENOENT')throw error;}
       // First run after the update: move an existing plaintext config into the protected file.
       const text=await readPlain(file,'utf8');
       if(!file.endsWith('.tmp')){if(!sealing.has(file))sealing.set(file,seal(file,text).catch(()=>false).finally(()=>sealing.delete(file)));await sealing.get(file);}

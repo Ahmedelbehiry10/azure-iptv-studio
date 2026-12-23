@@ -1,4 +1,5 @@
 import {cleanTitle,titleYear} from './media-identity.js';
+import {remembered} from './nova-search.js';
 const digits=s=>String(s||'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c>='۰'?1776:1632)));
 const ar=s=>s.normalize('NFKC').replace(/[\u064b-\u065f\u0670ـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').trim();
 const ordinals=['','الاول|الاولي','الثاني|الثانيه|التاني|التانيه','الثالث|الثالثه|التالت|التالته','الرابع|الرابعه','الخامس|الخامسه','السادس|السادسه','السابع|السابعه','الثامن|الثامنه','التاسع|التاسعه','العاشر|العاشره','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر','التاسع عشر','العشرون|العشرين'];
@@ -17,7 +18,9 @@ function stripTags(value){
    const token=s.match(/(?:\s+|[-·|])([a-z\u0600-\u06ff\d]+)$/i);if(token&&tag.test(token[1]))s=s.slice(0,token.index);if(s===before)break;}
  return s.replace(edges,'').trim();
 }
-export function seasonParts(title){
+const partsOf=remembered(title=>Object.freeze(splitSeason(title)));
+export const seasonParts=title=>({...partsOf(title)});
+function splitSeason(title){
  const name=stripTags(title),normalized=ar(name);
  const marker='(?:season|series|saison|staffel|stagione|temporada|sezon|temporada|сезон|الموسم|موسم|الجزء|جزء|ج|م|s)';
  const val='(\\d{1,3}|'+words+')',gap='[\\s|:·._\\-–—()\\[\\]/]*',sep='(?:^|[\\s|:.·_\\-–—(\\[/])',end='(?=$|[\\s|:.·_\\-–—)\\]/])';

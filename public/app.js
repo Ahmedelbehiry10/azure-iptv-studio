@@ -72,6 +72,9 @@ if (!loadLocal('azure.queue.autoplay.v58',false)) {
 }
 if (azureSavedSettings.theme === 'graphite') azureSavedSettings.theme = 'midnight';
 const settings = normalizeSettings(azureSavedSettings);
+// Motion had been switched off in some places without anybody asking for it. It is given back once; after that the choice is the person's.
+if(azureSavedSettings?.motionBack!==1)settings.animations=true;
+settings.motionBack=1;
 
 const app = {
   profiles: [], activeProfile: localStorage.getItem('nova.activeProfile') || '',
@@ -4747,7 +4750,10 @@ const appControl={
     const value=typeof DEFAULT_SETTINGS[key]==='boolean'?/^(?:on|true|yes|1|شغل|افتح|ايوه|أيوه)$/i.test(v)?true:/^(?:off|false|no|0|اقفل|وقف|لا)$/i.test(v)?false:null:typeof DEFAULT_SETTINGS[key]==='number'?Number(v):v;
     const next=normalizeSettings({...settings,[key]:value});if(value===null||next[key]!==value&&typeof value!=='number'||Number.isNaN(value))return {ok:false,error:'That value does not fit this setting.',now:was};
     if(key==='volume'&&cinemaOpen())return playerAct('volume',next.volume);
-    Object.assign(settings,next);persistSettings();if(app.view==='settings')renderSettings();return {ok:true,setting:key,from:was,now:settings[key]};
+    Object.assign(settings,next);persistSettings();if(app.view==='settings')renderSettings();
+    // Said on the screen too, so that nothing changes behind the person's back.
+    if(was!==settings[key]){const row=SETTINGS_GROUPS.flatMap(g=>g.fields).find(f=>f[0]===key);if(row)toast(label(row[1])+(typeof settings[key]==='boolean'?' · '+(settings[key]?smartText('شغال','On'):smartText('مقفول','Off')):''));}
+    return {ok:true,setting:key,from:was,now:settings[key]};
   }
 };
 const smart=installAssistant({control:appControl,accounts:()=>app.profiles.map(p=>p.name),request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,

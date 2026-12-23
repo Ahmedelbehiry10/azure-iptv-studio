@@ -3,20 +3,21 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /** Where each card stands. One arc for a few, two rows for many, a ring for the page's own posters. */
-export function seats(count,{width,height,ring=false,lit=-1}){
+export function seats(count,{width,height,ring=false,lit=-1,phase=0}){
   const w=clamp(Math.min(width*.115,height*.23),92,190),h=w*1.45,mid=height*.43,out=[];
   if(lit>=0&&!ring){
     // The others make room on both sides, so that none is hidden behind it.
-    const others=count-1,left=Math.ceil(others/2),gap=Math.min(w*1.1,(width/2-110-w*1.95)/Math.max(1,left-1));let m=0;
+    const others=count-1,left=Math.ceil(others/2),gap=Math.min(w*1.1,(width/2-110-w*1.95)/Math.max(1,left-1));
     for(let i=0;i<count;i++){
       if(i===lit){out.push({x:0,y:mid-h*.12,z:210,turn:0,fade:1});continue;}
-      const side=m<left?-1:1,j=m<left?left-m-1:m-left;m++;out.push({x:side*(w*1.4+j*gap),y:mid,z:-40-j*70,turn:-side*clamp(12+j*8,0,40),fade:.5-j*.05});
+      // The next ones wait on one side and the ones before on the other, so going through them turns a wheel.
+      const next=(i-lit+count)%count,side=next<=others-left?1:-1,j=side>0?next-1:count-next-1;out.push({x:side*(w*1.4+j*gap),y:mid,z:-40-j*70,turn:-side*clamp(12+j*8,0,40),fade:.5-j*.05});
     }
     return {w,h,list:out};
   }
   const front=ring?count:count>5?Math.ceil(count/2):count;
   for(let i=0;i<count;i++){
-    if(ring){const a=i/count*Math.PI*2,r=Math.min(width*.36,w*3.6);out.push({x:Math.sin(a)*r,y:mid+Math.cos(a)*h*.14,z:Math.cos(a)*230-230,turn:-Math.sin(a)*34,fade:.55+.45*(Math.cos(a)+1)/2});continue;}
+    if(ring){const a=i/count*Math.PI*2+phase,r=Math.min(width*.36,w*3.6);out.push({x:Math.sin(a)*r,y:mid+Math.cos(a)*h*.14,z:Math.cos(a)*230-230,turn:-Math.sin(a)*34,fade:.55+.45*(Math.cos(a)+1)/2});continue;}
     const back=i>=front,n=back?count-front:front,k=(back?i-front:i)-(n-1)/2,gap=Math.min(w*1.24,(width-w-220)/Math.max(1,n-1));
     out.push({x:k*gap,y:back?mid-h*.6:mid+(count>5?h*.42:0),z:(back?-190:0)-Math.abs(k)*34,turn:clamp(-k*11,-34,34),fade:1});
   }
@@ -32,41 +33,57 @@ export function orbit({icon,labels,still}){
   const el=document.createElement('section');el.className='orbit';el.hidden=true;
   el.innerHTML='<div class="orbit-glow" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div class="orbit-stage"></div><p class="orbit-tag"></p><div class="orbit-foot"><p class="orbit-words" dir="auto" aria-live="polite"></p><div class="orbit-actions"></div><p class="orbit-state" role="status"></p></div>';
   const $=s=>el.querySelector(s),stage=$('.orbit-stage'),canvas=$('canvas'),g=canvas.getContext('2d'),glow=$('.orbit-glow'),words=$('.orbit-words');
-  let cards=[],ring=false,lit=-1,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0;
+  let cards=[],ring=false,lit=-1,peek=-1,phase=0,over=false,beat=0,rest=0,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0;
   const size=()=>({width:el.clientWidth||innerWidth,height:el.clientHeight||innerHeight});
 
   function face(c){
     const d=document.createElement('article');d.className='orbit-card';
+    // The back is what is seen while a card turns.
+    const back=document.createElement('span');back.className='orbit-back';back.setAttribute('aria-hidden','true');back.innerHTML='<i></i>';d.append(back);
     const b=document.createElement('button');b.type='button';b.className='orbit-open';if(c.ref)b.dataset.talkCard=c.ref;else b.dataset.talkHome='';b.setAttribute('aria-label',c.name);
     if(c.art){const i=new Image();i.alt='';i.decoding='async';i.referrerPolicy='no-referrer';i.src=c.art;i.onerror=()=>i.replaceWith(blank());b.append(i);}else b.append(blank());
-    const t=document.createElement('span');t.className='orbit-name';t.dir='auto';const s=document.createElement('strong');s.textContent=c.name;t.append(s);if(c.about){const m=document.createElement('small');m.textContent=c.about;t.append(m);}b.append(t);d.append(b);
+    const t=document.createElement('span');t.className='orbit-name';t.dir='auto';const s=document.createElement('strong');s.textContent=c.name;t.append(s);if(c.about){const m=document.createElement('small');m.textContent=c.about;t.append(m);}const veil=document.createElement('i');veil.className='orbit-veil';b.append(t,veil);d.append(b);
     if(c.ref){const box=document.createElement('div');box.className='orbit-do';box.innerHTML=`<button type="button" class="btn btn-primary" data-talk-play="${Number(c.ref)}">${icon('play')}<span></span></button>${c.live?'':`<button type="button" class="btn btn-ghost" data-talk-open="${Number(c.ref)}">${icon('info')}<span></span></button>`}`;const [p,o]=box.querySelectorAll('span');p.textContent=labels().play;if(o)o.textContent=labels().details;d.append(box);}
     return d;
   }
   function blank(){const s=document.createElement('span');s.className='orbit-blank';s.innerHTML=icon('film');return s;}
-  function put(c,{x,y,z,turn,fade,sx=1,sy=1}){const s=c.el.style;s.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${turn.toFixed(1)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;s.opacity=fade;s.zIndex=Math.round(z+1000);}
+  function put(c,{x,y,z,turn,fade,sx=1,sy=1},wait=0){const s=c.el.style;s.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${turn.toFixed(1)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;s.opacity=fade?1:0;s.setProperty('--veil',(1-fade).toFixed(2));s.transitionDelay=wait?wait+'ms':'';s.zIndex=Math.round(z+1000);}
   const from=(rect,{w,h},width)=>({x:rect.left+rect.width/2-width/2,y:rect.top+rect.height/2,z:0,turn:0,fade:1,sx:rect.width/w,sy:rect.height/h});
-  function arrange(){
-    const area=size(),s=seats(cards.length,{...area,ring,lit});stage.style.setProperty('--card-w',s.w+'px');stage.style.setProperty('--card-h',s.h+'px');
-    cards.forEach((c,i)=>{c.el.classList.toggle('is-lit',i===lit);put(c,s.list[i]);});return s;
+  function arrange(wait=0){
+    const area=size(),s=seats(cards.length,{...area,ring,lit:lit>=0?lit:peek,phase});stage.style.setProperty('--card-w',s.w+'px');stage.style.setProperty('--card-h',s.h+'px');
+    cards.forEach((c,i)=>{c.el.classList.toggle('is-lit',i===lit);c.el.classList.toggle('is-near',i===peek&&lit<0);put(c,s.list[i],wait*i);});return s;
   }
+  /** While nothing is being pointed at, the ring turns and the found cards are gone through one by one. A hand near them stops it. */
+  function turn(){
+    clearTimeout(beat);if(!open||still())return;
+    const busy=mood==='thinking'||mood==='opening',pace=ring?1200:busy?1500:2700;
+    beat=setTimeout(()=>{
+      if(open&&!over&&!document.hidden&&performance.now()>rest&&lit<0&&cards.length>2){
+        stage.classList.toggle('is-turning',ring);
+        if(ring)phase-=busy?.3:.09;else peek=(peek+1)%cards.length;
+        arrange();
+      }
+      turn();
+    },pace);
+  }
+
   function drop(list){list.forEach((c,i)=>{put(c,{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
   /** Puts new cards in place of those that are there. A card that stays keeps its element, so it travels. */
   function set(next,{tag='',around=false}={}){
     const old=new Map(cards.map(c=>[c.key,c])),base=seats(next.length,{...size(),ring:around});
     const made=next.map(c=>{
       const was=old.get(c.key);if(was&&!c.rect){old.delete(c.key);const e=face(c);e.style.cssText=was.el.style.cssText;was.el.replaceWith(e);return {...c,el:e};}
-      const e=face(c),n={...c,el:e};put(n,c.rect?from(c.rect,base,size().width):{x:0,y:size().height*.86,z:-420,turn:0,fade:0,sx:.35,sy:.35});stage.append(e);return n;
+      const e=face(c),n={...c,el:e};put(n,c.rect?from(c.rect,base,size().width):{x:0,y:size().height*.86,z:-420,turn:-200,fade:0,sx:.3,sy:.3});stage.append(e);return n;
     });
-    drop([...old.values()]);cards=made;ring=around;lit=-1;$('.orbit-tag').textContent=tag;colour('');
-    stage.style.setProperty('--card-w',base.w+'px');stage.style.setProperty('--card-h',base.h+'px');void stage.offsetWidth;arrange();
+    drop([...old.values()]);cards=made;ring=around;lit=peek=-1;phase=0;rest=performance.now()+(around?900:2600);stage.classList.remove('is-turning');$('.orbit-tag').textContent=tag;colour('');
+    stage.style.setProperty('--card-w',base.w+'px');stage.style.setProperty('--card-h',base.h+'px');void stage.offsetWidth;arrange(still()?0:Math.min(70,520/Math.max(1,made.length)));turn();
   }
   function colour(art){
     const old=glow.lastElementChild;if((old?.dataset.art||'')===art)return;
     if(old){old.classList.remove('is-on');setTimeout(()=>old.remove(),1000);}
     if(art){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.dataset.art=art;i.src=art;glow.append(i);void i.offsetWidth;i.classList.add('is-on');}
   }
-  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;arrange();colour(i<0?'':cards[i].art||'');}
+  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;peek=-1;stage.classList.remove('is-turning');arrange();colour(i<0?'':cards[i].art||'');}
   function say(value,mine=false){
     value=String(value||'').trim();if(words.dataset.mine!==String(mine)){spoken='';words.textContent='';words.dataset.mine=String(mine);}
     const s=wordSteps(spoken,value);while(words.childElementCount>s.keep+(s.change!==null?1:0))words.lastElementChild.remove();if(s.change!==null)words.lastElementChild.textContent=s.change+' ';
@@ -97,17 +114,18 @@ export function orbit({icon,labels,still}){
   }
   let born=0;const tick=()=>{if(open&&!frame)frame=requestAnimationFrame(draw);};
   el.addEventListener('pointermove',ev=>{if(still())return;const {width,height}=size();point=[ev.clientX/width*2-1,ev.clientY/height*2-1];});
+  stage.addEventListener('pointerover',ev=>{over=Boolean(ev.target.closest('.orbit-card'));});stage.addEventListener('pointerleave',()=>{over=false;});stage.addEventListener('focusin',()=>{over=true;});stage.addEventListener('focusout',()=>{over=false;});
   el.addEventListener('wheel',ev=>{if(!ev.target.closest('.orbit-actions'))ev.preventDefault();},{passive:false});
   addEventListener('resize',()=>{if(open){arrange();tick();}});
   return {el,set,light,say,actions,get isOpen(){return open;},get lit(){return cards[lit]?.ref||0;},cards:()=>cards,
     open(home){clearTimeout(closing);const fresh=!open;open=true;el.hidden=false;el.classList.remove('is-leaving');born=last=performance.now();slow=16;quality=2;live=0;point=[0,0];lean=[0,0];if(fresh){stage.textContent='';cards=[];spoken='';words.textContent='';if(home?.length)set(home,{around:true});}document.documentElement.dataset.orbit='on';tick();},
     /** `back` finds the place of a card on the page as it is now. */
     close(back=null){
-      if(!open)return;open=false;delete document.documentElement.dataset.orbit;cancelAnimationFrame(frame);frame=0;actions('');colour('');stage.style.transform='none';
+      if(!open)return;open=false;delete document.documentElement.dataset.orbit;cancelAnimationFrame(frame);frame=0;clearTimeout(beat);over=false;peek=-1;stage.classList.remove('is-turning');actions('');colour('');stage.style.transform='none';
       const s=seats(cards.length,{...size(),ring});cards.forEach(c=>{const r=back?.(c);if(r)put(c,from(r,s,size().width));else put(c,{x:0,y:size().height*.9,z:-500,turn:0,fade:0,sx:.4,sy:.4});});
       el.classList.add('is-leaving');closing=setTimeout(()=>{if(open)return;el.hidden=true;stage.textContent='';words.textContent='';spoken='';cards=[];lit=-1;waves=[];},back&&!still()?760:0);
     },
     /** The chosen poster comes up to the eye before the film starts. */
     async launch(ref){const c=cards.find(x=>x.ref===ref);if(!open||!c||still())return;light(ref);c.el.classList.add('is-launched');put(c,{x:0,y:size().height*.45,z:720,turn:0,fade:0});await new Promise(done=>setTimeout(done,460));},
-    level(v){level=v;},mood(name,said){mood=name;el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};
+    level(v){level=v;},mood(name,said){const was=mood;mood=name;if(open&&was!==name)turn();el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};
 }

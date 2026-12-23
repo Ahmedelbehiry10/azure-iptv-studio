@@ -1,12 +1,10 @@
-import { normalizeSearchText } from './nova-search.js';
+import { normalizeSearchText,remembered } from './nova-search.js';
 const quality = /\b(?:2160p|1080[pi]|720p|480p|4k|uhd|fhd|full\s*hd|hd|sd|hdr10\+?|hdr|bluray|blu[- ]ray|web[- ]?dl|web[- ]?rip|hevc|x26[45]|h\.?26[45])\b/gi;
 const digits=s=>String(s||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 export function titleYear(item){
   return String(item?.year||'').match(/(?:19|20)\d{2}/)?.[0]||String(item?.name||'').match(/[(\[]((?:19|20)\d{2})[)\]]/)?.[1]||'';
 }
-export function cleanTitle(name){
-  return normalizeSearchText(digits(name).replace(quality,' ').replace(/[(\[](?:19|20)\d{2}[)\]]/g,' '));
-}
+export const cleanTitle=remembered(name=>normalizeSearchText(digits(name).replace(quality,' ').replace(/[(\[](?:19|20)\d{2}[)\]]/g,' ')));
 export function workIdentity(item,type=item?.type){
   const name=cleanTitle(item?.name),year=titleYear(item);
   return type&&name&&(year||type==='live')?[type,name,year].join('|'):'';

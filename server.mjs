@@ -157,9 +157,8 @@ const plainStore=file=>({read:async()=>existsSync(file)?JSON.parse(await readFil
 const aiHosts=process.env.AZURE_AI_TEST_HOST&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.AZURE_AI_TEST_HOST)?process.env.AZURE_AI_TEST_HOST:'';
 const aiFetch=(...args)=>metadataSource(...args);
 const chatgpt=chatgptLogin({store:sealedStore(join(DATA_DIR,'chatgpt.enc.json')),fetchImpl:aiFetch,...(aiHosts?{issuer:aiHosts}:{})});
-import {liveSession,liveModel} from './desktop/gemini-live.mjs';
-import {spokenRules,spokenTools,callStep} from './desktop/assistant-chat.mjs';
-import {windowsVoice} from './desktop/windows-voice.mjs';
+import {liveModel} from './desktop/gemini-live.mjs';
+import {spokenRules,spokenTools} from './desktop/assistant-chat.mjs';
 const assistantKeys=sealedStore(join(DATA_DIR,'assistant-keys.enc.json'));let otherKeys={};
 const keysReady=assistantKeys.read().then(v=>{otherKeys=v||{};}).catch(()=>{});
 async function saveAssistantKey(source,value){
@@ -169,21 +168,19 @@ async function saveAssistantKey(source,value){
 }
 const assistant=aiService({login:chatgpt,key:source=>(source==='key'?speechOptions.realtimeKey:otherKeys[source])||'',options:plainStore(join(DATA_DIR,'assistant-v1.json')),usage:plainStore(join(DATA_DIR,'assistant-usage-v1.json')),works:libraryWorks,search:searchLibrary,client:aiClient({fetchImpl:aiFetch,...(aiHosts?{api:aiHosts+'/v1',local:aiHosts+'/local',gemini:aiHosts+'/gemini',claude:aiHosts+'/claude'}:{})})});
 export const chatgptAccount={connect:(open,options)=>chatgpt.connect(open,options).then(result=>{assistant.clearPause();return result;}),cancel:()=>chatgpt.cancel(),disconnect:()=>chatgpt.disconnect()};
-const reader=windowsVoice();
 /** The spoken side of the assistant, for the desktop window. The key stays here. */
 // Google's list of models changes rarely; asking for it before every conversation only makes the person wait.
 let liveKept=null;
 export const assistantVoice={
   called:()=>assistant.called(),
   mode:async()=>{await keysReady;const {key,...v}=await assistant.voice();return v;},
-  async start({history,now},emit){
-    await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
+  /** What a conversation needs before it can begin. The conversation itself runs beside the window, see voice-line.mjs. */
+  async prepare({history,now}={}){
+    void people().warm();void discoveries().wake();await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
     if(liveKept?.key!==v.key||liveKept.until<Date.now())liveKept={key:v.key,until:Date.now()+6*3600000,model:await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})})};
-    const {model}=liveKept;let opened=false;
-    return liveSession({key:v.key,model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{}),
-      emit:e=>{if(e.type==='ready')opened=true;if(e.type==='closed'&&!opened)liveKept=null;if(e.type==='closed')void assistant.spoke(e.used,e.reason);emit(e.type==='tool'?{...e,step:callStep(e.name,e.args)}:e);}});
+    return {key:v.key,model:liveKept.model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{})};
   },
-  speak:(text,lang)=>reader.speak(text,lang),close:()=>reader.close()
+  async ended(used,reason,opened){if(!opened)liveKept=null;await assistant.spoke(used,reason);}
 };
 import {peopleIndex} from './desktop/people-index.mjs';
 let peopleKept;
@@ -216,6 +213,8 @@ export function useWatchProgressStore(store){
   }
   watchProgress=store;
 }
+export const watchHistory={load:()=>watchProgress.load(),save:value=>{watchProgress.save(value);},patch:value=>{watchProgress.patch(value);}};
+export const connectionLimits=()=>Object.fromEntries(profiles.map(p=>[p.id,connectionLimit(p.id)]));
 let ratingKeys={tmdbKey:process.env.AZURE_TMDB_TOKEN||'',omdbKey:process.env.AZURE_OMDB_KEY||''},ratingWrite=Promise.resolve();
 const identityIndex=identities({file:join(DATA_DIR,'title-aliases-v1.json'),fetchImpl:(...a)=>metadataFetch(...a)});
 const discoverWeb=webDiscovery({fetchImpl:(...args)=>metadataFetch(...args),token:()=>ratingKeys.tmdbKey,matchTitles:works=>discoveries().matchTitles(works),rankWorks:(q,works)=>discoveries().rankWorks(q,works),plan:localQueryPlanner()});
@@ -294,13 +293,13 @@ export async function initStore() {
   const protector = globalThis.__azureKeyProtector;
   const canProtect = Boolean(protector?.available?.());
   if (canProtect && existsSync(PROTECTED_KEY_FILE)) {
-    key = protector.decrypt(await readFile(PROTECTED_KEY_FILE));
+    key = await protector.decrypt(await readFile(PROTECTED_KEY_FILE));
   } else {
     if (!existsSync(KEY_FILE)) await writeFile(KEY_FILE, crypto.randomBytes(32), { mode: 0o600, flag: 'wx' });
     key = await readFile(KEY_FILE);
     if (key.length === 32 && canProtect) {
-      const wrapped = protector.encrypt(key);
-      if (Buffer.compare(protector.decrypt(wrapped), key) === 0) {
+      const wrapped = await protector.encrypt(key);
+      if (Buffer.compare(await protector.decrypt(wrapped), key) === 0) {
         await writePrivate(PROTECTED_KEY_FILE, wrapped);
         await unlink(KEY_FILE).catch(() => {});
       }
@@ -746,7 +745,7 @@ async function indexedCatalogPage(p,type,params){
           for(const storedKey of cache.keys())if(storedKey.startsWith(`${p.id}:api:${actions[type]}:`))cache.delete(storedKey);
         }
         const items=await catalogFor(p,type);
-        return catalogIndex.replace(p.id,type,items);
+        return catalogIndex.refresh(p.id,type,items);
       })();
       catalogInflight.set(key,pending);
       void pending.finally(()=>catalogInflight.delete(key)).catch(()=>{});
@@ -1181,6 +1180,7 @@ async function route(req, res) {
     if(path==='/api/ai/test')return json(res,['chatgpt','local',...Object.keys(KEYED)].includes(body.source)?await assistant.test(body.source):{ok:false,reason:'service'});
     if(path==='/api/ai/names')return json(res,body.action==='start'?assistant.start(Math.min(20000,Math.max(1,Math.trunc(Number(body.agreed))||1))):body.action==='stop'?assistant.stop():await assistant.estimate());
     if(path==='/api/ai/chat'){
+      void people().warm();void discoveries().wake();
       const stop=new AbortController();res.once('close',()=>stop.abort());
       return json(res,await assistant.chat(body.messages,body.now||null,stop.signal));
     }
@@ -1223,7 +1223,7 @@ async function route(req, res) {
   }
   if(req.method==='GET'&&path==='/api/ai/wake')return json(res,await assistant.called());
   if(req.method==='GET'&&path==='/api/search/names'){const q=(reqUrl.searchParams.get('q')||'').trim();if(!q||q.length>200)return fail(res,'Invalid query',400);return json(res,await searchNames(q));}
-  if(req.method==='GET' && path==='/api/search/story'){const q=reqUrl.searchParams.get('q')||'';if(!q.trim()||q.length>800)return fail(res,'Invalid query',400);return json(res,await discoveries().search(q));}
+  if(req.method==='GET' && path==='/api/search/story'){const q=reqUrl.searchParams.get('q')||'';if(!q.trim()||q.length>800)return fail(res,'Invalid query',400);return json(res,await discoveries().search(q,undefined,{typed:true}));}
   if (req.method === 'GET' && path === '/api/ratings') {
     const title=reqUrl.searchParams.get('title')||'';
     const type=reqUrl.searchParams.get('type')||'movie';

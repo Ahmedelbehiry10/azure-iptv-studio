@@ -1,4 +1,5 @@
 import {filmMinutes} from '../public/shared/film-length.js';
+import {eased} from './breathe.mjs';
 const details=new WeakMap();
 let lastPage,lastGroups,revision=0;
 function invalidatePage(){lastPage=null;lastGroups=null;revision++;}
@@ -18,7 +19,7 @@ import {filterWorks,factTags,readFilters} from './library-filters.mjs';
 import {tasteGenres,matchTaste} from '../public/shared/taste.js';
 import {tagsFor,classify} from '../public/shared/collections.js';
 import {compileSearch} from '../public/shared/search-plan.js';
-import {groupSeasonCards} from '../public/shared/series-seasons.js';
+import {groupSeasonCards,seasonKey} from '../public/shared/series-seasons.js';
 import {externalIds,sanitizeUnifiedItem,groupUnifiedResults} from '../public/shared/unified-library.js';
 import {normalizeSearchText} from '../public/shared/nova-search.js';
 import {queryTerms,cleanTitle,familyKey} from '../public/shared/media-identity.js';
@@ -28,16 +29,22 @@ export function clearUnified(profileId){
   invalidatePage();
   for(const [k,v] of cache)if(!profileId||v.profile===profileId)cache.delete(k);
 }
+/** Reads the names once, in small parts, so that the grouping afterwards finds them ready. */
+function readNames(r){if(r?.type==='live')return;seasonKey({name:r?.name});cleanTitle(r?.name);}
 function sourceCatalog(p,type,load){
   const key=p.id+':'+type,hit=cache.get(key);
   if(hit?.until>Date.now()&&hit.provider===p)return hit.promise;
   const current={profile:p.id,provider:p,until:Date.now()+300000};
-  current.promise=load(p,type,'').then(items=>(type==='series'?groupSeasonCards(items):items).map(raw=>{
+  current.promise=load(p,type,'').then(async items=>{
+   if(type==='series')await eased(items,readNames);
+   const out=[];await eased(type==='series'?groupSeasonCards(items):items,raw=>{const row=entry(raw);if(row)out.push(row);});return out;
+   function entry(raw){
     const item=sanitizeUnifiedItem(raw,p,type);
     if(!item)return null;
     const genre=String(raw.genre||'').slice(0,160);
     return {taste:tasteGenres({genre}),tags:tagsFor(raw,type),own:{story:String(raw.plot||raw.description||'').trim().length>=16,poster:Boolean(raw.logo||raw.cover),cast:raw.cast||''},raw,item:{...item,genre},search:normalizeSearchText([raw.name,raw.genre,raw.category,raw.plot,raw.cast,raw.year].filter(Boolean).join(' '))};
-  }).filter(Boolean)).catch(error=>{if(cache.get(key)===current)cache.delete(key);throw error;});
+   }
+  }).catch(error=>{if(cache.get(key)===current)cache.delete(key);throw error;});
   cache.set(key,current);return current.promise;
 }
 /** `facts(profile,type)` answers with what the library scan knows; the side filters need it. */
@@ -94,12 +101,12 @@ export async function browseWorks(profiles,params,load,facts=null,pick=null){
       const i=cursor++,{p,t}=work[i];
       try{
         const rows=await sourceCatalog(p,t,load);const matches=[];
-        for(const row of rows){
-          if(taste.size&&!row.taste.some(k=>taste.has(k)))continue;
+        await eased(rows,row=>{
+          if(taste.size&&!row.taste.some(k=>taste.has(k)))return;
           if(exact&&cleanTitle(row.item.name)!==title&&
-             !(ids.imdb&&row.item.imdb===ids.imdb)&&!(ids.tmdb&&row.item.tmdb===ids.tmdb))continue;
-          if(family&&familyKey(row.item)!==family)continue;
-          if(genres.length&&!genres.some(g=>normalizeSearchText(row.item.genre).includes(g)))continue;
+             !(ids.imdb&&row.item.imdb===ids.imdb)&&!(ids.tmdb&&row.item.tmdb===ids.tmdb))return;
+          if(family&&familyKey(row.item)!==family)return;
+          if(genres.length&&!genres.some(g=>normalizeSearchText(row.item.genre).includes(g)))return;
           if(!query||plan.match(row.raw,t)||(!plan.actor&&!plan.meaning&&plan.accepts(row.item,t)&&terms.length&&terms.every(words=>words.some(word=>row.search.includes(word))))){
             const info=t==='movie'?details.get(p)?.get(String(row.item.id)):null;
             const minutes=t==='movie'?(info?.minutes||filmMinutes(row.raw)):0;
@@ -108,22 +115,22 @@ export async function browseWorks(profiles,params,load,facts=null,pick=null){
             if(t==='movie'&&p.kind!=='m3u'&&!info&&unchecked.length<12&&
               budget&&!minutes)
               unchecked.push({profile:p.id,id:row.item.id});
-            if(budget&&(!minutes||minutes>budget))continue;
+            if(budget&&(!minutes||minutes>budget))return;
             const place=row.item.profile+'|'+row.item.type+'|'+row.item.id,fact=factOf(row.item);
             // Two names of one work meet on one card when the scan is certain about both.
             const same=fact&&!row.item.imdb&&!row.item.tmdb?{...(fact.imdb?{imdb:fact.imdb}:{}),...(fact.tmdb?{tmdb:fact.tmdb}:{})}:{};
             matches.push({...row.item,genre,...same,...(minutes?{minutes}:{})});
             byItem.set(place,tags);if(filtering)own.set(place,row.own);
           }
-        }
+        });
         lists[i]=matches;sources[i]={profile:p.id,name:p.name,type:t,found:matches.length};
       }catch{lists[i]=[];sources[i]={profile:p.id,name:p.name,type:t,found:0,error:'تعذر تحميل المصدر'};}
     }
   }
   await Promise.all(Array.from({length:Math.min(3,work.length)},scan));
-  const matches=lists.flat(),allGroups=groupUnifiedResults(matches,{collapse:params.get('collapse')!=='0'});
+  const matches=lists.flat();await eased(matches,readNames);const allGroups=groupUnifiedResults(matches,{collapse:params.get('collapse')!=='0'});
   const built={unchecked,rawTotal:matches.length,sources,allGroups,byItem,own};
-  if(filtering&&stamp===revision&&!taste.size&&matches.length<=80000&&!sources.some(s=>s.error))lastGroups={key:groupKey,selected,load,until:Date.now()+60000,built};
+  if(filtering&&stamp===revision&&!taste.size&&matches.length<=80000&&!sources.some(s=>s.error))lastGroups={key:groupKey,selected,load,until:Date.now()+300000,built};
   const result=answer(built);if(pick)return result;const {groups}=result;
   if(taste.size){
     const scores=new Map(groups.map(g=>[g,matchTaste(g.sources,taste).score]));

@@ -20,11 +20,15 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
       state TEXT NOT NULL DEFAULT '',due INTEGER NOT NULL DEFAULT 0,tries INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL DEFAULT 0,
       imdb TEXT NOT NULL DEFAULT '',tmdb TEXT NOT NULL DEFAULT '',data TEXT NOT NULL DEFAULT '{}',ver INTEGER NOT NULL DEFAULT 0,deep INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(profile,kind,id)) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS works_due ON works(deep,due,sort);
-    CREATE INDEX IF NOT EXISTS works_at ON works(at);`);
+    CREATE INDEX IF NOT EXISTS works_at ON works(at);
+    CREATE INDEX IF NOT EXISTS works_next ON works(deep,(at>0),(due>0),sort,due);`);
+  // Both of these look at every title, so they are done once for each version of the method.
+  if(db.prepare('PRAGMA user_version').get().user_version!==VERSION){
   // A better matching method looks again at everything it did not settle for certain.
   db.prepare("UPDATE works SET due=0,ver=? WHERE ver<? AND state NOT IN('sure','fixed')").run(VERSION,VERSION);
   // Titles settled before language and country were kept: only those two are asked for, after everything new.
   db.prepare("UPDATE works SET due=1,deep=(tmdb='' AND imdb='') WHERE deep=0 AND due>1 AND state IN('sure','likely','fixed') AND json_type(data,'$.lang') IS NULL AND (tmdb<>'' OR imdb<>'' OR ifnull(json_extract(data,'$.elcinema'),'')<>'')").run();
+  db.exec('PRAGMA user_version='+VERSION);}
   const one=db.prepare('SELECT * FROM works WHERE profile=? AND kind=? AND id=?');
   const put=db.prepare(`INSERT INTO works(profile,kind,id,name,sort,hint,ver) VALUES(?,?,?,?,?,?,${VERSION}) ON CONFLICT(profile,kind,id) DO UPDATE SET hint=CASE WHEN works.name=excluded.name AND json_extract(works.hint,'$.asked')=1 THEN json_patch(excluded.hint,json_object('asked',1,'other',json(ifnull(json_extract(works.hint,'$.other'),'[]')))) ELSE excluded.hint END,sort=excluded.sort,
     due=CASE WHEN works.name<>excluded.name AND works.state<>'fixed' THEN 0 ELSE works.due END,state=CASE WHEN works.name<>excluded.name AND works.state<>'fixed' THEN '' ELSE works.state END,name=excluded.name
@@ -39,9 +43,9 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   /** `rows` is the subscription's whole list of one kind. */
   async function seed(profile,kind,rows){
     const valid=new Set();
-    for(let i=0;i<rows.length&&!closed;i+=400){
+    for(let i=0;i<rows.length&&!closed;i+=60){
       db.exec('BEGIN');
-      try{for(const r of rows.slice(i,i+400)){
+      try{for(const r of rows.slice(i,i+60)){
         const id=String(r.id||''),name=clean(r.name,240);if(!id||name.length<2)continue;valid.add(id);
         const hint={};for(const [k,v] of [['year',String(r.year||'').match(/(?:19|20)\d{2}/)?.[0]],['minutes',filmMinutes(r)],['cast',clean(r.cast,400)],['imdb',r.imdb],['tmdb',r.tmdb],['story',clean(r.plot||r.description,20).length>=16?1:0]])if(v)hint[k]=v;
         put.run(profile,kind,id,name,nameKey(titleParts(name,kind).title).slice(0,80),JSON.stringify(hint));
@@ -192,7 +196,9 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     flying.set(key,job);return job;
   }
   // A title nobody has looked at yet goes before one that is looked at again.
-  const due=db.prepare('SELECT * FROM works WHERE deep=0 AND due<=? ORDER BY at>0,due>0,sort LIMIT 60'),slowDue=db.prepare('SELECT * FROM works WHERE deep=1 AND due<=? ORDER BY due,sort LIMIT 24');
+  // With many waiting the ready order is read from the front; with few, only those few are put in order.
+  const waiting=db.prepare('SELECT count(*) n FROM (SELECT 1 FROM works INDEXED BY works_due WHERE deep=0 AND due<=? LIMIT 1500)'),many=db.prepare('SELECT * FROM works INDEXED BY works_next WHERE deep=0 AND due<=? ORDER BY (at>0),(due>0),sort LIMIT 60'),few=db.prepare('SELECT * FROM works INDEXED BY works_due WHERE deep=0 AND due<=? ORDER BY at>0,due>0,sort LIMIT 60');
+  const due={all:t=>{const {n}=waiting.get(t);return n?(n<1500?few:many).all(t):[];}},slowDue=db.prepare('SELECT * FROM works WHERE deep=1 AND due<=? ORDER BY due,sort LIMIT 24');
   function next(){
     while(first.size){const [key,ref]=first.entries().next().value;first.delete(key);const row=one.get(...ref);if(row&&row.due<=clock()&&!flying.has(key))return row;}
     if(!queue.length)queue=due.all(clock());
@@ -229,26 +235,26 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   function facts(profile,kind){
     const key=profile+'|'+kind,old=known.get(key);if(old)return old.ready;
     const entry={map:new Map()};known.set(key,entry);
-    const page=db.prepare("SELECT id,state,imdb,tmdb,length(json_extract(data,'$.plot')) plot,json_extract(data,'$.sources','$.lang','$.country','$.year','$.genre','$.minutes') d FROM works WHERE profile=? AND kind=? AND id>? AND at>0 ORDER BY id LIMIT 2000");
+    const page=db.prepare("SELECT id,state,imdb,tmdb,length(json_extract(data,'$.plot')) plot,json_extract(data,'$.sources','$.lang','$.country','$.year','$.genre','$.minutes') d FROM works WHERE profile=? AND kind=? AND id>? AND at>0 ORDER BY id LIMIT 300");
     return entry.ready=(async()=>{
       for(let last='';!closed;){
         const rows=page.all(profile,kind,last);
         for(const r of rows){const [found,lang,country,year,genre,minutes]=JSON.parse(r.d);entry.map.set(r.id,fact(r.state,r.imdb,r.tmdb,{sources:found,lang,country,year,genre,minutes,story:r.plot>=16}));}
-        if(rows.length<2000)break;last=rows.at(-1).id;await tick();
+        if(rows.length<300)break;last=rows.at(-1).id;await tick();
       }
       return entry.map;
     })();
   }
   /** The names of the people in every title of one kind. Read only when somebody is asked for by name. */
   async function people(profile,kind){
-    const out=new Map(),page=db.prepare("SELECT id,json_extract(data,'$.cast') c FROM works WHERE profile=? AND kind=? AND id>? AND at>0 ORDER BY id LIMIT 2000");
-    for(let last='';!closed;){const rows=page.all(profile,kind,last);for(const r of rows)if(r.c&&r.c!=='[]')out.set(r.id,JSON.parse(r.c));if(rows.length<2000)break;last=rows.at(-1).id;await tick();}
+    const out=new Map(),page=db.prepare("SELECT id,json_extract(data,'$.cast') c FROM works WHERE profile=? AND kind=? AND id>? AND at>0 ORDER BY id LIMIT 300");
+    for(let last='';!closed;){const rows=page.all(profile,kind,last);for(const r of rows)if(r.c&&r.c!=='[]')out.set(r.id,JSON.parse(r.c));if(rows.length<300)break;last=rows.at(-1).id;await tick();}
     return out;
   }
   /** Everyone in every title, and the name that the sources know it by. */
   async function* credits(){
-    const page=db.prepare("SELECT profile,kind,id,json_extract(data,'$.cast') c,json_extract(data,'$.title') t FROM works WHERE (profile,kind,id)>(?,?,?) AND at>0 ORDER BY profile,kind,id LIMIT 1000");
-    for(let last=['','',''];!closed;){const rows=page.all(...last);for(const r of rows)if(r.t||r.c&&r.c!=='[]')yield {ref:r.profile+'|'+r.kind+'|'+r.id,cast:r.c?JSON.parse(r.c):[],title:r.t||''};if(rows.length<1000)break;const end=rows.at(-1);last=[end.profile,end.kind,end.id];await tick();}
+    const page=db.prepare("SELECT profile,kind,id,json_extract(data,'$.cast') c,json_extract(data,'$.title') t FROM works WHERE (profile,kind,id)>(?,?,?) AND at>0 ORDER BY profile,kind,id LIMIT 200");
+    for(let last=['','',''];!closed;){await tick();const rows=page.all(...last);for(const r of rows)if(r.t||r.c&&r.c!=='[]')yield {ref:r.profile+'|'+r.kind+'|'+r.id,cast:r.c?JSON.parse(r.c):[],title:r.t||''};if(rows.length<200)break;const end=rows.at(-1);last=[end.profile,end.kind,end.id];await tick();}
   }
   /** Titles that the ordinary search could not place, one row for each name. */
   function hard(limit=100){

@@ -95,7 +95,7 @@ test('titles settled before language and country were kept get only those two, w
   const dir=await folder(t),net=world(FILMS),file=join(dir,'w.sqlite');let asked=0;
   const make=()=>libraryScan({file,sources:titleSources({fetchImpl:net.fetchImpl,token:()=>'token',wait:1}),provider:async()=>{asked++;return {info:{duration_secs:95*60}};}});
   let scan=make();await scan.seed('p','movie',[{id:'b',name:'Kidnap [SD]'}]);scan.start();await wait(()=>scan.status().checked===1);await scan.close();
-  const db=new DatabaseSync(file);db.exec("UPDATE works SET data=json_set(json_remove(data,'$.lang','$.country'),'$.plot','My own story is kept as it is.')");db.close();
+  const db=new DatabaseSync(file);db.exec("UPDATE works SET data=json_set(json_remove(data,'$.lang','$.country'),'$.plot','My own story is kept as it is.');PRAGMA user_version=0");db.close();
   const before=asked;scan=make();assert.equal((await scan.facts('p','movie')).get('b').lang,'');scan.start();
   await wait(()=>scan.get('p','movie','b').lang==='en');const row=scan.get('p','movie','b');
   assert.deepEqual([row.country,row.plot,row.state],[['US'],'My own story is kept as it is.','sure']);assert.equal(asked,before,'the subscription is not asked again');

@@ -60,7 +60,7 @@ test('Azure: desktop bridge saves and loads watch progress independently of the 
   assert.match(main,/azure-watch-progress-v1\.json/);
   assert.match(main,/azure:watchProgressRead/);
   assert.match(main,/azure:watchProgressSave/);
-  assert.match(main,/watchProgress\.save\(value\)/);
+  assert.match(main,/watchHistory\.save\(value\)/);
   assert.match(preload,/readWatchProgress/);
   assert.match(preload,/saveWatchProgress/);
   assert.match(ui,/await hydratePlaybackProgress\(\); await refreshProfiles\(\)/);

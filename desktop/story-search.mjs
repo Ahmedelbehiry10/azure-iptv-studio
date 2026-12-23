@@ -14,6 +14,7 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
   const db=new DatabaseSync(file);db.exec(`PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS docs(profile TEXT, kind TEXT, id TEXT, name TEXT, year TEXT, genre TEXT, plot TEXT, logo TEXT, ext TEXT, signature TEXT, checked INTEGER DEFAULT 0, vec BLOB, PRIMARY KEY(profile,kind,id));
     CREATE INDEX IF NOT EXISTS doc_pending ON docs(checked); CREATE TABLE IF NOT EXISTS vectors(signature TEXT PRIMARY KEY,vec BLOB);`);
+  db.exec('CREATE INDEX IF NOT EXISTS doc_unread ON docs(profile) WHERE vec IS NULL AND length(plot)>=16');
   if(!db.prepare('PRAGMA table_info(docs)').all().some(c=>c.name==='cast_names')){
     db.exec("ALTER TABLE docs ADD COLUMN cast_names TEXT NOT NULL DEFAULT '';UPDATE docs SET checked=0");
   }
@@ -78,57 +79,74 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       background=processBatch().then(more=>{background=null;if(more)schedule(180);}).catch(()=>{background=null;modelFailedUntil=Date.now()+60000;});},ms);timer.unref?.();
   }
   async function warm(){await lists();schedule();}
+  // The words of every story and the names in it, made ready once and kept until the story changes.
+  const prepared=new Map();
+  function words(row){
+    const key=row.profile+'|'+row.kind+'|'+row.id,mark=row.signature+'|'+row.cast_names,old=prepared.get(key);if(old?.mark===mark)return old;
+    const credits=castNames(row.cast_names);
+    // Some providers put the cast in a sentence instead of providing a cast field.
+    for(const part of (row.plot||'').matchAll(/(?:من بطولة|بطولة|starring|cast includes)\s+([^.!?؟;؛\n]{2,180})/giu)){
+      const list=part[1].split(/\s+(?:و?من\s+)?(?:إخراج|اخراج|تأليف|تاليف|directed by|and directed by)/iu)[0];
+      credits.push(...list.split(/\s*[,،;؛]\s*|\s+and\s+|\s+و(?=\p{L})/iu).map(x=>x.trim()));
+    }
+    const text=normalizeSearchText((row.plot||'')+' '+(row.genre||'')),other=aliasKey(row.genre+' '+row.plot),same=normalizeSearchText(row.genre+' '+row.plot);
+    const made={mark,credits,text,body:other===same?null:other};if(prepared.size>90000)prepared.clear();prepared.set(key,made);return made;
+  }
+  const counted=new Map();
   function counts(ids,kind){
     if(!ids.length)return {total:0,ready:0,pending:0};
+    const key=kind+'|'+ids.join(),old=counted.get(key);if(old&&(old.revision===revision||old.total>3000)&&Date.now()-old.at<4000)return old;
+    const made={...count(ids,kind),at:Date.now(),revision};counted.set(key,made);return made;
+  }
+  function count(ids,kind){
     const r=db.prepare("SELECT count(*) total,count(vec) ready,sum(CASE WHEN vec IS NULL AND (length(plot)>=16 OR checked<?) THEN 1 ELSE 0 END) pending FROM docs WHERE "+scope(ids)+(kind==='all'?'':' AND kind=?')).get(Date.now()-7*86400000,...ids,...(kind==='all'?[]:[kind]));
     return {total:r.total,ready:r.ready,pending:r.pending||0};
   }
   /** The casts that came with the lists or with the stories. */
   function* credits(){const ids=active();if(ids.length&&!closed)for(const r of db.prepare("SELECT profile,kind,id,cast_names FROM docs WHERE length(cast_names)>0 AND "+scope(ids)).all(...ids))yield {ref:r.profile+'|'+r.kind+'|'+r.id,cast:r.cast_names,title:''};}
-  async function search(raw,meaning=localMeaning(raw)){
+  // While somebody types, only the newest words matter: a search for older ones stops where it is.
+  let newest='';const old=mine=>{if(mine!==null&&mine!==newest)throw Object.assign(Error('Replaced by a newer search'),{status:409});};
+  async function search(raw,meaning=localMeaning(raw),{typed=false}={}){
+    const mine=typed?newest=String(raw):null;
     const intent=discoveryIntent(raw),ids=active();if(meaning){intent.text=meaning.canonical;intent.actor=meaning.mode==='actor';intent.descriptive=meaning.mode==='topic';}const alternatives=(meaning?.aliases||[]).map(aliasKey);if(!ids.length||!intent.text)return {rows:[],total:0,ready:0,pending:0};
     warm().catch(()=>{});if(!counts(ids,intent.type).total&&assembling)await Promise.race([assembling,new Promise(r=>{const t=setTimeout(r,2200);t.unref?.();})]);
     schedule();const term=intent.text.slice(0,440);let q=queryVectors.get(term);
-    if(intent.descriptive&&!q&&Date.now()>=modelFailedUntil){try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
+    if(intent.descriptive&&!q&&Date.now()>=modelFailedUntil){old(mine);try{[q]=await model.encode([term],true);if(queryVectors.size>=64)queryVectors.delete(queryVectors.keys().next().value);queryVectors.set(term,q);}catch{modelFailedUntil=Date.now()+60000;}}
     const candidates=[],lexical=plotMatcher(term);let actorKnown=intent.actor;
     // One word is looked for as a word of the story.
     const word=!intent.descriptive&&!intent.actor&&!meaning&&aliasKey(term).length>=3?' '+aliasKey(term)+' ':'';
-    const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,cast_names,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?');
-    let seen=0;for(const row of db.prepare(sql).iterate(...ids,...(intent.type==='all'?[]:[intent.type]))){
+    const sql='SELECT profile,kind,id,name,year,plot,genre,ext,logo,cast_names,signature,vec FROM docs WHERE '+scope(ids)+(intent.type==='all'?'':' AND kind=?');
+    let from=performance.now();for(const row of db.prepare(sql).iterate(...ids,...(intent.type==='all'?[]:[intent.type]))){
       if(!allowsWork(intent.filters,row))continue;
-      const credits=castNames(row.cast_names);
-      // Some providers put the cast in a sentence instead of providing a cast field.
-      for(const part of (row.plot||'').matchAll(/(?:من بطولة|بطولة|starring|cast includes)\s+([^.!?؟;؛\n]{2,180})/giu)){
-        const list=part[1].split(/\s+(?:و?من\s+)?(?:إخراج|اخراج|تأليف|تاليف|directed by|and directed by)/iu)[0];
-        credits.push(...list.split(/\s*[,،;؛]\s*|\s+and\s+|\s+و(?=\p{L})/iu).map(x=>x.trim()));
-      }
+      const known=words(row),credits=known.credits;
       const alias=meaning?.mode==='actor'&&credits.find(name=>alternatives.includes(aliasKey(name)));const found=alias?{name:alias,score:1}:castMatch(term,credits);
       const match=['topic','title'].includes(meaning?.mode)||term.includes(' ')&&found?.score===.89?null:found;
       if(match&&term.includes(' '))actorKnown=true;
       let semantic=0;if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}semantic=sum/(Math.sqrt(mag)||1);}
       const name=aliasKey(row.name).replace(/\s+(?:19|20)\d\d$/,''),exact=meaning?.mode==='title'&&alternatives.includes(name);
-      const body=' '+aliasKey(row.name+' '+row.genre+' '+row.plot)+' ',topic=meaning?.mode==='topic'&&alternatives.some(a=>body.includes(' '+a+' '));const lex=topic ? .96 : intent.descriptive&&row.plot?lexical(row.plot+' '+row.genre):word&&row.plot&&(body.includes(word)||body.includes(' ال'+word.trim()+' '))?.5:0;
+      const body=' '+aliasKey(row.name)+' '+(known.body??known.text)+' ',topic=meaning?.mode==='topic'&&alternatives.some(a=>body.includes(' '+a+' '));const lex=topic ? .96 : intent.descriptive&&row.plot?lexical.ready(known.text):word&&row.plot&&(body.includes(word)||body.includes(' ال'+word.trim()+' '))?.5:0;
       const relevance=Math.max(semantic+(lex>.32?.07:0),lex);
       if(exact||match||(!intent.actor&&(word?lex>0:intent.descriptive&&(topic||row.plot)&&relevance>=.34))){
         candidates.push({score:exact?2.1:match?1+match.score:relevance,profile:row.profile,type:row.kind,id:row.id,name:row.name,year:row.year,genre:row.genre,extension:row.ext,logo:row.logo,plot:row.plot.slice(0,300),cast:row.cast_names,matchedCast:match?.name||''});
         if(candidates.length>6000){candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));candidates.length=3000;}
       }
-      if(++seen%240===0)await tick();
+      if(performance.now()-from>8){await tick();old(mine);from=performance.now();}
     }
     candidates.sort((a,b)=>b.score-a.score||String(a.profile).localeCompare(String(b.profile))||String(a.id).localeCompare(String(b.id)));const used=new Set(),rows=[];
     for(const r of candidates){if(actorKnown&&!r.matchedCast)continue;const id=r.type+normalizeSearchText(r.name)+r.year;if(used.has(id))continue;used.add(id);rows.push(r);if(rows.length===(actorKnown?2000:word?300:60))break;}
     const c=counts(ids,intent.type);return {rows,actor:actorKnown,word:Boolean(word),...c,pending:c.pending+(assembling?1:0),recommend:intent.recommend,revision,modelAvailable:!!q||!intent.descriptive};
   }
   /** How near every story in the library is to some words: 'profile|kind|id' to a number between 0 and 1. */
-  async function nearness(words){
-    const out=new Map(),ids=active();if(!ids.length||!words)return out;
-    warm().catch(()=>{});let q=null;if(Date.now()>=modelFailedUntil)try{[q]=await model.encode([words.slice(0,440)],true);}catch{modelFailedUntil=Date.now()+60000;}
-    const lexical=plotMatcher(words);let seen=0;
-    for(const row of db.prepare('SELECT profile,kind,id,plot,genre,vec FROM docs WHERE '+scope(ids)).iterate(...ids)){
-      let score=row.plot?lexical(row.plot+' '+row.genre):0;
+  async function nearness(asked){
+    newest='';
+    const out=new Map(),ids=active();if(!ids.length||!asked)return out;
+    warm().catch(()=>{});let q=null;if(Date.now()>=modelFailedUntil)try{[q]=await model.encode([asked.slice(0,440)],true);}catch{modelFailedUntil=Date.now()+60000;}
+    const lexical=plotMatcher(asked);let from=performance.now();
+    for(const row of db.prepare('SELECT profile,kind,id,plot,genre,cast_names,signature,vec FROM docs WHERE '+scope(ids)).iterate(...ids)){
+      let score=row.plot?lexical.ready(words(row).text):0;
       if(q&&row.vec){const bytes=new Int8Array(row.vec.buffer,row.vec.byteOffset,row.vec.byteLength);let sum=0,mag=0;for(let j=0;j<q.length;j++){sum+=q[j]*bytes[j];mag+=bytes[j]*bytes[j];}score=Math.max(score,sum/(Math.sqrt(mag)||1));}
       if(score>=.25)out.set(row.profile+'|'+row.kind+'|'+row.id,Math.min(1,score));
-      if(++seen%240===0)await tick();
+      if(performance.now()-from>8){await tick();from=performance.now();}
     }
     return out;
   }
@@ -147,5 +165,7 @@ export function storySearch({file,profiles,catalog,describe,model=semanticModel(
       if(++i%1000===0)await tick();
     }return out;
   }
-  return {warm,fill,pending:()=>closed||Date.now()<modelFailedUntil?0:db.prepare('SELECT count(*) n FROM docs WHERE vec IS NULL AND length(plot)>=16').get().n,search,credits,nearness,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
+  /** Has the model ready before the first question; loading it takes a second. */
+  let woken=0;const wake=async()=>{if(closed||Date.now()-woken<10*60000)return;woken=Date.now();try{await model.encode(['film'],true);}catch{}};
+  return {warm,wake,fill,pending:()=>closed||Date.now()<modelFailedUntil?0:db.prepare('SELECT count(*) n FROM docs WHERE vec IS NULL AND length(plot)>=16').get().n,search,credits,nearness,matchTitles,rankWorks,invalidate(){snapshot.clear();},async close(){closed=true;clearTimeout(timer);await model.close();await Promise.allSettled([assembling,background]);db.close();}};
 }

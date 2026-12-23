@@ -43,6 +43,8 @@ function safeRow(row) {
   };
 }
 function escapeLike(term) { return term.replace(/[!%_]/g, char=>'!'+char); }
+import {setImmediate as tick} from 'node:timers/promises';
+import {eased} from './breathe.mjs';
 export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
   let mod=sqliteModule;
   if (!mod) {
@@ -63,9 +65,20 @@ export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
     CREATE INDEX IF NOT EXISTS idx_items_profile_rating ON items(profile,type,rating_value);
     CREATE TABLE IF NOT EXISTS snapshots (profile TEXT NOT NULL, type TEXT NOT NULL, at INTEGER NOT NULL,
       row_count INTEGER NOT NULL, PRIMARY KEY(profile,type));`);
+  // A new list is written beside the present one, a little at a time, and then takes its place at once.
+  if(!db.prepare('PRAGMA table_info(snapshots)').all().some(c=>c.name==='slot'))db.exec("ALTER TABLE snapshots ADD COLUMN slot TEXT NOT NULL DEFAULT ''");
+  const slotRead=db.prepare('SELECT slot FROM snapshots WHERE profile=? AND type=?'),slot=(profile,type)=>type+(slotRead.get(profile,type)?.slot||'');
+  const part=db.prepare('DELETE FROM items WHERE rowid IN (SELECT rowid FROM items WHERE profile=? AND type=? LIMIT 300)');
+  const values=raw=>{
+    const item=safeRow(raw);if(!item)return null;
+    const date=Number(item.year?.match(/\b(?:19|20)\d{2}\b/)?.[0]) || Number(item.added)||0;
+    return [item.id,normalizeSearchText(item.name),item.categoryId,date,Number(item.rating)||0,JSON.stringify(item)];
+  };
+  async function empty(profile,place){while(!closed&&part.run(profile,place).changes)await tick();}
+  let closed=false,cleaning=Promise.resolve();
   const insert=db.prepare(`INSERT INTO items(profile,type,id,ordinal,name_search,category,date_value,rating_value,item_json) VALUES (?,?,?,?,?,?,?,?,?)`);
   const clear=db.prepare('DELETE FROM items WHERE profile=? AND type=?');
-  const snapshotWrite=db.prepare('INSERT OR REPLACE INTO snapshots(profile,type,at,row_count) VALUES(?,?,?,?)');
+  const snapshotWrite=db.prepare('INSERT OR REPLACE INTO snapshots(profile,type,at,row_count,slot) VALUES(?,?,?,?,?)');
   const snapshotRead=db.prepare('SELECT at,row_count AS count FROM snapshots WHERE profile=? AND type=?');
   const forgetItems=db.prepare('DELETE FROM items WHERE profile=?');
   const forgetSnapshots=db.prepare('DELETE FROM snapshots WHERE profile=?');
@@ -74,30 +87,48 @@ export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
       if (!TYPES.has(type) || !Array.isArray(rows) || rows.length>60000) throw new Error('Invalid catalog index');
       db.exec('BEGIN IMMEDIATE');
       try {
-        clear.run(profile,type);
+        const place=slot(profile,type);
+        clear.run(profile,place);
         let index=0;
         const seen=new Set();
         for(const raw of rows) {
-          const item=safeRow(raw);
-          if (!item || seen.has(item.id)) continue;
-          seen.add(item.id);
-          const date=Number(item.year?.match(/\b(?:19|20)\d{2}\b/)?.[0]) || Number(item.added)||0;
-          const rating=Number(item.rating)||0;
-          insert.run(profile,type,item.id,index++,normalizeSearchText(item.name),item.categoryId,date,rating,JSON.stringify(item));
+          const made=values(raw);
+          if (!made || seen.has(made[0])) continue;
+          seen.add(made[0]);
+          insert.run(profile,place,made[0],index++,...made.slice(1));
         }
-        snapshotWrite.run(profile,type,at,index);
+        snapshotWrite.run(profile,type,at,index,place.slice(type.length));
         db.exec('COMMIT');
         return index;
       } catch(err) {db.exec('ROLLBACK');throw err;}
     },
+    /** The same without holding anybody up. */
+    async refresh(profile,type,rows,at=Date.now()) {
+      if (!TYPES.has(type) || !Array.isArray(rows) || rows.length>60000) throw new Error('Invalid catalog index');
+      const old=slot(profile,type),place=old===type?type+'~':type,seen=new Set(),list=[];
+      // What is left of an earlier list is gone before its place is written to again.
+      await cleaning;
+      await eased(rows,raw=>{const made=values(raw);if(made&&!seen.has(made[0])){seen.add(made[0]);list.push(made);}});
+      await empty(profile,place);
+      for(let i=0;i<list.length;i+=250){
+        if(closed)return 0;
+        db.exec('BEGIN IMMEDIATE');
+        try{list.slice(i,i+250).forEach((v,k)=>insert.run(profile,place,v[0],i+k,...v.slice(1)));db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
+        await tick();
+      }
+      if(closed)return 0;
+      snapshotWrite.run(profile,type,at,list.length,place.slice(type.length));
+      cleaning=cleaning.then(()=>empty(profile,old)).catch(()=>{});
+      return list.length;
+    },
     // Replaces the provider's rating with the scores the app gathered, for the "highest rated" order.
     rate(profile,type,score) {
-      const rows=db.prepare('SELECT id,rating_value,item_json FROM items WHERE profile=? AND type=?').all(profile,type);
+      const rows=db.prepare('SELECT id,rating_value,item_json FROM items WHERE profile=? AND type=?').all(profile,slot(profile,type));
       const now=new Map(rows.map(r=>[r.id,r.rating_value])),change=score(rows.map(r=>JSON.parse(r.item_json))).filter(([id,v])=>now.has(id)&&now.get(id)!==v);
       if(!change.length)return 0;
       const put=db.prepare('UPDATE items SET rating_value=? WHERE profile=? AND type=? AND id=?');
       db.exec('BEGIN IMMEDIATE');
-      try{for(const [id,value] of change)put.run(value,profile,type,id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
+      try{for(const [id,value] of change)put.run(value,profile,slot(profile,type),id);db.exec('COMMIT');}catch(err){db.exec('ROLLBACK');throw err;}
       return change.length;
     },
     snapshot(profile,type) {
@@ -107,7 +138,7 @@ export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
       if (!TYPES.has(type)) throw new Error('Invalid catalog type');
       const safeOffset=boundedInt(offset,0,0,1000000);
       const safeLimit=boundedInt(limit,60,1,120);
-      const where=['profile=?','type=?'];const args=[profile,type];
+      const where=['profile=?','type=?'];const args=[profile,slot(profile,type)];
       if (category) {where.push('category=?');args.push(String(category).slice(0,100));}
       const words=normalizeSearchText(query).slice(0,140).split(' ').filter(Boolean).slice(0,8);
       for(const word of words) {where.push("name_search LIKE ? ESCAPE '!'");args.push('%'+escapeLike(word)+'%');}
@@ -118,6 +149,6 @@ export async function createCatalogIndex(dataDir, {sqliteModule}={}) {
       return {total,items:rows.map(x=>JSON.parse(x.item_json)),offset:safeOffset,limit:safeLimit};
     },
     forget(profile) {db.exec('BEGIN IMMEDIATE');try{forgetItems.run(profile);forgetSnapshots.run(profile);db.exec('COMMIT');}catch(e){db.exec('ROLLBACK');throw e;}},
-    close(){db.close();}
+    close(){closed=true;db.close();}
   };
 }

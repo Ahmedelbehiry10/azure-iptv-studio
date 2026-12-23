@@ -5,13 +5,25 @@ export function toolsDirectory(){
   return process.versions.electron&&import.meta.url.includes('.asar/')?join(process.resourcesPath,'tools'):fileURLToPath(new URL('../tools/',import.meta.url));
 }
 export function semanticModel(){
+  if(globalThis.__azureSemantic)return {encode:(texts,first)=>globalThis.__azureSemantic.encode(texts,first),async close(){}};
   if(process.versions.electron){
-    let encoder,closing,previous=Promise.resolve();
-    return {encode(texts){
-      if(closing)return Promise.reject(Error('Search closed'));
-      encoder??=import('./semantic-encoder.mjs').then(m=>m.createEncoder(join(toolsDirectory(),'discovery')));
-      const result=previous.then(async()=>{const encode=await encoder;return encode(texts);});previous=result.catch(()=>{});return result;
-    },close(){return closing??=previous.then(async()=>{const fn=await encoder;await fn?.close();}).catch(()=>{});}};
+    let child,serial=0,current=null,closed=false;const jobs=[];
+    async function next(){
+      if(closed||current||!jobs.length)return;const task=current=jobs.shift();task.id=++serial;
+      try{
+        if(!child){
+          const {utilityProcess}=(await import('electron')).default;if(closed)return;
+          const c=child=utilityProcess.fork(fileURLToPath(new URL('./semantic-child.mjs',import.meta.url)),[],{serviceName:'Azure story search',stdio:'ignore'});
+          c.on('message',m=>{if(current?.id!==m.id)return;const t=current;current=null;m.error?t.reject(Error(m.error)):t.resolve(m.vectors);void next();});
+          c.on('exit',()=>{if(child!==c)return;child=null;const t=current;current=null;t?.reject(Error('تعذر بدء نموذج البحث على الجهاز'));void next();});
+        }
+        child.postMessage({id:task.id,texts:task.texts,folder:join(toolsDirectory(),'discovery')});
+      }catch(error){if(current===task)current=null;task.reject(error);}
+    }
+    return {encode(texts,priority=false){
+      if(closed)return Promise.reject(Error('Search closed'));
+      return new Promise((resolve,reject)=>{const task={texts,resolve,reject};priority?jobs.unshift(task):jobs.push(task);void next();});
+    },async close(){closed=true;for(const t of [current,...jobs.splice(0)])t?.reject(Error('Search closed'));current=null;const c=child;child=null;c?.kill();}};
   }
   let worker,serial=0,running=false,stopping=false,finished;const jobs=[],sent=new Map();
   function dispatch(){

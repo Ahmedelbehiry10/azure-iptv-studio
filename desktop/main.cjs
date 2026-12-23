@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification, safeStorage, powerSaveBlocker, powerMonitor, Tray, Menu } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification, safeStorage, powerSaveBlocker, powerMonitor, Tray, Menu, utilityProcess } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
@@ -41,7 +41,7 @@ function settleData() { restored = backupFlow.apply(dataDirs()); }
 const dataDirs = () => ({ user: app.getPath('userData'), data: DATA_HOME, index: DATA_HOME });
 const { findFfmpeg, isFfmpegExecutable } = require('./ffmpeg.cjs');
 const { DownloadManager } = require('./download-manager.cjs');
-const { WatchProgressStore } = require('./watch-progress.cjs');
+const { openBackend } = require('./backend-host.cjs');
 const { saveM3uPlaylist } = require('./playlist-save.cjs');
 const { Updater } = require('./updater.cjs');
 const { YtdlpUpdater } = require('./ytdlp-update.cjs');
@@ -99,7 +99,7 @@ function assertSender(event) {
 function settingsFile() { return path.join(app.getPath('userData'), 'nova-desktop.json'); }
 // Store watch history outside Chromium localStorage: localhost's changing ports
 // must never make saved movie/episode progress disappear.
-const watchProgress = new WatchProgressStore(path.join(app.getPath('userData'),'azure-watch-progress-v1.json'));
+const watchFile = path.join(app.getPath('userData'),'azure-watch-progress-v1.json');
 // Renderer UI state (favorites, recents, settings, playlist projects) mirrored from
 // localStorage by preload.cjs, so it survives the backend moving to another port.
 const uiStateFile = () => path.join(app.getPath('userData'), 'azure-ui-state-v1.json');
@@ -120,14 +120,14 @@ ipcMain.on('azure:uiStateSave', (event, text) => {
   } catch (error) { console.error('[AZURE] Could not save UI state:', error.message); }
   event.returnValue = true;
 });
-ipcMain.handle('azure:watchProgressRead',event=>{assertSender(event);return watchProgress.load();});
+ipcMain.handle('azure:watchProgressRead',event=>{assertSender(event);return backendApi.watchHistory.load();});
 ipcMain.on('azure:watchProgressSave',(event,value)=>{
-  try {assertSender(event);watchProgress.save(value);}
-  catch(error){console.error('[AZURE] Could not save watch progress:',error.message);}
+  try {assertSender(event);} catch {return;}
+  backendApi.watchHistory.save(value).catch(error=>console.error('[AZURE] Could not save watch progress:',error.message));
 });
 ipcMain.on('azure:watchProgressPatch',(event,value)=>{
-  try{assertSender(event);watchProgress.patch(value);}
-  catch(error){console.error('[AZURE] Watch checkpoint:',error.message);}
+  try{assertSender(event);}catch{return;}
+  backendApi.watchHistory.patch(value).catch(error=>console.error('[AZURE] Watch checkpoint:',error.message));
 });
 async function saveSettings(change) {
   let old = {};
@@ -216,7 +216,7 @@ async function readSettings() {
 // Internal Windows download manager: save locally without external downloader integration.
 let checkingReminders;
 function notifyRenewals(){if(checkingReminders)return checkingReminders;checkingReminders=(async()=>{
- if(!backendApi||!Notification.isSupported())return;const accounts=backendApi.reminders();if(!reminderOnly&&!PREVIEW)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
+ if(!backendApi||!Notification.isSupported())return;const accounts=await backendApi.reminders();if(!reminderOnly&&!PREVIEW)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
  for(const p of accounts.filter(x=>x.due)){const n=new Notification({title:'Azure IPTV Studio · تجديد الاشتراك',body:p.name+' · '+(p.days?'يتبقى '+p.days+' يوم':'ينتهي اليوم')+' · '+p.expires});
  n.on('click',async()=>{if(indexOnly)return leaveBackground();if(!window)await createWindow();window?.show();window?.focus();window?.webContents.send('azure:openSubscriptions');});const shown=new Promise(ok=>{const timer=setTimeout(()=>ok(false),4000);for(const [name,value] of [['show',true],['failed',false]])n.once(name,()=>{clearTimeout(timer);ok(value);});});n.show();if(await shown)await backendApi.markReminder(p.id,p.expires);}
  })().finally(()=>checkingReminders=null);return checkingReminders;}
@@ -234,7 +234,7 @@ ipcMain.handle('azure:offlinePick',async(event,kind,folder='')=>{
 // Signing in happens in the person's own browser, on OpenAI's page.
 ipcMain.handle('azure:chatgpt',async(event,action)=>{
   assertSender(event);
-  if(action==='cancel'){backendApi.chatgptAccount.cancel();return {ok:true};}
+  if(action==='cancel'){await backendApi.chatgptAccount.cancel();return {ok:true};}
   if(action==='disconnect')return backendApi.chatgptAccount.disconnect();
   if(!['connect','other'].includes(action))throw Error('Invalid action');
   try{return {ok:true,...await backendApi.chatgptAccount.connect(async url=>{const u=new URL(url);if(u.protocol!=='https:'||u.hostname!=='auth.openai.com')throw Error('Invalid sign-in address');await shell.openExternal(u.href);},{other:action==='other'})};}
@@ -242,7 +242,7 @@ ipcMain.handle('azure:chatgpt',async(event,action)=>{
 });
 ipcMain.handle('azure:driveConnect',(event,writing=false)=>{assertSender(event);return backendApi.googleDrive.connect(url=>shell.openExternal(url),writing===true);});
 ipcMain.handle('azure:driveDisconnect',event=>{assertSender(event);return backendApi.googleDrive.disconnect();});
-ipcMain.handle('azure:driveCancel',event=>{assertSender(event);backendApi.googleDrive.cancel();});
+ipcMain.handle('azure:driveCancel',event=>{assertSender(event);return backendApi.googleDrive.cancel();});
 ipcMain.handle('azure:offlineRefresh',event=>{assertSender(event);return backendApi.offlineLibrary.refresh();});
 ipcMain.handle('azure:offlineKeep',(event,id)=>{assertSender(event);return backendApi.offlineLibrary.keep(String(id));});
 ipcMain.handle('azure:metadataSource',(event,value)=>{
@@ -259,10 +259,11 @@ ipcMain.handle('azure:partyMic',(event,on)=>{
 let voiceConsentUntil=0,voiceSessionUntil=0,voiceJob=null,speech;
 const recognizer=()=>speech??=import('./speech-session.mjs').then(m=>m.speechSession());
 function cancelVoice(){voiceConsentUntil=0;voiceSessionUntil=0;voiceJob?.abort();voiceJob=null;}
-ipcMain.handle('nova:voiceArm',event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+155000;const mode=backendApi.desktopSpeech.mode();if(mode==='local')recognizer().then(e=>e.warm()).catch(()=>{});return {mode};});
+ipcMain.handle('nova:voiceArm',async event=>{assertSender(event);cancelVoice();voiceConsentUntil=Date.now()+60000;voiceSessionUntil=Date.now()+155000;const mode=await backendApi.desktopSpeech.mode();if(mode==='local')recognizer().then(e=>e.warm()).catch(()=>{});return {mode};});
 ipcMain.handle('nova:voiceCancel',event=>{assertSender(event);cancelVoice();});
 // The assistant: a conversation that stays open. Each start is asked for by the person, and it ends with the page.
-let talk=null;
+let talk=null,voice=null;
+const spoken=async()=>voice??=(await import('./voice-line.mjs')).voiceLine(backendApi.assistantVoice);
 function endTalk(){const t=talk;talk=null;voiceConsentUntil=0;voiceSessionUntil=0;t?.session?.close();}
 ipcMain.handle('azure:talk',async(event,action,data)=>{
   assertSender(event);
@@ -274,12 +275,12 @@ ipcMain.handle('azure:talk',async(event,action,data)=>{
   if(action==='keep'){if(voiceSessionUntil>Date.now())voiceSessionUntil=Date.now()+600000;return;}
   if(action==='start'){
     if(Date.now()>voiceConsentUntil)throw Error('voice-consent');const mine=talk={session:null},page=event.sender;
-    try{const session=await backendApi.assistantVoice.start({history:data?.history,now:data?.now},e=>{if(talk===mine&&!page.isDestroyed())page.send('azure:talkEvent',e);if(e.type==='closed'&&talk===mine)talk=null;});if(talk!==mine){session.close();return {ok:false,reason:'cancelled'};}mine.session=session;return {ok:true};}
+    try{const session=await (await spoken()).start({history:data?.history,now:data?.now},e=>{if(talk===mine&&!page.isDestroyed())page.send('azure:talkEvent',e);if(e.type==='closed'&&talk===mine)talk=null;});if(talk!==mine){session.close();return {ok:false,reason:'cancelled'};}mine.session=session;return {ok:true};}
     catch(error){if(talk===mine)talk=null;return {ok:false,reason:error.reason||'service'};}
   }
   if(action==='text'){talk?.session?.text(data);return;}
   if(action==='result'){talk?.session?.result(String(data.id),String(data.name),data.response);return;}
-  if(action==='speak')return backendApi.assistantVoice.speak(data.text,data.lang);
+  if(action==='speak')return (await spoken()).speak(data.text,data.lang);
   if(action==='stop')return endTalk();
   throw Error('Invalid action');
 });
@@ -290,13 +291,13 @@ ipcMain.handle('azure:lanAccess',async(event,action)=>{assertSender(event);const
   return firewall.status();});
 ipcMain.handle('azure:wirelessDisplay',async event=>{assertSender(event);if(process.platform!=='win32')throw Error('استخدم Win + K على ويندوز');try{await shell.openExternal('ms-settings-connectabledevices:devicediscovery');}catch{await shell.openExternal('ms-settings:display');}});
 ipcMain.handle('nova:voiceOffer',async(event,sdp,lang)=>{
- assertSender(event);if(Date.now()>voiceConsentUntil||voiceJob||backendApi.desktopSpeech.mode()!=='realtime')throw Error('voice-consent');
+ assertSender(event);if(Date.now()>voiceConsentUntil||await backendApi.desktopSpeech.mode()!=='realtime'||voiceJob)throw Error('voice-consent');
  const job=new AbortController();voiceJob=job;voiceConsentUntil=0;try{return await backendApi.desktopSpeech.offer(sdp,lang,job.signal);}finally{if(voiceJob===job)voiceJob=null;}
 });
 ipcMain.handle('nova:voiceTranscribe',async(event,bytes,lang,partial=false,hint='')=>{
   assertSender(event);if(Date.now()>voiceSessionUntil||voiceJob)throw Error('voice-consent');
   const job=new AbortController();voiceJob=job;
-  try{if(!hint&&backendApi.desktopSpeech.enabled())return await backendApi.desktopSpeech.transcribe(bytes,lang,job.signal);return await (await recognizer()).transcribe(bytes,lang,{signal:job.signal,partial:partial===true,hint:typeof hint==='string'?hint:''});}
+  try{if(!hint&&await backendApi.desktopSpeech.enabled())return await backendApi.desktopSpeech.transcribe(bytes,lang,job.signal);return await (await recognizer()).transcribe(bytes,lang,{signal:job.signal,partial:partial===true,hint:typeof hint==='string'?hint:''});}
   finally{if(voiceJob===job)voiceJob=null;}
 });
 ipcMain.handle('nova:playlistSave', async (event, payload) => {
@@ -322,13 +323,14 @@ ipcMain.handle('nova:downloadStart', async (event, media) => {
   const actualName = format === 'hls' ? cleanFileName(name.replace(/\.[^.]+$/, '') + '.mp4') : name;
   const result = await dialog.showSaveDialog(window, { title:'حفظ الفيديو — Azure IPTV Studio', defaultPath: path.join(app.getPath('downloads'),actualName) });
   if (result.canceled || !result.filePath) return {cancelled:true};
-  const source = backendApi.describeDownloadGrant(url,format);
+  const source = await backendApi.describeDownloadGrant(url,format);await readLimits();
   return downloads.add({ url, source, filePath:result.filePath, name:actualName, format, ffmpeg, meta:media?.meta });
 });
 ipcMain.handle('nova:downloadBatch', async (event,payload) => {
   assertSender(event);
   if (!Array.isArray(payload?.links) || !payload.links.length || payload.links.length > 3000) throw new Error('دفعة التحميل غير صالحة');
-  const links = payload.links.map(x => { const format=x.format === 'hls' ? 'hls' : 'direct'; const url=assertMediaGrant(x.url,format); return {url,format,name:cleanFileName(x.name),meta:{...payload.meta,...x.meta,season:x.season,episode:x.episode},source:backendApi.describeDownloadGrant(url,format)}; });
+  await readLimits();
+  const links = await Promise.all(payload.links.map(async x => { const format=x.format === 'hls' ? 'hls' : 'direct'; const url=assertMediaGrant(x.url,format); return {url,format,name:cleanFileName(x.name),meta:{...payload.meta,...x.meta,season:x.season,episode:x.episode},source:await backendApi.describeDownloadGrant(url,format)}; }));
   let ffmpeg = null;
   if (links.some(x => x.format === 'hls')) {
     ffmpeg = await findFfmpeg(savedFfmpegPath);
@@ -418,19 +420,27 @@ ipcMain.handle('nova:windowFullscreen', async (event, value) => {
   return {fullscreen:desired};
 });
 
+// How many streams each subscription allows, for the download queue.
+let limits = {};
+const readLimits = async () => { try { limits = await backendApi.connectionLimits(); } catch {} };
 async function createWindow() {
   if (openingWindow || window) return;
   openingWindow = true;
   try {
     if (!backend) {
-      backendApi = await import('../server.mjs');
-      backendApi.useWatchProgressStore(watchProgress);
-      if(net?.fetch)backendApi.useMetadataFetch((url,options)=>net.fetch(url,options));
-      backend = await backendApi.startServer();
+      const engine = openBackend({ fork: utilityProcess.fork, protector: globalThis.__azureKeyProtector, watchFile, onLost: () => {
+        if (quitting) return;
+        dialog.showErrorBox('Azure IPTV Studio', 'محرك المكتبة وقف فجأة. التطبيق هيفتح تاني لوحده.');
+        app.relaunch({ args: background.plainArgs(process.argv) }); app.quit();
+      } });
+      backendApi = engine.api;
+      const started = await engine.ready();
+      backend = { ...started, close: engine.close };
       origin = backend.url;
+      await readLimits();
       if (HOME) settled(HOME.root);
       ytdlp = new YtdlpUpdater({ dir: path.join(app.getPath('userData'), 'yt-dlp'), bundled: () => locateTool('yt-dlp'), notify: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:ytdlpState', state); } });
-      downloads.configure({storeFile:path.join(app.getPath('userData'),'download-queue.json'), renewUrl:source=>backendApi.renewDownloadSource(source), resolveFfmpeg:()=>findFfmpeg(savedFfmpegPath), resolveYtdlp:()=>ytdlp.file(), connectionLimit:id=>backendApi.connectionLimit(id)});
+      downloads.configure({storeFile:path.join(app.getPath('userData'),'download-queue.json'), renewUrl:async source=>{await readLimits();return backendApi.renewDownloadSource(source);}, resolveFfmpeg:()=>findFfmpeg(savedFfmpegPath), resolveYtdlp:()=>ytdlp.file(), connectionLimit:id=>limits[id]||0});
       await downloads.initialize();
       const completed=downloads.list().filter(row=>row.status==='completed'&&row.filePath).map(row=>row.filePath);
       if(completed.length)await backendApi.offlineLibrary.addFiles(completed,'download');
@@ -481,10 +491,10 @@ app.on('before-quit', event => {
   if (quitting) return;
   quitting = true;event.preventDefault();
   (async()=>{
-    backupJob?.abort();cancelVoice();if(speech)(await speech).close();await downloads.shutdown();
+    backupJob?.abort();cancelVoice();voice?.close();if(speech)(await speech).close();await downloads.shutdown();
     if (indexOnly) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (reopen) app.relaunch(reopen); return; }
     if (backend && keepIndexing && !restoring && !sessionEnding && updater?.view().status !== 'installing') {
-      try { if (background.hasWork(backendApi.backgroundIndex.state())) app.relaunch({ args: [...background.plainArgs(process.argv), background.FLAG] }); } catch (error) { console.error('[AZURE]', error.message); }
+      try { if (background.hasWork(await backendApi.backgroundIndex.state())) app.relaunch({ args: [...background.plainArgs(process.argv), background.FLAG] }); } catch (error) { console.error('[AZURE]', error.message); }
     }
     if (backend) { await backend.close().catch(()=>{});backend=null; }
   })().catch(console.error).finally(()=>app.quit());

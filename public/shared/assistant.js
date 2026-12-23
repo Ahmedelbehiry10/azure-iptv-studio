@@ -97,7 +97,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     shelf={rows,tag};if(over())return;if(inside())closeWork();atWork=false;if(!scene.isOpen)open();scene.actions('');
     scene.set(rows.map(({ref,row})=>({key:row.type+':'+(row.key||nameOf(row)),ref,name:nameOf(row),about:about(row),live:row.type==='live',art:settings().images?row.sources.map(image).find(Boolean)||'':''})),{tag});
   }
-  /** Lights the title that is being spoken of. */
+  /** Lights the title that is being spoken of. Between two titles the scene goes through the cards by itself. */
   function point(words,all=false){
     tour.forEach(clearTimeout);tour=[];const refs=mentions(words,(shelf?.rows||[]).map(({ref,row})=>({ref,name:nameOf(row)})));if(!refs.length)return;
     if(!all)return scene.light(refs.at(-1));refs.slice(0,4).forEach((r,i)=>tour.push(setTimeout(()=>scene.light(r),350+i*1900)));

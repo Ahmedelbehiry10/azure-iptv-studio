@@ -47,13 +47,16 @@ function slip(a,b){
   return a.length===b.length?a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2):a.slice(i)===b.slice(i+1);
 }
 /** Every spelling, among `names`, of the people that were asked for. `asked` holds one or more spellings of them. */
-export function spellings(asked,names){
+export function spellings(asked,names){const steps=looking(asked,names);for(;;){const s=steps.next();if(s.done)return s.value;}}
+/** The same in small parts, with `rest` between them. */
+export async function spellingsEased(asked,names,rest){const steps=looking(asked,names);let from=performance.now();for(;;){const s=steps.next();if(s.done)return s.value;if(performance.now()-from>8){await rest();from=performance.now();}}}
+function* looking(asked,names){
   const list=(Array.isArray(asked)?asked:[asked]).map(ready).filter(n=>n.key.length>1),all=Array.isArray(names)?names.map(ready):[...names].map(ready),out=new Set();
-  const add=wanted=>{const tests=wanted.map(matcher);for(const n of all)if(!out.has(n)&&tests.some(t=>t(n)))out.add(n);};
-  add(list);
+  const add=function*(wanted){const tests=wanted.map(matcher);let i=0;for(const n of all){if(!out.has(n)&&tests.some(t=>t(n)))out.add(n);if(++i%400===0)yield;}};
+  yield* add(list);
   // Nobody of that name: one slip of the keyboard or of the ear is forgiven.
   if(!out.size)for(const n of all)if(n.full&&list.some(q=>q.full&&slip(q.key,n.key)))out.add(n);
   // What one alphabet leads to leads back to the other spellings of it: Adel Emam, عادل إمام, Adel Imam.
-  const seed=new Map([...list,...out].filter(n=>n.ar).map(n=>[n.key,n]));if(out.size&&seed.size&&seed.size<=4)add([...seed.values()]);
+  const seed=new Map([...list,...out].filter(n=>n.ar).map(n=>[n.key,n]));if(out.size&&seed.size&&seed.size<=4)yield* add([...seed.values()]);
   return new Set([...out].map(n=>n.name));
 }

@@ -43,9 +43,11 @@ const stop=new Set(normalizeSearchText('عشان علشان على بيدور ب
 export function plotMatcher(term){
   const query=normalizeSearchText(term),words=[...new Set(query.split(' ').filter(w=>w.length>=3&&!stop.has(w)))];
   const relevant=topics.filter(group=>group.some(w=>query.includes(w)));
-  return raw=>{
-    const plot=normalizeSearchText(raw),found=words.filter(w=>plot.includes(w)).length;
+  const judge=plot=>{
+    const found=words.filter(w=>plot.includes(w)).length;
     const clues=relevant.filter(group=>group.some(w=>plot.includes(w))).length;
     return Math.max(words.length?found/words.length*.78:0,clues?(.32+.43*clues/relevant.length+Math.min(.10,.04*(clues-1))):0);
   };
+  // `ready` takes a text that was normalized before.
+  return Object.assign(raw=>judge(normalizeSearchText(raw)),{ready:judge});
 }
