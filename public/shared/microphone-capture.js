@@ -46,6 +46,13 @@ function bounded(operation, ms, signal) {
   });
 }
 
+/** Opens the microphone without what this computer itself is playing, whichever program plays it. Where that is not possible, without this app's own sound. */
+export async function openMicrophone(){
+  const ask=echoCancellation=>navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation,noiseSuppression:true,autoGainControl:true},video:false});
+  try { return await ask('all'); }
+  catch (error) { if (error.name === 'NotAllowedError' || error.name === 'NotFoundError') throw error; return ask(true); }
+}
+
 // Not every Chromium release exposes audio track processors. Prove that a real
 // frame arrived before selecting this path, including on hosts without speakers.
 async function trackInput(stream, signal, emit, onError) {

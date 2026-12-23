@@ -1,6 +1,6 @@
 // Calling the assistant by its name. The microphone is followed on this computer only: a short piece of what was said
 // is written down here, looked at for the name, and forgotten. Nothing is sent anywhere until the name has been heard.
-import {captureMicrophone} from './microphone-capture.js';
+import {captureMicrophone,openMicrophone} from './microphone-capture.js';
 import {waveform} from './voice-search.js';
 import {normalizeSearchText} from './nova-search.js';
 import {samePerson} from './person-names.js';
@@ -65,7 +65,7 @@ export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
     try{
       await api.talk('listen');if(s!==t)return;
       t.ctx=new AudioContext({latencyHint:'playback'});t.ctx.resume().catch(()=>{});
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+      const stream=await openMicrophone();
       if(s!==t){stream.getTracks().forEach(x=>x.stop());return;}t.stream=stream;
       const cut=bursts({onPiece:(frames,whole)=>{t.next={frames,whole,end:t.count};void check(t);}});
       await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(t.kept){t.kept.push(f);return;}if(s!==t)return;t.recent.push(f);t.count++;if(t.recent.length>160)t.recent.shift();cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});

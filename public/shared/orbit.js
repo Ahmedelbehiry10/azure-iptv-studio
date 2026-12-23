@@ -58,7 +58,7 @@ export function orbit({icon,labels,still}){
     clearTimeout(beat);if(!open||still())return;
     const busy=mood==='thinking'||mood==='opening',pace=ring?1200:busy?1500:2700;
     beat=setTimeout(()=>{
-      if(open&&!over&&!document.hidden&&performance.now()>rest&&lit<0&&cards.length>2){
+      if(open&&!over&&!document.hidden&&performance.now()>rest&&lit<0&&mood!=='speaking'&&cards.length>2){
         stage.classList.toggle('is-turning',ring);
         if(ring)phase-=busy?.3:.09;else peek=(peek+1)%cards.length;
         arrange();
@@ -127,5 +127,7 @@ export function orbit({icon,labels,still}){
     },
     /** The chosen poster comes up to the eye before the film starts. */
     async launch(ref){const c=cards.find(x=>x.ref===ref);if(!open||!c||still())return;light(ref);c.el.classList.add('is-launched');put(c,{x:0,y:size().height*.45,z:720,turn:0,fade:0});await new Promise(done=>setTimeout(done,460));},
-    level(v){level=v;},mood(name,said){const was=mood;mood=name;if(open&&was!==name)turn();el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};
+    level(v){level=v;},mood(name,said){const was=mood;mood=name;
+      // While it speaks only its words choose the card that stands in front.
+      if(open&&was!==name){if(name==='speaking'&&peek>=0){peek=-1;arrange();}turn();}el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};
 }

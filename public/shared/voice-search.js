@@ -1,5 +1,5 @@
 import {conversation} from './conversation.js';
-import {captureMicrophone} from './microphone-capture.js';
+import {captureMicrophone,openMicrophone} from './microphone-capture.js';
 export function waveform(frames,end){
  const count=end*1600,out=new ArrayBuffer(44+2*count),v=new DataView(out);
  const tag=(off,s)=>[...s].forEach((c,i)=>v.setUint8(off+i,c.charCodeAt(0)));
@@ -58,7 +58,7 @@ export function installVoiceSearch({input,button,selector,status,label,language,
      catch{s.ctx=new AudioContext({latencyHint:'interactive'});}
      s.ctx.resume().catch(()=>{});
      const armed=await api.voiceArm();if(s!==session)return;
-     const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+     const stream=await openMicrophone();
      if(session!==s){stream.getTracks().forEach(t=>t.stop());return;}
      s.stream=stream;
      if(armed?.mode==='realtime'){state('listen');note('جاري الاتصال بالمحادثة الصوتية المباشرة…');s.chat=conversation(stream,{offer:sdp=>api.voiceOffer(sdp,s.lang),search,note,end:msg=>finish(s,msg)});
