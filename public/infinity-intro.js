@@ -2,8 +2,8 @@
 (() => {
   const root = document.documentElement; let s = {};
   try { s = JSON.parse(localStorage.getItem('nova.studio.settings')) || {}; } catch {}
-  const world = { space: 'grid', stark: 'stark', stargate: 'gate' }[s.theme];
-  root.dataset.theme = world ? 'midnight' : s.theme || 'midnight'; if (world) root.dataset.world = world;
+  const world = { space: 'grid', stark: 'stark', stargate: 'gate', cinema: 'cinema', gallery: 'gallery' }[s.theme];
+  root.dataset.theme = world === 'gallery' ? 'light' : world ? 'midnight' : s.theme || 'midnight'; if (world) root.dataset.world = world;
   const still = s.animations === false && s.motionBack === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.addEventListener('DOMContentLoaded', () => {
     const intro = document.getElementById('infinityIntro'); if (!intro) return;

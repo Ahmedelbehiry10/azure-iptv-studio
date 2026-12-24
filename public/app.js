@@ -3598,8 +3598,8 @@ $('#interfaceLanguage').addEventListener('change',event=>{
 });
 $('#quickTheme').addEventListener('click',ev=>{const button=ev.target.closest('[data-theme-choice]');if(!button||button.dataset.themeChoice===settings.theme)return;settings.theme=button.dataset.themeChoice;persistSettings();if(app.view==='settings')renderSettings();});
 function syncThemeSegments(){
-  const words={ar:['نهاري','ليلي','فضائي','أيرون مان','ستارجيت','تبديل المظهر'],en:['Day','Night','Space','Iron Man','Stargate','Appearance'],fr:['Jour','Nuit','Espace','Iron Man','Stargate','Apparence'],it:['Giorno','Notte','Spazio','Iron Man','Stargate','Aspetto'],es:['Día','Noche','Espacio','Iron Man','Stargate','Apariencia']}[settings.language]||['Day','Night','Space','Iron Man','Stargate','Appearance'];
-  $('#quickTheme').setAttribute('aria-label',words[5]);
+  const words={ar:['نهاري','ليلي','فضائي','أيرون مان','ستارجيت','قاعة السينما','جاليري النور','تبديل المظهر'],en:['Day','Night','Space','Iron Man','Stargate','Cinema','Gallery','Appearance'],fr:['Jour','Nuit','Espace','Iron Man','Stargate','Cinéma','Galerie','Apparence'],it:['Giorno','Notte','Spazio','Iron Man','Stargate','Cinema','Galleria','Aspetto'],es:['Día','Noche','Espacio','Iron Man','Stargate','Cine','Galería','Apariencia']}[settings.language]||['Day','Night','Space','Iron Man','Stargate','Cinema','Gallery','Appearance'];
+  $('#quickTheme').setAttribute('aria-label',words.at(-1));
   $$('#quickTheme [data-theme-choice]').forEach((button,i)=>{
     button.setAttribute('aria-pressed',String(button.dataset.themeChoice===settings.theme));
     button.setAttribute('aria-label',words[i]);button.title=words[i];button.querySelector('span').textContent=words[i];
@@ -3675,7 +3675,7 @@ function applySettings() {
   tvButton.innerHTML=icon('tv')+(settings.tvMode?'<span>'+e(tvLabel())+'</span>':'');
   $('#interfaceLanguage').value=settings.language;
   // The space, workshop and temple themes are the night one in another light: everything made for the night holds there too.
-  const world={space:'grid',stark:'stark',stargate:'gate'}[settings.theme];document.documentElement.dataset.theme = world?'midnight':settings.theme;
+  const world={space:'grid',stark:'stark',stargate:'gate',cinema:'cinema',gallery:'gallery'}[settings.theme];document.documentElement.dataset.theme = world==='gallery'?'light':world?'midnight':settings.theme;
   if(world)document.documentElement.dataset.world=world;else delete document.documentElement.dataset.world;
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
@@ -3699,7 +3699,7 @@ function applySettings() {
 const deleteConfirmation=['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''];
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sparkles', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
-    ['theme','المظهر العام','select',[['midnight','Infinity Night — ليلي غامق'],['light','Infinity Day — نهاري فاتح'],['space','Infinity Grid — فضائي'],['stark','نظام جارفيس — أيرون مان'],['stargate','ستارجيت — المعبد المصري']]],
+    ['theme','المظهر العام','select',[['midnight','Infinity Night — ليلي غامق'],['light','Infinity Day — نهاري فاتح'],['space','Infinity Grid — فضائي'],['stark','نظام جارفيس — أيرون مان'],['stargate','ستارجيت — المعبد المصري'],['cinema','قاعة السينما — ليلي جديد'],['gallery','جاليري النور — نهاري جديد']]],
     ['language','لغة الواجهة','select',[['ar','العربية'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']]],
     ['density','كثافة العرض','select',[['comfortable','مريح'],['compact','مضغوط'],['spacious','واسع']]],
     ['posterSize','حجم البوسترات','select',[['small','صغير'],['medium','متوسط'],['large','كبير']]],

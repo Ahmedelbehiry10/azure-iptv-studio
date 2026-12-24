@@ -850,6 +850,8 @@ rows.push(...[["خصص المظهر، والمكتبة، وتجربة المشا
 ["تحكم في الألوان وحجم البوسترات وطريقة العرض.","Choose colours, poster size and layout.","Choisissez les couleurs, la taille des affiches et la disposition.","Scegli colori, dimensioni delle locandine e disposizione.","Elige colores, tamaño de los carteles y disposición."],
 ["Infinity Night — ليلي غامق","Infinity Night","Infinity Nuit","Infinity Notte","Infinity Noche"],
 ["Infinity Day — نهاري فاتح","Infinity Day","Infinity Jour","Infinity Giorno","Infinity Día"],
+["قاعة السينما — ليلي جديد","Cinema Hall — new night","Salle de cinéma — nouvelle nuit","Sala cinema — nuova notte","Sala de cine — nueva noche"],
+["جاليري النور — نهاري جديد","Gallery of Light — new day","Galerie de lumière — nouveau jour","Galleria della luce — nuovo giorno","Galería de luz — nuevo día"],
 ["Infinity Signature · أحمر","Signature red","Rouge signature","Rosso signature","Rojo distintivo"],
 ["Infinity Crimson Violet · أحمر وبنفسجي","Violet","Violet","Viola","Violeta"],
 ["Infinity Arctic · أحمر وأزرق","Arctic blue","Bleu arctique","Blu artico","Azul ártico"],

@@ -124,8 +124,8 @@
 
   // Command palette.
   const T = {
-    ar: { ph: 'اكتب أمر أو اسم قناة أو فيلم…', search: 'ابحث عن', go: 'اذهب إلى', theme: 'بدّل المظهر (نهاري / ليلي / فضائي / أيرون مان / ستارجيت)', add: 'إضافة اشتراك', tv: 'وضع التلفزيون' },
-    en: { ph: 'Type a command, channel or title…', search: 'Search for', go: 'Go to', theme: 'Switch theme (day / night / space / Iron Man / Stargate)', add: 'Add subscription', tv: 'TV mode' },
+    ar: { ph: 'اكتب أمر أو اسم قناة أو فيلم…', search: 'ابحث عن', go: 'اذهب إلى', theme: 'بدّل المظهر (نهاري / ليلي / فضائي / أيرون مان / ستارجيت / قاعة السينما / جاليري النور)', add: 'إضافة اشتراك', tv: 'وضع التلفزيون' },
+    en: { ph: 'Type a command, channel or title…', search: 'Search for', go: 'Go to', theme: 'Switch theme (day / night / space / Iron Man / Stargate / Cinema / Gallery)', add: 'Add subscription', tv: 'TV mode' },
   };
   const tr = () => T[$('#interfaceLanguage')?.value] || (($('#interfaceLanguage')?.value || 'ar') === 'ar' ? T.ar : T.en);
   const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;

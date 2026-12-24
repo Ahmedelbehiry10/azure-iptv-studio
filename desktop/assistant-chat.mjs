@@ -9,7 +9,7 @@ export const MOVES=['next','previous','more','compare','keep','all'];
 export const LISTS=['names','show','create','add','remove','play','delete','queue_show','queue_add','queue_next','queue_remove'];
 export const WHEN=['live','today','tomorrow','week','month','yesterday'];
 export const SETTINGS=Object.keys(DEFAULT_SETTINGS);
-const settingList=SETTINGS.map(k=>k+' ('+(ALLOWED[k]?ALLOWED[k].join('|'):RANGES[k]?RANGES[k].join(' to '):'on|off')+(k==='theme'?'; stark is the Iron Man workshop, stargate is the Egyptian temple with the Stargate':'')+')').join(', ');
+const settingList=SETTINGS.map(k=>k+' ('+(ALLOWED[k]?ALLOWED[k].join('|'):RANGES[k]?RANGES[k].join(' to '):'on|off')+(k==='theme'?'; stark is the Iron Man workshop, stargate is the Egyptian temple with the Stargate, cinema is a private cinema hall at night, gallery is a sunlit gallery by day':'')+')').join(', ');
 const TOOLS=['none','find','recent','matches','play','details','player','page','favorite','setting','app','cards','playlist','news','fill','look','press','write','end'];
 const str={type:'string'},numbers={type:'array',items:{type:'integer'}},whole={type:'integer'},flag={type:'boolean'};
 const shape=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});

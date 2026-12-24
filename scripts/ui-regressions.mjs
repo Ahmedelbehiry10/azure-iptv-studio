@@ -331,7 +331,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await keyRow.locator('[data-action="ratings-remove"]').click();
   await keyRow.locator('[data-action="ratings-remove"]').waitFor({state:'hidden'});
   assert.ok(await page.locator('.settings-jump button').count()>=4);
-  const theme=page.locator('[data-setting=theme]');assert.deepEqual(await theme.locator('option').evaluateAll(rows=>rows.map(o=>o.value)),['midnight','light','space','stark','stargate']);
+  const theme=page.locator('[data-setting=theme]');assert.deepEqual(await theme.locator('option').evaluateAll(rows=>rows.map(o=>o.value)),['midnight','light','space','stark','stargate','cinema','gallery']);
   for(const name of ['light','midnight']){
     await theme.selectOption(name);await page.waitForFunction(v=>document.documentElement.dataset.theme===v,name);
     const contrast=await page.evaluate(()=>{const css=getComputedStyle(document.documentElement);const lum=token=>{let s=css.getPropertyValue(token).trim().slice(1);if(s.length===3)s=[...s].map(c=>c+c).join('');const channels=s.match(/../g).map(x=>Number.parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return channels.reduce((a,c,i)=>a+c*[.2126,.7152,.0722][i],0);};const ratios=[];for(const bg of ['--surface','--elevated','--canvas'])for(const fg of ['--ink','--quiet']){const a=lum(bg),b=lum(fg);ratios.push((Math.max(a,b)+.05)/(Math.min(a,b)+.05));}return Math.min(...ratios);});

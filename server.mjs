@@ -918,7 +918,7 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
     }
   } finally { clearTimeout(headerTimer);res.removeListener('close', onClose); }
 }
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp':'image/webp', '.ttf':'font/ttf', '.ico': 'image/x-icon' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp':'image/webp', '.avif':'image/avif', '.ttf':'font/ttf', '.ico': 'image/x-icon' };
 async function serveStatic(pathname, res) {
   const filepath = resolve(PUBLIC, '.' + (pathname === '/' ? '/index.html' : pathname));
   // Cross-platform path containment: Windows uses backslashes, unlike URL paths.

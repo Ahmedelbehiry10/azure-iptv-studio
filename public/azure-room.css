@@ -1,0 +1,38 @@
+/* Two more themes, the cinema by night and the gallery by day. They keep the words and the colours of the night and the day theme;
+   the room behind them is drawn by azure-room.js, and the chosen film hangs in it instead of filling the page. */
+:root:root:root[data-world=cinema]{--rr:18px;--room:12,8,6;--on-room:#fbf4e8;--on-room-2:#d6cab8;--canvas:#0b0806;--surface:#15100c;--elevated:#1f1812;--gold-glow:rgba(233,189,116,.16)}
+:root:root:root[data-world=gallery]{--rr:18px;--room:236,228,213;--on-room:#2a2018;--on-room-2:#5b4d40;--canvas:#ece4d5;--surface:#fbf7ee;--elevated:#fffdf7}
+html[data-world=cinema]{--rr:18px}html[data-world=gallery]{--rr:18px}
+html:is([data-world=cinema],[data-world=gallery]) body{background:var(--canvas) !important}html:is([data-world=cinema],[data-world=gallery]) :is(#azureStars,#homeAir){display:none !important}
+html:is([data-world=cinema],[data-world=gallery]) :is(.app-shell.app-shell.app-shell,#mainView#mainView#mainView.page-content){background:transparent !important}
+#roomScene{--side:270deg;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .9s}#roomScene.is-ready{opacity:1}#roomScene canvas{position:absolute;inset:0;width:100%;height:100%}html[dir=ltr] #roomScene{--side:90deg}
+#roomScene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(var(--room),.55),transparent 12%),linear-gradient(0deg,rgba(var(--room),.86),transparent 24%)}
+:where(html[data-world=gallery]) #roomScene::after{background:linear-gradient(var(--side),rgba(var(--room),.44),rgba(var(--room),.24) 26%,transparent 42%),linear-gradient(0deg,rgba(var(--room),.9),transparent 18%)}
+#roomScene.is-band{height:76vh}#roomScene.is-band::after{background:linear-gradient(180deg,rgba(var(--room),.4),transparent 16%),linear-gradient(0deg,rgb(var(--room)),rgba(var(--room),.9) 16%,rgba(var(--room),.3) 38%,transparent 58%)}
+.film-scene>#roomScene{position:absolute;inset:0 0 auto;height:max(100%,100vh)}.orbit>#roomScene{position:absolute;inset:0}
+.film-scene>#roomScene::after{background:linear-gradient(180deg,rgba(var(--room),.5),transparent 14%),linear-gradient(var(--side),rgba(var(--room),.97),rgba(var(--room),.93) 26%,rgba(var(--room),.72) 42%,rgba(var(--room),.22) 58%,transparent 72%),linear-gradient(0deg,rgba(var(--room),.96),rgba(var(--room),.6) 22%,transparent 44%)}
+.orbit>#roomScene::after{background:radial-gradient(70% 70% at 50% 50%,transparent 40%,rgba(var(--room),.6))}
+html:has(#playerModal:not(.hidden)):not(:has(.mini-playback)) #roomScene{visibility:hidden}
+
+/* A section begins with its name beside the picture. */
+#roomHead{position:relative;z-index:1;display:grid;align-content:end;gap:6px;height:clamp(220px,49vh,560px);padding:0 118px 28px;pointer-events:none}#roomHead strong{font:600 clamp(38px,3.8vw,62px)/1.25 var(--ui-font);color:var(--on-room);text-shadow:0 2px 26px rgba(var(--room),.9)}#roomHead span{color:var(--on-room-2);font:400 15px/1.7 var(--ui-font);text-shadow:0 1px 12px rgb(var(--room))}#roomHead span:empty{display:none}
+html:is([data-world=cinema],[data-world=gallery]) #roomHead~#mainView#mainView#mainView :is(.studio-heading,.catalog-sidebar>h3,.catalog-content>.section-heading),html:is([data-world=cinema],[data-world=gallery]):is([data-place=favorites],[data-place=recent]) #mainView#mainView#mainView>.section-heading:first-child,#roomHead~#mainView :is(.pl-top,.pp-top) h1{position:absolute !important;width:1px !important;height:1px !important;min-height:0 !important;padding:0 !important;overflow:hidden !important;clip-path:inset(50%)}
+html:has(.pl.is-open,#partyPage.is-open) #roomHead{height:26px;padding-block:0;overflow:hidden;opacity:0}html:has(#partyPage) #roomHead{height:auto;padding-block:26px 6px}
+
+/* Home and film: the picture is not behind the page any more, it hangs on the wall. */
+html:is([data-world=cinema],[data-world=gallery]) :is(body,#x#x#x#x) #mainView .library-feature.library-feature{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
+html:is([data-world=cinema],[data-world=gallery]):not([data-room-off]) :is(#mainView,.film-scene:has(>#roomScene)) .scene-art,html:is([data-world=cinema],[data-world=gallery]):not([data-room-off]) .film-veil.scene-art{opacity:0}
+@media (min-width:1100px) and (min-height:620px){
+  html:is([data-world=cinema],[data-world=gallery]) #mainView#mainView#mainView .is-living .feature-copy{align-self:start;max-width:min(31%,520px) !important;padding-top:22px}
+  html:is([data-world=cinema],[data-world=gallery]) #mainView#mainView#mainView .is-living .feature-context{background:none !important;border:0 !important;padding-inline:0 !important;color:var(--control-accent) !important}
+}
+html[data-world=gallery] #mainView#mainView#mainView .is-living :is(h1,h2){color:var(--on-room) !important;text-shadow:none !important}html[data-world=gallery] #mainView#mainView#mainView .is-living .feature-copy :is(p,span:not(.btn *),small,.feature-intro){color:var(--on-room-2) !important;text-shadow:none !important}
+html:is([data-world=cinema],[data-world=gallery]) #detailsModal#detailsModal#detailsModal.overlay{background:var(--canvas) !important}
+html[data-world=gallery] .orbit-veil{background:#ece4d5}html[data-world=cinema] .orbit{background:#0b0806}html[data-world=gallery] .orbit{background:#ece4d5}html:is([data-world=cinema],[data-world=gallery]) .orbit.is-leaving{background:transparent}
+html[data-motion=off] #roomScene{transition:none !important}@media (prefers-reduced-motion:reduce){#roomScene{transition:none !important}}
+html[data-world=gallery] #mainView#mainView#mainView .is-living .feature-actions .btn:not(.btn-primary){background:rgba(255,253,247,.78) !important;border:1px solid rgba(80,58,36,.28) !important;color:var(--on-room) !important;backdrop-filter:blur(10px)}html[data-world=gallery] #mainView#mainView#mainView .is-living .feature-actions .btn:not(.btn-primary) :is(span,svg){color:var(--on-room) !important}html[data-world=gallery] #mainView#mainView#mainView .is-living .feature-actions .btn:not(.btn-primary):hover{border-color:var(--control-accent) !important}
+html[data-world=gallery] #mainView#mainView#mainView .is-living .spot-score{background:rgba(255,253,247,.8) !important;border-color:rgba(80,58,36,.24) !important;color:#6b4513 !important}
+/* The page of a film is read on the dark edge of its own picture, by day too. */
+html[data-world=gallery] #detailsModal{--room:22,16,11}html[data-world=gallery] #detailsModal#detailsModal#detailsModal.overlay{background:#16100b !important}html[data-world=gallery] .film-scene>#roomScene::after{animation:room-dusk 1.5s both}@keyframes room-dusk{from{opacity:.7}}
+/* In a small window the words stand on the picture, so the room steps back behind them. */
+@media (max-width:1099px),(max-height:619px){html:is([data-world=cinema],[data-world=gallery]) body>#roomScene:not(.is-band)::after{background:linear-gradient(var(--side),rgba(var(--room),.92),rgba(var(--room),.74) 34%,transparent 66%),linear-gradient(0deg,rgba(var(--room),.9),transparent 26%)}}
