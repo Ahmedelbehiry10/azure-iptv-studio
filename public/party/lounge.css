@@ -1,75 +1,55 @@
-.azureLounge{direction:rtl;text-align:right;font:15px/1.5 system-ui;background:#101e32;color:#eaf6ff;padding:14px;margin:12px auto;border-radius:18px;max-width:660px;border:1px solid #29445b;box-sizing:border-box}
-.azureLounge header,.azureLounge form,.azureLounge .attendance,.azureLounge .moods{display:flex;align-items:center;gap:6px;float:none!important}
-.azureLounge header{justify-content:space-between;color:#7de4d5}
-.azureLounge .attendance{flex-wrap:wrap;margin-block:10px;font-size:13px}
-.azureLounge .attendance bdi{background:#203851;padding:4px 9px;border-radius:20px;overflow-wrap:anywhere}
-.azureLounge summary{cursor:pointer;padding-block:6px}
-.azureLounge [role=log]{max-height:155px;overflow:auto;overflow-wrap:anywhere}
-.azureLounge [role=log]>div{padding:4px 0}
-.azureLounge [role=log] bdi:first-child{color:#77d9d1;font-weight:bold}
-.azureLounge button,#partyPanel .azureLounge button{border-radius:12px;background:#25435d;color:white;padding:7px 10px;margin:0;font:inherit;border:0;cursor:pointer}
-.azureLounge button:disabled{opacity:.55;cursor:default}
-.azureLounge [hidden]{display:none!important}
-.azureLounge form input{flex:1;min-width:0;background:#091326;color:white;border:1px solid #3b5972;border-radius:12px;margin:0;padding:9px;font-size:16px}
-.azureLounge .moods{margin:8px 0;flex-wrap:wrap}
-.azureLounge [role=alert]{color:#ffa8ac}
-#partyPanel{max-height:88vh;overflow:auto}
-@media(prefers-reduced-motion:no-preference){.azureLounge .reaction bdi:last-child{display:inline-block;animation:partyPop .4s ease-out}@keyframes partyPop{50%{transform:scale(1.55)}}}
-.azureLounge .voteChoices,.azureLounge .voiceBar,.azureLounge .roomActions{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-block:8px}
-.azureLounge .voteChoices button{overflow-wrap:anywhere}
-.azureLounge .pollEditor textarea{display:block;box-sizing:border-box;width:100%;font:inherit;background:#0b1424;color:white;padding:8px;border-radius:10px;margin-block:8px}
-.azureLounge .voiceBar button[aria-pressed=true],#partyPanel .azureLounge .voiceBar button[aria-pressed=true]{background:#ab2949;color:white}
-.azureLounge .voiceBar output{font-size:13px;color:#ffd6ad}
-.azureLounge .attendance button,#partyPanel .azureLounge .attendance button{font-size:12px;padding:4px 7px}
-.partyGuest{margin:0;color:#eff7ff;background:radial-gradient(ellipse at 80% 0,#14394b,transparent 50%),radial-gradient(ellipse at 10% 65%,#201d45,transparent 52%),#070d18;min-height:100dvh;font:16px/1.6 system-ui}
-.partyGuest *{box-sizing:border-box}
-.partyGuest [hidden]{display:none!important}
-.partyGuest main{width:min(95vw,1540px);margin:auto;padding:20px 0}
-.partyGuest nav{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;margin-bottom:18px;border-bottom:1px solid #ffffff1c;padding:8px 0 18px}
-.partyGuest nav strong{font-size:18px;letter-spacing:3px}
-.partyGuest nav span{font-size:12px;color:#7ce5d5}
-.partyGuest button{cursor:pointer;font:inherit;font-weight:650;padding:10px 20px;color:#102038;background:#78efda;border:none;border-radius:14px}
-.partyGuest button:disabled{cursor:default;opacity:.6}
-.partyGuest #exit{background:#ffffff0e;border:1px solid #ffffff20;color:#ffc9d7;font-size:14px}
-.partyGuest .seat{background:linear-gradient(145deg,#152739f2,#0b1629);box-shadow:0 22px 90px #050a1680;border:1px solid #aecfe331;border-radius:28px;max-width:410px;margin:6vh auto 0;padding:clamp(20px,5vw,36px);text-align:center}
-.partyGuest .seat .reel{display:grid;place-items:center;margin:0 auto 18px;width:68px;height:68px;background:#80f7de;color:#0d2035;font-size:30px;border-radius:50%;box-shadow:0 4px 36px #78efda30;direction:ltr}
-.partyGuest small{color:#80f7de}
-.partyGuest h1{margin:0 0 20px;font-size:30px}
-.partyGuest .seat label{display:block;text-align:right;margin:16px 0;font-size:14px;color:#ccdaeb}
-.partyGuest .seat :is(input,select){width:100%;margin-top:5px;background:#071223;border:1px solid #40536b;border-radius:12px;padding:11px;color:white;font:16px/1.5 system-ui}
-.partyGuest .seat button{width:100%;padding:13px;margin-top:6px}
-.partyGuest :focus-visible,.azureLounge :focus-visible{outline:3px solid #72dcff;outline-offset:3px}
-.partyGuest [role=status]{text-align:center;color:#b9c8df;font-size:14px}
-.partyGuest .partyStage{position:relative;isolation:isolate;border-radius:20px;overflow:hidden;align-self:start;background:black}
-.partyStage:has(video[hidden]){display:none}
-.partyStage video{display:block;width:100%;max-height:78dvh;aspect-ratio:16/9;object-fit:contain}
-.partyGuest .azureLounge{width:100%;padding:18px}
-.partyBubbles{position:absolute;inset:auto 3% 18% auto;z-index:35;max-width:min(76%,430px);display:grid;gap:6px;pointer-events:none;direction:rtl;justify-items:start}
-.partyBubbles>div{background:#061224bf;backdrop-filter:blur(10px);border:1px solid #ffffff24;border-radius:15px 15px 3px 15px;color:white;font:clamp(13px,1.3vw,17px)/1.5 system-ui;padding:6px 12px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%}
-.partyBubbles bdi:first-child{color:#88f7d8;font-weight:700}
-.azureLounge .attendance [data-seat]{display:inline-flex;gap:7px;align-items:center;padding:5px 8px;border-radius:18px}
-.azureLounge [data-seat]>span{display:grid;place-items:center;min-width:32px;height:32px;background:#0e1a30;border-radius:50%;font-size:19px}
-.azureLounge .attendance .speaking{outline:2px solid #60ebc9;background:#174d50;color:#fff}
-.azureLounge .speaking>span{box-shadow:0 0 12px #50eaca99}
+/* The watch party: what the host and the guests see alike. The names at the top are set by each page. */
+.partyGuest{--p-bg:#0a0908;--p-card:#15120e;--p-raise:#211c14;--p-ink:#f6f1e7;--p-quiet:#c2b8a5;--p-line:rgba(221,181,108,.24);--p-accent:#ebc77f;--p-fill:linear-gradient(135deg,#f3d89c,#dcb46b);--p-on:#1c1408;--p-r:18px;--p-bad:#ff9c8f}
+[data-tint="0"]{--tint:#e6bd6e}[data-tint="1"]{--tint:#6fb7ff}[data-tint="2"]{--tint:#ff8fb4}[data-tint="3"]{--tint:#74d9a4}[data-tint="4"]{--tint:#b79bff}[data-tint="5"]{--tint:#ff9e62}
+.azureLounge{display:grid;gap:14px;align-content:start;color:var(--p-ink);font:15px/1.6 inherit;text-align:start}.azureLounge [hidden]{display:none!important}
+.azureLounge button{min-height:38px;margin:0;padding:6px 16px;border:1px solid var(--p-line);border-radius:calc(var(--p-r) + 4px);background:var(--p-raise);color:var(--p-ink);font:inherit;font-size:14px;cursor:pointer;transition:border-color .2s,background .2s}.azureLounge button:hover{border-color:var(--p-accent)}.azureLounge button:disabled{opacity:.5;cursor:default}
+.azureLounge header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}.azureLounge header strong{font-size:18px}.azureLounge header button{border:0;background:var(--p-fill);color:var(--p-on);font-weight:700}
+.azureLounge .attendance{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:16px 10px 12px;border-radius:var(--p-r);background:radial-gradient(80% 120% at 50% 0,color-mix(in srgb,var(--p-accent) 13%,transparent),transparent 75%),var(--p-card)}
+.azureLounge .attendance bdi{display:grid;justify-items:center;align-content:start;gap:7px;min-width:0;font-size:12.5px;line-height:1.45;text-align:center;overflow-wrap:anywhere}
+.azureLounge .attendance bdi>span:first-child{display:grid;place-items:center;width:50px;height:50px;border:2px solid var(--tint,var(--p-accent));border-radius:50%;background:color-mix(in srgb,var(--tint,var(--p-accent)) 20%,var(--p-card));color:var(--tint,var(--p-accent));font-size:20px;font-weight:700;transition:box-shadow .2s}
+.azureLounge .attendance .is-ready>span:first-child{background:var(--tint);color:#17120a}.azureLounge .attendance .speaking>span:first-child{box-shadow:0 0 0 5px color-mix(in srgb,var(--tint,var(--p-accent)) 35%,transparent)}
+.azureLounge .attendance .is-free{color:var(--p-quiet)}.azureLounge .attendance .is-free>span:first-child{border:2px dashed var(--p-line);background:none}
+.azureLounge .attendance button{min-height:30px;padding:2px 12px;font-size:12px}
+.azureLounge .roomActions,.azureLounge .voteChoices,.azureLounge .voiceBar,.azureLounge .moods{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.azureLounge :is(.voteChoices,.micArea):empty{display:none}
+.azureLounge .pollEditor summary{display:inline-block;padding:6px 16px;border:1px solid var(--p-line);border-radius:calc(var(--p-r) + 4px);cursor:pointer;font-size:14px;list-style:none}.azureLounge .pollEditor[open]{width:100%}
+.azureLounge :is(textarea,input:not([type=checkbox])){box-sizing:border-box;width:100%;min-width:0;padding:10px 14px;border:1px solid var(--p-line);border-radius:var(--p-r);background:color-mix(in srgb,var(--p-bg) 70%,transparent);color:var(--p-ink);font:inherit;font-size:16px}.azureLounge textarea{margin:10px 0;resize:vertical}
+.azureLounge .voteChoices button{flex:1 1 40%;text-align:start}.azureLounge .voiceBar{padding:12px 14px;border:1px solid var(--p-line);border-radius:var(--p-r);background:var(--p-card)}.azureLounge .voiceBar>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;width:100%}.azureLounge .voiceBar output{color:var(--p-quiet);font-size:13px}.azureLounge .voiceBar output:empty{display:none}
+.azureLounge .voiceBar label{display:flex;align-items:center;gap:8px;color:var(--p-quiet);font-size:13px}.azureLounge .voiceBar input{accent-color:var(--p-accent)}.azureLounge .callMove p{margin:0;font-size:14px;line-height:1.8}
+:is(.voiceBar,.partyCall) button{display:inline-flex;align-items:center;justify-content:center;gap:8px}:is(.voiceBar,.partyCall) svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.callJoin .off,.callMic[aria-pressed=true] .off{display:none}
+.azureLounge :is(.callJoin,.callGo){border:0;background:var(--p-fill);color:var(--p-on);font-weight:700}.azureLounge .callJoin{flex:1;min-height:46px}.azureLounge .callMic[aria-pressed=true]{border-color:#58c98a;color:#58c98a}.azureLounge .callMic[aria-pressed=false]{border-color:var(--p-bad);color:var(--p-bad)}
+.partyCall{position:absolute;top:50%;left:18px;z-index:45;display:flex;gap:8px;padding:7px;border-radius:26px;background:rgba(12,10,7,.72);direction:rtl;transform:translateY(-50%)}.partyCall[hidden]{display:none}.partyCall button{min-width:40px;height:40px;padding:0 13px;border:0;border-radius:20px;background:rgba(255,255,255,.12);color:#fff;font:14px system-ui;cursor:pointer}.partyCall .callMic[aria-pressed=true]{background:#1f7a4a}.partyCall .callMic[aria-pressed=false]{background:#8f2f26}
+.azureLounge .attendance .in-call>span:first-child{position:relative}.azureLounge .attendance .in-call>span:first-child::after{content:"";position:absolute;right:-2px;bottom:-2px;width:13px;height:13px;border:3px solid var(--p-bg);border-radius:50%;background:#58c98a}
+.azureLounge .quietSwitch{justify-self:start}
+.azureLounge .partyChat{display:grid;gap:10px;padding:14px;border-radius:var(--p-r);background:var(--p-card)}.azureLounge .partyChat h3{margin:0;color:var(--p-quiet);font-size:13.5px;font-weight:600}
+.azureLounge [role=log]{display:flex;flex-direction:column;gap:6px;height:210px;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}.azureLounge [role=log]>div{align-self:flex-start;max-width:86%;padding:6px 13px;border-radius:15px 15px 15px 4px;background:var(--p-raise);font-size:14.5px}
+.azureLounge [role=log]>.is-mine{align-self:flex-end;border-radius:15px 15px 4px 15px;background:color-mix(in srgb,var(--p-accent) 24%,var(--p-card))}.azureLounge [role=log] bdi:first-child{display:block;color:var(--p-accent);font-size:12px}.azureLounge [role=log] .reaction{padding:2px 10px;background:none}.azureLounge [role=log] .reaction bdi:last-child{font-size:24px}
+.azureLounge .moods{justify-content:space-between}.azureLounge .moods button{flex:1;min-height:42px;padding:0;font-size:21px}.azureLounge .partyChat form{display:flex;gap:8px;margin:0}.azureLounge .partyChat form button{flex:none;border:0;background:var(--p-fill);color:var(--p-on);font-weight:700}
+.azureLounge [role=alert]{color:var(--p-bad);font-size:13.5px}.azureLounge [role=alert]:empty{display:none}
+.partyBubbles{position:absolute;inset:auto 3% 20% auto;z-index:35;display:grid;gap:6px;max-width:min(70%,430px);direction:rtl;justify-items:start;pointer-events:none}
+.partyBubbles>div{display:-webkit-box;max-width:100%;overflow:hidden;padding:6px 14px;border-radius:15px 15px 4px 15px;background:rgba(12,10,7,.78);color:#fff;font:clamp(13px,1.3vw,17px)/1.55 system-ui;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}.partyBubbles bdi:first-child{color:#ebc77f;font-weight:700}
+.partyRise{position:absolute;bottom:16%;z-index:36;font-size:clamp(30px,4vw,54px);pointer-events:none}
+@media(prefers-reduced-motion:no-preference){.partyBubbles>div{animation:partyFade 5s ease both}@keyframes partyFade{0%{opacity:0;transform:translateY(8px)}6%,85%{opacity:1;transform:none}100%{opacity:0}}
+ .partyRise{animation:partyRise 3.2s cubic-bezier(.2,.6,.4,1) both}@keyframes partyRise{0%{opacity:0;transform:translateY(30px) scale(.5)}15%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:translateY(-44vh) scale(1)}}}
+@media(prefers-reduced-motion:reduce){.partyRise{opacity:.9}}
 .azureLounge.partyQuiet>:not(.quietSwitch){display:none!important}
-.partyGuest .quietScreen [role=status]{display:none}
-.partyGuest .quietScreen video{max-height:85dvh}
-.partyGuest .quietScreen .azureLounge{text-align:center;padding:0;border:0;background:none}
-@media(min-width:980px){
- .partyGuest main:has(video:not([hidden])):not(.quietScreen){display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,27%);column-gap:20px;align-items:start}
- .partyGuest :is(nav,[role=status]){grid-column:1/-1}
- .partyGuest main:has(video:not([hidden])):not(.quietScreen) .azureLounge{margin:0;max-height:78dvh;overflow:auto}
-}
-@media(max-width:580px){
- .partyGuest .partyStage{border-radius:10px}
- .partyGuest .partyBubbles{bottom:25%}
- .partyGuest .partyBubbles>div:nth-last-child(n+3){display:none}
-}
-@media(prefers-reduced-motion:no-preference){
- .partyBubbles>div{animation:partyFade 5s ease both}
- @keyframes partyFade{0%{opacity:0;transform:translateY(6px)}6%,85%{opacity:1;transform:none}100%{opacity:0}}
-}
-@media(max-width:580px){
- .partyGuest .partyBubbles{bottom:max(24%,50px);max-height:55%;overflow:hidden}
- .partyGuest .partyBubbles>div{max-width:100%;-webkit-line-clamp:1}
-}
+
+/* The page that a guest opens on a phone, a tablet or another computer. */
+.partyGuest{min-height:100dvh;margin:0;background:radial-gradient(90% 60% at 50% -8%,rgba(221,181,108,.2),transparent 70%),var(--p-bg);color:var(--p-ink);font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+.partyGuest *{box-sizing:border-box}.partyGuest [hidden]{display:none!important}.partyGuest main{width:min(94vw,1560px);margin:auto;padding:14px 0 30px}
+.partyGuest nav{display:flex;align-items:center;gap:16px;min-height:54px;margin-bottom:14px}.partyGuest nav strong{font-size:16px}.partyGuest nav span{color:var(--p-accent)}.partyGuest nav b{flex:1;min-width:0;overflow:hidden;font-weight:500;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+.partyGuest :is(nav,.seat) button{min-height:42px;padding:8px 20px;border:1px solid var(--p-line);border-radius:22px;background:none;color:var(--p-ink);font:inherit;cursor:pointer}
+.partyGuest .seat{display:grid;gap:18px;max-width:430px;margin:7vh auto 0;padding:clamp(24px,6vw,40px);border:1px solid var(--p-line);border-radius:26px;background:linear-gradient(170deg,var(--p-raise),var(--p-card) 55%);box-shadow:0 40px 100px rgba(0,0,0,.6);text-align:center}
+.partyGuest .reel{display:grid;place-items:center;width:78px;height:78px;margin:auto;border-radius:50%;background:var(--p-fill);color:var(--p-on);box-shadow:0 0 60px rgba(235,199,127,.35)}.partyGuest .reel svg{width:36px;fill:currentColor;transform:translateX(2px)}
+.partyGuest .seat small{color:var(--p-accent)}.partyGuest h1{margin:-12px 0 0;font-size:30px;line-height:1.35}.partyGuest .seat>label{text-align:start;color:var(--p-quiet);font-size:14px}
+.partyGuest .seat input[placeholder]{width:100%;margin-top:6px;padding:12px 16px;border:1px solid var(--p-line);border-radius:14px;background:var(--p-bg);color:var(--p-ink);font:inherit;font-size:17px}
+.partyGuest fieldset{display:flex;justify-content:space-between;margin:0;padding:0;border:0}.partyGuest legend{padding:0 0 8px;color:var(--p-quiet);font-size:14px}.partyGuest fieldset label{position:relative;width:44px;height:44px;cursor:pointer}.partyGuest fieldset input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.partyGuest fieldset i{display:block;width:100%;height:100%;border:4px solid var(--p-card);border-radius:50%;background:var(--tint);box-shadow:0 0 0 2px transparent;transition:box-shadow .2s}.partyGuest fieldset input:checked+i{box-shadow:0 0 0 2px var(--tint)}
+.partyGuest .seat button{min-height:52px;border:0;border-radius:26px;background:var(--p-fill);color:var(--p-on);font-weight:700;font-size:17px}.partyGuest .seat button:disabled{opacity:.6}.partyGuest :focus-visible{outline:3px solid var(--p-accent);outline-offset:3px}
+.partyGuest p[role=status]{margin:10px 0;color:var(--p-quiet);font-size:14.5px;text-align:center}
+.partyGuest .partyStage{position:relative;align-self:start;overflow:hidden;border-radius:18px;background:#000;isolation:isolate}.partyStage:has(video[hidden]){display:none}.partyStage video{display:block;width:100%;max-height:80dvh;aspect-ratio:16/9;object-fit:contain}
+.partyGuest .azureLounge{margin-top:16px}.partyGuest .quietScreen [role=status]{display:none}.partyGuest .quietScreen video{max-height:88dvh}.partyGuest .quietScreen .azureLounge{justify-items:center}
+@media(min-width:900px){.partyGuest main:has(video:not([hidden])):not(.quietScreen){display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,26%);column-gap:22px;align-items:start}.partyGuest :is(nav,p[role=status]){grid-column:1/-1}.partyGuest main:has(video:not([hidden])):not(.quietScreen) .azureLounge{max-height:80dvh;margin:0;overflow:auto;scrollbar-width:thin}
+ .partyGuest main:not(:has(video:not([hidden]))) .azureLounge{max-width:640px;margin-inline:auto}}
+@media(max-width:480px){.azureLounge .attendance{gap:4px;padding-inline:6px}.azureLounge .attendance bdi>span:first-child{width:42px;height:42px}.partyGuest .partyStage{border-radius:10px}.partyGuest .partyBubbles>div{-webkit-line-clamp:1}}
+.azureLounge .callSound{display:grid!important;gap:9px!important}.azureLounge .callSound label{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;color:var(--p-ink)}.azureLounge .callSound input[type=range]{width:100%;height:24px;margin:0;padding:0;border:0;background:none;accent-color:var(--p-accent)}.azureLounge .callSound b{color:var(--p-quiet);font-weight:400;font-size:12.5px;text-align:end}
+.azureLounge .callSound small{color:var(--p-quiet);font-size:12.5px;line-height:1.7}.callMeter{position:relative;height:8px;margin-inline:112px 52px;border-radius:4px;background:var(--p-raise)}.callMeter i{display:block;height:100%;border-radius:4px;background:var(--p-quiet);transition:width .08s linear}.callMeter.is-open i{background:#58c98a}.callMeter u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--p-accent)}

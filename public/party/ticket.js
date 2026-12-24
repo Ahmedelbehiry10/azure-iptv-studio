@@ -18,8 +18,8 @@ export function drawCode(ctx,url,left,top,size){
 }
 export function ticket(root,url,title,source,online){
  const section=document.createElement('details');
- section.className='partyTicket';section.open=true;
- section.innerHTML=`<summary>بطاقة الدعوة ورمز الانضمام</summary>
+ section.className='partyTicket';
+ section.innerHTML=`<summary>بطاقة دعوة تتبعت صورة</summary>
  <canvas width="1200" height="630" aria-label="دعوة مشاهدة خاصة"></canvas>
  <input type="text" maxlength="55" aria-label="عنوان السهرة">
  <input type="file" hidden accept="image/jpeg,image/webp,image/png">
@@ -32,7 +32,7 @@ export function ticket(root,url,title,source,online){
  let image,revision=0;
  function paint(){
   const gradient=ctx.createLinearGradient(0,0,1200,630);
-  gradient.addColorStop(0,'#192947');gradient.addColorStop(.67,'#102038');gradient.addColorStop(1,'#087772');
+  gradient.addColorStop(0,'#17140f');gradient.addColorStop(.67,'#221b10');gradient.addColorStop(1,'#6d5122');
   ctx.fillStyle=gradient;ctx.fillRect(0,0,1200,630);
   if(image){
    const w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
@@ -40,16 +40,16 @@ export function ticket(root,url,title,source,online){
    ctx.save();ctx.beginPath();ctx.rect(775,0,425,630);ctx.clip();
    ctx.drawImage(image,775+(425-w*scale)/2,(630-h*scale)/2,w*scale,h*scale);ctx.restore();
   }else{
-   ctx.fillStyle='#42c9bb';ctx.beginPath();ctx.arc(990,315,138,0,Math.PI*2);ctx.fill();
-   ctx.fillStyle='#102038';ctx.beginPath();ctx.moveTo(948,246);ctx.lineTo(1064,315);ctx.lineTo(948,384);ctx.fill();
+   ctx.fillStyle='#ddb56c';ctx.beginPath();ctx.arc(990,315,138,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#17140f';ctx.beginPath();ctx.moveTo(948,246);ctx.lineTo(1064,315);ctx.lineTo(948,384);ctx.fill();
   }
-  ctx.fillStyle='#75e8d9';ctx.font='bold 28px sans-serif';ctx.textAlign='left';ctx.direction='ltr';
+  ctx.fillStyle='#ebc77f';ctx.font='bold 28px sans-serif';ctx.textAlign='left';ctx.direction='ltr';
   ctx.fillText('INFINITY   /   WATCH PARTY',52,76);
   ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle='white';ctx.font='bold 52px sans-serif';
   ctx.fillText(safeTitle(field.value),725,176,665);
   ctx.font='bold 36px sans-serif';ctx.fillText('مستنيينك في السهرة',725,337,335);
-  ctx.fillStyle='#9beadd';ctx.font='28px sans-serif';ctx.fillText('امسح الرمز للانضمام',725,406,320);
-  ctx.fillStyle='#d2dfef';ctx.font='24px sans-serif';ctx.fillText(online?'دعوة خاصة عبر الإنترنت':'على نفس الشبكة المحلية',725,507,325);
+  ctx.fillStyle='#f0d39a';ctx.font='28px sans-serif';ctx.fillText('امسح الرمز للانضمام',725,406,320);
+  ctx.fillStyle='#d8cdb9';ctx.font='24px sans-serif';ctx.fillText(online?'دعوة خاصة عبر الإنترنت':'على نفس الشبكة المحلية',725,507,325);
   drawCode(ctx,url,52,250,330);
  }
  async function poster(input){

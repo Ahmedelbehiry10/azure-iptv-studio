@@ -1,4 +1,4 @@
-export function lounge(root,request,host=false,online=false){
+export function lounge(root,request,host=false,online=false,call=null){
  const box=document.createElement('section');
  box.className='azureLounge';box.hidden=true;
  box.innerHTML=`<header><strong></strong><button type="button"></button></header>
@@ -9,11 +9,11 @@ export function lounge(root,request,host=false,online=false){
  <textarea rows="3" maxlength="404" placeholder="اكتب من عنوانين إلى خمسة، كل عنوان في سطر" aria-label="عناوين الأفلام"></textarea>
  <button type="button">فتح التصويت</button></details></div>
  <div class="voteChoices"></div><div class="micArea"></div>
- <details open><summary>دردشة السهرة</summary>
+ <div class="partyChat"><h3>دردشة السهرة</h3>
  <div role="log" aria-label="الرسائل"></div>
  <div class="moods"></div>
  <form><input maxlength="240" autocomplete="off" aria-label="رسالتك" placeholder="اكتب رسالة للمجموعة" required><button>إرسال</button></form>
- <span role="alert"></span></details>`;
+ <span role="alert"></span></div>`;
  root.append(box);
  const find=s=>box.querySelector(s),log=find('[role=log]'),input=find('input'),button=find('header button'),label=find('strong');
  let last=0,interval,timer,disposed=false,serial=0,rendered=0,phase,ready,roster;
@@ -32,13 +32,15 @@ export function lounge(root,request,host=false,online=false){
   toggle.textContent=quiet?'إظهار الغرفة':'مشاهدة هادئة';
   toggle.setAttribute('aria-pressed',String(quiet));
   if(quiet){
-   voice?.quiet();layer.replaceChildren();
+   layer.replaceChildren();
    if(host)root.closest('dialog')?.close();
   }
  }
  toggle.onclick=()=>setQuiet(!quiet);
  function bubble(m){
   if(quiet||video.hidden||phase!=='live')return;
+  // A reaction rises over the picture; words stand under it for a moment.
+  if(m.reaction){const up=document.createElement('span');up.className='partyRise';up.textContent=m.text;up.style.left=8+Math.random()*78+'%';stage.append(up);setTimeout(()=>up.remove(),3200);return;}
   const el=document.createElement('div');
   const name=document.createElement('bdi'),body=document.createElement('bdi');
   name.textContent=m.number?'#'+m.number+' '+m.name:'المضيف';body.textContent=m.text;
@@ -47,9 +49,9 @@ export function lounge(root,request,host=false,online=false){
   setTimeout(()=>el.remove(),5000);
  }
  let voice,manager=false,paused=false,signature,blocked=false;
- if(online)import('./voice.js').then(({voiceControls})=>{
+ if(online||call)import('./voice.js').then(({voiceControls,relayCall})=>{
   if(disposed)return;
-  voice=voiceControls(find('.micArea'),request,video);
+  voice=voiceControls(find('.micArea'),call?.transport||relayCall(request),video,{stage:host?stage:null,move:call?.move});
   voice.restrict(blocked);
  }).catch(()=>{find('.micArea').textContent='المحادثة الصوتية غير متاحة'});
  const control=(parent,title,data)=>{
@@ -120,19 +122,20 @@ export function lounge(root,request,host=false,online=false){
    const face=(number,icon,title)=>{
     const el=document.createElement('bdi');el.dataset.seat=number;
     const avatar=document.createElement('span');avatar.textContent=icon;avatar.setAttribute('aria-hidden','true');
-    el.append(avatar,title);row.append(el);
+    const said=document.createElement('span');said.textContent=title;el.append(avatar,said);row.append(el);return el;
    };
-   face(0,'👑','المضيف');
+   face(0,'★','المضيف');
    for(const p of people){
     const title='#'+p.number+' '+p.name+(p.self?' (أنت)':'')+(p.ready&&phase!=='live'?' ✓':'')+(state.moderator===p.number?' • مشرف':'');
-    face(p.number,['🍿','🦊','🐼','🪐','🎧','🎬'][p.avatar]||'🍿',title);
-    if(manager&&!p.self&&online)control(row,p.blocked?'السماح بالكلام':'كتم #'+p.number,{op:'restrict',number:p.number,blocked:!p.blocked});
-    if(host)control(row,state.moderator===p.number?'سحب الإشراف':'تعيين مشرف #'+p.number,{op:'delegate',number:state.moderator===p.number?0:p.number});
+    const seat=face(p.number,Array.from(p.name.trim())[0]?.toUpperCase()||'؟',title);seat.dataset.tint=p.avatar||0;seat.classList.toggle('is-ready',p.ready&&phase!=='live');
+    if(manager&&!p.self&&(online||call))control(seat,p.blocked?'السماح بالكلام':'كتم #'+p.number,{op:'restrict',number:p.number,blocked:!p.blocked});
+    if(host)control(seat,state.moderator===p.number?'سحب الإشراف':'خليه مشرف',{op:'delegate',number:state.moderator===p.number?0:p.number});
    }
+   for(let i=people.length;i<4;i++){const free=face(0,'','مكان فاضي');free.classList.add('is-free');delete free.dataset.seat;}
   }
-  for(const seat of box.querySelectorAll('[data-seat]')){
+  for(const seat of box.querySelectorAll('[data-seat]:not(.is-free)')){
    const speaking=state.speaking?.includes(Number(seat.dataset.seat));
-   seat.classList.toggle('speaking',!!speaking);
+   seat.classList.toggle('speaking',!!speaking);seat.classList.toggle('in-call',!!state.inside?.includes(Number(seat.dataset.seat)));
    seat.title=speaking?'يتحدث الآن':'';
   }
   const bottom=log.scrollHeight-log.scrollTop-log.clientHeight<35;
@@ -144,7 +147,7 @@ export function lounge(root,request,host=false,online=false){
    value.textContent=m.text;
    line.append(author,' ',value);log.append(line);
    if(log.childElementCount>40)log.firstChild.remove();
-   if(m.reaction)line.className='reaction';
+   if(m.reaction)line.className='reaction';if(host?!m.number:people.some(p=>p.self&&p.number===m.number))line.classList.add('is-mine');
   }
   if(bottom)log.scrollTop=log.scrollHeight;
  }
@@ -159,5 +162,5 @@ export function lounge(root,request,host=false,online=false){
   if(!disposed)timer=setTimeout(refresh,950);
  }
  if(!host)refresh();
- return {render,silence(){voice?.silence()},dispose(){disposed=true;voice?.dispose();layer.remove();if(!host)root.classList.remove('quietScreen');clearTimeout(timer);clearInterval(interval);box.remove()}};
+ return {render,call:speak=>voice?.join(speak),dispose(){disposed=true;voice?.dispose();layer.remove();if(!host)root.classList.remove('quietScreen');clearTimeout(timer);clearInterval(interval);box.remove()}};
 }

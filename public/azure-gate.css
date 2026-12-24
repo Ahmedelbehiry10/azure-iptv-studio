@@ -140,7 +140,6 @@ html[data-world=gate] #mainView#mainView .shortcut-grid > div{border-radius:3px}
 html[data-world=gate] #mainView#mainView .shortcut-grid kbd{border-radius:3px}
 :where(html[data-world=gate]) .lan-access{border-radius:3px;border:1px solid rgba(205,183,144,.45);background:linear-gradient(180deg,rgba(205,183,144,.14),rgba(205,183,144,.06))}
 :where(html[data-world=gate]) .lan-access button{border-radius:3px;color:#161106;background:var(--royal-fill,linear-gradient(180deg,#e8d5b0,#c0a77c))}
-:where(html[data-world=gate]) #partyPanel #partyNetwork{border-radius:3px;border:1px solid rgba(205,183,144,.4)}
 html[data-world=gate] #mainView#mainView .dl-pill,html[data-world=gate] #mainView#mainView .dl-round{border-radius:3px}
 html[data-world=gate] #mainView#mainView .dl-options{border-radius:3px}
 html[data-world=gate] #mainView#mainView .dl-tabs button{border-radius:3px}
@@ -250,16 +249,6 @@ html[data-world=gate] #detailsModal#detailsModal#detailsModal .person-work:is(:h
 html[data-world=gate] #detailsModal#detailsModal#detailsModal .person-work>b{color:#fffceb}
 html[data-world=gate] #detailsModal#detailsModal#detailsModal .person-work>small{color:#d6c8ae}
 :where(html[data-world=gate]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #130f0a}
-:where(html[data-world=gate]) #tvRemote{background:radial-gradient(circle at 50% 35%,#1e180f,#090907 70%);color:#fef5e7}
-:where(html[data-world=gate]) #tvRemote .tv-where{color:#decba8}
-:where(html[data-world=gate]) #tvRemote .tv-phase{color:#c4baa8}
-:where(html[data-world=gate]) #tvRemote input[type=range]{accent-color:#ceb78d}
-:where(html[data-world=gate]) #tvRemote .tv-key{color:#fef5e7}
-:where(html[data-world=gate]) #tvRemote .tv-key:focus-visible{outline:2px solid #decba8}
-:where(html[data-world=gate]) #tvRemote .tv-key.is-main{background:#ceb78d;color:#161108}
-:where(html[data-world=gate]) #tvRemote .tv-key[aria-pressed=true]{color:#decba8}
-html[data-world=gate] .tv-row .tv-device{border:1px solid var(--line,rgba(206,183,141,.25));border-radius:3px}
-html[data-world=gate] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#ceb78d}
 :where(html[data-world=gate]) .day-card{border-radius:3px}
 /* The Stargate theme by hand: a black and gold temple by night, and the light of the water. Cream is what the person reads and starts; blue marks what is chosen. */
 :root:root:root[data-world=gate]{

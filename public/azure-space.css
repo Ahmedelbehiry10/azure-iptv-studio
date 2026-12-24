@@ -140,7 +140,6 @@ html[data-world=grid] #mainView#mainView .shortcut-grid > div{border-radius:3px}
 html[data-world=grid] #mainView#mainView .shortcut-grid kbd{border-radius:3px}
 :where(html[data-world=grid]) .lan-access{border-radius:3px;border:1px solid rgba(94,209,235,.45);background:linear-gradient(180deg,rgba(94,209,235,.14),rgba(94,209,235,.06))}
 :where(html[data-world=grid]) .lan-access button{border-radius:3px;color:#05181c;background:var(--royal-fill,linear-gradient(180deg,#83e8ff,#42c6e4))}
-:where(html[data-world=grid]) #partyPanel #partyNetwork{border-radius:3px;border:1px solid rgba(94,209,235,.4)}
 html[data-world=grid] #mainView#mainView .dl-pill,html[data-world=grid] #mainView#mainView .dl-round{border-radius:3px}
 html[data-world=grid] #mainView#mainView .dl-options{border-radius:3px}
 html[data-world=grid] #mainView#mainView .dl-tabs button{border-radius:3px}
@@ -250,16 +249,6 @@ html[data-world=grid] #detailsModal#detailsModal#detailsModal .person-work:is(:h
 html[data-world=grid] #detailsModal#detailsModal#detailsModal .person-work>b{color:#e2faff}
 html[data-world=grid] #detailsModal#detailsModal#detailsModal .person-work>small{color:#92d2e0}
 :where(html[data-world=grid]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #05191d}
-:where(html[data-world=grid]) #tvRemote{background:radial-gradient(circle at 50% 35%,#08262c,#030e10 70%);color:#d7f8ff}
-:where(html[data-world=grid]) #tvRemote .tv-where{color:#7edef4}
-:where(html[data-world=grid]) #tvRemote .tv-phase{color:#99bbc3}
-:where(html[data-world=grid]) #tvRemote input[type=range]{accent-color:#56d3ef}
-:where(html[data-world=grid]) #tvRemote .tv-key{color:#d7f8ff}
-:where(html[data-world=grid]) #tvRemote .tv-key:focus-visible{outline:2px solid #7edef4}
-:where(html[data-world=grid]) #tvRemote .tv-key.is-main{background:#56d3ef;color:#05191e}
-:where(html[data-world=grid]) #tvRemote .tv-key[aria-pressed=true]{color:#7edef4}
-html[data-world=grid] .tv-row .tv-device{border:1px solid var(--line,rgba(86,211,239,.25));border-radius:3px}
-html[data-world=grid] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#56d3ef}
 :where(html[data-world=grid]) .day-card{border-radius:3px}
 
 /* The space theme by hand. A black city drawn in light: ice blue edges, glass, cut corners, and one warm orange. */

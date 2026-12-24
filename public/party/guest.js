@@ -1,8 +1,11 @@
 import {lounge} from './lounge.js';
 let chat;
 import {description} from './rtc.js';
+import {guestCall} from './call.js';
 const $=s=>document.querySelector(s),video=$('video'),form=$('form'),msg=$('p');
-let token=location.hash.slice(1),pc,timer,done=false;
+// The secure page is given the seat that the guest already has, and the invite in case that seat is gone.
+const [invite,seat]=location.hash.slice(1).split('~');history.replaceState(null,'','#'+invite);
+let secure,moved=false,token=seat||invite,pc,timer,done=false;
 const send=async(action,extra={})=>{
  const r=await fetch('/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra}),keepalive:action==='leave',signal:AbortSignal.timeout(8000)});
  if(!r.ok)throw Error(r.status===409?'الغرفة ممتلئة':'الدعوة غير متاحة أو انتهت الجلسة');
@@ -13,7 +16,7 @@ function end(message){
  done=true;chat?.dispose();clearTimeout(timer);pc?.close();video.srcObject=null;video.hidden=true;$('#exit').hidden=true;
  msg.textContent=message;
 }
-function leave(){if(!done&&form.hidden)send('leave').catch(()=>{});end('غادرت الغرفة')}
+function leave(){if(moved)return;if(!done&&form.hidden)send('leave').catch(()=>{});end('غادرت الغرفة')}
 $('#exit').onclick=leave;
 window.addEventListener('pagehide',leave);
 async function poll(){
@@ -40,16 +43,26 @@ async function poll(){
   if(!done)timer=setTimeout(poll,1200);
  }catch{end('انتهت الجلسة أو انقطع الاتصال')}
 }
+async function move(){
+ try{await send('moving');moved=true;done=true;clearTimeout(timer);chat?.dispose();pc?.close();location.href=secure+'/#'+invite+'~'+token}
+ catch{msg.textContent='تعذّر فتح الرابط المؤمّن'}
+}
+addEventListener('pageshow',e=>{if(e.persisted&&moved)location.reload()});
+function enter(){
+ form.hidden=true;$('#exit').hidden=false;msg.textContent='في انتظار موافقة المضيف';
+ chat=lounge(document.querySelector('main'),async data=>{
+  const state=await send('social',{data});
+  if(state.title&&$('#film').textContent!==state.title)$('#film').textContent=state.title;
+  if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
+  return state;
+ },false,false,{transport:guestCall(send),move:secure&&!isSecureContext?move:null});
+ poll();
+}
 form.onsubmit=async e=>{
  e.preventDefault();$('form button').disabled=true;
  try{
-  token=(await send('join',{avatar:Number(form.querySelector('select').value),name:$('input').value.trim()})).id;
-  form.hidden=true;$('#exit').hidden=false;msg.textContent='في انتظار موافقة المضيف';
-  chat=lounge(document.querySelector('main'),async data=>{
-   const state=await send('social',{data});
-   if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
-   return state;
-  });
-  poll();
+  const seat=await send('join',{avatar:Number(form.querySelector('[name=tint]:checked').value),name:$('input').value.trim()});
+  token=seat.id;secure=seat.secure;enter();
  }catch(err){msg.textContent=err.message;$('form button').disabled=false}
 };
+if(seat)send('resume').then(r=>{secure=r.secure;enter();msg.textContent='الرابط مؤمّن. دوس «ادخل المكالمة»'}).catch(()=>{token=invite});

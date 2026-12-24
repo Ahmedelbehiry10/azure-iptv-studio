@@ -7,7 +7,7 @@ export async function checkGuest(host,guest,desktop){
  await host.waitForSelector('.partyTicket canvas');
  await guest.setViewportSize({width:390,height:844});
  await guest.goto(await host.inputValue('#partyPanel input[readonly]'));
- await guest.selectOption('.seat select','2');
+ await guest.locator('.seat [name=tint][value="2"]').check({force:true});
  await guest.fill('input','Test guest');
  await guest.click('form button');
  await host.waitForSelector('#partyMembers button');
@@ -39,7 +39,7 @@ export async function checkGuest(host,guest,desktop){
  }
  assert.deepEqual(result,{width:320,tracks:['audio','video']});
  await guest.waitForSelector('[data-seat="1"]');
- assert.ok((await guest.textContent('[data-seat="1"]')).includes('🐼'));
+ assert.ok(await guest.getAttribute('[data-seat="1"]','data-tint')==='2');
  await host.fill('.azureLounge form input','Overlay check');
  await host.click('.azureLounge form button');
  await guest.waitForSelector('.partyBubbles > div');

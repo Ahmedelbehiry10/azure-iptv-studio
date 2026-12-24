@@ -6,17 +6,18 @@ const clock=s=>{const n=Math.max(0,Math.floor(s||0)),h=Math.floor(n/3600),m=Math
 export function placeNow(now,at,time=Date.now()){
   if(!now)return 0;const p=(now.position||0)+(now.phase==='playing'?Math.max(0,Math.min(5,(time-at)/1000)):0);return now.duration?Math.min(now.duration,p):p;
 }
-export function tvRemote({host,request,icon,text,escape:e,toast,onChange=()=>{},onEnded,onStopped,onStep,onDevices}){
+export function tvRemote({art=()=>'',host,request,icon,text,escape:e,toast,onChange=()=>{},onEnded,onStopped,onStep,onDevices}){
   let el=null,info=null,now=null,at=0,timer=null,frame=null,serial=0,dragging=false,asking=0,captions=true;
   const can=a=>info?.can?.includes(a),call=(action,value)=>request('/api/tv/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,value})});
   const button=(act,name,ic,cls='')=>`<button type="button" class="tv-key ${cls}" data-tv-key="${act}" aria-label="${e(name)}" title="${e(name)}">${icon(ic)}</button>`;
   function build(){
     el=document.createElement('section');el.id='tvRemote';el.setAttribute('aria-label',text('ريموت التلفزيون','TV remote'));
-    el.innerHTML=`<div class="tv-card"><p class="tv-where">${icon(typeInfo(info.type).icon)}<span></span></p><h2 dir="auto"></h2><p class="tv-phase" role="status"></p>
+    el.innerHTML=`<img class="tv-back" alt="" hidden><div class="tv-show"><span class="hub-set is-on" aria-hidden="true"><span class="hub-screen"><img alt="" referrerpolicy="no-referrer"><i></i></span></span><span class="tv-waves" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="tv-card"><p class="tv-where">${icon(typeInfo(info.type).icon)}<span></span></p><h2 dir="auto"></h2><p class="tv-phase" role="status"></p>
       <div class="tv-line" dir="ltr"><span data-tv-now>0:00</span><input type="range" min="0" max="1000" value="0" step="1" aria-label="${e(text('مكان المشاهدة','Position'))}"><span data-tv-all></span></div>
       <div class="tv-keys" dir="ltr">${button('previous',text('السابق','Previous'),'prev')}${button('back',text('10 ثواني لورا','Back 10 seconds'),'back10')}${button('toggle',text('تشغيل أو إيقاف مؤقت','Play or pause'),'pause','is-main')}${button('forward',text('10 ثواني لقدام','Forward 10 seconds'),'fwd10')}${button('next',text('التالي','Next'),'next')}</div>
       <div class="tv-sound" dir="ltr">${button('mute',text('كتم الصوت','Mute'),'volume')}<input type="range" min="0" max="100" value="50" aria-label="${e(text('صوت التلفزيون','TV volume'))}">${button('captions',text('الترجمة','Subtitles'),'captions')}</div>
       <div class="tv-end"><button type="button" class="btn btn-primary" data-tv-key="here">${e(text('كمّل على الكمبيوتر','Continue on the computer'))}</button><button type="button" class="btn btn-ghost" data-tv-key="devices">${e(text('تلفزيون تاني','Another TV'))}</button></div></div>`;
+    const src=art(),pictures=el.querySelectorAll('img');for(const i of pictures){if(!src){i.remove();continue;}i.onerror=()=>i.remove();i.src=src;i.hidden=false;}
     const [line,sound]=el.querySelectorAll('input');
     line.addEventListener('input',()=>{dragging=true;el.querySelector('[data-tv-now]').textContent=clock(line.value/1000*(now?.duration||0));});
     line.addEventListener('change',()=>{dragging=false;void act('seek',line.value/1000*(now?.duration||0));});
@@ -29,6 +30,7 @@ export function tvRemote({host,request,icon,text,escape:e,toast,onChange=()=>{},
   const place=()=>placeNow(now,at);
   function draw(){
     if(!el||!info)return;const q=s=>el.querySelector(s),[line,sound]=el.querySelectorAll('input'),live=!now?.duration,set=(n,v)=>{if(n.textContent!==v)n.textContent=v;};
+    const phase=now?.phase||'loading';if(el.dataset.phase!==phase)el.dataset.phase=phase;line.style.setProperty('--at',(now?.duration?place()/now.duration*100:0).toFixed(1)+'%');
     set(q('.tv-where span'),text('شغال على ','Playing on ')+info.device);set(q('h2'),info.title||'');
     set(q('.tv-phase'),!now?text('التلفزيون ده مش بيقول هو فين، والتحكم فيه من الريموت بتاعه.','This television does not tell where it is. Use its own remote.'):now.phase==='paused'?text('متوقف مؤقتًا','Paused'):now.phase==='playing'?(info.converted?text('بيتحوّل لصيغة التلفزيون وهو شغال','Converted for the TV while it plays'):''):text('لحظة…','One moment…'));
     q('.tv-line').hidden=live||!now;if(!dragging&&now?.duration){line.value=String(Math.round(place()/now.duration*1000));set(q('[data-tv-now]'),clock(place()));set(q('[data-tv-all]'),clock(now.duration));}line.disabled=!can('seek');

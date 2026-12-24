@@ -752,10 +752,6 @@ html[data-theme] #mainView#mainView .shortcut-grid kbd{padding:4px 10px;border-r
 .lan-access small:empty{display:none}
 .lan-access.ok{border-color:rgba(102,225,212,.45);background:rgba(102,225,212,.1)}
 html[data-theme=light] .lan-access{background:linear-gradient(180deg,#fff6e3,#fffaf1);border-color:#e3c07a;color:#3a2a10}
-#partyPanel #partyNetworkRow{display:grid;gap:6px;margin:10px 0;font-weight:700;font-size:13px}
-#partyPanel #partyNetworkRow[hidden]{display:none}
-#partyPanel #partyNetwork{padding:9px 12px;border-radius:10px;border:1px solid rgba(221,181,108,.4);background:rgba(0,0,0,.25);color:inherit;font:inherit}
-html[data-theme=light] #partyPanel #partyNetwork{background:#fff;color:#2a1d08}
 /* 31. Category row. Older sheets set these with !important and let the chips run out of the card. */
 html[data-theme] #mainView#mainView .catalog-sidebar{grid-template-columns:auto minmax(220px,1fr) auto auto}
 html[data-theme] #mainView#mainView .catalog-rail{grid-area:pills;display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
@@ -1311,22 +1307,6 @@ html[data-theme] #detailsModal#detailsModal#detailsModal .person-work>b{display:
 /* The assistant is waiting to be called by name */
 #smartOpen{position:relative}#smartOpen.is-waiting::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:9px;height:9px;border-radius:50%;background:#7be0a4;box-shadow:0 0 0 2px #17120b;pointer-events:none}
 /* The remote of the television, over the player */
-#tvRemote{position:absolute;inset:0;z-index:40;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,#241c10,#0b0a08 70%);color:#f6efe0;overflow:auto}
-#tvRemote [hidden]{display:none !important}
-#tvRemote .tv-card{width:min(620px,100%);display:grid;gap:20px;justify-items:center;text-align:center}
-#tvRemote .tv-where{display:flex;align-items:center;gap:10px;margin:0;color:#e8c98a;font-size:15px}#tvRemote .tv-where svg{width:22px;height:22px}
-#tvRemote h2{margin:0;font-size:clamp(20px,3vw,30px);color:#fff;overflow-wrap:anywhere}#tvRemote .tv-phase{margin:0;min-height:1.6em;color:#bfb49d;font-size:14px}
-#tvRemote .tv-line{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
-#tvRemote input[type=range]{width:100%;height:24px;margin:0;accent-color:#e0b765;cursor:pointer}
-#tvRemote .tv-keys,#tvRemote .tv-sound,#tvRemote .tv-end{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}#tvRemote .tv-sound input{width:200px}
-#tvRemote .tv-key{display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#f6efe0;cursor:pointer}#tvRemote .tv-key:hover{background:rgba(255,255,255,.16)}
-#tvRemote .tv-key:focus-visible{outline:2px solid #e8c98a;outline-offset:3px}#tvRemote .tv-key svg{width:24px;height:24px}#tvRemote .tv-key.is-main{width:76px;height:76px;background:#e0b765;color:#1b1408}#tvRemote .tv-key.is-main svg{width:32px;height:32px}
-#tvRemote .tv-sound .tv-key{width:44px;height:44px}#tvRemote .tv-key[aria-pressed=true]{color:#e8c98a}
-#tvList,.tv-more>div{display:grid;gap:8px}.tv-row{display:flex;align-items:center;gap:8px}.tv-row form{flex:1}
-html[data-theme] .tv-row .tv-device{flex:1;display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 16px;border:1px solid var(--line,rgba(224,183,101,.25));border-radius:16px;background:var(--elevated);color:var(--ink);text-align:start;cursor:pointer}
-html[data-theme] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#e0b765}.tv-device span{display:grid;gap:2px}.tv-device small{color:var(--quiet);font-size:12.5px}.tv-row.is-saved .tv-device{opacity:.75}
-.tv-more{margin-top:14px}.tv-more summary{cursor:pointer;padding:8px 0;color:var(--quiet)}.tv-steps{display:grid;gap:12px;padding-inline-start:22px}.tv-steps strong{display:block;font-size:22px}
-html[data-theme] #tvRemote#tvRemote .tv-end .btn-ghost{background:rgba(255,255,255,.06)!important;border-color:rgba(255,255,255,.12)!important;color:inherit}
 /* Turning through the results by hand, and titles side by side. */
 .orbit-steps{position:absolute;inset:0;z-index:3;pointer-events:none}.orbit-steps[hidden]{display:none}
 html[data-theme] .orbit-steps button{position:absolute;top:44%;display:grid;place-items:center;width:52px;height:52px;min-height:0;padding:0;border:1px solid var(--gold-line-2);border-radius:50%;background:color-mix(in srgb,var(--surface) 72%,transparent);color:var(--ink);pointer-events:auto;transition:border-color .25s,color .25s,transform .25s}html[data-theme] .orbit-steps button:is(:hover,:focus-visible){border-color:var(--control-accent);color:var(--control-accent);transform:scale(1.07)}
@@ -1336,6 +1316,8 @@ html[data-theme] .orbit-steps .is-word{top:auto;bottom:22px;width:auto;height:42
 .orbit-compare table{width:100%;border-collapse:collapse;table-layout:fixed}.orbit-compare thead td,.orbit-compare tbody th{width:92px}.orbit-compare :is(td,th){padding:9px 14px;color:var(--ink);font-size:14px;line-height:1.6;text-align:start;vertical-align:top}.orbit-compare tbody tr{border-top:1px solid var(--border)}.orbit-compare tbody th{color:var(--quiet);font-weight:500}
 .orbit-compare thead th{padding-top:18px;text-align:center}.orbit-compare thead img{display:block;height:min(24vh,210px);margin:0 auto 8px;border-radius:12px;aspect-ratio:2/3;object-fit:cover}.orbit-compare thead strong{display:block;margin-bottom:8px;font-size:16px}.orbit-compare td.is-best{color:var(--control-accent);font-weight:700}
 html[data-theme] .orbit-compare-close{position:absolute;top:10px;left:10px;width:36px;height:36px;font-size:20px}.orbit.is-comparing .orbit-stage,.orbit.is-comparing .orbit-stage *{visibility:hidden!important}.orbit.is-comparing .orbit-steps{display:none}
+/* The Iron Man hall draws its cards in the scene itself, so there they are dimmed and not hidden. */
+.orbit.is-comparing::before{content:"";position:absolute;inset:0;z-index:3;background:linear-gradient(color-mix(in srgb,var(--canvas) 93%,transparent) 64%,transparent 78%);pointer-events:none}
 /* The launcher answers to its name at once. */
 .smart-launch.is-called .talk-orb{animation:orb-called .8s ease-out}@keyframes orb-called{30%{transform:scale(1.22);box-shadow:0 0 0 7px color-mix(in srgb,var(--gold-1) 45%,transparent),0 0 34px var(--gold-1)}}
 .day-card{position:fixed;z-index:60;bottom:24px;left:24px;display:flex;gap:14px;width:min(380px,calc(100vw - 48px));padding:16px;border:1px solid var(--gold-line-2);border-radius:20px;background:var(--surface);color:var(--ink);box-shadow:0 24px 70px rgba(0,0,0,.45);animation:compare-in .5s ease-out}.day-card .talk-orb{--size:46px;pointer-events:none}.day-card strong{font-size:15px}html[data-theme] .day-card p{margin:4px 0 12px;color:var(--quiet);font-size:14px;line-height:1.7}.day-card div div{display:flex;gap:8px}

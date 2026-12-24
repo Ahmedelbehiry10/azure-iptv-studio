@@ -1,4 +1,5 @@
 import {createParty,partyNetworks} from './desktop/party.mjs';
+import {keptCertificate} from './desktop/self-cert.mjs';
 let party, openingParty=false;
 import {decoderTiming} from './desktop/decoder-timing.mjs';
 import {openWorkStore} from './desktop/work-store.mjs';
@@ -1089,7 +1090,7 @@ async function route(req, res) {
       try{
         const networks=await partyNetworks(),chosen=networks.find(n=>n.address===body.ip)||networks[0];
         if(!chosen)return fail(res,'اتصل بشبكة Wi-Fi أو كابل محلي أولاً',409);
-        party=await createParty(chosen.address);
+        party=await createParty(chosen.address,await keptCertificate(join(DATA_DIR,'party-certificate.json'),chosen.address).catch(()=>undefined));
         const {url,owner,expires}=party;
         return json(res,{url,owner,expires});
       }finally{openingParty=false}

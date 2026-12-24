@@ -30,7 +30,8 @@ import {resumeRecord,homeSelection,categoryWindow,matchEpisode,nextUpState} from
 import {mountArtPlayer} from './shared/artplayer-host.js';
 import {translateInterface,translateLabel} from './shared/azure-i18n.js';
 import { flattenEpisodes, isDirectDownloadExtension } from './shared/nova-core.js';
-import {tvRemote,typeInfo} from './shared/tv-remote.js';
+import {tvRemote} from './shared/tv-remote.js';
+import {tvHub} from './shared/tv-hub.js';
 import { DEFAULT_SETTINGS, normalizeSettings, sortItems, srtToVtt, prettyTime, chooseHlsLevel } from './shared/nova-settings.js';
 import { playlistText } from './shared/playlist-export.js';
 import { quickPlaylistRequest, quickPlaylistFilename, validateQuickPlaylist } from './shared/quick-playlist.js';
@@ -4591,16 +4592,21 @@ async function backHere(p,last,resume){
  if(resume&&v.src)v.play().catch(()=>{});
  updateCinemaUI();
 }
-const tvBox=tvRemote({host:$('#playerModal .player-dialog'),request,icon,escape:e,toast,text:tvText,
+const tvBox=tvRemote({art:()=>filmArt(),host:$('#playerModal .player-dialog'),request,icon,escape:e,toast,text:tvText,
  onDevices:()=>void openTelevisions(true).catch(err=>toast(err.message,true)),
  onStep:step=>app.currentPlayback?.type==='live'?(switchChannel(step),true):playCinemaQueueOffset(step),
  onChange(now){if(now&&Date.now()-tvSaved>10000){tvSaved=Date.now();saveCurrentPlaybackProgress();}if(cinemaOpen())updateCinemaUI();},
  onEnded(last){const p=app.currentPlayback;if(!p?.casting)return;finishPlayback(p,last?.duration);if(app.currentPlayback===p){p.casting=false;p.tvDevice='';}},
  onStopped(last,why){const p=app.currentPlayback;if(!p?.casting)return;void backHere(p,last,why==='here').then(()=>saveCurrentPlaybackProgress());}});
+let tvWaiting=false;
+const hub=tvHub({icon,escape:e,text:tvText,art:()=>filmArt(),title:()=>app.currentPlayback?episodeTitle(app.currentPlayback)||app.currentPlayback.item?.name||'':'',
+ onOpen(){if(app.nativeEmbedded)window.novaDesktop?.showNativeVideo?.(false).catch(()=>{});},onClose(){if(app.nativeEmbedded)window.novaDesktop?.showNativeVideo?.(true).catch(()=>{});}});
+function filmArt(){const p=app.currentPlayback;return settings.images&&p?historyArt({...p.item,profile:p.profile,type:p.type})||'':'';}
 function receiverPanel(result,p){
- const info=result.receiver;if(info.playing||info.paired){if($('#libraryPicker').open)$('#libraryPicker').close();tvBox.open(result);return;}
- showPicker('عرض على التلفزيون',`<ol class="tv-steps"><li>${e(tvText('افتح متصفح الإنترنت على التلفزيون، على نفس الشبكة.','Open the web browser of the TV, on the same network.'))}</li><li>${e(tvText('اكتب العنوان ده:','Type this address:'))}<strong class="tv-code">${e(info.url)}</strong></li><li>${e(tvText('واكتب الرمز:','Then this code:'))}<strong class="tv-code">${e(info.code)}</strong></li></ol><p data-receiver-status role="status">${e(tvText('مستني التلفزيون…','Waiting for the TV…'))}</p><button class="btn btn-secondary" data-tv-stop>${e(label('إيقاف العرض'))}</button>`);
- const target=$('[data-receiver-status]'),check=async()=>{if(!target.isConnected||!$('#libraryPicker').open||app.currentPlayback!==p)return;const s=await request('/api/tv/session').catch(()=>null);if(!target.isConnected)return;if(s&&!s.receiver){target.textContent=tvText('انتهت جلسة العرض','The session ended');void backHere(p,null,false);return;}if(s?.receiver.paired){receiverPanel(s,p);return;}setTimeout(check,1200);};setTimeout(check,1000);
+ const info=result.receiver;if(info.playing||info.paired){hub.close();tvBox.open(result);return;}
+ hub.browser(info);const mine=hub.stamp(),line=hub.body.querySelector('[data-receiver-status]'),still=()=>hub.open&&hub.stamp()===mine&&app.currentPlayback===p;
+ const check=async()=>{if(!still())return;const s=await request('/api/tv/session').catch(()=>null);if(!still())return;
+   if(s&&!s.receiver){line.textContent=tvText('انتهت جلسة العرض','The session ended');void backHere(p,null,false);return;}if(s?.receiver.paired){receiverPanel(s,p);return;}setTimeout(check,1500);};setTimeout(check,1500);
 }
 /** Starts what is open on that television. */
 async function sendToTv(p,device,place){
@@ -4608,7 +4614,7 @@ async function sendToTv(p,device,place){
  const result=await request('/api/tv/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device,profile:p.profile,type:p.type,id:p.id,ext:p.ext,title:episodeTitle(p)||p.item.name,compatible:p.compatActive,position:place,duration:Number.isFinite(duration)?duration:Number(app.progressMeta[watchKey(p.profile||app.activeProfile,p.type,p.id)]?.duration)||0,subtitle:captionChoice==='local'?localWords:''})});
  if(p!==app.currentPlayback){if(!app.currentPlayback?.casting)await request('/api/tv/session',{method:'DELETE'});return;}
  p.casting=true;p.tvDevice=device;tvSaved=Date.now();
- if(result.receiver){receiverPanel(result,p);return;}if($('#libraryPicker').open)$('#libraryPicker').close();tvBox.open(result);
+ if(result.receiver){receiverPanel(result,p);return;}hub.close();tvBox.open(result);
 }
 async function carryOn(p){
  // The length is known once the film is opened here. A television does not need to wait long for it.
@@ -4618,51 +4624,44 @@ async function carryOn(p){
  catch(err){toast(err.message,true);if(app.currentPlayback===p)await backHere(p,null,true);}
 }
 const tvScreens=(action,id)=>window.novaDesktop?.tvScreens?window.novaDesktop.tvScreens.act(action,id):Promise.resolve({on:0,waiting:false,screens:[]});
-let tvWaiting=false;
 /** Windows connects the wireless television; the film goes there by itself as soon as it is there. */
-async function miracast(){
- await tvScreens('wait');tvWaiting=true;
- showPicker('Miracast',`<ol class="tv-steps"><li>${e(tvText('شغّل على التلفزيون وضع عرض الشاشة: Screen Mirroring أو Miracast أو Smart View أو Screen Share.','On the TV, open Screen Mirroring, Miracast, Smart View or Screen Share.'))}</li><li>${e(tvText('اختار التلفزيون من قائمة ويندوز اللي فتحت قدامك.','Choose the TV in the Windows list that has opened.'))}</li><li>${e(tvText('أول ما يتوصل، الفيلم هيروح عليه لوحده بملء الشاشة.','Once it is connected, the film goes there by itself in full screen.'))}</li></ol><p role="status" data-tv-wireless>${e(tvText('مستني التلفزيون…','Waiting for the TV…'))}</p><p>${e(tvText('ظهرت على التلفزيون نسخة من شاشة الكمبيوتر؟','Does the TV show a copy of the computer screen?'))} <button class="btn btn-secondary" data-tv-screen="extend">${e(tvText('خلّي الفيلم لوحده على التلفزيون','Only the film on the TV'))}</button></p><button class="btn btn-ghost" data-tv-again>${e(tvText('افتح قائمة ويندوز تاني','Open the Windows list again'))}</button>`);
- await window.novaDesktop.wirelessDisplay();
-}
+async function miracast(){hub.wireless();tvWaiting=true;await tvScreens('wait');await window.novaDesktop.wirelessDisplay();}
 window.novaDesktop?.tvScreens?.onChange(v=>{
- const line=$('[data-tv-wireless]');if(tvWaiting&&v.on){tvWaiting=false;if(line)$('#libraryPicker').close();toast(tvText('الفيلم على التلفزيون. دوس Esc عشان يرجع هنا','The film is on the TV. Press Esc to bring it back'));}
+ const line=hub.body.querySelector('[data-tv-wireless]');if(tvWaiting&&v.on){hub.close();toast(tvText('الفيلم على التلفزيون. دوس Esc عشان يرجع هنا','The film is on the TV. Press Esc to bring it back'));}
  else if(tvWaiting&&!v.waiting){tvWaiting=false;if(line)line.textContent=tvText('التلفزيون ما اتوصلش. اتأكد إن وضع عرض الشاشة مفتوح عليه وجرّب تاني.','The TV was not connected. Check that screen mirroring is open on it and try again.');}
+ else if(hub.view==='list'&&!tvBox.on&&app.currentPlayback)void openTelevisions(true).catch(()=>{});
 });
+let tvSearch=0;
 async function openTelevisions(other=false){
  const current=app.currentPlayback;if(!current)return;
  if(!other){if(tvBox.on){$('#tvRemote .is-main')?.focus();return;}const status=await request('/api/tv/session');if(status.receiver&&!status.receiver.paired){receiverPanel(status,current);return;}}
- showPicker('عرض على التلفزيون',`<div id="tvList"></div><p role="status" data-tv-search>${e(label('جاري البحث عن التلفزيونات على نفس شبكة Wi-Fi…'))}</p><details class="tv-more"><summary>${e(tvText('طرق تانية','Other ways'))}</summary><div></div></details>`);
- const body=$('#pickerBody'),stamp=String(performance.now()),still=()=>$('#libraryPicker').open&&body.dataset.tvScan===stamp&&app.currentPlayback===current&&$('#tvList');body.dataset.tvScan=stamp;
- let apple={installed:false};const ar=settings.language==='ar';
- let screens=await tvScreens('view');const wide=()=>!window.novaDesktop?.wirelessDisplay?'':(screens.on?`<div class="tv-row"><button class="tv-device" data-tv-screen="back">${icon('tv')}<span><bdi>${e(tvText('رجّع الفيلم لشاشة الكمبيوتر','Bring the film back to the computer'))}</bdi><small>${e(tvText('الفيلم معروض دلوقتي على الشاشة التانية','The film is on the other screen now'))}</small></span></button></div>`:screens.screens.map(s=>`<div class="tv-row"><button class="tv-device" data-tv-screen="${s.id}">${icon('tv')}<span><bdi>${e(s.name||tvText('شاشة موصّلة','Connected screen'))}</bdi><small>${e(tvText('شاشة موصّلة بالكمبيوتر','Connected to the computer')+' · '+s.width+'×'+s.height)}</small></span></button></div>`).join(''))+(screens.on?'':`<div class="tv-row"><button class="tv-device" data-tv-mirror>${icon('cast')}<span><bdi>Miracast</bdi><small>${e(tvText('أي تلفزيون أو جهاز بيستقبل الشاشة لاسلكي، من غير راوتر','Any TV or stick that receives a wireless screen, no router needed'))}</small></span></button></div>`);
- const draw=rows=>{if(!still()||$('#tvList input'))return;const card=d=>{const t=typeInfo(d.type,ar);return `<div class="tv-row${d.saved?' is-saved':''}"><button class="tv-device" data-tv-device="${e(d.id)}">${icon(t.icon)}<span><bdi>${e(d.name)}</bdi><small>${e(d.saved?tvText('استعملته قبل كده، وبندوّر عليه…','Used before, looking for it…'):(d.name!==d.model?d.model+' · ':'')+t.name)}</small></span></button>${d.type==='Browser'?'':`<button class="icon-btn" data-tv-rename="${e(d.id)}" data-name="${e(d.name)}" aria-label="${e(tvText('سمّيه','Name it'))}" title="${e(tvText('سمّيه','Name it'))}">${icon('edit')}</button>`}${d.type==='AirPlay'&&apple.installed?`<button class="btn btn-ghost" data-tv-pair="${e(d.id)}">${e(tvText('اقتران برمز','Pair with a code'))}</button>`:''}</div>`;};
-  $('#tvList').innerHTML=rows.filter(d=>d.type!=='Browser').map(card).join('')+wide();
-  $('.tv-more>div').innerHTML=rows.filter(d=>d.type==='Browser').map(card).join('')+`${!apple.installed?`<button class="btn btn-ghost" data-tv-apple>${e(tvText('إعداد AirPlay للأجهزة اللي بتطلب رمز','Set up AirPlay for devices that ask for a code'))}</button>`:''}`;};
- draw(await request('/api/tv/devices').catch(()=>[]));
- const [rows,support]=await Promise.all([request('/api/tv/devices',{method:'POST'}),request('/api/tv/airplay').catch(()=>apple)]);apple=support;if(!still())return;draw(rows);
- const found=rows.some(d=>d.type!=='Browser'),line=$('[data-tv-search]');line.innerHTML=`${found?'':e(label('لم يظهر تلفزيون. وصّل الجهازين بنفس الشبكة وفعّل Google Cast أو DLNA على التلفزيون.'))} <button class="btn btn-ghost" data-tv-refresh>${e(label('تحديث'))}</button>`;if(!found)$('.tv-more').open=true;
- lanAccessNotice(body,settings.language);
+ const mine=++tvSearch;let apple={installed:true},rows=[],screens={on:0,screens:[]};
+ const draw=searching=>{if(mine===tvSearch&&app.currentPlayback===current)hub.list({rows,screens,apple,searching,wireless:Boolean(window.novaDesktop?.wirelessDisplay),casting:tvBox.device,ar:settings.language==='ar'});};
+ if(hub.open&&hub.view!=='list')hub.show('list',tvText('اعرض على التلفزيون','Play on a television'),'',{back:false});draw(true);
+ const still=()=>hub.open&&hub.view==='list'&&mine===tvSearch;
+ [rows,screens]=await Promise.all([request('/api/tv/devices').catch(()=>[]),tvScreens('view').catch(()=>screens)]);if(!still())return;draw(true);
+ const [all,support]=await Promise.all([request('/api/tv/devices',{method:'POST'}).catch(()=>rows),request('/api/tv/airplay').catch(()=>apple)]);rows=all;apple=support;if(!still())return;draw(false);
+ lanAccessNotice(hub.body,settings.language);
 }
 document.addEventListener('submit',async ev=>{if(ev.target.id!=='tvNameForm')return;ev.preventDefault();const f=ev.target;try{await request('/api/tv/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:f.dataset.device,name:f.elements[0].value})});await openTelevisions(true);}catch(err){toast(err.message,true);}});
 document.addEventListener('click',async ev=>{
- const b=ev.target.closest('[data-tv-screen],[data-tv-again],[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin],[data-tv-rename]');if(!b)return;const p=app.currentPlayback;if(!p)return;
- if(b.hasAttribute('data-tv-rename')){const row=b.closest('.tv-row');row.innerHTML=`<form id="tvNameForm" class="assist-key" data-device="${e(b.dataset.tvRename)}"><input type="text" maxlength="40" dir="auto" value="${e(b.dataset.name)}" aria-label="${e(tvText('اسم التلفزيون','Name of the TV'))}"><button class="btn btn-primary">${e(tvText('حفظ','Save'))}</button></form>`;row.querySelector('input').select();return;}
+ const b=ev.target.closest('[data-tv-screen],[data-tv-again],[data-tv-list],[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin],[data-tv-rename]');if(!b)return;const p=app.currentPlayback;if(!p)return;
+ if(b.hasAttribute('data-tv-rename')){hub.rename(b);return;}
  let began=false;const here=p.casting;
  try{
    const apple=(action,extra={})=>request('/api/tv/airplay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
    if(b.hasAttribute('data-tv-mirror')||b.hasAttribute('data-tv-again')){await miracast();return;}
-   if(b.hasAttribute('data-tv-screen')){const to=b.dataset.tvScreen;b.disabled=true;if(to==='extend'){tvWaiting=true;await tvScreens('extend');return;}await tvScreens(to==='back'?'back':'move',to);$('#libraryPicker').close();return;}
-   if(b.hasAttribute('data-tv-apple')){b.disabled=true;b.textContent='جاري إعداد مكوّن AirPlay…';await apple('setup');await openTelevisions(true);return;}
-   if(b.hasAttribute('data-tv-pair')){b.disabled=true;await apple('pair',{device:b.dataset.tvPair});showPicker('اقتران AirPlay',`<label>رمز التلفزيون <input id="airPin" dir="ltr" inputmode="numeric" maxlength="4"></label><button class="btn btn-primary" data-tv-pin="${e(b.dataset.tvPair)}">تأكيد</button>`);return;}
+   if(b.hasAttribute('data-tv-screen')){const to=b.dataset.tvScreen;b.disabled=true;if(to==='extend'){tvWaiting=true;await tvScreens('extend');return;}await tvScreens(to==='back'?'back':'move',to);hub.close();return;}
+   if(b.hasAttribute('data-tv-apple')){b.disabled=true;b.classList.add('is-busy');const s=b.querySelector('small');if(s)s.textContent=tvText('بنجهّز AirPlay، ممكن ياخد دقيقة…','Setting AirPlay up, this may take a minute…');await apple('setup');await openTelevisions(true);return;}
+   if(b.hasAttribute('data-tv-pair')){b.disabled=true;await apple('pair',{device:b.dataset.tvPair});hub.pin(b.dataset.tvPair);return;}
    if(b.hasAttribute('data-tv-pin')){b.disabled=true;await apple('confirm',{device:b.dataset.tvPin,pin:$('#airPin').value});await openTelevisions(true);return;}
-   if(b.hasAttribute('data-tv-refresh')){await openTelevisions(true);return;}
-   b.disabled=true;if(b.hasAttribute('data-tv-stop')){await request('/api/tv/session',{method:'DELETE'});$('#libraryPicker').close();await backHere(p,null,true);return;}
+   if(b.hasAttribute('data-tv-refresh')||b.hasAttribute('data-tv-list')){await openTelevisions(true);return;}
+   b.disabled=true;if(b.hasAttribute('data-tv-stop')){await request('/api/tv/session',{method:'DELETE'});hub.close();await backHere(p,null,true);return;}
    const position=cinemaPosition();began=true;if(!here)p.castWasPlaying=!$('#video').paused;p.casting=true;$('#video').pause();tvBox.close();
    b.classList.add('is-busy');const small=b.querySelector('small');if(small)small.textContent=tvText('بنوصّل…','Connecting…');
    if(p.type==='live'){app.hls?.destroy();app.hls=null;await releaseLive(p);}
    try{await sendToTv(p,b.dataset.tvDevice,p.type==='live'?0:position);}catch(err){if(app.currentPlayback===p)await backHere(p,{position},here||p.castWasPlaying);throw err;}
- }catch(err){toast(err.message,true);if(began&&$('#libraryPicker').open)void openTelevisions(true).catch(()=>{});}
+ }catch(err){toast(err.message,true);if(began&&hub.open)void openTelevisions(true).catch(()=>{});}
  finally{b.disabled=false;}
 });
 function selectSourceProfile(id){if(!id||id==='offline')return;app.activeProfile=id;$('#profileSelect').value=id;localStorage.setItem('nova.activeProfile',id);}

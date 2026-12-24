@@ -140,7 +140,6 @@ html[data-world=stark] #mainView#mainView .shortcut-grid > div{border-radius:3px
 html[data-world=stark] #mainView#mainView .shortcut-grid kbd{border-radius:3px}
 :where(html[data-world=stark]) .lan-access{border-radius:3px;border:1px solid rgba(239,168,76,.45);background:linear-gradient(180deg,rgba(239,168,76,.14),rgba(239,168,76,.06))}
 :where(html[data-world=stark]) .lan-access button{border-radius:3px;color:#0c1618;background:var(--royal-fill,linear-gradient(180deg,#ffc564,#e59b39))}
-:where(html[data-world=stark]) #partyPanel #partyNetwork{border-radius:3px;border:1px solid rgba(239,168,76,.4)}
 html[data-world=stark] #mainView#mainView .dl-pill,html[data-world=stark] #mainView#mainView .dl-round{border-radius:3px}
 html[data-world=stark] #mainView#mainView .dl-options{border-radius:3px}
 html[data-world=stark] #mainView#mainView .dl-tabs button{border-radius:3px}
@@ -250,16 +249,6 @@ html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work:is(:
 html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work>b{color:#ebf7f9}
 html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work>small{color:#e9b66c}
 :where(html[data-world=stark]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #0c1618}
-:where(html[data-world=stark]) #tvRemote{background:radial-gradient(circle at 50% 35%,#132225,#070d0e 70%);color:#e3f4f7}
-:where(html[data-world=stark]) #tvRemote .tv-where{color:#fbbb61}
-:where(html[data-world=stark]) #tvRemote .tv-phase{color:#a6b7bb}
-:where(html[data-world=stark]) #tvRemote input[type=range]{accent-color:#f2aa47}
-:where(html[data-world=stark]) #tvRemote .tv-key{color:#e3f4f7}
-:where(html[data-world=stark]) #tvRemote .tv-key:focus-visible{outline:2px solid #fbbb61}
-:where(html[data-world=stark]) #tvRemote .tv-key.is-main{background:#f2aa47;color:#0d1719}
-:where(html[data-world=stark]) #tvRemote .tv-key[aria-pressed=true]{color:#fbbb61}
-html[data-world=stark] .tv-row .tv-device{border:1px solid var(--line,rgba(242,170,71,.25));border-radius:3px}
-html[data-world=stark] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#f2aa47}
 :where(html[data-world=stark]) .day-card{border-radius:3px}
 
 /* The Iron Man theme by hand: a dark room that JARVIS runs. Ice blue is what he shows, amber is what the person can start. */

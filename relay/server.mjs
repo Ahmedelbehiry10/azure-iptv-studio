@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const key=()=>randomBytes(32).toString('hex');
 const assets=new Map(['guest.html','guest.js'].map(f=>[f==='guest.html'?'/':'/'+f,readFileSync(new URL(f,import.meta.url))]));
-for(const f of ['lounge.js','lounge.css','voice.js','mic.js'])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
+for(const f of ['lounge.js','lounge.css','voice.js','mic.js','gate.js'])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
 const maxPart=2*1024*1024;
 export function relay(secret,now=Date.now){
  if(typeof secret!=='string'||secret.trim().length<32)throw Error('Set a random PARTY_KEY of at least 32 characters');
@@ -28,7 +28,7 @@ export function relay(secret,now=Date.now){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
   const send=(code,data={})=>{
    if(!req.complete)res.setHeader('Connection','close');
    res.writeHead(code,{'Content-Type':Buffer.isBuffer(data)?'application/octet-stream':'application/json'});

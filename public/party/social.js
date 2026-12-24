@@ -1,9 +1,9 @@
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[];
- let audioSeq=0,moderator=0,paused=false,vote=null,pollId=0;
+ let audioSeq=0,title='',moderator=0,paused=false,vote=null,pollId=0;
  function voice(data,person){
-  const time=now();
+  const time=now();person.called=time;
   const users=[host,...admitted()];
   for(const u of users)u.frames=(u.frames||[]).filter(f=>time-f.at<1200);
   const blocks=data.blocks;
@@ -45,7 +45,7 @@ export function socialRoom(guests,now=Date.now){
    text,count:vote.totals?.[index]??[host,...people].filter(p=>p.ballot===vote.id&&p.choice===index).length,
    mine:self.ballot===vote.id&&self.choice===index
   }))};
-  return {
+  return {title,inside:[host,...people].filter(p=>p.called!==undefined&&now()-p.called<3000).map(p=>p.number||0),
    speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
    moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
@@ -61,6 +61,12 @@ export function socialRoom(guests,now=Date.now){
   const author=g||host;
   if(op==='voice')return voice(data,author);
   const target=admitted().find(p=>p.number===data.number);
+  // On the home network the host mixes the call, and says who is in it and who speaks.
+  if(!g&&op==='call'&&Array.isArray(data.inside)&&Array.isArray(data.talking))for(const p of [host,...admitted()]){
+   if(data.inside.includes(p.number||0))p.called=now();else delete p.called;
+   if(data.talking.includes(p.number||0))p.spoke=now();
+  }
+  if(!g&&op==='title')title=String(data.title||'').slice(0,80);
   if(!g&&op==='delegate')moderator=target?.number||0;
   if(!g||g.number===moderator){
    if(op==='restrict'&&target&&target!==g){
