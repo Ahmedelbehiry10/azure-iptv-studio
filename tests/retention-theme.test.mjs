@@ -58,3 +58,9 @@ for(const theme of ['light','midnight'])test(theme+' filter contrast',t=>{
  t.diagnostic('text '+fg.toFixed(2)+' focus '+ring.toFixed(2));
  assert.ok(fg>=4.5&&ring>=3);
 });
+test('the Iron Man theme does not ask again and again for a picture that its server does not give',()=>{
+ const stark=read('azure-stark.js');
+ assert.match(stark,/gone\.set\(c\.art,performance\.now\(\)\+6e5\)/);
+ assert.match(stark,/offered\(\)\.find\(usable\)/);
+ assert.doesNotMatch(stark,/removeAttribute\('data-stark-plain'\);give/);
+});

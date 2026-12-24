@@ -51,6 +51,7 @@ html[data-world=stark] #starkHead~#mainView#mainView#mainView :is(.studio-headin
 /* Home and film: the picture is not behind the page any more, he holds it. */
 html[data-world=stark] :is(body,#x#x#x#x) #mainView .library-feature.library-feature{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
 html[data-world=stark]:not([data-stark-off],[data-stark-plain]) :is(#mainView,#detailsModal) .scene-art,html[data-world=stark]:not([data-stark-off],[data-stark-plain]) .film-veil.scene-art{opacity:0}
+html[data-world=stark] :is(#mainView .home-scene,#detailsModal .scene-art){transition:opacity .5s}html[data-world=stark][data-stark-plain] :is(body,.film-scene)>#starkScene{visibility:hidden}html[data-world=stark][data-stark-plain] #mainView#mainView .stark-say{display:none}
 .stark-say{display:none}
 @media (min-width:1100px) and (min-height:620px){
   html[data-world=stark] #mainView#mainView#mainView .is-living .feature-copy{align-self:start;max-width:min(35%,540px) !important;padding-top:34px}html[data-world=stark] #mainView#mainView#mainView .is-living h1{font-weight:300 !important}

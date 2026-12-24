@@ -43,11 +43,15 @@ const soon=()=>{clearTimeout(timer);timer=setTimeout(tell,40);clearTimeout(late)
 // --- what he holds
 /** A film is known by its picture, so the one he holds stays in his hand from the home page to its own page. */
 const nameOf=u=>/^https:\/\/image\.tmdb\.org\/t\/p\/\w+\//.test(u)?u.split('/').pop():u;
+// A picture that could not be had is left alone for a while. Asking for it again at every change of the page made him and the page's own picture take turns.
+const gone=new Map(),drawn=new Set(),usable=u=>u&&!(gone.get(u)>performance.now());
+const stage=()=>shown('detailsModal')?document.querySelector('.film-scene'):view()==='home'?main?.querySelector('.is-living'):null;
+/** The poster first; when its server does not give it, the picture that the page itself shows. */
+const offered=()=>{const s=stage(),wide=layer(s)?.src;return s?[s.querySelector('.scene-layers')?.parentElement?.dataset.poster,wide].filter(Boolean):[];};
 function looked(){
-  if(shown('detailsModal'))return document.querySelector('.film-scene .scene-art')?.dataset.poster||layer(document.querySelector('.film-scene'))?.src||'';
-  if(view()==='home')return main?.querySelector('.is-living .scene-layers')?.parentElement?.dataset.poster||layer(main?.querySelector('.is-living'))?.src||'';
+  if(shown('detailsModal')||view()==='home')return offered().find(usable)||'';
   if(view()==='sports')return match();if(PLACES[view()]==='alone')return '';
-  const all=[...(main?.querySelectorAll('.media-card .poster img,.nova-unified-poster img')||[])];return (all.find(i=>i.src===pointed)||all[0])?.src||'';
+  const all=[...(main?.querySelectorAll('.media-card .poster img,.nova-unified-poster img')||[])];return [all.find(i=>i.src===pointed)?.src,...all.slice(0,6).map(i=>i.src)].find(usable)||'';
 }
 /** Two cards may share a picture; each still needs a name of its own. */
 export function named(list){const seen=new Map();return list.map(c=>{const n=nameOf(c.art||c.key||'')||'?',k=seen.get(n)||0;seen.set(n,k+1);return {...c,id:k?n+'#'+k:n};});}
@@ -60,16 +64,20 @@ async function sheet(i){
   if(i.naturalWidth<=i.naturalHeight)return bitmapOf(i,1000);const h=i.naturalHeight,w=Math.round(h*.667);return createImageBitmap(i,Math.round((i.naturalWidth-w)/2),0,w,h,{colorSpaceConversion:'none',premultiplyAlpha:'none'});
 }
 async function picture(c){
-  const mine=worker;let bitmap=null;
+  const mine=worker;let bitmap=null;drawn.delete(c.id);
   if(c.art)try{const i=await Promise.race([best(c.art),new Promise((_,no)=>setTimeout(no,6000))]);if(i.naturalWidth>40)bitmap=await sheet(i);}catch{}
   if(worker!==mine||!faces.has(c.id)){bitmap?.close();return;}
   // A picture that its server gives only to the page is shown by the page, on his empty sheet.
-  if(!bitmap){if(c.key)root.dispatchEvent(new CustomEvent('azure:mind-plain',{detail:c.key}));else{root.toggleAttribute('data-stark-plain',true);give([]);return;}}
+  if(!bitmap){if(c.key)root.dispatchEvent(new CustomEvent('azure:mind-plain',{detail:c.key}));else{gone.set(c.art,performance.now()+6e5);faces.delete(c.id);hand='';choose();return;}}else{drawn.add(c.id);if(!c.key)plain(false);}
   worker.postMessage({face:{id:c.id,bitmap}},bitmap?[bitmap]:[]);
 }
+const plain=yes=>{if(root.hasAttribute('data-stark-plain')!==yes)root.toggleAttribute('data-stark-plain',yes);};
 function choose(){
   if(!worker||diving)return;if(talking()){give(cards);return;}
-  const art=looked();if(art.startsWith('data:')||!art&&(view()==='home'||shown('detailsModal'))&&PLACES[view()]!=='alone')return;root.removeAttribute('data-stark-plain');give(art?[{id:nameOf(art),art}]:[]);
+  const art=looked(),host=stage();if(art.startsWith('data:')||!host&&view()==='home')return;
+  // He can hold none of them: the page shows its own, and he makes room for it. With nothing to show he stays, with empty hands.
+  if(!art&&host){if(!offered().length)return;plain(layer(host)?.naturalWidth>40);give([]);return;}
+  if(!host||faces.has(nameOf(art))&&drawn.has(nameOf(art)))plain(false);give(art?[{id:nameOf(art),art}]:[]);
 }
 root.addEventListener('azure:mind-hand',e=>{if(!on())return;cards=named(e.detail.cards);if(!worker)return;if(talking())give(cards);worker.postMessage({look:cards[e.detail.lit]?.id||'',touch:cards[e.detail.near]?.id||''});});
 root.addEventListener('azure:mind-mood',e=>{mood={listening:'listen',thinking:'think',opening:'think',speaking:'speak'}[e.detail]||'rest';if(on()&&worker&&talking()){sent='';worker.postMessage({mood});}});

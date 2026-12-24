@@ -531,7 +531,7 @@ async function createWindow() {
     // The app's own window shows only the app, so it may read any picture that it can already show.
     session.defaultSession.webRequest.onHeadersReceived({urls:['http://*/*','https://*/*'],types:['image']},(detail,answer)=>{
       if(detail.webContentsId!==window?.webContents.id||detail.url.startsWith(origin))return answer({});
-      const headers=Object.fromEntries(Object.entries(detail.responseHeaders||{}).filter(([k])=>k.toLowerCase()!=='access-control-allow-origin'));answer({responseHeaders:{...headers,'Access-Control-Allow-Origin':[origin]}});
+      const headers=Object.fromEntries(Object.entries(detail.responseHeaders||{}).filter(([k])=>k.toLowerCase()!=='access-control-allow-origin'));answer({responseHeaders:{...headers,'Access-Control-Allow-Origin':['*']}});
     });
     session.defaultSession.setDisplayMediaRequestHandler((request,answer)=>{const own=Date.now()<playingUntil&&request.frame===window?.webContents.mainFrame;playingUntil=0;try{answer(own?{video:request.frame,audio:'loopback'}:{});}catch{}});
     session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
