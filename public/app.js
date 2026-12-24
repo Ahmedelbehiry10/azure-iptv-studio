@@ -45,6 +45,7 @@ import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
 import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,normalizedBookmarks} from './shared/cinema-pro.js';
 import {installAssistant,isRequest} from './shared/assistant.js';
+import {dailyCheck,dayWords as newsWords} from './shared/daily-check.js';
 import {assistantSettings} from './shared/assistant-settings.js';
 import {backupSettings} from './shared/backup-view.js';
 import {sportsView} from './shared/sports-view.js';
@@ -4616,15 +4617,28 @@ async function carryOn(p){
  try{await sendToTv(p,p.tvDevice,p.type==='live'?0:currentResumeTarget(p,cinemaDuration()||1e9)||0);}
  catch(err){toast(err.message,true);if(app.currentPlayback===p)await backHere(p,null,true);}
 }
+const tvScreens=(action,id)=>window.novaDesktop?.tvScreens?window.novaDesktop.tvScreens.act(action,id):Promise.resolve({on:0,waiting:false,screens:[]});
+let tvWaiting=false;
+/** Windows connects the wireless television; the film goes there by itself as soon as it is there. */
+async function miracast(){
+ await tvScreens('wait');tvWaiting=true;
+ showPicker('Miracast',`<ol class="tv-steps"><li>${e(tvText('شغّل على التلفزيون وضع عرض الشاشة: Screen Mirroring أو Miracast أو Smart View أو Screen Share.','On the TV, open Screen Mirroring, Miracast, Smart View or Screen Share.'))}</li><li>${e(tvText('اختار التلفزيون من قائمة ويندوز اللي فتحت قدامك.','Choose the TV in the Windows list that has opened.'))}</li><li>${e(tvText('أول ما يتوصل، الفيلم هيروح عليه لوحده بملء الشاشة.','Once it is connected, the film goes there by itself in full screen.'))}</li></ol><p role="status" data-tv-wireless>${e(tvText('مستني التلفزيون…','Waiting for the TV…'))}</p><p>${e(tvText('ظهرت على التلفزيون نسخة من شاشة الكمبيوتر؟','Does the TV show a copy of the computer screen?'))} <button class="btn btn-secondary" data-tv-screen="extend">${e(tvText('خلّي الفيلم لوحده على التلفزيون','Only the film on the TV'))}</button></p><button class="btn btn-ghost" data-tv-again>${e(tvText('افتح قائمة ويندوز تاني','Open the Windows list again'))}</button>`);
+ await window.novaDesktop.wirelessDisplay();
+}
+window.novaDesktop?.tvScreens?.onChange(v=>{
+ const line=$('[data-tv-wireless]');if(tvWaiting&&v.on){tvWaiting=false;if(line)$('#libraryPicker').close();toast(tvText('الفيلم على التلفزيون. دوس Esc عشان يرجع هنا','The film is on the TV. Press Esc to bring it back'));}
+ else if(tvWaiting&&!v.waiting){tvWaiting=false;if(line)line.textContent=tvText('التلفزيون ما اتوصلش. اتأكد إن وضع عرض الشاشة مفتوح عليه وجرّب تاني.','The TV was not connected. Check that screen mirroring is open on it and try again.');}
+});
 async function openTelevisions(other=false){
  const current=app.currentPlayback;if(!current)return;
  if(!other){if(tvBox.on){$('#tvRemote .is-main')?.focus();return;}const status=await request('/api/tv/session');if(status.receiver&&!status.receiver.paired){receiverPanel(status,current);return;}}
  showPicker('عرض على التلفزيون',`<div id="tvList"></div><p role="status" data-tv-search>${e(label('جاري البحث عن التلفزيونات على نفس شبكة Wi-Fi…'))}</p><details class="tv-more"><summary>${e(tvText('طرق تانية','Other ways'))}</summary><div></div></details>`);
  const body=$('#pickerBody'),stamp=String(performance.now()),still=()=>$('#libraryPicker').open&&body.dataset.tvScan===stamp&&app.currentPlayback===current&&$('#tvList');body.dataset.tvScan=stamp;
  let apple={installed:false};const ar=settings.language==='ar';
+ let screens=await tvScreens('view');const wide=()=>!window.novaDesktop?.wirelessDisplay?'':(screens.on?`<div class="tv-row"><button class="tv-device" data-tv-screen="back">${icon('tv')}<span><bdi>${e(tvText('رجّع الفيلم لشاشة الكمبيوتر','Bring the film back to the computer'))}</bdi><small>${e(tvText('الفيلم معروض دلوقتي على الشاشة التانية','The film is on the other screen now'))}</small></span></button></div>`:screens.screens.map(s=>`<div class="tv-row"><button class="tv-device" data-tv-screen="${s.id}">${icon('tv')}<span><bdi>${e(s.name||tvText('شاشة موصّلة','Connected screen'))}</bdi><small>${e(tvText('شاشة موصّلة بالكمبيوتر','Connected to the computer')+' · '+s.width+'×'+s.height)}</small></span></button></div>`).join(''))+(screens.on?'':`<div class="tv-row"><button class="tv-device" data-tv-mirror>${icon('cast')}<span><bdi>Miracast</bdi><small>${e(tvText('أي تلفزيون أو جهاز بيستقبل الشاشة لاسلكي، من غير راوتر','Any TV or stick that receives a wireless screen, no router needed'))}</small></span></button></div>`);
  const draw=rows=>{if(!still()||$('#tvList input'))return;const card=d=>{const t=typeInfo(d.type,ar);return `<div class="tv-row${d.saved?' is-saved':''}"><button class="tv-device" data-tv-device="${e(d.id)}">${icon(t.icon)}<span><bdi>${e(d.name)}</bdi><small>${e(d.saved?tvText('استعملته قبل كده، وبندوّر عليه…','Used before, looking for it…'):(d.name!==d.model?d.model+' · ':'')+t.name)}</small></span></button>${d.type==='Browser'?'':`<button class="icon-btn" data-tv-rename="${e(d.id)}" data-name="${e(d.name)}" aria-label="${e(tvText('سمّيه','Name it'))}" title="${e(tvText('سمّيه','Name it'))}">${icon('edit')}</button>`}${d.type==='AirPlay'&&apple.installed?`<button class="btn btn-ghost" data-tv-pair="${e(d.id)}">${e(tvText('اقتران برمز','Pair with a code'))}</button>`:''}</div>`;};
-  $('#tvList').innerHTML=rows.filter(d=>d.type!=='Browser').map(card).join('');
-  $('.tv-more>div').innerHTML=rows.filter(d=>d.type==='Browser').map(card).join('')+`${window.novaDesktop?.wirelessDisplay?`<button class="btn btn-secondary" data-tv-mirror>${e(tvText('عرض شاشة ويندوز كلها · Miracast','Show the whole Windows screen · Miracast'))}</button>`:''}${!apple.installed?`<button class="btn btn-ghost" data-tv-apple>${e(tvText('إعداد AirPlay للأجهزة اللي بتطلب رمز','Set up AirPlay for devices that ask for a code'))}</button>`:''}`;};
+  $('#tvList').innerHTML=rows.filter(d=>d.type!=='Browser').map(card).join('')+wide();
+  $('.tv-more>div').innerHTML=rows.filter(d=>d.type==='Browser').map(card).join('')+`${!apple.installed?`<button class="btn btn-ghost" data-tv-apple>${e(tvText('إعداد AirPlay للأجهزة اللي بتطلب رمز','Set up AirPlay for devices that ask for a code'))}</button>`:''}`;};
  draw(await request('/api/tv/devices').catch(()=>[]));
  const [rows,support]=await Promise.all([request('/api/tv/devices',{method:'POST'}),request('/api/tv/airplay').catch(()=>apple)]);apple=support;if(!still())return;draw(rows);
  const found=rows.some(d=>d.type!=='Browser'),line=$('[data-tv-search]');line.innerHTML=`${found?'':e(label('لم يظهر تلفزيون. وصّل الجهازين بنفس الشبكة وفعّل Google Cast أو DLNA على التلفزيون.'))} <button class="btn btn-ghost" data-tv-refresh>${e(label('تحديث'))}</button>`;if(!found)$('.tv-more').open=true;
@@ -4632,12 +4646,13 @@ async function openTelevisions(other=false){
 }
 document.addEventListener('submit',async ev=>{if(ev.target.id!=='tvNameForm')return;ev.preventDefault();const f=ev.target;try{await request('/api/tv/name',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({device:f.dataset.device,name:f.elements[0].value})});await openTelevisions(true);}catch(err){toast(err.message,true);}});
 document.addEventListener('click',async ev=>{
- const b=ev.target.closest('[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin],[data-tv-rename]');if(!b)return;const p=app.currentPlayback;if(!p)return;
+ const b=ev.target.closest('[data-tv-screen],[data-tv-again],[data-tv-device],[data-tv-stop],[data-tv-refresh],[data-tv-mirror],[data-tv-apple],[data-tv-pair],[data-tv-pin],[data-tv-rename]');if(!b)return;const p=app.currentPlayback;if(!p)return;
  if(b.hasAttribute('data-tv-rename')){const row=b.closest('.tv-row');row.innerHTML=`<form id="tvNameForm" class="assist-key" data-device="${e(b.dataset.tvRename)}"><input type="text" maxlength="40" dir="auto" value="${e(b.dataset.name)}" aria-label="${e(tvText('اسم التلفزيون','Name of the TV'))}"><button class="btn btn-primary">${e(tvText('حفظ','Save'))}</button></form>`;row.querySelector('input').select();return;}
  let began=false;const here=p.casting;
  try{
    const apple=(action,extra={})=>request('/api/tv/airplay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
-   if(b.hasAttribute('data-tv-mirror')){await window.novaDesktop.wirelessDisplay();$('#libraryPicker').close();return;}
+   if(b.hasAttribute('data-tv-mirror')||b.hasAttribute('data-tv-again')){await miracast();return;}
+   if(b.hasAttribute('data-tv-screen')){const to=b.dataset.tvScreen;b.disabled=true;if(to==='extend'){tvWaiting=true;await tvScreens('extend');return;}await tvScreens(to==='back'?'back':'move',to);$('#libraryPicker').close();return;}
    if(b.hasAttribute('data-tv-apple')){b.disabled=true;b.textContent='جاري إعداد مكوّن AirPlay…';await apple('setup');await openTelevisions(true);return;}
    if(b.hasAttribute('data-tv-pair')){b.disabled=true;await apple('pair',{device:b.dataset.tvPair});showPicker('اقتران AirPlay',`<label>رمز التلفزيون <input id="airPin" dir="ltr" inputmode="numeric" maxlength="4"></label><button class="btn btn-primary" data-tv-pin="${e(b.dataset.tvPair)}">تأكيد</button>`);return;}
    if(b.hasAttribute('data-tv-pin')){b.disabled=true;await apple('confirm',{device:b.dataset.tvPin,pin:$('#airPin').value});await openTelevisions(true);return;}
@@ -4677,7 +4692,7 @@ let ducked=null;
 /** Lowers the film while somebody speaks. The saved volume stays as it is, and a change made meanwhile wins. */
 function duckPlayer(on){
   const set=v=>{if(app.nativeActive)nativeAction('volume',v);else $('#video').volume=v/100;};
-  if(on){if(ducked||!cinemaOpen()||app.currentPlayback.casting)return;const base=playerVolume();if(base<12)return;ducked={base,saved:settings.volume,of:app.currentPlayback};set(Math.round(base*.22));}
+  if(on){if(ducked||!cinemaOpen()||app.currentPlayback.casting)return;const base=playerVolume();if(base<12)return;ducked={base,saved:settings.volume,of:app.currentPlayback};set(Math.round(base*.14));}
   else if(ducked){const d=ducked;ducked=null;if(cinemaOpen())set(settings.volume!==d.saved?settings.volume:d.base);}
 }
 /** Chooses in one of the player's lists by what was said, or tells what there is. */
@@ -4711,7 +4726,49 @@ function playerAct(action,value=0,words=''){
   return action==='status'?{ok:true,...nowPlaying()}:{ok:true};
 }
 /** What the assistant does in the app beside its screens. */
+const listNamed=words=>{const w=aliasKey(words||'');return playlistProjects.find(p=>aliasKey(p.name)===w)||w&&playlistProjects.find(p=>aliasKey(p.name).includes(w)||w.includes(aliasKey(p.name)))||null;};
+const sameTitle=(name,words)=>{const a=aliasKey(plainTitle(name||'')),b=aliasKey(plainTitle(words||''));return Boolean(b)&&(a===b||a.includes(b));};
+const listRow=w=>({...w.sources[0],type:w.type,profile:w.sources[0].profile||app.activeProfile,name:w.name||w.sources[0].name});
 const appControl={
+  /** What would be lost, in words, when that cannot be brought back; otherwise nothing. */
+  playlistLoss(act,name,works,title){
+    const p=listNamed(name)||(!name&&playlistProjects.length===1?playlistProjects[0]:null);if(!p)return '';if(act==='delete')return 'the whole playlist '+p.name+' ('+p.rows.length+')';
+    const left=p.rows.filter(r=>!works.some(w=>w.sources.some(s=>String(s.id)===r.id&&w.type===r.type))&&!(title&&sameTitle(r.name,title)));return left.length?'':'the whole playlist '+p.name+', because this is its last title';
+  },
+  /** The saved playlists, and the list of what is playing now. */
+  async playlist(act,name,works=[],title=''){
+    if(act.startsWith('queue')){
+      if(!cinemaOpen()||!app.currentPlayback)return {ok:false,error:'Nothing is playing, so there is no list of the player. A saved playlist can be played with play.'};
+      const nameOf=r=>r.item?.name||r.label||'';
+      if(act==='queue_show'){setAzureDrawer(true,'queue');const at=queueCursor();return {ok:true,count:app.playerQueue.length,playing:nowPlaying()?.title,titles_in_order:app.playerQueue.slice(Math.max(0,at),Math.max(0,at)+25).map(r=>r.label||nameOf(r))};}
+      if(act==='queue_remove'){
+        const now=app.currentPlayback.queueKey,hit=app.playerQueue.filter(r=>r.queueKey!==now&&(works.some(w=>w.type===r.type&&w.sources.some(s=>String(s.id)===String(r.item?.id??r.id)))||title&&(sameTitle(nameOf(r),title)||sameTitle(r.label,title))));
+        if(!hit.length)return {ok:false,error:'That title is not in the list, or it is the one that is playing now.',titles_in_order:app.playerQueue.slice(0,25).map(r=>r.label||nameOf(r))};
+        const keys=new Set(hit.map(r=>r.queueKey));if(keys.has(nextDetached))nextDetached=null;app.playerQueue=app.playerQueue.filter(r=>!keys.has(r.queueKey));for(const k of keys)checkedQueueKeys.delete(k);queueEdited=true;renderCinemaQueue();return {ok:true,removed:[...new Set(hit.map(nameOf))],count:app.playerQueue.length};
+      }
+      if(!works.length)return {ok:false,error:'Say in refs which titles. Use find first.'};
+      const session=app.currentPlayback,rows=[];for(const w of works)rows.push(...await playableRows(listRow(w)));if(app.currentPlayback!==session)return {ok:false,error:'Something else is playing now.'};
+      const added=assignQueue(rows);if(!added.length)return {ok:false,error:'There is nothing to play in that title.'};const at=queueCursor(),place=act==='queue_next'&&at>=0?at+1:app.playerQueue.length;if(at<0&&!nextDetached)nextDetached=added[0].queueKey;
+      app.playerQueue=[...app.playerQueue.slice(0,place),...added,...app.playerQueue.slice(place)];queueEdited=true;renderCinemaQueue();return {ok:true,added:works.map(w=>w.name||w.sources[0].name),count:app.playerQueue.length};
+    }
+    if(act==='names')return {ok:true,playlists:playlistProjects.map(p=>({name:p.name,titles:p.rows.length}))};
+    const known=listNamed(name)||(!name&&playlistProjects.length===1?playlistProjects[0]:null),names=playlistProjects.map(p=>p.name),again=()=>{if(app.view==='playlist')renderPlaylistStudio();};
+    if(act==='create'||act==='add'&&!known&&name){
+      if(act==='create'&&playlistProjects.some(p=>aliasKey(p.name)===aliasKey(name)))return {ok:false,error:'There is already a playlist of this name. Use add.'};if(!name)return {ok:false,error:'Ask the person for a name.'};if(!works.length)return {ok:false,error:'A playlist needs at least one title. Find titles first and give their refs.'};
+      const id=crypto.randomUUID(),rows=works.map(listRow).reduce(addSelection,[]);writePlaylistProjects(upsertProject(playlistProjects,{id,name,rows}),id);again();return {ok:true,playlist:name,created:true,count:rows.length,rows:works};
+    }
+    if(!known)return {ok:false,error:'There is no playlist of that name.',playlists:names};
+    if(act==='add'){if(!works.length)return {ok:false,error:'Say in refs which titles. Use find first.'};const rows=works.map(listRow).reduce(addSelection,known.rows);if(rows.length===known.rows.length)return {ok:true,playlist:known.name,note:'It was already in the list.'};writePlaylistProjects(upsertProject(playlistProjects,{id:known.id,name:known.name,rows}),known.id);again();return {ok:true,playlist:known.name,added:rows.length-known.rows.length,count:rows.length};}
+    const drop=()=>{writePlaylistProjects(removeProject(playlistProjects,known.id),'');again();};
+    if(act==='delete'){drop();return {ok:true,deleted:known.name};}
+    if(act==='remove'){
+      const gone=known.rows.filter(r=>works.some(w=>w.type===r.type&&w.sources.some(s=>String(s.id)===r.id))||title&&sameTitle(r.name,title));if(!gone.length)return {ok:false,error:'That title is not in this playlist.',titles:known.rows.slice(0,40).map(r=>r.name)};
+      const rows=known.rows.filter(r=>!gone.includes(r));if(rows.length)writePlaylistProjects(upsertProject(playlistProjects,{id:known.id,name:known.name,rows}),known.id);else drop();again();return {ok:true,playlist:known.name,removed:gone.map(r=>r.name),count:rows.length};
+    }
+    if(act==='play'){const rows=[];for(const r of known.rows)rows.push(...await playableRows(r).catch(()=>[]));if(!rows.length)return {ok:false,error:'Nothing in this playlist can be played now.'};const list=assignQueue(rows);await playRow(list[0],list);return {ok:true,playing:known.name,count:list.length};}
+    const items=new Map();for(const k of new Set(known.rows.map(r=>r.profile+'|'+r.type))){const [owner,type]=[k.slice(0,k.lastIndexOf('|')),k.slice(k.lastIndexOf('|')+1)];items.set(k,new Map((app.profiles.some(p=>p.id===owner)?await getCatalog(type,'',owner).catch(()=>[]):[]).map(x=>[String(x.id),x])));}
+    return {ok:true,playlist:known.name,count:known.rows.length,rows:known.rows.slice(0,30).map(r=>({type:r.type,name:r.alias||r.name,sources:[{...(items.get(r.profile+'|'+r.type)?.get(r.id)||{id:r.id,name:r.name}),type:r.type,profile:r.profile}],facts:{}}))};
+  },
   async back(){
     const dialog=[...document.querySelectorAll('dialog[open]')].at(-1),menu=document.querySelector(':popover-open');
     if(menu)menu.hidePopover();else if(dialog)dialog.close();else if(!$('#profileModal').classList.contains('hidden'))closeProfiles();
@@ -4764,7 +4821,19 @@ const appControl={
     return {ok:true,setting:key,from:was,now:settings[key]};
   }
 };
-const smart=installAssistant({sports,control:appControl,accounts:()=>app.profiles.map(p=>p.name),request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,
+/** The daily look: what is new, what is missing, and what needs attention. The assistant tells it; a small card says that it is there. */
+const daily=dailyCheck({request,extra:async r=>{
+    await checkFollows().catch(()=>{});const accounts=r.accounts||[];
+    return {episodes:follows(app.activeProfile).filter(s=>s.fresh?.length&&pendingEpisodes(s).some(x=>s.fresh.includes(x.key))).map(s=>s.name).filter(Boolean),
+      ending:accounts.filter(a=>a.days!==null&&a.days>=0&&a.days<=15).map(a=>({name:a.name,days:a.days})),down:accounts.filter(a=>a.failed).map(a=>a.name)};
+  },
+  async onNews(r){const words=newsWords(r,{text:smartText,number});void request('/api/library/fill',{method:'POST'}).catch(()=>{});if(!words)return;showDay(words);}});
+function showDay(words){
+  document.querySelector('.day-card')?.remove();const card=document.createElement('aside');card.className='day-card';card.setAttribute('role','status');
+  card.innerHTML=`<span class="talk-orb" aria-hidden="true"><i></i><i></i><i></i><i></i></span><div><strong>${e(smartText('عندي ليك أخبار النهارده','I have news for you today'))}</strong><p dir="auto">${e(words)}</p><div><button type="button" class="btn btn-primary" data-day="tell">${e(smartText('احكيلي','Tell me'))}</button><button type="button" class="btn btn-ghost" data-day="later">${e(smartText('بعدين','Later'))}</button></div></div>`;
+  card.addEventListener('click',ev=>{const b=ev.target.closest('[data-day]');if(!b)return;card.remove();if(b.dataset.day==='tell')void smart.tellNews();});document.body.append(card);
+}
+const smart=installAssistant({sports,news:daily,control:appControl,accounts:()=>app.profiles.map(p=>p.name),request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,
   image:s=>historyArt(s.profile?corrected(s,s.type,s.profile):s),openSettings:()=>smart.settings(),openWork:(s,group)=>openWorkSource(s,group),mark:img=>film.mark(img),
   opened:()=>{const d=!$('#detailsModal').classList.contains('hidden')&&app.currentDetail;return d&&['movie','series'].includes(d.type)?{type:d.type,name:d.item.name,sources:[{...d.item,type:d.type,profile:d.owner}],facts:{},resume:Boolean(resumeRecord({type:d.type,item:d.item},app.progressMeta,app.seriesProgress))}:null;},closeWork:()=>closeDetails(true),
   play:(s,group)=>{takeSource(s,group);return play(s,s.type,s.id,s.extension);},
@@ -5041,3 +5110,4 @@ window.addEventListener('azure:catchup',ev=>{
   const item={id:'catchup-'+channel+'-'+d.startTs,name:String(d.title||base.name),logo:base.logo||'',extension:'m3u8'};
   play(item,'movie',item.id,'m3u8',{queue:[],catchup:{channel,start:String(d.start),duration:Number(d.duration),title:item.name,when:String(d.when||''),channelName:base.name,liveItem:base,startTs:Number(d.startTs)}}).catch(err=>toast(err.message,true));
 });
+daily.start();

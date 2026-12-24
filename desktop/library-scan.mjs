@@ -29,8 +29,10 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
   // Titles settled before language and country were kept: only those two are asked for, after everything new.
   db.prepare("UPDATE works SET due=1,deep=(tmdb='' AND imdb='') WHERE deep=0 AND due>1 AND state IN('sure','likely','fixed') AND json_type(data,'$.lang') IS NULL AND (tmdb<>'' OR imdb<>'' OR ifnull(json_extract(data,'$.elcinema'),'')<>'')").run();
   db.exec('PRAGMA user_version='+VERSION);}
+  // When a title first appeared, for "what is new". Those of the first reading of a list are not news.
+  if(!db.prepare("SELECT 1 FROM pragma_table_info('works') WHERE name='seen'").get())db.exec('ALTER TABLE works ADD COLUMN seen INTEGER NOT NULL DEFAULT 0');db.exec('CREATE INDEX IF NOT EXISTS works_seen ON works(seen) WHERE seen>0');
   const one=db.prepare('SELECT * FROM works WHERE profile=? AND kind=? AND id=?');
-  const put=db.prepare(`INSERT INTO works(profile,kind,id,name,sort,hint,ver) VALUES(?,?,?,?,?,?,${VERSION}) ON CONFLICT(profile,kind,id) DO UPDATE SET hint=CASE WHEN works.name=excluded.name AND json_extract(works.hint,'$.asked')=1 THEN json_patch(excluded.hint,json_object('asked',1,'other',json(ifnull(json_extract(works.hint,'$.other'),'[]')))) ELSE excluded.hint END,sort=excluded.sort,
+  const put=db.prepare(`INSERT INTO works(profile,kind,id,name,sort,hint,ver,seen) VALUES(?,?,?,?,?,?,${VERSION},?) ON CONFLICT(profile,kind,id) DO UPDATE SET hint=CASE WHEN works.name=excluded.name AND json_extract(works.hint,'$.asked')=1 THEN json_patch(excluded.hint,json_object('asked',1,'other',json(ifnull(json_extract(works.hint,'$.other'),'[]')))) ELSE excluded.hint END,sort=excluded.sort,
     due=CASE WHEN works.name<>excluded.name AND works.state<>'fixed' THEN 0 ELSE works.due END,state=CASE WHEN works.name<>excluded.name AND works.state<>'fixed' THEN '' ELSE works.state END,name=excluded.name
     WHERE works.name<>excluded.name OR works.hint<>excluded.hint`);
   const done=db.prepare('UPDATE works SET state=?,due=?,deep=?,tries=0,at=?,imdb=?,tmdb=?,data=? WHERE profile=? AND kind=? AND id=?');
@@ -42,13 +44,13 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
 
   /** `rows` is the subscription's whole list of one kind. */
   async function seed(profile,kind,rows){
-    const valid=new Set();
+    const valid=new Set(),known=db.prepare('SELECT 1 FROM works WHERE profile=? AND kind=? LIMIT 1').get(profile,kind),seen=known?clock():0;
     for(let i=0;i<rows.length&&!closed;i+=60){
       db.exec('BEGIN');
       try{for(const r of rows.slice(i,i+60)){
         const id=String(r.id||''),name=clean(r.name,240);if(!id||name.length<2)continue;valid.add(id);
         const hint={};for(const [k,v] of [['year',String(r.year||'').match(/(?:19|20)\d{2}/)?.[0]],['minutes',filmMinutes(r)],['cast',clean(r.cast,400)],['imdb',r.imdb],['tmdb',r.tmdb],['story',clean(r.plot||r.description,20).length>=16?1:0]])if(v)hint[k]=v;
-        put.run(profile,kind,id,name,nameKey(titleParts(name,kind).title).slice(0,80),JSON.stringify(hint));
+        put.run(profile,kind,id,name,nameKey(titleParts(name,kind).title).slice(0,80),JSON.stringify(hint),seen);
       }db.exec('COMMIT');}catch(error){db.exec('ROLLBACK');throw error;}
       await tick();
     }
@@ -135,6 +137,10 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
       if(again.variants.length){const rows=sources.usable()?await candidates(again,type,lang):[];if(!rows.length)for(const v of again.variants)rows.push(...await sources.cinemetaSearch(v.title,type));for(const w of rows)if(w.imdb&&!w.votes)w.votes=imdbScore(w.imdb)?.votes||0;
         const next=await compare({...again,title:again.variants[0].title},rows,type,lang);if(['sure','likely'].includes(next.state)&&(next.why.some(w=>['length','cast','director','poster'].includes(w))||(next.work.votes||0)>=500))better({...next,state:'likely'});}
     }
+    // Nobody knew the name: the encyclopaedia is searched by its words, which also finds other spellings.
+    if(!before&&sources.wikiSearch&&['none','weak'].includes(best.state)){
+      const rows=await sources.wikiSearch(parts.title,type,item.year).catch(error=>{if(error instanceof SourceDown)throw error;return [];});if(rows.length){const next=await compare(item,rows,type,lang);if(['sure','likely'].includes(next.state))better(next);}
+    }
     // elCinema knows most Arabic titles. It is asked slowly, and only about what the others did not answer.
     if(deep&&lang==='ar'&&best.state!=='sure'){
       const found=[...named.filter(w=>w.elcinema)];
@@ -159,6 +165,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     const data={state,at:now,...(!deep&&also.length?{also}:{})};
     if(known){
       if(!work.full||deep&&work.elcinema&&!work.plot&&work.credit!=='elCinema')work=await full({...work,full:false},row.kind,arabic(row.name)?'ar':'en',deep);
+      if(!info?.plot&&!work.plot&&sources.wikiStory){const w=await sources.wikiStory({titles:[...(work.names||[]).slice(0,2),item?.variants?.[0]?.title].filter(Boolean),year:work.year||item?.year||'',type:row.kind,imdb:work.imdb||''}).catch(()=>null);if(w)work={...work,plot:w.plot,credit:'Wikipedia'};}
       const cast=(info?.cast.length?info.cast:work.credits||work.cast||[]).slice(0,40);
       Object.assign(data,{title:work.names?.[0]||'',year:work.year||item?.year||'',minutes:work.minutes||item?.minutes||0,plot:clean(info?.plot||work.plot,2800),genre:clean(info?.genre||work.genre,160),cast,credit:info?.plot?'':work.credit||'',lang:work.lang||'',country:work.country||[],sources:rate(work),elcinema:work.elcinema||'',why:work.why||[]});
     }else Object.assign(data,{year:info?.year||item?.year||'',minutes:item?.minutes||0,plot:info?.plot||'',genre:info?.genre||'',cast:info?.cast||[],lang:'',country:[],sources:[]});
@@ -284,6 +291,20 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     db.prepare('UPDATE works SET hint=?,due=?,deep=0,tries=0 WHERE profile=? AND kind=? AND id=?').run(JSON.stringify(hint),other.length?0:row.due,profile,kind,row.id);return other.length>0;
   }
   /** How far it has come, cheap enough to ask at every search. */
+  const GAPS=`state IN('sure','likely','fixed') AND at>0 AND (length(ifnull(json_extract(data,'$.plot'),''))<16 OR ifnull(json_array_length(data,'$.sources'),0)=0)`;
+  /** What is still empty, and how much of that is being looked for now. */
+  function gaps(){
+    const r=db.prepare(`SELECT count(*) total,sum(state IN('none','weak')) unknown,sum(at>0 AND length(ifnull(json_extract(data,'$.plot'),''))<16) story,sum(at>0 AND ifnull(json_array_length(data,'$.sources'),0)=0) rating,sum(due<=${Math.floor(clock())}) waiting FROM works`).get();
+    return Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v||0]));
+  }
+  /** Looks again for everything that is empty, once a day at most for each title. */
+  function fill(){told=null;resting=0;failures=0;const n=db.prepare(`UPDATE works SET due=0,tries=0 WHERE at<? AND (state IN('none','weak') OR ${GAPS} AND state<>'fixed')`).run(Math.floor(clock()-DAY)).changes;queue=[];start();return n;}
+  /** What came to the library since then: how many, and the most interesting ones. */
+  function arrived(since){
+    const n=k=>db.prepare('SELECT count(*) n FROM works WHERE seen>? AND kind=?').get(since,k).n;
+    const rows=db.prepare(`SELECT profile,kind,id,json_extract(data,'$.title') title,json_extract(data,'$.year') year,json_extract(data,'$.minutes') minutes,json_extract(data,'$.plot') plot,json_extract(data,'$.cast[0]') cast,json_extract(data,'$.sources[0].rating') rating,ifnull(json_extract(data,'$.sources[0].votes'),0) votes FROM works WHERE seen>? ORDER BY (ifnull(rating,0)*min(votes,3000)) DESC,seen DESC LIMIT 60`).all(since),names=new Set();
+    return {movies:n('movie'),series:n('series'),rows:rows.filter(r=>{const k=r.kind+nameKey(r.title||r.id);return !names.has(k)&&names.add(k);}).slice(0,10)};
+  }
   const tally=db.prepare('SELECT (SELECT count(*) FROM works) total,(SELECT count(*) FROM works WHERE at>0) checked'),progress=()=>({...tally.get()});
   function status(){
     // It reads every title, so while it is asked often it answers from memory most of the time.
@@ -316,7 +337,7 @@ export function libraryScan({file,sources,provider=async()=>null,imdbScore=()=>n
     const base={imdb,tmdb,elcinema,names:[clean(pick.title,200)],year:String(pick.year||'').match(/(?:19|20)\d{2}/)?.[0]||'',type:kind},work=await full(base,kind,arabic(row.name)?'ar':'en',true);
     await finish(row,'fixed',{...work,elcinema:work.elcinema||elcinema},null,null);return get(profile,kind,id);
   }
-  return {seed,keepProfiles,start,hurry,get,now,scores,facts,people,credits,hard,suggest,status,progress,options,fix,
+  return {gaps,fill,arrived,seed,keepProfiles,start,hurry,get,now,scores,facts,people,credits,hard,suggest,status,progress,options,fix,
     pause(value){paused=value;if(!value)start();},recheck(){told=null;resting=0;failures=0;db.prepare("UPDATE works SET due=0,tries=0 WHERE state IN('weak','none','')").run();queue=[];start();},
     async close(){closed=true;clearTimeout(timer);await Promise.allSettled([...flying.values()].map(job=>Promise.race([job,new Promise(ok=>setTimeout(ok,1500))])));db.close();}};
 }

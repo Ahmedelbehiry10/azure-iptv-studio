@@ -65,7 +65,7 @@ export function talker({api,language,history,now,answer,run,on}){
   async function start(lead=null){
     if(s)return void lead?.();
     if(!api?.talk||!navigator.mediaDevices?.getUserMedia)return void lead?.(),state('asleep',{reason:'desktop'});
-    const t=s={lead,stop:new AbortController(),muted:false,heardAt:Date.now(),busy:0};state('opening');
+    const t=s={lead,stop:new AbortController(),muted:false,heardAt:Date.now(),busy:0};state('opening');if(on.film?.()){t.lowered=Date.now();on.duck(true);}
     try{
       t.ctx=new AudioContext({latencyHint:'interactive'});t.ctx.resume().catch(()=>{});t.voice=new AudioContext({latencyHint:'playback'});t.voice.resume().catch(()=>{});t.out=speaker(t);follow(t);
       const mode=await api.talk('arm');if(s!==t)return;t.mode=mode.mode;t.why=mode.reason||'';
@@ -84,11 +84,16 @@ export function talker({api,language,history,now,answer,run,on}){
     }catch(error){if(s===t)end(error.name==='NotAllowedError'?'permission':'microphone');}
   }
 
+  /** The film goes down at the first sound of a person in it, and comes back when nothing was said after all. */
+  function lower(t,voice,film){
+    if(film&&voice&&!t.lowered){t.lowered=Date.now();on.duck(true);}
+    else if(t.lowered&&!voice&&Date.now()-Math.max(t.lowered,t.heardAt)>5000&&!t.script&&!t.busy){t.lowered=0;on.duck(false);}
+  }
   async function live(t){
     let ready,settled=false;const opened=new Promise(ok=>{ready=v=>{if(!settled){settled=true;ok(v);}};});
     // turnDone: the service has nothing more to send. dropping: the rest of an answer that was cut is still on its way.
     let turnDone=true,dropping=false,wasCut=false,cutAt=0,voiceAt=0,sure=false;let falseHolds=0;const cancelled=new Set(),calls=new Set(),barge=bargeIn();
-    t.done=()=>turnDone;t.idle=()=>{if(s!==t)return;barge.reset();on.turn();on.duck(false);state('listening',{mode:'gemini'});};
+    t.done=()=>turnDone;t.idle=()=>{if(s!==t)return;barge.reset();on.turn();t.lowered=0;on.duck(false);state('listening',{mode:'gemini'});};
     /** The person speaks: silence at once, and nothing of the old answer is heard or done any more. */
     t.cut=(tell=true)=>{const speaking=Boolean(t.script);cutAt=Date.now();dropping=!turnDone;wasCut=true;sure=false;barge.reset();const words=t.silence();if(speaking&&tell)on.cut(words);if(s===t)state('listening',{mode:'gemini'});};
     t.off=api.onTalk(async e=>{
@@ -123,12 +128,12 @@ export function talker({api,language,history,now,answer,run,on}){
     const r=await api.talk('start',{history:history(),now:now()}).catch(()=>({ok:false,reason:'service'}));if(s!==t)return false;
     if(!r.ok){t.why=r.reason;t.off();t.off=null;return false;}
     if(!await opened){t.off?.();t.off=null;return false;}
-    t.feed=({pcm,level})=>{
-      api.talkAudio(pcm);if(!t.script||!t.out.busy&&!t.held)return;
+    t.feed=({pcm,level,voice,film})=>{
+      api.talkAudio(pcm);lower(t,voice,film);if(!t.script||!t.out.busy&&!t.held)return;
       // It speaks lower at the first sound of a voice, waits when it goes on, and stops when words were heard. If none were, it goes on where it was.
       const now=barge.push(level);if(now)voiceAt=Date.now();
       if(now==='maybe'){t.held=Date.now();t.out.dip();}
-      else if(now==='sure'&&falseHolds<2&&!on.film?.()){sure=true;falseHolds++;t.held=Date.now();t.out.hold();}
+      else if(now==='sure'&&falseHolds<2&&(film?voice:!on.film?.())){sure=true;falseHolds++;t.held=Date.now();t.out.hold();}
       else if(now==='over'&&t.held&&!sure){t.held=0;t.out.go();}
       if(!t.held)sure=false;
     };return true;
@@ -137,7 +142,7 @@ export function talker({api,language,history,now,answer,run,on}){
   function local(t){
     let serial=0,turn=null,chain=Promise.resolve();
     const stopTalking=()=>{serial++;turn?.abort();return t.silence();};t.done=()=>!t.busy;t.cut=(tell=true)=>{const speaking=Boolean(t.script),words=stopTalking();if(speaking&&tell)on.cut(words);t.idle();};
-    t.idle=()=>{if(s===t&&!t.busy){on.duck(false);state('listening',{mode:'local'});}};
+    t.idle=()=>{if(s===t&&!t.busy){t.lowered=0;on.duck(false);state('listening',{mode:'local'});}};
     const cutter=sentences({
       onStart(){alive(t);if(t.script)on.cut(stopTalking());on.duck(true);state('listening',{mode:'local'});},
       onEnd(frames){
@@ -163,7 +168,7 @@ export function talker({api,language,history,now,answer,run,on}){
       }
     }
     t.spokenAll=()=>reading;t.say=line=>{const mine=serial;return say(line,()=>mine===serial&&s===t);};
-    t.feed=({pcm,level})=>cutter.push(pcm,level);t.cutter=cutter;
+    t.feed=({pcm,level,voice,film})=>{lower(t,voice,film);cutter.push(pcm,level);};t.cutter=cutter;
   }
   return {start,end,get on(){return Boolean(s);},get mode(){return s?.mode||'';},get muted(){return Boolean(s?.muted);},
     mute(v){if(!s)return;s.muted=v;s.cutter?.reset();state(v?'muted':'listening',{mode:s.mode});if(!v)alive(s);},

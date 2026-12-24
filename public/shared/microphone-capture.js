@@ -1,3 +1,4 @@
+import {echoFilter} from './echo-filter.js';
 // Deliver 100 ms frames at the sample rate used by the recognizer.
 export function pcmFrames(inputRate, emit) {
   let frame = new Int16Array(1600), index = 0, phase = 0, sum = 0, count = 0, energy = 0;
@@ -53,6 +54,32 @@ export async function openMicrophone(){
   catch (error) { if (error.name === 'NotAllowedError' || error.name === 'NotFoundError') throw error; return ask(true); }
 }
 
+// What the computer plays, for the filter. It is asked of the app's own process, lives only while a microphone is open, and never leaves this page.
+let reference=null,room=null;
+async function playingSound(){
+  const api=globalThis.window?.novaDesktop;if(!api?.hearPlaying)return null;
+  if(!reference){
+    const r=reference={users:0,filters:new Set(),stop:new AbortController(),stream:null};
+    r.ready=(async()=>{
+      const asked=new Promise((ok,bad)=>{const t=setTimeout(()=>bad(Error('timeout')),4000);addEventListener('azure:hear-playing',()=>{clearTimeout(t);
+        navigator.mediaDevices.getDisplayMedia({video:{width:16,height:16,frameRate:1},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(ok,bad);},{once:true});});
+      asked.catch(()=>{});await api.hearPlaying();const stream=await asked;for(const t of stream.getVideoTracks())t.stop();
+      const sound=new MediaStream(stream.getAudioTracks());if(!sound.getAudioTracks().length)throw Error('no sound');r.stream=stream;if(r.stop.signal.aborted){stream.getTracks().forEach(t=>t.stop());return;}
+      if(!await trackInput(sound,r.stop.signal,f=>{const now=performance.now();for(const x of r.filters)x.playing(f.pcm,now);},()=>{if(reference===r)reference=null;}))throw Error('no frames');
+    })();
+    r.ready.catch(()=>{r.stop.abort();r.stream?.getTracks().forEach(t=>t.stop());if(reference===r)reference=null;});
+  }
+  const r=reference;r.users++;return r;
+}
+const letGo=r=>{if(--r.users>0)return;r.stop.abort();r.stream?.getTracks().forEach(t=>t.stop());if(reference===r)reference=null;};
+/** Every frame goes through the filter first. Without the sound of the computer the frames pass as they are. */
+async function withoutFilm(signal,emit){
+  let filter=null;const r=await playingSound().catch(()=>null);if(!r)return emit;
+  signal.addEventListener('abort',()=>{room=filter?.learned()||room;if(filter)r.filters.delete(filter);letGo(r);},{once:true});if(signal.aborted){letGo(r);return emit;}
+  r.ready.then(()=>{if(!signal.aborted){filter=echoFilter(room);r.filters.add(filter);}}).catch(()=>{});
+  return f=>{if(!filter)return emit(f);for(const x of filter.clean(f.pcm,performance.now()))emit(x);};
+}
+
 // Not every Chromium release exposes audio track processors. Prove that a real
 // frame arrived before selecting this path, including on hosts without speakers.
 async function trackInput(stream, signal, emit, onError) {
@@ -94,7 +121,8 @@ async function trackInput(stream, signal, emit, onError) {
   return true;
 }
 
-export async function captureMicrophone(stream, context, signal, emit, onError) {
+export async function captureMicrophone(stream, context, signal, give, onError) {
+  const emit = await withoutFilm(signal,give);
   if (await trackInput(stream,signal,emit,onError)) return;
   signal.throwIfAborted();
   await bounded(context.resume(),4500,signal);

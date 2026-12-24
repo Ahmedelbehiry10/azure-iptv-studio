@@ -35,7 +35,7 @@ export function speechSession({binary,model,threads=Math.min(6,availableParallel
    if(seconds<20)form.set('audio_ctx',reach(1024,256));
    if(lang==='ar')form.set('prompt','أسماء أفلام ومسلسلات وممثلين. بحث باللهجة المصرية.');
    // A short piece that may hold one name: only as much sound as there is gets read, and the name is what is expected.
-   if(hint){form.set('prompt',String(hint).replace(/[^\p{L}\p{M} ]/gu,'').slice(0,40)+'.');form.set('max_context','64');form.set('audio_ctx',reach(256,64));form.set('beam_size','1');}
+   if(hint){form.set('prompt',String(hint).replace(/[^\p{L}\p{M} ]/gu,'').slice(0,40)+'.');form.set('max_context','64');form.set('audio_ctx',reach(128,20));form.set('beam_size','1');}
    reset();const r=await fetch(endpoint+'/inference',{method:'POST',body:form,signal:signal?AbortSignal.any([signal,AbortSignal.timeout(90000)]):AbortSignal.timeout(90000)});
    if(!r.ok){await r.body?.cancel();throw Error('voice-tool');}
    return String((await r.json()).text||'').replace(/\[[^\]]{1,70}\]|\([^)]{1,70}\)/g,' ').replace(/\s+/g,' ').trim().slice(0,550);

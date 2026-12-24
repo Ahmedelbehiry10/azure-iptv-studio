@@ -64,7 +64,7 @@ export function aiService({login,key,options,usage,works,search,client=aiClient(
   /** The next step of a typed conversation. The page carries it out and comes back with what happened. */
   async function chat(messages,now,signal){
     const input=chatInput(messages,now);if(!input.length)return {ok:false,reason:'unclear'};
-    const {failed,...r}=await answer({instructions:typedRules(year(),set.name,now),input,schema:briefSchema,flat:stepSchema,name:'assistant_step',signal},data=>({step:readStep(data),wrote:JSON.stringify(data).slice(0,1900)}));
+    const {failed,...r}=await answer({instructions:typedRules(year(),set.name,now,set.speaker),input,schema:briefSchema,flat:stepSchema,name:'assistant_step',signal},data=>({step:readStep(data),wrote:JSON.stringify(data).slice(0,1900)}));
     return failed?{ok:false,reason:r.reason,chosen:set.source}:{ok:true,...r};
   }
   /** How the next spoken conversation runs: with Gemini when its key is there and usable, otherwise on this computer. */

@@ -35,6 +35,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   chatgpt:action=>ipcRenderer.invoke('azure:chatgpt',action),
   talk:(action,data)=>ipcRenderer.invoke('azure:talk',action,data),
+  hearPlaying:()=>ipcRenderer.invoke('azure:hearPlaying'),
   talkAudio:bytes=>ipcRenderer.send('azure:talkAudio',bytes),
   onTalk:fn=>{const h=(_e,data)=>fn(data);ipcRenderer.on('azure:talkEvent',h);return ()=>ipcRenderer.removeListener('azure:talkEvent',h);},
   driveConnect:(writing=false)=>ipcRenderer.invoke('azure:driveConnect',writing===true),
@@ -65,6 +66,7 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   saveWatchProgress: data => ipcRenderer.send('azure:watchProgressSave',data),
   patchWatchProgress: data => ipcRenderer.send('azure:watchProgressPatch',data),
   wirelessDisplay:()=>ipcRenderer.invoke('azure:wirelessDisplay'),
+  tvScreens:Object.freeze({act:(action,id)=>ipcRenderer.invoke('azure:tvScreens',String(action),Number(id)||0),onChange:fn=>{ipcRenderer.on('azure:tvScreens',(_e,v)=>fn(v));}}),
   lanAccess:Object.freeze({status:()=>ipcRenderer.invoke('azure:lanAccess','status'),allow:()=>ipcRenderer.invoke('azure:lanAccess','allow'),network:()=>ipcRenderer.invoke('azure:lanAccess','network')}),
   voiceOffer:(sdp,lang)=>ipcRenderer.invoke('nova:voiceOffer',sdp,lang),
   partyMic:on=>ipcRenderer.invoke('azure:partyMic',on===true),

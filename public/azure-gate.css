@@ -260,6 +260,7 @@ html[data-world=gate] #detailsModal#detailsModal#detailsModal .person-work>small
 :where(html[data-world=gate]) #tvRemote .tv-key[aria-pressed=true]{color:#decba8}
 html[data-world=gate] .tv-row .tv-device{border:1px solid var(--line,rgba(206,183,141,.25));border-radius:3px}
 html[data-world=gate] .tv-row .tv-device:is(:hover,:focus-visible){border-color:#ceb78d}
+:where(html[data-world=gate]) .day-card{border-radius:3px}
 /* The Stargate theme by hand: a black and gold temple by night, and the light of the water. Cream is what the person reads and starts; blue marks what is chosen. */
 :root:root:root[data-world=gate]{
   scrollbar-color:#4a3d2e transparent;--canvas:#03070d;--surface:#08111b;--elevated:#0d1a28;--ink:#f6f2ea;--quiet:#b9c4cd;--border:#1f3040;

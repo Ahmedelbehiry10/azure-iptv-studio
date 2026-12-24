@@ -140,6 +140,16 @@ async function warmLibrary(){
   works.start();void people().warm();
 }
 let warming=null;
+/** The daily look over the library: what came since `since`, and what is still missing. */
+async function libraryDay(since){
+  const works=libraryWorks(),{rows,movies,series}=works.arrived(since),items=new Map(),list=[];
+  for(const r of rows){
+    const p=profiles.find(x=>x.id===r.profile);if(!p)continue;const key=r.profile+r.kind;if(!items.has(key))items.set(key,new Map((await catalogFor(p,r.kind,'').catch(()=>[])).map(x=>[String(x.id),x])));
+    const item=items.get(key).get(r.id);if(item)list.push({type:r.kind,name:r.title||item.name,sources:[{...item,type:r.kind,profile:r.profile}],facts:{year:r.year,rating:r.rating,minutes:r.minutes,story:String(r.plot||'').slice(0,320),actor:r.cast}});
+  }
+  const p=works.progress(),down=(await refreshSubscriptions().catch(()=>[]));
+  return {ready:p.total>0&&!warming,fresh:{count:{movies,series},titles:list},gaps:works.gaps(),accounts:Array.isArray(down)?down:down?.accounts||[]};
+}
 /** What the library scan knows about the title a page asks for. `unknown` means: do not guess by name. */
 async function knownWork(query,wait=true){
   const profile=query.profile,type=query.type,id=query.id;if(!profile||!id||!['movie','series'].includes(type)||!profiles.some(p=>p.id===profile))return null;
@@ -196,7 +206,7 @@ export const assistantVoice={
   async prepare({history,now}={}){
     void people().warm();void discoveries().wake();await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
     if(liveKept?.key!==v.key||liveKept.until<Date.now())liveKept={key:v.key,until:Date.now()+6*3600000,model:await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})})};
-    return {key:v.key,model:liveKept.model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{})};
+    return {key:v.key,model:liveKept.model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name,speaker:v.speaker}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{})};
   },
   async ended(used,reason,opened){if(!opened)liveKept=null;await assistant.spoke(used,reason);}
 };
@@ -1162,6 +1172,8 @@ async function route(req, res) {
     return json(res,{current:await libraryWorks().fix(p.id,type,id,q.pick)});
   }
   if(path==='/api/ratings/coverage'&&req.method==='GET')return json(res,libraryWorks().status());
+  if(path==='/api/library/day'&&req.method==='GET')return json(res,await libraryDay(Number(new URL(req.url,'http://x').searchParams.get('since'))||0));
+  if(path==='/api/library/fill'&&req.method==='POST'){if(!warming)libraryWorks().fill();return json(res,libraryWorks().gaps());}
   if(path==='/api/library/rescan'&&req.method==='POST'){if(!warming)libraryWorks().recheck();return json(res,libraryWorks().status());}
   if(path==='/api/ratings/imdb'&&req.method==='POST'){const result=await allRatings().importIMDb();libraryWorks().recheck();return json(res,result);}
   if(req.method==='GET'&&path==='/api/ratings/keys'){

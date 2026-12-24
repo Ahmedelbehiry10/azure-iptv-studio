@@ -310,7 +310,9 @@ ipcMain.handle('nova:voiceArm',async event=>{assertSender(event);cancelVoice();v
 ipcMain.handle('nova:voiceCancel',event=>{assertSender(event);cancelVoice();});
 // The assistant: a conversation that stays open. Each start is asked for by the person, and it ends with the page.
 let talk=null,voice=null;
-const spoken=async()=>voice??=(await import('./voice-line.mjs')).voiceLine(backendApi.assistantVoice);
+const helloFile=path.join(DATA_HOME,'assistant-hello-v1.json'),helloAll=async()=>{try{return JSON.parse(await fs.readFile(helloFile,'utf8'));}catch{return {};}};
+const helloShelf={async read(key){const all=await helloAll();return (all[key]||[]).map(x=>({text:String(x.text),pcm:Buffer.from(String(x.pcm),'base64')}));},async write(key,rows){const all=await helloAll();all[key]=rows.map(x=>({text:x.text,pcm:x.pcm.toString('base64')}));await fs.writeFile(helloFile,JSON.stringify(all));}};
+const spoken=async()=>voice??=(await import('./voice-line.mjs')).voiceLine(backendApi.assistantVoice,{shelf:helloShelf});
 function endTalk(){const t=talk;talk=null;voiceConsentUntil=0;voiceSessionUntil=0;t?.session?.close();}
 ipcMain.handle('azure:talk',async(event,action,data)=>{
   assertSender(event);
@@ -327,10 +329,15 @@ ipcMain.handle('azure:talk',async(event,action,data)=>{
   }
   if(action==='text'){talk?.session?.text(data);return;}
   if(action==='result'){talk?.session?.result(String(data.id),String(data.name),data.response);return;}
+  if(action==='hello')return (await spoken()).hello(data?.lang).catch(()=>[]);
   if(action==='speak')return (await spoken()).speak(data.text,data.lang);
   if(action==='stop')return endTalk();
   throw Error('Invalid action');
 });
+// While the assistant listens it has to know what this computer is playing, to take that out of what the microphone hears.
+// Only the sound is used, inside the page; the picture that the request must name is the app's own page, and it is dropped at once.
+let playingUntil=0;
+ipcMain.handle('azure:hearPlaying',async event=>{assertSender(event);if(process.platform!=='win32'||Date.now()>voiceConsentUntil&&Date.now()>voiceSessionUntil)throw Error('voice-consent');playingUntil=Date.now()+5000;await event.sender.executeJavaScript("dispatchEvent(new Event('azure:hear-playing'));0",true);});
 ipcMain.on('azure:talkAudio',(event,bytes)=>{try{assertSender(event);talk?.session?.audio(bytes);}catch{}});
 ipcMain.handle('azure:lanAccess',async(event,action)=>{assertSender(event);const firewall=require('./firewall.cjs');
   if(action==='allow')return firewall.allow();
@@ -459,6 +466,15 @@ ipcMain.handle('azure:update', async (event, action, value) => {
   throw Error('أمر تحديث غير معروف');
 });
 ipcMain.handle('azure:buildInfo', (event) => { assertSender(event); return {version:app.getVersion(),packaged:app.isPackaged}; });
+// Televisions that Windows shows as a screen: Miracast and cables.
+let televisions=null;
+ipcMain.handle('azure:tvScreens',async(event,action,id)=>{
+  assertSender(event);televisions??=require('./tv-screens.cjs').tvScreens({screen,window:()=>window,tell:v=>{if(window&&!window.isDestroyed())window.webContents.send('azure:tvScreens',v);}});
+  if(action==='move')return televisions.move(id);if(action==='back')return televisions.back();if(action==='wait')return televisions.wait();if(action==='cancel')return televisions.cancel();
+  // Only when the person presses the button: the television shows its own picture instead of a copy of this screen.
+  if(action==='extend'&&process.platform==='win32'){televisions.wait();await new Promise((ok,no)=>require('node:child_process').execFile(path.join(process.env.SystemRoot||'C:\\Windows','System32','DisplaySwitch.exe'),['/extend'],{windowsHide:true,timeout:15000},e=>e?no(Error('ويندوز مقدرش يفصل الشاشتين')):ok()));}
+  return televisions.view();
+});
 ipcMain.handle('nova:windowFullscreen', async (event, value) => {
   assertSender(event);
   if (!window || window.isDestroyed()) throw new Error('Window is unavailable');
@@ -503,7 +519,7 @@ async function createWindow() {
       }
     });
     for (const eventName of ['enter-full-screen','leave-full-screen']) {
-      window.on(eventName,()=>{if(!window?.isDestroyed())window.webContents.send('nova:fullscreenChange',window.isFullScreen());});
+      window.on(eventName,()=>{if(eventName==='leave-full-screen')televisions?.left();if(!window?.isDestroyed())window.webContents.send('nova:fullscreenChange',window.isFullScreen());});
     }
     window.webContents.on('before-input-event',(event,input)=>{if(input.type==='keyDown'&&input.key==='F11'){event.preventDefault();window.setFullScreen(!window.isFullScreen());}});
     window.webContents.on('will-navigate', (event, address) => {
@@ -517,8 +533,10 @@ async function createWindow() {
       if(detail.webContentsId!==window?.webContents.id||detail.url.startsWith(origin))return answer({});
       const headers=Object.fromEntries(Object.entries(detail.responseHeaders||{}).filter(([k])=>k.toLowerCase()!=='access-control-allow-origin'));answer({responseHeaders:{...headers,'Access-Control-Allow-Origin':[origin]}});
     });
+    session.defaultSession.setDisplayMediaRequestHandler((request,answer)=>{const own=Date.now()<playingUntil&&request.frame===window?.webContents.mainFrame;playingUntil=0;try{answer(own?{video:request.frame,audio:'loopback'}:{});}catch{}});
     session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
     session.defaultSession.setPermissionRequestHandler((wc,permission,answer,detail)=>{
+      if(permission==='display-capture')return answer(wc===window?.webContents&&Date.now()<playingUntil);
       answer(trustedMic(wc,permission,detail.requestingUrl)&&detail.mediaTypes?.length===1&&detail.mediaTypes[0]==='audio');
     });
     window.webContents.on('will-attach-webview', event => event.preventDefault());

@@ -14,6 +14,7 @@ export function fits(m,words,info){
   for(const w of words){let best=0;for(const n of names){if(n.length===1&&n[0]===w)best=Math.max(best,3);else if(n.includes(w))best=Math.max(best,2);else if(w.length>3&&n.some(x=>x.startsWith(w)||x.length>3&&w.startsWith(x)))best=Math.max(best,1);}if(!best)return 0;sum+=best;}
   return sum;
 }
+const NATIONAL=/^منتخب(?:ات|نا)?$|^national$/;
 export const WHEN=['live','today','tomorrow','week','month','yesterday'];
 function within(m,when,now){
   if(when==='live')return m.state==='live';if(when==='yesterday')return m.start>=dayOf(now,-1)&&m.start<dayOf(now);
@@ -23,7 +24,8 @@ function within(m,when,now){
 const LIVELY={live:0,soon:1,over:2,off:3};
 /** The matches that were asked for. Without a name only what the person follows; with one, all that the app knows of. */
 export function askedFor(matches,{when='today',text='',leagues={},order=[],follows=()=>true,now=Date.now()}={}){
-  const words=wantedWords(text),place=id=>{const i=order.indexOf(id);return i<0?1e4:i;};let list=matches.filter(m=>within(m,when,now)).map(m=>({m,fit:fits(m,words,leagues[m.league]),mine:follows(m)})).filter(x=>x.fit&&(words.length||x.mine));
+  // "منتخب مصر": the word says which side of the country is meant and is part of no name.
+  const all=wantedWords(text),national=all.some(w=>NATIONAL.test(w)),words=all.filter(w=>!NATIONAL.test(w)),place=id=>{const i=order.indexOf(id);return i<0?1e4:i;};matches=national?matches.filter(m=>leagues[m.league]?.nations):matches;let list=matches.filter(m=>within(m,when,now)).map(m=>({m,fit:fits(m,words,leagues[m.league]),mine:follows(m)})).filter(x=>x.fit&&(words.length||national||x.mine));
   // Several words that fit no match together: the best that each does alone.
   if(!list.length&&words.length>1)list=matches.filter(m=>within(m,when,now)).map(m=>({m,fit:Math.max(...words.map(w=>fits(m,[w],leagues[m.league]))),mine:follows(m)})).filter(x=>x.fit>1);
   return list.sort((a,b)=>b.fit-a.fit||b.mine-a.mine||LIVELY[a.m.state]-LIVELY[b.m.state]||dayOf(a.m.start)-dayOf(b.m.start)||place(a.m.league)-place(b.m.league)||a.m.start-b.m.start).map(x=>x.m);

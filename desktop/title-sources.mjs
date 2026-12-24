@@ -47,7 +47,7 @@ export function workPage(html,id){
     cast,credits:cast,director:people('(?:إخراج|ﺇﺧﺮاﺝ|اخراج)'),lang:language(html.match(/\/index\/work\/language\/([a-z]{2})"/)?.[1]),country:countryCodes((html.match(/بلد الإنتاج\s*:?\s*<\/li>([\s\S]*?)<\/ul>/)?.[1]||box).match(/(?<=\/index\/work\/country\/)[a-z]{2}(?=")/g)||[]),plot:story,genre:'',credit:'elCinema',sources:rating>0&&rating<=10&&votes>0?[{name:'elCinema',rating,votes,url:'https://elcinema.com/work/'+id+'/'}]:[]};
 }
 export function titleSources({fetchImpl=fetch,token=()=>'',wait=1000}={}){
-  const lanes={tmdb:lane({max:12,start:4,gap:28}),cinemeta:lane({max:6,start:3}),wikidata:lane({max:2,start:1,gap:400}),elcinema:lane({max:2,start:1,gap:.6*wait})};
+  const lanes={tmdb:lane({max:12,start:4,gap:28}),cinemeta:lane({max:6,start:3}),wikidata:lane({max:2,start:1,gap:400}),elcinema:lane({max:2,start:1,gap:.6*wait}),wikipedia:lane({max:2,start:1,gap:.3*wait})};
   const seen=new Map();let refused='';
   async function get(name,url,headers={},html=false){
     if(seen.has(url))return seen.get(url);
@@ -139,5 +139,22 @@ export function titleSources({fetchImpl=fetch,token=()=>'',wait=1000}={}){
   const page=path=>get('elcinema','https://elcinema.com/'+path,{Accept:'text/html','User-Agent':'Infinity-Studio/6.5'},true);
   async function elcinemaSearch(title){return searchPage(await page('search/work/?q='+encodeURIComponent(title.slice(0,100)))||'').slice(0,12);}
   async function elcinemaWork(id,type){const w=workPage(await page('work/'+Number(id)+'/')||'',id);return w&&(!w.type||w.type===type)?{...w,type}:null;}
-  return {usable,elcinemaSearch,elcinemaWork,tmdbSearch,tmdbWork,cinemetaSearch,cinemetaWork,named,limits:()=>Object.fromEntries(Object.entries(lanes).map(([k,v])=>[k,v.limit]))};
+  const FILM=/فيلم|film|movie|anime film/i,SHOW=/مسلسل|برنامج|series|television|sitcom|drama|anime|miniseries/i,bare=t=>t.replace(/\s*\([^)]*\)\s*$/,'').trim();
+  /** Articles about films or series that the words find. The article's own first lines have to say that it is one. */
+  async function wikiSearch(title,type,year=''){
+    const lang=/[\u0600-\u06ff]/.test(title)?'ar':'en',word=lang==='ar'?type==='series'?'مسلسل':'فيلم':type==='series'?'series':'film';
+    const data=await get('wikipedia','https://'+lang+'.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',generator:'search',gsrsearch:'intitle:"'+title.replace(/["\n]/g,' ').slice(0,100)+'" '+word+(year?' '+year:''),gsrlimit:'5',prop:'extracts|pageprops',exintro:'1',explaintext:'1',exlimit:'5',exchars:'900',ppprop:'wikibase_item'}),{'User-Agent':'Infinity-Studio/6.5 (desktop app)'});
+    return Object.values(data?.query?.pages||{}).filter(p=>p.title&&p.extract).flatMap(p=>{
+      const lead=p.extract.slice(0,260),is=type==='series'?SHOW.test(lead):FILM.test(lead)&&!/مسلسل|television series/i.test(lead);if(!is)return [];
+      const made=(p.title.match(/\((?:[^)]*\s)?((?:19|20)\d{2})[^)]*\)/)||lead.match(/(?:19|20)\d{2}/))?.[1]||lead.match(/(?:19|20)\d{2}/)?.[0]||'';
+      return [{key:'wiki:'+lang+p.pageid,type,names:[bare(p.title)],year:made,votes:0,full:true,cast:[],credits:[],director:[],minutes:0,genre:'',lang:'',country:[],sources:[],plot:text(p.extract).slice(0,900),credit:'Wikipedia',wikidata:p.pageprops?.wikibase_item||''}];
+    });
+  }
+  /** The story of a work that is already known, when nobody else had one. */
+  async function wikiStory({titles,year,type}){
+    const same=v=>v.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{S}\s]+/gu,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+    for(const title of [...new Set(titles)].slice(0,2)){const hit=(await wikiSearch(title,type,year)).filter(w=>same(w.names[0])===same(title)&&(!year||!w.year||Math.abs(Number(w.year)-Number(year))<=1));if(hit.length===1&&hit[0].plot.length>=40)return hit[0];}
+    return null;
+  }
+  return {usable,wikiSearch,wikiStory,elcinemaSearch,elcinemaWork,tmdbSearch,tmdbWork,cinemetaSearch,cinemetaWork,named,limits:()=>Object.fromEntries(Object.entries(lanes).map(([k,v])=>[k,v.limit]))};
 }

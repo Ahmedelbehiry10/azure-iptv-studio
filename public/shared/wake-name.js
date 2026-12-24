@@ -9,7 +9,7 @@ const plain=v=>normalizeSearchText(String(v||'').normalize('NFKD').replace(/\p{M
 // Letters that sound alike to the recogniser, and endings that it adds.
 const tone=v=>plain(v).replace(/ /g,'').replace(/[ةه]$/,'ا').replace(/[صث]/g,'س').replace(/ض/g,'د').replace(/ط/g,'ت').replace(/[ذظ]/g,'ز').replace(/ق/g,'ك').replace(/ڤ/g,'ف').replace(/پ/g,'ب').replace(/چ/g,'ج').replace(/(.)\1+/g,'$1').replace(/ون$/,'').replace(/[اوي]$/,'');
 function away(a,b){let row=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(next[j-1]+1,row[j]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next;}return row[b.length];}
-const CALLS=/^(?:يا|ايه|اي|هاي|هي|هيه|اه|الو|طيب|طب|hey|hi|ok|okay|oh|yeah|ya|o)$/;
+const CALLS=/^(?:يا|ياتي|يابي|ايه|اي|هاي|هي|هيه|اه|الو|طيب|طب|hey|hi|ok|okay|oh|yeah|ya|o)$/;
 const near=(said,name)=>{const a=tone(said),b=tone(name);if(a.length<2||b.length<2)return false;if(a===b)return true;const d=away(a,b);return b.length>=7?d<=2&&a.length>4:b.length>=4&&d<=1&&a[0]===b[0];};
 // "ياربكيزة" for "يا بكيزة": the call and the name in one word, with a letter too many.
 const joined=(said,name)=>{const a=tone(said),b=tone(name);return a===tone('يا'+plain(name))||a===tone('ي'+plain(name))||b.length>=4&&a[0]==='ي'&&!/ /.test(said)&&['يا','ي'].some(c=>away(a,tone(c+plain(name)))<=1);};
@@ -17,6 +17,10 @@ const joined=(said,name)=>{const a=tone(said),b=tone(name);return a===tone('يا
 export function nameHeard(sentence,name,learned=[]){
   const words=plain(sentence).split(' ').filter(Boolean),names=[name,...learned].filter(n=>plain(n).length>1);if(!words.length||!names.length)return null;
   let from=0;while(from<2&&from<words.length-1&&CALLS.test(words[from]))from++;
+  // With other sound around, the call before the name may come out as some other word or two; the name itself is then unmistakable.
+  // "Goodbye Bakiza" is no call.
+  const bye=STOPS.has(words.slice(0,2).filter(w=>!CALLS.test(w)).slice(0,1).join(' '));
+  if(!bye)for(const start of [1,2])for(let n=1;n<=2&&start+n<=words.length;n++){const said=tone(words.slice(start,start+n).join(' '));if(said.length>=4&&names.some(x=>tone(x)===said))return words.slice(start+n).join(' ');}
   for(const start of from?[from,0]:[0])for(let n=1;n<=Math.min(4,words.length-start);n++){
     const said=words.slice(start,start+n).join(' ');
     // The recogniser often joins the call to the name: "ينور" for "يا نور".
@@ -50,7 +54,7 @@ export function reallyCalled(second,name,decoy,learned=[]){
 export const fitName=v=>{const n=String(v||'').replace(/[^\p{L}\p{M} ]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);return tone(n).length>=2&&!STOPS.has(plain(n))&&!CALLS.test(plain(n))?n:'';};
 
 /** Follows bursts of speech in 100 ms frames. A long one is looked at in pieces, so that a name in the middle of other sound is found too. */
-export function bursts({onPiece,first=22,pause=6,longest=80}){
+export function bursts({onPiece,first=22,pause=6,longest=80,soon=2}){
   let noise=.004,frames=[],voiced=0,quiet=0,on=false,checked=0;
   const reset=()=>{frames=[];voiced=quiet=checked=0;on=false;};
   return {reset,push(pcm,level){
@@ -58,11 +62,13 @@ export function bursts({onPiece,first=22,pause=6,longest=80}){
     if(!on){if(!loud){noise=.95*noise+.05*level;voiced=0;}else if(++voiced>=2)on=true;if(!on&&frames.length>5)frames.shift();return;}
     if(loud){voiced++;quiet=0;}else{quiet++;noise=.995*noise+.005*level;}
     if(quiet>=pause){if(voiced>=3)onPiece(frames,true);reset();}
+    // A name is short: it is looked at the moment the voice stops, not only when it has stayed silent.
+    else if(quiet===soon&&voiced>=3&&frames.length<=30&&frames.length-checked>=4){checked=frames.length;onPiece(frames.slice(),false,true);}
     else if(frames.length-checked>=first){checked=frames.length;onPiece(frames.slice(),false);if(frames.length>=longest){frames=frames.slice(-12);checked=0;noise=Math.max(noise,level*.5);}}
   }};
 }
 /** Listens for the name whenever `wanted()` says so and nobody is being listened to. */
-export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
+export function wakeListener({api,language,options,free,onWake,onMaybe=()=>{},onState=()=>{}}){
   let s=null,lesson=null,retry=0;
   const can=()=>Boolean(api?.talk&&navigator.mediaDevices?.getUserMedia),wanted=()=>{const o=options();return can()&&(Boolean(lesson)||o.wake&&Boolean(o.name))&&free();};
   const quit=t=>{t.over=true;clearTimeout(t.left);t.stop.abort();clearInterval(t.keep);t.stream?.getTracks().forEach(x=>x.stop());t.ctx?.close().catch(()=>{});};
@@ -79,7 +85,7 @@ export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
       t.ctx=new AudioContext({latencyHint:'playback'});t.ctx.resume().catch(()=>{});
       const stream=await openMicrophone();
       if(s!==t){stream.getTracks().forEach(x=>x.stop());return;}t.stream=stream;
-      const cut=bursts({onPiece:(frames,whole)=>{t.next={frames,whole,end:t.count};void check(t);}});
+      const cut=bursts({onPiece:(frames,whole,early=false)=>{if(t.next?.whole&&!whole)return;t.next={frames,whole,early,end:t.count};void check(t);}});
       await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(t.kept){t.kept.push(f);return;}if(s!==t)return;t.recent.push(f);t.count++;if(t.recent.length>160)t.recent.shift();cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});
       if(s!==t)return;t.cut=cut;t.keep=setInterval(()=>{if(s===t)void api.talk('listen').catch(()=>{});},60000);retry=0;onState(true);
     }catch{if(s===t){stop();again();}}
@@ -96,14 +102,14 @@ export function wakeListener({api,language,options,free,onWake,onState=()=>{}}){
       else{
         const rest=nameHeard(text,name,o.heard);
         if(rest!==null){
-          const decoy=DECOYS.find(d=>away(tone(d),tone(name))>3)||DECOYS[0],second=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+decoy);if(s!==t)return;
+          onMaybe();const decoy=DECOYS.find(d=>away(tone(d),tone(name))>3)||DECOYS[0],second=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+decoy);if(s!==t)return;
           if(!reallyCalled(second,name,decoy,o.heard)){t.rest=Date.now()+1500;return;}
           // Called and nothing more: only what comes after the name goes on. Otherwise the whole sentence does, as sound.
-          return onWake(rest,handOver(t,piece.whole&&!rest?piece.end:piece.end-piece.frames.length));
+          return onWake(rest,handOver(t,(piece.whole||piece.early)&&!rest?piece.end:piece.end-piece.frames.length));
         }
       }
     }catch{}finally{t.busy=false;}
-    const took=Date.now()-at;t.misses=piece.whole?0:(t.misses||0)+1;t.rest=Date.now()+(t.misses>2?Math.min(8000,took*2):0);if(t.next)void check(t);
+    const took=Date.now()-at;t.misses=piece.whole||piece.early?0:(t.misses||0)+1;t.rest=Date.now()+(t.misses>2?Math.min(8000,took*2):0);if(t.next)void check(t);
   }
   function refresh(){clearTimeout(timer);if(wanted())void start();else stop();}
   /** Hears the name a few times, to know how this voice and this microphone say it. */

@@ -45,6 +45,11 @@ export function readYallakora(html,day){
   }
   return rows;
 }
+/** When a competition goes on after the days that were asked for. The first of a month only stands for "not known yet". */
+export function nextOf(data,after){
+  const days=(data?.leagues?.[0]?.calendar||[]).flatMap(c=>typeof c==='string'?[c]:(c?.entries||[]).map(e=>e.startDate).filter(d=>!/-01T/.test(d||'')));
+  return days.map(d=>Date.parse(d)).filter(d=>d>after).sort((a,b)=>a-b)[0]||0;
+}
 export function readEspn(data){
   const rows=[];
   for(const ev of data?.events||[])for(const c of (ev.competitions?.length?ev.competitions:[ev]).slice(-1)){
