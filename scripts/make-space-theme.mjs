@@ -1,4 +1,4 @@
-// Makes public/azure-space.css and public/azure-stark.css. The space sheet: the gold rules of azure-royal.css with their fixed colours and round corners turned into
+// Makes public/azure-space.css, public/azure-stark.css and public/azure-gate.css (the temple, scripts/gate-theme.css). The space sheet: the gold rules of azure-royal.css with their fixed colours and round corners turned into
 // light on glass, followed by the hand-written part in scripts/space-theme.css. The workshop sheet
 // turns the gold to amber and the brown shades to steel; its own part is scripts/stark-theme.css. Run it after any of them has changed.
 import {readFileSync,writeFileSync} from 'node:fs';import {fileURLToPath} from 'node:url';
@@ -52,5 +52,12 @@ export function buildStark(){
   try{return '/* Made by scripts/make-space-theme.mjs. Change scripts/stark-theme.css or azure-royal.css, then run it again. */\n'+derive(read('public/azure-royal.css'))+read('scripts/stark-theme.css');}
   finally{WORLD='html[data-world=grid]';shade=null;corner='3px';}
 }
+/** For the temple: gold fades to sand and cream, and the browns around it go a little darker, as stone by firelight. */
+export const sand=(r,g,b)=>{if(!coolHue(r,g,b))return null;const m=(r+g+b)/3,bright=m>110;return (bright?[r,g,b].map((v,i)=>m+(v-m)*.42+[14,8,0][i]):[r,g,b].map(v=>(m+(v-m)*.9)*.86)).map(v=>Math.max(0,Math.min(255,Math.round(v))));};
+export function buildGate(){
+  WORLD='html[data-world=gate]';shade=sand;corner='3px';
+  try{return '/* Made by scripts/make-space-theme.mjs. Change scripts/gate-theme.css or azure-royal.css, then run it again. */\n'+derive(read('public/azure-royal.css'))+read('scripts/gate-theme.css');}
+  finally{WORLD='html[data-world=grid]';shade=null;corner='3px';}
+}
 export const build=()=>'/* Made by scripts/make-space-theme.mjs. Change scripts/space-theme.css or azure-royal.css, then run it again. */\n'+derive(read('public/azure-royal.css'))+read('scripts/space-theme.css');
-if(process.argv[1]===fileURLToPath(import.meta.url)){writeFileSync(at('public/azure-space.css'),build());writeFileSync(at('public/azure-stark.css'),buildStark());console.log(build().length,buildStark().length);}
+if(process.argv[1]===fileURLToPath(import.meta.url)){writeFileSync(at('public/azure-space.css'),build());writeFileSync(at('public/azure-stark.css'),buildStark());writeFileSync(at('public/azure-gate.css'),buildGate());console.log(build().length,buildStark().length,buildGate().length);}

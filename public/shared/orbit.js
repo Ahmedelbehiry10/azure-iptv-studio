@@ -102,8 +102,8 @@ export function orbit({icon,labels,still}){
     const day=document.documentElement.dataset.theme==='light',world=document.documentElement.dataset.world,grid=world==='grid',gold=grid?'120,228,255':day?'150,104,34':'224,184,112',near=grid?'236,253,255':day?'96,62,12':'255,241,208';
     const want=mood==='listening'?.12+Math.min(1,level*1.25)*.88:mood==='speaking'?.42+.2*Math.sin(t/140)+.12*Math.sin(t/57):mood==='thinking'||mood==='opening'?.24:.08;
     amp+=(want-amp)*.14;live+=(1-live)*.05;
-    // In the workshop theme the reactor of the page's scene is the assistant; it only needs to know how strong the voice is.
-    if(world==='stark'&&document.getElementById('starkScene')){document.documentElement.dispatchEvent(new CustomEvent('azure:voice-level',{detail:amp}));if(!still())frame=requestAnimationFrame(draw);return;}
+    // In the workshop and temple themes the reactor or the gate of the page's scene is the assistant; it only needs to know how strong the voice is.
+    if(world==='stark'&&document.getElementById('starkScene')||world==='gate'&&document.getElementById('gateScene')){document.documentElement.dispatchEvent(new CustomEvent('azure:voice-level',{detail:amp}));if(!still())frame=requestAnimationFrame(draw);return;}
     const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
     const halo=g.createRadialGradient(x,y,R*.4,x,y,R*5.5);halo.addColorStop(0,`rgba(${gold},${.3*live})`);halo.addColorStop(1,`rgba(${gold},0)`);g.fillStyle=halo;g.fillRect(x-R*6,y-R*6,R*12,R*12);
     if(quality>0){

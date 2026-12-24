@@ -3961,8 +3961,8 @@ $('#interfaceLanguage').addEventListener('change',event=>{
 });
 $('#quickTheme').addEventListener('click',ev=>{const button=ev.target.closest('[data-theme-choice]');if(!button||button.dataset.themeChoice===settings.theme)return;settings.theme=button.dataset.themeChoice;persistSettings();if(app.view==='settings')renderSettings();});
 function syncThemeSegments(){
-  const words={ar:['نهاري','ليلي','فضائي','أيرون مان','تبديل المظهر'],en:['Day','Night','Space','Iron Man','Appearance'],fr:['Jour','Nuit','Espace','Iron Man','Apparence'],it:['Giorno','Notte','Spazio','Iron Man','Aspetto'],es:['Día','Noche','Espacio','Iron Man','Apariencia']}[settings.language]||['Day','Night','Space','Iron Man','Appearance'];
-  $('#quickTheme').setAttribute('aria-label',words[4]);
+  const words={ar:['نهاري','ليلي','فضائي','أيرون مان','ستارجيت','تبديل المظهر'],en:['Day','Night','Space','Iron Man','Stargate','Appearance'],fr:['Jour','Nuit','Espace','Iron Man','Stargate','Apparence'],it:['Giorno','Notte','Spazio','Iron Man','Stargate','Aspetto'],es:['Día','Noche','Espacio','Iron Man','Stargate','Apariencia']}[settings.language]||['Day','Night','Space','Iron Man','Stargate','Appearance'];
+  $('#quickTheme').setAttribute('aria-label',words[5]);
   $$('#quickTheme [data-theme-choice]').forEach((button,i)=>{
     button.setAttribute('aria-pressed',String(button.dataset.themeChoice===settings.theme));
     button.setAttribute('aria-label',words[i]);button.title=words[i];button.querySelector('span').textContent=words[i];
@@ -4037,8 +4037,8 @@ function applySettings() {
   tvButton.setAttribute('aria-pressed',String(settings.tvMode));
   tvButton.innerHTML=icon('tv')+(settings.tvMode?'<span>'+e(tvLabel())+'</span>':'');
   $('#interfaceLanguage').value=settings.language;
-  // The space and workshop themes are the night one in another light: everything made for the night holds there too.
-  const world={space:'grid',stark:'stark'}[settings.theme];document.documentElement.dataset.theme = world?'midnight':settings.theme;
+  // The space, workshop and temple themes are the night one in another light: everything made for the night holds there too.
+  const world={space:'grid',stark:'stark',stargate:'gate'}[settings.theme];document.documentElement.dataset.theme = world?'midnight':settings.theme;
   if(world)document.documentElement.dataset.world=world;else delete document.documentElement.dataset.world;
   delete document.documentElement.dataset.accent;
   document.documentElement.dataset.density = settings.density;
@@ -4062,7 +4062,7 @@ function applySettings() {
 const deleteConfirmation=['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''];
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sparkles', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
-    ['theme','المظهر العام','select',[['midnight','Azure Night — ليلي غامق'],['light','Azure Day — نهاري فاتح'],['space','Azure Grid — فضائي'],['stark','نظام جارفيس — أيرون مان']]],
+    ['theme','المظهر العام','select',[['midnight','Azure Night — ليلي غامق'],['light','Azure Day — نهاري فاتح'],['space','Azure Grid — فضائي'],['stark','نظام جارفيس — أيرون مان'],['stargate','ستارجيت — المعبد المصري']]],
     ['language','لغة الواجهة','select',[['ar','العربية'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']]],
     ['density','كثافة العرض','select',[['comfortable','مريح'],['compact','مضغوط'],['spacious','واسع']]],
     ['posterSize','حجم البوسترات','select',[['small','صغير'],['medium','متوسط'],['large','كبير']]],

@@ -464,6 +464,12 @@ async function createWindow() {
     });
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     const trustedMic=(wc,permission,url)=>permission==='media'&&wc===window?.webContents&&(Date.now()<voiceConsentUntil||Date.now()<partyConsentUntil)&&typeof url==='string'&&(url===origin||url.startsWith(origin+'/'));
+    // The film pictures are drawn into the scene of the Stargate theme, which a page may do only when their server allows it.
+    // The app's own window shows only the app, so it may read any picture that it can already show.
+    session.defaultSession.webRequest.onHeadersReceived({urls:['http://*/*','https://*/*'],types:['image']},(detail,answer)=>{
+      if(detail.webContentsId!==window?.webContents.id||detail.url.startsWith(origin))return answer({});
+      const headers=Object.fromEntries(Object.entries(detail.responseHeaders||{}).filter(([k])=>k.toLowerCase()!=='access-control-allow-origin'));answer({responseHeaders:{...headers,'Access-Control-Allow-Origin':[origin]}});
+    });
     session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
     session.defaultSession.setPermissionRequestHandler((wc,permission,answer,detail)=>{
       answer(trustedMic(wc,permission,detail.requestingUrl)&&detail.mediaTypes?.length===1&&detail.mediaTypes[0]==='audio');

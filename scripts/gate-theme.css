@@ -1,0 +1,63 @@
+/* The Stargate theme by hand: a dark temple lit by fire, and one cold light from the gate. Cream is what the person reads and starts; blue marks what is chosen. */
+:root:root:root[data-world=gate]{
+  scrollbar-color:#4a3d2e transparent;--canvas:#090705;--surface:#120d09;--elevated:#1b140d;--ink:#f5efe6;--quiet:#c2b5a2;--border:#332818;
+  --control-accent:#4db4ea;--control-fill:#f3ede4;--control-on:#17110a;--selection:#0f3044;--link:#8fd2f5;--focus:#a5dcf8;
+  --gold-1:#f3ede4;--gold-2:#d9c9ae;--gold-3:#a48c66;--gold-glow:rgba(77,180,234,.16);--gold-line:rgba(235,215,185,.14);--gold-line-2:rgba(235,215,185,.28);--royal-fill:#f3ede4;
+  --royal-glass:rgba(14,10,7,.82);--royal-sheen:rgba(255,240,215,.04);--star:240,220,190;--hair:rgba(235,215,185,.17);--hair-2:rgba(235,215,185,.36);--digits:Bahnschrift,"Segoe UI",sans-serif;
+}
+html[data-world=gate] body{background:linear-gradient(180deg,#120c07,#090705 60%) !important}html[data-world=gate] :is(#azureStars,#homeAir){display:none !important}
+html[data-world=gate] :is(.app-shell.app-shell.app-shell,#mainView#mainView#mainView.page-content){background:transparent !important}
+#gateScene{--side:270deg;position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:0;transition:opacity 1.1s}#gateScene.is-ready{opacity:1}#gateScene canvas{position:absolute;inset:0;width:100%;height:100%}html[dir=ltr] #gateScene{--side:90deg}
+#gateScene::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(9,7,5,.62),transparent 13%),linear-gradient(var(--side),rgba(9,7,5,.86),rgba(9,7,5,.60) 30%,transparent 56%),linear-gradient(0deg,rgba(9,7,5,.9),rgba(9,7,5,.38) 17%,transparent 34%)}
+#gateScene.is-band{height:62vh}#gateScene.is-band::after{background:linear-gradient(180deg,rgba(9,7,5,.62),transparent 20%),linear-gradient(var(--side),rgba(9,7,5,.74),rgba(9,7,5,.36) 32%,transparent 58%),linear-gradient(0deg,#0b0805,rgba(11,8,5,.93) 22%,rgba(11,8,5,.4) 44%,transparent 64%)}
+.film-scene>#gateScene{position:absolute;inset:0 0 auto;height:max(100%,100vh)}.orbit>#gateScene{position:absolute;inset:0}
+.film-scene>#gateScene::after{background:linear-gradient(180deg,rgba(9,7,5,.55),transparent 14%),linear-gradient(var(--side),rgba(9,7,5,.9),rgba(9,7,5,.74) 30%,rgba(9,7,5,.2) 54%,transparent 66%),linear-gradient(0deg,rgba(9,7,5,.94),rgba(9,7,5,.6) 24%,transparent 46%)}
+.orbit>#gateScene::after{background:radial-gradient(60% 62% at 50% 52%,transparent 30%,rgba(9,7,5,.62)),linear-gradient(0deg,rgba(9,7,5,.8),transparent 34%)}
+html[data-world=gate]:has(#playerModal:not(.hidden)) #gateScene{visibility:hidden}
+
+/* Header and dock: no boxes, a hairline. */
+html[data-world=gate] body .app-shell > aside#sidebar.sidebar{background:linear-gradient(180deg,rgba(9,7,5,.86),rgba(9,7,5,.42) 70%,transparent) !important;box-shadow:none !important;border-color:transparent !important}
+html[data-world=gate] body .app-shell > aside#sidebar.sidebar::after{display:none}
+html[data-world=gate] body #sidebar.sidebar :is(.search-wrap,.azure-subscription-card,.azure-theme-segments){background:rgba(14,10,7,.58) !important;border-color:var(--hair) !important;box-shadow:none !important}
+html[data-world=gate] body #sidebar .azure-theme-segments button[aria-pressed=true]{background:rgba(77,180,234,.16) !important;color:#d8f0fd !important;border-color:transparent !important;box-shadow:inset 0 -2px 0 #4db4ea !important}html[data-world=gate] body #sidebar .azure-theme-segments button[aria-pressed=true] :is(svg,span){color:#d8f0fd !important}
+@media (min-width:900px){
+  html[data-world=gate] body #sidebar#sidebar.sidebar .nav{border:0 !important;border-radius:0 !important;background:none !important;box-shadow:none !important;backdrop-filter:none !important}
+  html[data-world=gate] body #sidebar#sidebar.sidebar .nav::before{display:none !important}
+  html[data-world=gate] body #sidebar#sidebar.sidebar .nav .royal-ink{background:none !important;box-shadow:none !important}html[data-world=gate] body #sidebar#sidebar.sidebar .nav .royal-ink::after{content:"";position:absolute;top:50%;inset-inline-start:-10px;width:3px;height:28px;margin-top:-14px;background:#4db4ea;box-shadow:0 0 14px #4db4ea}
+  html[data-world=gate] body #sidebar#sidebar.sidebar .nav .nav-item{border-radius:3px !important;border-color:transparent !important;background:none !important;box-shadow:none !important}html[data-world=gate] body #sidebar#sidebar.sidebar .nav .nav-item:not(.active) svg{color:#b3a48e}html[data-world=gate] body #sidebar#sidebar.sidebar .nav .nav-item:not(.active):hover svg{color:#fff}html[data-world=gate] body #sidebar#sidebar.sidebar .nav .nav-item.active :is(svg,svg *){color:#fff !important}
+}
+/* One cream plate for what starts something. */
+html[data-world=gate] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn){border-radius:3px !important;background:#f3ede4 !important;color:#17110a !important;border-color:transparent !important;box-shadow:none !important;font-weight:700;text-shadow:none}html[data-world=gate] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn) svg{color:#17110a !important}html[data-world=gate] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary:not(.icon-btn):hover{background:#fff !important}
+html[data-world=gate] :is(body,#x#x) .btn:is(.btn-ghost,.btn-secondary){border-radius:3px !important;background:rgba(14,10,7,.62) !important;border-color:var(--hair) !important;color:#f0e7da !important;box-shadow:none !important}html[data-world=gate] :is(body,#x#x) .btn:is(.btn-ghost,.btn-secondary):hover{border-color:#8fd2f5 !important}
+
+/* Panes: dark stone with a carved edge. */
+html[data-world=gate] #mainView#mainView :is(.studio-section,.compact-library,.lib-health,.lib-index,.lib-side,.royal-tile,.nova-glance-card,.catalog-sidebar,.settings-jump,.settings-tools){border-radius:3px !important;border:0 !important;border-top:1px solid var(--hair-2) !important;background:rgba(17,12,8,.9) !important;box-shadow:none !important}
+html[data-world=gate] #mainView#mainView .royal-tile:hover{border-top-color:#4db4ea !important}html[data-world=gate] #mainView#mainView .royal-tile-icon{border-radius:3px;background:none !important;border-color:transparent !important;color:#d9c9ae !important}html[data-world=gate] #mainView#mainView .royal-tile small{font:400 20px/1.2 var(--digits);color:#fff !important}
+html[data-world=gate] #mainView#mainView .studio-section-icon{background:none !important;color:#d9c9ae !important;border-color:var(--hair) !important}
+html[data-world=gate] #mainView#mainView .media-card .poster{border-radius:3px !important;box-shadow:0 0 0 1px var(--hair) !important}html[data-world=gate] #mainView#mainView .media-card:is(:hover,:focus-within) .poster{box-shadow:0 0 0 2px #f3ede4,0 0 40px -6px rgba(77,180,234,.7) !important}
+html[data-world=gate] :is(body,#x#x#x#x) :is(.media-card,.media-card>*,.home-work-poster,.resume-art,.azure-home-work,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,kbd,.poster,.poster>*,.score59,.rt-score,.poster-tag,.spot-score,.library-tabs,.library-tabs button,.nova-unified-source,.nova-unified-poster,.playlist-source-section,.playlist-source-list label,.nova-projects,.playlist-queue-panel,.empty,.segment-switch,.segment-switch button,.orbit-asks button,.toast){border-radius:3px !important}
+html[data-world=gate] :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .stage-face{border-radius:3px;box-shadow:0 0 0 1px var(--hair-2),0 22px 44px rgba(0,0,0,.6)}
+html[data-world=gate] #mainView#mainView#mainView .is-living .up-next .spot-tabs>button[aria-pressed=true]>.stage-face,html[data-world=gate] :is(#mainView#mainView#mainView,#detailsModal#detailsModal#detailsModal) .is-lit>.stage-face{box-shadow:0 0 0 2px #f3ede4,0 0 46px -4px rgba(77,180,234,.6),0 26px 50px rgba(0,0,0,.7)}
+html[data-world=gate] #mainView#mainView#mainView .deck-turn{border-radius:3px !important;background:rgba(14,10,7,.86) !important;box-shadow:0 0 0 1px var(--hair-2) !important;color:#f3ede4 !important}
+
+/* A section begins with its name before the gate. */
+#gateHead{position:relative;z-index:1;display:grid;align-content:end;gap:6px;height:clamp(190px,36vh,360px);padding:0 118px 28px;pointer-events:none}#gateHead strong{font:600 clamp(38px,3.8vw,62px)/1.25 var(--ui-font);color:#fff;text-shadow:0 2px 24px rgba(9,7,5,.7)}#gateHead span{color:#d6cab9;font:400 15px/1.7 var(--ui-font);text-shadow:0 1px 10px #090705}#gateHead span:empty{display:none}
+html[data-world=gate] #gateHead~#mainView#mainView#mainView :is(.studio-heading,.catalog-sidebar>h3,.catalog-content>.section-heading),html[data-world=gate]:is([data-place=favorites],[data-place=recent]) #mainView#mainView#mainView>.section-heading:first-child{position:absolute !important;width:1px !important;height:1px !important;min-height:0 !important;padding:0 !important;overflow:hidden !important;clip-path:inset(50%)}
+
+/* Home and film: the picture is not behind the page any more, it is in the gate. */
+html[data-world=gate] :is(body,#x#x#x#x) #mainView .library-feature.library-feature{background:transparent !important;border-color:transparent !important;box-shadow:none !important}
+html[data-world=gate]:not([data-gate-off]) :is(#mainView,#detailsModal) .scene-art,html[data-world=gate]:not([data-gate-off]) .film-veil.scene-art{opacity:0}
+@media (min-width:1100px) and (min-height:620px){
+  html[data-world=gate] #mainView#mainView#mainView .is-living .feature-copy{align-self:start;max-width:min(35%,540px) !important;padding-top:34px}
+  html[data-world=gate] #mainView#mainView#mainView .is-living .feature-context{background:none !important;border:0 !important;padding-inline:0 !important;color:#d6cab9 !important}
+  html[data-world=gate] #mainView#mainView#mainView .is-living .up-next{inset-inline:0 48%}html[data-world=gate] #mainView#mainView#mainView .is-living .up-next .spot-tabs{margin-inline:118px 0;overflow-x:clip;overflow-y:visible}
+  html[data-world=gate] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"]{inset-inline-end:8px}
+}
+html[data-world=gate] #detailsModal#detailsModal#detailsModal.overlay{background:#090705 !important}html[data-world=gate] #detailsModal#detailsModal#detailsModal :is(.royal-round,.film-back,#closeDetails){border-color:var(--hair-2) !important;background:rgba(14,10,7,.7) !important}
+
+/* The assistant is the gate itself: its water moves with the voice. */
+html[data-world=gate] .orbit{background:#090705}html[data-world=gate] .orbit.is-leaving{background:transparent}
+html[data-world=gate] .orbit-card :is(.orbit-open,.orbit-back){border-radius:3px;border-color:var(--hair-2)}html[data-world=gate] .orbit-card .orbit-open{box-shadow:0 22px 50px rgba(0,0,0,.6)}html[data-world=gate] .orbit-card.is-lit .orbit-open{border-color:#f3ede4;box-shadow:0 0 70px -4px rgba(77,180,234,.65)}
+html[data-world=gate] :is(body,#x#x#x) .talk-orb{background:#0b2433 !important;box-shadow:0 0 0 2px #8a7a62,0 0 16px -2px rgba(77,180,234,.9) !important}html[data-world=gate] :is(body,#x#x#x) .talk-orb>*{background:#8fd2f5 !important}
+
+html[data-world=gate][data-motion=off] #gateScene{transition:none !important}@media (prefers-reduced-motion:reduce){#gateScene{transition:none !important}}

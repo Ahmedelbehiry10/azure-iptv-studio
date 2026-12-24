@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
-import {build,buildStark,steel,recolour,derive} from '../scripts/make-space-theme.mjs';import {normalizeSettings} from '../public/shared/nova-settings.js';
+import {build,buildStark,buildGate,sand,steel,recolour,derive} from '../scripts/make-space-theme.mjs';import {normalizeSettings} from '../public/shared/nova-settings.js';
 test('the space theme is a choice of its own and a wrong one falls back to the night',()=>{assert.equal(normalizeSettings({theme:'space'}).theme,'space');assert.equal(normalizeSettings({theme:'x'}).theme,'midnight');});
 test('the sheet of the space theme is up to date with the gold one',()=>assert.equal(readFileSync(new URL('../public/azure-space.css',import.meta.url),'utf8').replace(/\r/g,''),build()));
 test('gold turns to ice blue; greys, reds and greens stay',()=>{
@@ -18,3 +18,11 @@ test('the workshop theme: its own choice, its sheet up to date, and an instrumen
 test('in the workshop browns turn to steel and gold to amber',()=>{
   const [x,,z]=steel(220,180,107);assert.ok(x>220&&z<90);const [r,,b]=steel(42,35,24);assert.ok(b>r);assert.match(derive('html[data-theme] .b{color:#dcb46b}'),/^html\[data-world=grid\]/);
 });
+test('the temple theme: its own choice, its sheet up to date, and a drawn place for every section',()=>{
+  const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+  assert.equal(normalizeSettings({theme:'stargate'}).theme,'stargate');assert.equal(read('public/azure-gate.css').replace(/\r/g,''),buildGate());
+  const page=read('public/azure-gate.js'),places=new Set([...page.match(/PLACES=\{(.*?)\};/)[1].matchAll(/:'(\w+)'/g)].map(m=>m[1]).concat('film','hall'));
+  for(const name of places){const info=JSON.parse(read('public/assets/gate/'+name+'/info.json'));assert.equal(info.cam.length,16,name);assert.equal(info.fires.length,2);for(const k of ['ring','water','gems'])assert.equal(info[k].length,9);for(const k of ['day','fire','gate','gems','rday','rfire','rgate','rmarks'])assert.ok(info.scale[k]>0,name+' '+k);}
+  for(const name of ['home','hall']){const info=JSON.parse(read('public/assets/gate/'+name+'/info.json'));assert.ok(info.burst>=20&&info.scale.shut>0,name);}
+});
+test('in the temple gold turns to sand, and other colours stay',()=>{const [r,,b]=sand(220,180,107);assert.ok(r>b&&r-b<90);assert.equal(sand(40,90,200),null);});

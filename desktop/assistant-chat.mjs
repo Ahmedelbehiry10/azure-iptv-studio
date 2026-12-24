@@ -6,7 +6,7 @@ export const PAGES=['home','live','movie','series','unified','favorites','recent
 export const PLAYER=['status','pause','resume','forward','back','seek','restart','next','previous','volume','louder','quieter','mute','unmute','fullscreen','speed','captions','audio','small_window','television','next_channel','previous_channel','close'];
 export const ACTIONS=['back','refresh','search','show_all','scroll_down','scroll_up','top','bottom','download','follow','account','accounts','minimize'];
 export const SETTINGS=Object.keys(DEFAULT_SETTINGS);
-const settingList=SETTINGS.map(k=>k+' ('+(ALLOWED[k]?ALLOWED[k].join('|'):RANGES[k]?RANGES[k].join(' to '):'on|off')+(k==='theme'?'; stark is the Iron Man workshop':'')+')').join(', ');
+const settingList=SETTINGS.map(k=>k+' ('+(ALLOWED[k]?ALLOWED[k].join('|'):RANGES[k]?RANGES[k].join(' to '):'on|off')+(k==='theme'?'; stark is the Iron Man workshop, stargate is the Egyptian temple with the Stargate':'')+')').join(', ');
 const TOOLS=['none','find','recent','play','details','player','page','favorite','setting','app','look','press','write','end'];
 const str={type:'string'},whole={type:'integer'},flag={type:'boolean'};
 const shape=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
@@ -37,7 +37,8 @@ Player values: forward and back take seconds, seek takes the minute to go to, vo
 const TYPED='Each reply is one JSON step. say: what the person reads now. tool (inside "do" when there is one): what the app should do next, or "none". After a tool other than "none" and "end" the app answers with a message that starts with [app]; then write the next step. When you use a tool whose result you need before speaking, leave say empty. Fields that the tool does not use: 0, "", [] or any allowed value.';
 // The person chose the workshop theme and wants to feel like the inventor who owns it.
 const BUTLER='\nYour manner now: the person is an inventor in their own high-tech workshop, and you are the computer that runs it. Be calm, exact, courteous and quick, with a touch of dry wit, never silly. In Arabic call the person «يا فندم», in English "boss", about once in a reply at most. Report what you do like a system: short and sure. All the other rules stay as they are, and never claim to do anything that the tools do not do.';
-const manner=now=>now?.manner==='butler'?BUTLER:'';
+const GUIDE='\nYour manner now: the two of you stand before an ancient gate in an Egyptian temple, and you are the one who knows where it leads. Be warm, calm and curious, like an explorer who loves a good story; a film may be a world to step into, said lightly and not in every reply. Keep replies short. All the other rules stay as they are, and never claim to do anything that the tools do not do.';
+const manner=now=>now?.manner==='butler'?BUTLER:now?.manner==='guide'?GUIDE:'';
 const shown=now=>{if(!now||typeof now!=='object')return now;const {manner:_,...rest}=now;return Object.keys(rest).length?rest:null;};
 export const typedRules=(year,name,now)=>RULES(year,name)+manner(now)+'\n'+TYPED;
 /** Earlier talk goes in as quoted lines, so that speaking carries on from typing. */

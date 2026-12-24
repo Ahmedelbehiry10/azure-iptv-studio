@@ -55,4 +55,5 @@ test('switching off is understood, and noise that comes out as the name does not
 test('the workshop manner comes with the theme only, and is never read out as something on the screen',()=>{
   assert.doesNotMatch(typedRules(2026),/inventor/);assert.match(typedRules(2026,'',{manner:'butler'}),/inventor in their own high-tech workshop/);
   const spoken=spokenRules(2026,{now:{manner:'butler'}});assert.match(spoken,/inventor/);assert.doesNotMatch(spoken,/On screen now/);assert.match(spokenRules(2026,{now:{manner:'butler',title:'Heat'}}),/On screen now: .*Heat/);
+  assert.match(typedRules(2026,"",{manner:"guide"}),/ancient gate in an Egyptian temple/);assert.doesNotMatch(typedRules(2026,"",{manner:"butler"}),/ancient gate/);
 });
