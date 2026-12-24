@@ -32,18 +32,11 @@ test('force refresh supersedes an earlier pending fetch',async()=>{
  c.pending[1](['new']);await fresh;c.pending[0](['old']);await old;
  assert.deepEqual(await c.getCatalog('movie'),['new']);assert.deepEqual(c.writes,[['new']]);
 });
-test('100 independent previews release candidates while preserving playlist selection',()=>{
- const ctx={extractPreviewId:0,extractCandidateLookup:new Map(),extractQueue:[{key:'keep'}],$:()=>null};
- vm.runInNewContext(part('function clearExtractResults','function renderExtractCandidates'),ctx);
- for(let n=0;n<100;n++){
-  ctx.extractCandidates=Array.from({length:10000},(_,id)=>({id}));
-  for(const row of ctx.extractCandidates)ctx.extractCandidateLookup.set(row.id,row);
-  ctx.clearExtractResults();
-  assert.equal(ctx.extractCandidates.length+ctx.extractCandidateLookup.size,0);
-  assert.ok(ctx.selectedExtractKeys().has('keep'));
- }
- assert.equal(ctx.extractPreviewId,100);
- assert.match(src,/if\(app.view==='playlist'\)clearExtractResults\(\)/);
+test('the playlists page lets go of the rows it searched when it is left or its finder is closed',()=>{
+ const page=fs.readFileSync(new URL('../public/shared/playlists-view.js',import.meta.url),'utf8');
+ assert.match(page,/leave\(\)\{seq\+\+;find\.rows=\[\];art\.clear\(\);/);
+ assert.match(page,/else\{seq\+\+;find\.rows=\[\];part\('\.pl-find'\)/);
+ assert.match(src,/if\(app.view==='playlist'\)lists\.leave\(\)/);
 });
 test('repeated catalog churn respects both existing memory budgets',()=>{
  const cache=new CatalogMemory();

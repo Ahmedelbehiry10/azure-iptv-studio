@@ -35,12 +35,14 @@ import {tvHub} from './shared/tv-hub.js';
 import { DEFAULT_SETTINGS, normalizeSettings, sortItems, srtToVtt, prettyTime, chooseHlsLevel } from './shared/nova-settings.js';
 import { playlistText } from './shared/playlist-export.js';
 import { quickPlaylistRequest, quickPlaylistFilename, validateQuickPlaylist } from './shared/quick-playlist.js';
-import { selectionKey, normalizeSelection, addSelection, removeSelection, moveSelection, shiftSelection, sortSelection, groupedSelections, restoreEntryOrder, customizeOrderedEntries, updateSelectionMetadata, setEpisodeOrder, normalizeEpisodeOrder, removeDuplicateNames } from './shared/playlist-order.js';
+import { addSelection } from './shared/playlist-order.js';
 import { externalIds } from './shared/unified-library.js';
 import {bestStory} from './shared/content-quality.js';
 import { matchingSources, nextVerifiedSource, sourceKey, findMatchingEpisode } from './shared/playback-sources.js';
 import { catalogCacheKey, readCachedCatalog, writeCachedCatalog, clearCachedCatalog } from './shared/catalog-cache.js';
-import { PLAYLIST_PROJECTS_KEY, normalizeProjects, upsertProject, removeProject, exportProject, importProject } from './shared/playlist-projects.js';
+import { upsertProject, removeProject } from './shared/playlist-projects.js';
+import './shared/pop-select.js';
+import { createPlaylists } from './shared/playlists-view.js';
 import {createQueueView} from './shared/player-queue.js';
 import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/nova-diagnostics.js';
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
@@ -93,22 +95,11 @@ let artLanguage = '';
 const localDownloads = new Map();
 const unified={type:'all',selectedProfiles:new Set(),groups:[],sources:[],collapse:true,seq:0,loading:false,filters:emptyFilters(),facets:{},health:null,open:{},picked:new Map(),picking:false,layout:localStorage.getItem('azure.library.layout')==='list'?'list':'grid'};
 let playerIssueEvents=[];
-let extractQueue = normalizeSelection(loadLocal('nova.playlist.queue.v1', []));
-let playlistProjects = normalizeProjects(loadLocal(PLAYLIST_PROJECTS_KEY, []));
-let activePlaylistProjectId = localStorage.getItem('nova.playlist.activeProject') || '';
-const extractProfiles = new Set();
-let extractCandidates = [];
-const extractCandidateLookup = new Map();
-let extractCandidateCount = 150;
-let extractPreviewId = 0;
-let extractDraggingKey = '';
-let extractEditKey = '';
-let episodeEditor = null; // temporary, URL-free edit draft; never persisted until Save
 const TYPE_NAMES = { live: 'القنوات المباشرة', movie: 'الأفلام', series: 'المسلسلات' };
 const TYPE_ICONS = { live: 'tv', movie: 'film', series: 'series' };
 const I18N = {
   ar: {
-    navHome:'الرئيسية',navSports:'الرياضة',navLive:'القنوات المباشرة',navUnified:'المكتبة الموحدة',navMovie:'الأفلام',navSeries:'المسلسلات',navFavorites:'المفضلة',navRecent:'شوهد مؤخرًا',navDownloads:'مركز التنزيلات',navPlaylist:'استوديو البلايليست',navSettings:'مركز التحكم',
+    navHome:'الرئيسية',navSports:'الرياضة',navLive:'القنوات المباشرة',navUnified:'المكتبة الموحدة',navMovie:'الأفلام',navSeries:'المسلسلات',navFavorites:'المفضلة',navRecent:'شوهد مؤخرًا',navDownloads:'مركز التنزيلات',navPlaylist:'قوائم التشغيل',navSettings:'مركز التحكم',
     search:'ابحث عن قناة، فيلم، مسلسل…', addSubscription:'إضافة اشتراك', manageSubscriptions:'إدارة الاشتراكات', browse:'التصفّح', ready:'جاهز للبث', chooseSubscription:'اختر اشتراكًا',
     typeLive:'القنوات المباشرة', typeMovie:'الأفلام', typeSeries:'المسلسلات',
     goodMorning:'صباح الخير', goodEvening:'مساء الخير', homeTag:'مكتبتك، قوائمك وتنزيلاتك — في تجربة واحدة متكاملة.', homePick:'اكتشف المحتوى وتابع مشاهدتك من نفس المكان.',
@@ -116,7 +107,7 @@ const I18N = {
     language:'اللغة', noGuide:'تم حذف دليل البرامج من هذه النسخة'
   },
   en: {
-    navHome:'Home',navSports:'Sports',navLive:'Live TV',navUnified:'Unified Library',navMovie:'Movies',navSeries:'Series',navFavorites:'Favorites',navRecent:'Recently Watched',navDownloads:'Download Center',navPlaylist:'Playlist Studio',navSettings:'Control Center',
+    navHome:'Home',navSports:'Sports',navLive:'Live TV',navUnified:'Unified Library',navMovie:'Movies',navSeries:'Series',navFavorites:'Favorites',navRecent:'Recently Watched',navDownloads:'Download Center',navPlaylist:'Playlists',navSettings:'Control Center',
     search:'Search channels, movies, series…', addSubscription:'Add Subscription', manageSubscriptions:'Manage Subscriptions', browse:'Browse', ready:'Ready to stream', chooseSubscription:'Choose subscription',
     typeLive:'Live TV', typeMovie:'Movies', typeSeries:'Series',
     goodMorning:'Good morning', goodEvening:'Good evening', homeTag:'Your library, playlists, and downloads — all in one polished experience.', homePick:'Discover content and continue watching from one place.',
@@ -124,7 +115,7 @@ const I18N = {
     language:'Language', noGuide:'EPG removed in this build'
   },
   fr: {
-    navHome:'Accueil',navSports:'Sport',navLive:'TV en direct',navUnified:'Bibliothèque unifiée',navMovie:'Films',navSeries:'Séries',navFavorites:'Favoris',navRecent:'Vu récemment',navDownloads:'Téléchargements',navPlaylist:'Studio playlist',navSettings:'Centre de contrôle',
+    navHome:'Accueil',navSports:'Sport',navLive:'TV en direct',navUnified:'Bibliothèque unifiée',navMovie:'Films',navSeries:'Séries',navFavorites:'Favoris',navRecent:'Vu récemment',navDownloads:'Téléchargements',navPlaylist:'Playlists',navSettings:'Centre de contrôle',
     search:'Rechercher chaînes, films, séries…', addSubscription:'Ajouter un abonnement', manageSubscriptions:'Gérer les abonnements', browse:'Parcourir', ready:'Prêt à diffuser', chooseSubscription:'Choisir un abonnement',
     typeLive:'TV en direct', typeMovie:'Films', typeSeries:'Séries',
     goodMorning:'Bonjour', goodEvening:'Bonsoir', homeTag:'Votre bibliothèque, vos playlists et vos téléchargements — dans une seule expérience.', homePick:'Découvrez du contenu et reprenez la lecture au même endroit.',
@@ -132,7 +123,7 @@ const I18N = {
     language:'Langue', noGuide:'Guide TV supprimé dans cette version'
   },
   it: {
-    navHome:'Home',navSports:'Sport',navLive:'Live TV',navUnified:'Libreria unificata',navMovie:'Film',navSeries:'Serie',navFavorites:'Preferiti',navRecent:'Visti di recente',navDownloads:'Centro download',navPlaylist:'Studio playlist',navSettings:'Centro di controllo',
+    navHome:'Home',navSports:'Sport',navLive:'Live TV',navUnified:'Libreria unificata',navMovie:'Film',navSeries:'Serie',navFavorites:'Preferiti',navRecent:'Visti di recente',navDownloads:'Centro download',navPlaylist:'Playlist',navSettings:'Centro di controllo',
     search:'Cerca canali, film, serie…', addSubscription:'Aggiungi abbonamento', manageSubscriptions:'Gestisci abbonamenti', browse:'Sfoglia', ready:'Pronto per lo streaming', chooseSubscription:'Scegli abbonamento',
     typeLive:'Live TV', typeMovie:'Film', typeSeries:'Serie',
     goodMorning:'Buongiorno', goodEvening:'Buonasera', homeTag:'La tua libreria, le tue playlist e i download — in un’unica esperienza.', homePick:'Scopri contenuti e riprendi la visione dallo stesso posto.',
@@ -140,7 +131,7 @@ const I18N = {
     language:'Lingua', noGuide:'EPG rimosso in questa versione'
   },
   es: {
-    navHome:'Inicio',navSports:'Deportes',navLive:'TV en vivo',navUnified:'Biblioteca unificada',navMovie:'Películas',navSeries:'Series',navFavorites:'Favoritos',navRecent:'Visto recientemente',navDownloads:'Centro de descargas',navPlaylist:'Estudio de playlist',navSettings:'Centro de control',
+    navHome:'Inicio',navSports:'Deportes',navLive:'TV en vivo',navUnified:'Biblioteca unificada',navMovie:'Películas',navSeries:'Series',navFavorites:'Favoritos',navRecent:'Visto recientemente',navDownloads:'Centro de descargas',navPlaylist:'Listas de reproducción',navSettings:'Centro de control',
     search:'Buscar canales, películas, series…', addSubscription:'Agregar suscripción', manageSubscriptions:'Gestionar suscripciones', browse:'Explorar', ready:'Listo para reproducir', chooseSubscription:'Elegir suscripción',
     typeLive:'TV en vivo', typeMovie:'Películas', typeSeries:'Series',
     goodMorning:'Buenos días', goodEvening:'Buenas noches', homeTag:'Tu biblioteca, listas y descargas — en una sola experiencia.', homePick:'Descubre contenido y continúa viendo desde el mismo lugar.',
@@ -385,7 +376,7 @@ async function setView(view) {
   if (!valid) return;
   stopStory();stopClip();
   clearTimeout(searchDelay);shelfObserver?.disconnect();
-  if(app.view==='playlist')clearExtractResults();
+  if(app.view==='playlist')lists.leave();
   if(app.view==='unified'){libraryAbort?.abort();unified.seq++;unified.loading=false;}
   smart.close();app.search='';$('#searchInput').value='';hideGlobalResults();
   app.view = view;
@@ -400,7 +391,7 @@ async function setView(view) {
   $('#sidebar').classList.remove('show');
   if (view === 'settings') { renderSettings(); return; }
   if (view === 'downloads') { await refreshDownloads(); return; }
-  if (view === 'playlist') { renderPlaylistStudio(); return; }
+  if (view === 'playlist') { lists.render(); return; }
   if (view === 'sports') return sports.open($('#mainView'));
   if (view === 'unified' && libraryMode==='offline')return openOffline();
   if (view === 'unified') { if(!unified.selectedProfiles.size)app.profiles.forEach(p=>unified.selectedProfiles.add(p.id));return searchUnifiedLibrary(); }
@@ -1803,7 +1794,7 @@ function renderDetails() {
     <h2 dir="auto">${e(plainTitle(title))}</h2><div class="cinema-stats">${stats.map(([v,label])=>`<span title="${label}">${e(String(v))}</span>`).join('')}${scores}</div>
     ${item.corrected&&item.plot?`<div class="work-story"><p class="cinema-description" dir="auto">${e(item.plot)}</p></div>`:detailStory({provider:providerPlot,rated,detail:selected,lang:settings.language,label,escape:e})}${detailButtons(item,type,type==='movie'||profile()?.kind==='m3u')}${castLine(cast)}
     </div>${castMarkup(cast,selected.castAll,photos)}</div></div><div class="nova-cinema-body" ${type==='movie'&&!metaList.length?'hidden':''}><div class="cinema-section-heading"><div><h3>${type==='movie'?'تفاصيل الفيلم':'المواسم والحلقات'}</h3></div></div>
-    ${type==='series' ? `${(data.familyCombined?'':relatedSeasonsMarkup(app.relatedSeries,item.id))}${seasons.length?`<div class="season-rail">${rail}</div><div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${!data.familyCombined&&app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} بلايليست الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
+    ${type==='series' ? `${(data.familyCombined?'':relatedSeasonsMarkup(app.relatedSeries,item.id))}${seasons.length?`<div class="season-rail">${rail}</div><div class="cinema-season-toolbar"><label>الموسم <select class="season-select" id="seasonSelect" aria-label="الموسم"><optgroup label="مواسم هذا المسلسل">${seasons.map(k=>`<option value="${e(k)}" ${String(k)===String(selectedSeason)?'selected':''}>${e(k)}</option>`).join('')}</optgroup>${!data.familyCombined&&app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).length?`<optgroup label="مواسم منفصلة من نفس الاشتراك">${app.relatedSeries.filter(r=>String(r.id)!==String(item.id)).map(r=>`<option value="related:${e(r.id)}">${e(r.name)}</option>`).join('')}</optgroup>`:''}</select></label><button class="btn btn-secondary" data-action="download-season">${icon('download')} تنزيل الموسم</button><button class="btn btn-ghost" data-action="quick-playlist-season" title="حفظ M3U لحلقات الموسم المحدد">${icon('list')} قائمة الموسم (M3U)</button></div><label class="episode-search">${icon('search')}<input type="search" id="episodeFilter" placeholder="${e(label('ابحث باسم الحلقة أو رقمها'))}" aria-label="${e(label('ابحث باسم الحلقة أو رقمها'))}" value="${e(selected.episodeQuery)}"></label><div class="episode-list">${episodeListMarkup()}</div>`:`<div class="cinema-empty" role="status">${e(label(app.currentInfo?'لا تتوفر حلقات من هذا المصدر':'جارٍ تحميل الحلقات'))}</div>`}` : `<div class="cinema-data-grid">${metaList.length?metaList.map(([v,label])=>`<div><small>${label}</small><strong>${e(v)}</strong></div>`).join(''):''}</div>`}</div>`;
   if(data.unavailableSeasons?.length){
     const note=document.createElement('p');note.setAttribute('role','status');note.textContent=label('تعذر تحميل بعض المواسم')+' · '+data.unavailableSeasons.join('، ');content.append(note);
   }
@@ -2026,281 +2017,6 @@ async function refreshDownloads() {
   const tasks=await window.novaDesktop.downloadsList();
   localDownloads.clear();for(const t of tasks)localDownloads.set(t.id,t);
   if (app.view==='downloads')renderDownloads();
-}
-function persistExtractQueue() {
-  saveLocal('nova.playlist.queue.v1', extractQueue);
-}
-function selectedExtractProfiles() {
-  return [...document.querySelectorAll('[data-extract-profile]:checked')].map(n=>n.dataset.extractProfile);
-}
-function renderPlaylistStudio() {
-  if (!extractProfiles.size && app.activeProfile) extractProfiles.add(app.activeProfile);
-  $('#mainView').innerHTML=`<div class="studio-heading"><div><h1>اصنع قائمتك <span class="gradient-text">بالترتيب اللي تختاره.</span></h1><p>حدد الأفلام والقنوات والمسلسلات بالترتيب، ثم حرّك أي عنصر قبل تصدير M3U أو TXT.</p></div><div class="settings-mark">${icon('list')}</div></div>
-  <section class="studio-section playlist-form"><div class="studio-section-head"><span class="studio-section-icon">${icon('sliders')}</span><div><h2>1. ابحث واختار العناصر</h2><p>تقدر تجمع عناصر من اشتراكات وأقسام مختلفة. إضافتك الأولى تظهر أولًا في قائمة الترتيب.</p></div></div>
-  <div class="playlist-source-section"><strong>مصادر البحث</strong><div class="playlist-source-list">${app.profiles.map(p=>`<label><input type="checkbox" data-extract-profile="${e(p.id)}" ${extractProfiles.has(p.id)?'checked':''}>${e(p.name)}</label>`).join('') || '<small>أضف اشتراك IPTV أولًا</small>'}</div></div>
-  <div class="playlist-grid"><label>نوع المحتوى<select id="extractType" class="studio-select"><option value="live">القنوات المباشرة</option><option value="movie" selected>الأفلام</option><option value="series">المسلسلات (تُصدَّر حلقاتها)</option></select></label>
-  <label>التصنيف<select id="extractCategory" class="studio-select"><option value="">كل التصنيفات</option></select></label>
-  <label>اسم / بحث<input id="extractQuery" placeholder="اسم فيلم أو قناة أو مسلسل" type="search"></label>
-  <label>صيغة الملف<select id="extractFormat" class="studio-select"><option value="m3u">M3U — VLC وIPTV</option><option value="txt">TXT — روابط التشغيل</option></select></label>
-  <label>الحد الأقصى للروابط<select id="extractLimit" class="studio-select"><option>100</option><option selected>500</option><option>1000</option><option>3000</option></select></label>
-  <label id="extractShowsWrap" class="hidden">عدد المسلسلات عند تصدير نتائج البحث<select id="extractShows" class="studio-select"><option>5</option><option selected>20</option><option>50</option><option>100</option></select></label>
-  <label id="extractSeasonWrap" class="hidden">الموسم (لتصدير نتائج البحث بدون قائمة يدوية)<input id="extractSeason" type="number" min="1" max="300" placeholder="فارغ = كل المواسم"></label></div>
-  <div class="playlist-actions"><button class="btn btn-secondary" data-action="studio-import-open">تنزيل قائمة من ملف أو رابط</button><button class="btn btn-secondary" data-action="studio-download-selection">تنزيل الفيديوهات المحددة</button><button class="btn btn-secondary" data-action="playlist-preview">${icon('search')} عرض نتائج البحث واختيار العناصر</button><button class="btn btn-primary" data-action="playlist-export">${icon('download')} حفظ البلايليست بنفس الترتيب</button></div>
-  <div class="playlist-preview-items hidden" id="playlistSelection"><div class="download-toolbar"><strong id="playlistCandidatesTitle">نتائج البحث</strong><div class="download-task-actions"><button class="btn btn-ghost" data-action="extract-select-all">اختيار كل النتائج المعروضة</button><button class="btn btn-ghost" data-action="extract-clear-visible">إلغاء اختيار المعروض</button></div></div><div id="playlistRows"></div><button id="playlistShowMore" class="btn btn-ghost hidden" data-action="extract-more" style="margin-top:13px">عرض نتائج إضافية</button></div>
-  <section class="nova-projects" aria-label="مشاريع البلايليست المحفوظة">
-    <div class="nova-project-title"><div><h2>مشاريعي المحفوظة</h2><p>احفظ ترتيبك الحالي باسم، وافتحه بعد إغلاق التطبيق. البيانات المحفوظة أسماء ومعرّفات فقط، بدون روابط البث.</p></div><span class="nova-project-counter" id="projectCount">0 / 12</span></div>
-    <div class="nova-project-controls"><label>مشروع محفوظ<select id="playlistProjectSelect" class="studio-select"><option value="">مشروع جديد / غير محدد</option></select></label><label>اسم المشروع<input type="text" id="playlistProjectName" maxlength="90" placeholder="مثال: قائمة أفلام الجمعة"></label></div>
-    <div class="nova-project-buttons"><button class="btn btn-primary" data-action="project-save">حفظ الترتيب الحالي</button><button class="btn btn-secondary" data-action="project-new">حفظ كمشروع جديد</button><button class="btn btn-ghost" data-action="project-open">فتح المشروع</button><button class="btn btn-ghost" data-action="project-export">نسخة احتياطية JSON</button><button class="btn btn-ghost" data-action="project-import">استيراد مشروع</button><button class="btn btn-ghost" data-action="project-delete">حذف المشروع</button></div>
-    <input type="file" id="playlistProjectFile" accept="application/json,.json" class="hidden">
-    <p id="novaProjectStatus" class="nova-project-status" aria-live="polite">حفظ المشروع لا يصدر M3U؛ استخدم زر «حفظ البلايليست» للتصدير النهائي.</p>
-  </section>
-  <section class="playlist-queue-panel" aria-labelledby="playlistOrderHeading"><div class="playlist-queue-header"><div><span class="playlist-step-tag">الخطوة الثانية</span><h2 id="playlistOrderHeading">2. رتب البلايليست قبل التصدير</h2><p>اسحب أي سطر أو استخدم الأسهم. اضغط القلم لتعديل اسم العنصر أو مجموعته قبل التصدير. ترتيبك وتعديلاتك محفوظان بالمشاريع.</p></div><strong class="playlist-queue-count" id="extractQueueCount">0 عناصر</strong></div>
-  <div class="playlist-order-toolbar"><button class="btn btn-primary" type="button" data-action="studio-play" ${extractQueue.length?'':'disabled'}>${icon('play')} ${e(label('تشغيل البلايليست'))}</button><label>ترتيب سريع<select class="studio-select" id="extractSort"><option value="manual">ترتيب يدوي (الحالي)</option><option value="picked">حسب وقت الاختيار</option><option value="name">الاسم أ ← ي</option><option value="name-desc">الاسم ي ← أ</option><option value="type">حسب نوع المحتوى</option><option value="source">حسب الاشتراك</option></select></label><button class="btn btn-ghost" data-action="extract-reset-order">استعادة ترتيب الاختيار</button><button class="btn btn-ghost" data-action="extract-dedupe">إزالة التكرارات بالاسم</button><button class="btn btn-ghost" data-action="extract-clear-all">تفريغ القائمة</button></div>
-  <div id="extractQueueRows" class="playlist-queue-list" aria-live="polite"></div><div id="playlistEpisodeEditor" class="nova-episode-editor hidden" aria-live="polite"></div><div class="playlist-queue-note" id="extractQueueNote">لو لم تختر أي عنصر، يمكنك تصدير نتائج البحث العادية، بترتيب السيرفر.</div></section>
-  <p class="playlist-warning">تنبيه خصوصية: ملفات Xtream قد تتضمن بيانات الاشتراك في روابط البث. لا تشاركها بدون تصريح. تُحفظ قائمة الترتيب على جهازك بمعرّفات العناصر وأسمائها فقط، بدون روابط البث.</p><div id="playlistStatus" class="playlist-status" aria-live="polite"></div></section>`;
-  renderExtractQueue();
-  renderPlaylistProjects();
-  $('#playlistProjectFile')?.addEventListener('change',importPlaylistProjectFile);
-  updatePlaylistCategories();
-}
-function renderExtractQueue() {
-  const list = $('#extractQueueRows'), counter = $('#extractQueueCount'), note = $('#extractQueueNote');
-  if (!list || !counter) return;
-  counter.textContent = `${extractQueue.length} عنصر`;
-  const playButton=$('[data-action="studio-play"]');if(playButton)playButton.disabled=!extractQueue.length;
-  const names = {live:'قناة',movie:'فيلم',series:'مسلسل'};
-  list.innerHTML = extractQueue.length ? extractQueue.map((item,idx)=>`<div class="playlist-queue-row" draggable="${extractEditKey===item.key?'false':'true'}" tabindex="0" data-queue-key="${e(item.key)}" aria-label="${e(item.name)}، ترتيب ${idx+1}">
-    <span class="playlist-grab" title="اسحب لإعادة الترتيب" aria-hidden="true">⠿</span><span class="playlist-position">${idx+1}</span>
-    <span class="playlist-queue-name" dir="auto">${e(item.alias||item.name)}${item.alias?` <small class="playlist-original-name">(${e(item.name)})</small>`:''}</span><small class="playlist-queue-source">${e(names[item.type])} · ${e(item.group||item.sourceName || app.profiles.find(p=>p.id===item.profile)?.name || 'مصدر غير متاح')}</small>
-    <span class="playlist-queue-actions">${item.type==='series'?`<button class="queue-icon-btn nova-ep-config" data-action="extract-episodes" data-key="${e(item.key)}" title="اختيار وترتيب حلقات المسلسل">${item.episodeMode==='custom'?`✓ ${item.episodeOrder.length} حلقة`:'☷ الحلقات'}</button>`:''}<button class="queue-icon-btn" data-action="extract-edit" data-key="${e(item.key)}" title="تعديل الاسم والمجموعة" aria-label="تعديل الاسم والمجموعة">✎</button><button class="queue-icon-btn" data-action="extract-up" data-key="${e(item.key)}" ${idx===0?'disabled':''} aria-label="تحريك لأعلى" title="تحريك لأعلى">↑</button><button class="queue-icon-btn" data-action="extract-down" data-key="${e(item.key)}" ${idx===extractQueue.length-1?'disabled':''} aria-label="تحريك لأسفل" title="تحريك لأسفل">↓</button><button class="queue-icon-btn queue-remove" data-action="extract-remove" data-key="${e(item.key)}" aria-label="إزالة ${e(item.name)}" title="إزالة من التحديد">×</button></span>
-    ${extractEditKey===item.key?`<div class="playlist-inline-editor" data-editor-key="${e(item.key)}"><label>الاسم عند التصدير<input class="playlist-alias-input" maxlength="200" placeholder="الاسم الأصلي: ${e(item.name)}" value="${e(item.alias||'')}"></label><label>المجموعة داخل M3U<input class="playlist-group-input" maxlength="150" placeholder="اتركها فارغة للاسم الافتراضي" value="${e(item.group||'')}"></label><button class="btn btn-primary" data-action="extract-edit-save" data-key="${e(item.key)}">حفظ التعديل</button><button class="btn btn-ghost" data-action="extract-edit-cancel">إلغاء</button></div>`:''}
-  </div>`).join('') : `<div class="playlist-order-empty">ما اخترتش حاجة لسه. اضغط «عرض نتائج البحث»، واختار العناصر بالترتيب اللي تحبه.</div>`;
-  if (note) note.textContent = extractQueue.length
-    ? `جاهز لتصدير ${extractQueue.length} عنصر (المسلسل الواحد قد ينتج عدة حلقات). آخر ترتيب معروض هو ترتيب التصدير.`
-    : 'إذا صدّرت بدون اختيار، هيتم استخراج نتائج البحث المطابقة بترتيب السيرفر.';
-  const selectedKeys=selectedExtractKeys();
-  document.querySelectorAll('[data-extract-item]').forEach(input => input.checked = selectedKeys.has(input.dataset.extractItem));
-  if (episodeEditor) renderEpisodeEditor();
-}
-function episodeDraftOrdered() {
-  if(!episodeEditor)return [];
-  const map=new Map(episodeEditor.all.map(ep=>[ep.id,ep]));
-  return episodeEditor.order.map(id=>map.get(id)).filter(Boolean);
-}
-function renderEpisodeEditor(){
-  const box=$('#playlistEpisodeEditor');if(!box)return;
-  if(!episodeEditor){box.classList.add('hidden');box.innerHTML='';return;}
-  const x=episodeEditor;box.classList.remove('hidden');
-  const seasons=[...new Set(x.all.map(ep=>ep.season))];
-  if(!seasons.includes(x.season))x.season=seasons[0]||'';
-  const shown=x.all.filter(ep=>ep.season===x.season);
-  const pickedIds=new Set(x.order);
-  const selected=episodeDraftOrdered();
-  box.innerHTML=`<div class="nova-episode-head"><div><strong>اختيار وترتيب حلقات «${e(x.name)}»</strong><p>رتّب المختار بالأسهم؛ الملف النهائي هيحفظ بنفس الترتيب. التغييرات لا تُحفظ إلا بعد «اعتماد الحلقات».</p></div><button class="btn btn-ghost" data-action="ep-cancel">إغلاق</button></div>
-  <div class="nova-episode-tools"><label>الموسم <select id="episodeSeasonFilter" class="studio-select">${seasons.map(s=>`<option value="${e(s)}" ${s===x.season?'selected':''}>${e(s)}</option>`).join('')}</select></label><button class="btn btn-secondary" data-action="ep-all">كل الحلقات</button><button class="btn btn-ghost" data-action="ep-season-all">إضافة الموسم المعروض</button><button class="btn btn-ghost" data-action="ep-season-none">حذف حلقات الموسم المعروض</button><button class="btn btn-ghost" data-action="ep-none">إلغاء كل الاختيارات</button></div>
-  <div class="nova-episode-columns"><div class="nova-episode-picker"><h4>حلقات الموسم ${e(x.season)} (${shown.length})</h4>${shown.map(ep=>`<label><input type="checkbox" data-episode-pick="${e(ep.id)}" ${pickedIds.has(ep.id)?'checked':''}><span>${e(ep.title||`حلقة ${ep.number}`)}</span><small>حلقة ${e(ep.number)}</small></label>`).join('')}</div>
-  <div class="nova-episode-picked"><h4>الترتيب النهائي (${selected.length})</h4>${selected.length?selected.map((ep,i)=>`<div class="nova-episode-picked-row"><span>${i+1}</span><strong dir="auto">${e(ep.title||`الحلقة ${ep.number}`)}</strong><small>S${e(ep.season)} E${e(ep.number)}</small><button data-action="ep-up" data-id="${e(ep.id)}" ${i===0?'disabled':''} aria-label="لأعلى">↑</button><button data-action="ep-down" data-id="${e(ep.id)}" ${i===selected.length-1?'disabled':''} aria-label="لأسفل">↓</button></div>`).join(''):'<p>اختار حلقات من القائمة على اليمين.</p>'}</div></div>
-  <div class="nova-episode-actions"><span>${selected.length} من ${x.all.length} حلقة محددة</span><button class="btn btn-primary" data-action="ep-save" ${selected.length?'':'disabled'}>اعتماد الحلقات والترتيب</button><button class="btn btn-ghost" data-action="ep-reset">إعادة كل المسلسل للوضع الافتراضي</button></div>`;
-}
-async function openEpisodeEditor(key){
-  const item=extractQueue.find(row=>row.key===key);
-  if(!item||item.type!=='series')return;
-  const box=$('#playlistEpisodeEditor');box.classList.remove('hidden');box.textContent='جارِ جلب حلقات المسلسل…';
-  episodeEditor=null;
-  try{
-    const data=await request(makeUrl('/api/info',{profile:item.profile,type:'series',id:item.id}));
-    if(!extractQueue.some(x=>x.key===key) || app.view!=='playlist')return;
-    const providerEpisodes=flattenEpisodes(data.episodes||{});
-    if(providerEpisodes.length>3000)throw new Error('المسلسل يحتوي على أكثر من 3000 حلقة. قسّم التصدير حسب الموسم.');
-    const all=providerEpisodes.map(ep=>({id:String(ep.id),season:String(ep.season),number:String(ep.episode_num||ep.episode||''),title:String(ep.title||'')}))
-      .filter(ep=>ep.id&&ep.id!=='undefined');
-    if(!all.length)throw new Error('مزود IPTV لم يرجع حلقات قابلة للتحرير لهذا المسلسل');
-    const known=new Set(all.map(ep=>ep.id));
-    const old=item.episodeMode==='custom'?item.episodeOrder.filter(ep=>known.has(ep.id)).map(ep=>ep.id):all.map(ep=>ep.id);
-    episodeEditor={key,name:item.name,all,order:old,season:all[0].season};
-    renderEpisodeEditor();box.scrollIntoView({behavior:'smooth',block:'nearest'});
-  }catch(error){box.textContent=error.message;toast(error.message,true);}
-}
-function updateEpisodeDraft(action,id){
-  const x=episodeEditor;if(!x)return;
-  if(action==='ep-all')x.order=x.all.map(ep=>ep.id);
-  if(action==='ep-none')x.order=[];
-  if(action==='ep-season-all')for(const ep of x.all.filter(y=>y.season===x.season))if(!x.order.includes(ep.id))x.order.push(ep.id);
-  if(action==='ep-season-none')x.order=x.order.filter(k=>!x.all.some(y=>y.id===k&&y.season===x.season));
-  if(action==='ep-up'||action==='ep-down'){
-    const index=x.order.indexOf(id),next=index+(action==='ep-up'?-1:1);
-    if(index>=0&&next>=0&&next<x.order.length)[x.order[index],x.order[next]]=[x.order[next],x.order[index]];
-  }
-  renderEpisodeEditor();
-}
-function renderPlaylistProjects(){
-  const target=$('#playlistProjectSelect');if(!target)return;
-  const selected=playlistProjects.find(p=>p.id===activePlaylistProjectId);
-  target.innerHTML='<option value="">مشروع جديد / غير محدد</option>'+playlistProjects.map(p=>`<option value="${e(p.id)}" ${p.id===activePlaylistProjectId?'selected':''}>${e(p.name)} (${p.rows.length})</option>`).join('');
-  $('#projectCount').textContent=`${playlistProjects.length} / 12`;
-  $('#playlistProjectName').value=selected?.name||'';
-}
-function persistPlaylistProjects(){
-  // Do not silently claim a save if local storage quota is exceeded.
-  localStorage.setItem(PLAYLIST_PROJECTS_KEY,JSON.stringify(playlistProjects));
-  localStorage.setItem('nova.playlist.activeProject',activePlaylistProjectId);
-}
-function writePlaylistProjects(next,id){
-  const previous=playlistProjects,oldId=activePlaylistProjectId;
-  playlistProjects=next;activePlaylistProjectId=id;
-  try{persistPlaylistProjects();}catch(error){playlistProjects=previous;activePlaylistProjectId=oldId;throw new Error('مساحة حفظ المشاريع ممتلئة؛ صدّر مشروعًا كنسخة احتياطية أو احذف بعض المشاريع');}
-  renderPlaylistProjects();
-}
-function savePlaylistProject(asNew=false){
-  const name=$('#playlistProjectName')?.value.trim()||'';
-  const id=(!asNew&&activePlaylistProjectId)||(globalThis.crypto?.randomUUID?.()||`project-${Date.now()}-${Math.floor(Math.random()*1e8)}`);
-  writePlaylistProjects(upsertProject(playlistProjects,{id,name,rows:extractQueue}),id);
-  $('#novaProjectStatus').textContent=`تم حفظ «${name}» (${extractQueue.length} عنصر) على الجهاز.`;
-  toast('تم حفظ مشروع البلايليست');
-}
-function openPlaylistProject(){
-  const project=playlistProjects.find(p=>p.id===activePlaylistProjectId);
-  if(!project)throw new Error('اختار مشروعًا محفوظًا');
-  saveExtractQueue(normalizeSelection(project.rows));
-  $('#novaProjectStatus').textContent=`تم فتح «${project.name}». يمكنك تعديل الترتيب وحفظه من جديد.`;
-  toast(`تم فتح المشروع: ${project.name}`);
-}
-function downloadPlaylistProject(){
-  const project=playlistProjects.find(p=>p.id===activePlaylistProjectId);
-  if(!project)throw new Error('اختار المشروع المطلوب');
-  saveTextFile(exportProject(project),`Infinity-Project-${project.name.replace(/[\\/:*?"<>|]/g,'_')}.json`,'application/json');
-}
-async function importPlaylistProjectFile(ev){
-  const file=ev.target.files?.[0];if(!file)return;
-  try{
-    if(file.size>2_000_000)throw new Error('الملف أكبر من 2MB');
-    const candidate=importProject(await file.text(),globalThis.crypto?.randomUUID?.()||`import-${Date.now()}-${Math.floor(Math.random()*1e8)}`);
-    const next=upsertProject(playlistProjects,candidate);
-    writePlaylistProjects(next,candidate.id);
-    $('#novaProjectStatus').textContent=`تم استيراد «${candidate.name}». اضغط «فتح المشروع» لتحميل ترتيبه.`;
-    toast('تم استيراد المشروع بنجاح');
-  }catch(err){toast(err.message,true);}finally{ev.target.value='';}
-}
-function saveExtractQueue(rows) {
-  extractQueue = rows;
-  persistExtractQueue();
-  const sel = $('#extractSort'); if (sel) sel.value='manual';
-  renderExtractQueue();
-}
-function clearExtractResults(){
-  ++extractPreviewId;
-  extractCandidateLookup.clear();
-  extractCandidates=[];
-  extractCandidateCount=150;
-  $('#playlistRows')?.replaceChildren();
-}
-function selectedExtractKeys(){
-  return new Set(extractQueue.map(row=>row.key));
-}
-function renderExtractCandidates() {
-  const target=$('#playlistSelection'); if (!target) return;
-  target.classList.remove('hidden');
-  const selectedKeys=selectedExtractKeys();
-  const shown=extractCandidates.slice(0,extractCandidateCount);
-  $('#playlistCandidatesTitle').textContent=`${extractCandidates.length} نتيجة · المعروض ${shown.length}`;
-  $('#playlistRows').innerHTML=shown.length?shown.map(item=>`<label class="playlist-choice"><input type="checkbox" data-extract-item="${e(item.key)}" ${selectedKeys.has(item.key)?'checked':''}><span dir="auto">${e(item.name)}</span><small>${e(item.sourceName)} · ${e(({live:'قناة',movie:'فيلم',series:'مسلسل'})[item.type])}</small></label>`).join(''):'<div class="playlist-order-empty">لا توجد نتائج مطابقة. جرب تغيير كلمة البحث أو القسم.</div>';
-  $('#playlistShowMore').classList.toggle('hidden',extractCandidates.length<=extractCandidateCount);
-}
-async function updatePlaylistCategories() {
-  const sel=$('#extractCategory'); if(!sel)return;
-  const type=$('#extractType').value;
-  $('#extractShowsWrap').classList.toggle('hidden',type!=='series');
-  $('#extractSeasonWrap').classList.toggle('hidden',type!=='series');
-  const sources=selectedExtractProfiles();
-  if(sources.length!==1) {
-    sel.innerHTML='<option value="">كل التصنيفات (بحث في عدة اشتراكات)</option>';
-    sel.disabled=true;
-    return;
-  }
-  sel.disabled=false;
-  sel.innerHTML='<option value="">جار جلب التصنيفات…</option>';
-  try { const cats=await getCategories(type,sources[0]); if(!sel.isConnected||$('#extractType').value!==type||selectedExtractProfiles().join()!==sources.join())return;
-    sel.innerHTML='<option value="">كل التصنيفات</option>'+cats.slice(0,500).map(c=>`<option value="${e(c.id)}">${e(c.name)}</option>`).join('');
-  } catch(err) {sel.innerHTML='<option value="">كل التصنيفات</option>';$('#playlistStatus').textContent=err.message;}
-}
-async function previewExtractCandidates() {
-  const type=$('#extractType').value, category=$('#extractCategory').value, query=$('#extractQuery').value.trim().toLocaleLowerCase();
-  const sources=selectedExtractProfiles(), status=$('#playlistStatus');
-  if (!sources.length) {status.textContent='اختار اشتراكًا للبحث أولًا';return;}
-  const requestId=++extractPreviewId;
-  status.textContent=`جار البحث في ${sources.length} اشتراك…`;
-  const result=await Promise.allSettled(sources.map(id=>getCatalog(type,sources.length===1?category:'',id)));
-  if (requestId!==extractPreviewId || app.view!=='playlist') return;
-  clearExtractResults();
-  let failed=0;
-  for (let i=0;i<result.length;i++) {
-    if (result[i].status!=='fulfilled') { failed++;continue; }
-    const source=app.profiles.find(p=>p.id===sources[i]);
-    for (const item of result[i].value) {
-      if(query&&!String(item.name||'').toLocaleLowerCase().includes(query))continue;
-      const row={profile:sources[i],type,id:String(item.id),name:String(item.name||item.id),sourceName:source?.name||sources[i]};
-      row.key=selectionKey(row.profile,row.type,row.id);
-      if(extractCandidateLookup.has(row.key))continue;
-      extractCandidateLookup.set(row.key,row);extractCandidates.push(row);
-    }
-  }
-  renderExtractCandidates();
-  status.textContent=`وجدت ${extractCandidates.length} عنصرًا${failed?`، وتعذر جلب ${failed} اشتراك`:''}. الاختيار يُضاف إلى قائمة الترتيب في الأسفل، ولن تُفقد اختياراتك السابقة عند تغيير البحث.`;
-}
-async function exportPlaylist(asDownload=false) {
-  const status=$('#playlistStatus');
-  const sources=selectedExtractProfiles(),ordered=extractQueue.filter(x=>app.profiles.some(p=>p.id===x.profile));
-  if(extractQueue.length && ordered.length!==extractQueue.length){status.textContent='بعض عناصر الترتيب مرتبطة باشتراك محذوف. احذفها من القائمة أولًا.';return;}
-  if(!ordered.length&&!sources.length) {status.textContent='اختر اشتراكًا واحدًا على الأقل';return;}
-  const type=$('#extractType').value,category=$('#extractCategory').value,query=$('#extractQuery').value,format=$('#extractFormat').value;
-  const maxLinks=Number($('#extractLimit').value),season=$('#extractSeason').value;
-  const usedSources=ordered.length?[...new Set(ordered.map(x=>x.profile))]:sources;
-  if (!asDownload && usedSources.some(id=>app.profiles.find(x=>x.id===id)?.kind==='xtream') && !confirm('ملفات Xtream قد تتضمن بيانات الاشتراك داخل الروابط. هل تريد حفظ القائمة محليًا؟')) {status.textContent='تم إلغاء التصدير';return;}
-  status.textContent='جار تجهيز الروابط حسب ترتيبك…';
-  try {
-    let entries=[];let truncated=false;
-    if (ordered.length) {
-      const groups=groupedSelections(ordered),received=[];
-      for (let i=0;i<groups.length;i++) {
-        const group=groups[i]; status.textContent=`استخراج المجموعة ${i+1} من ${groups.length} مع الحفاظ على ترتيب الاختيارات…`;
-        const body={profile:group.profile,type:group.type,format,category:'',query:'',limit:group.type==='series'?3000:maxLinks,ids:group.ids,maxShows:group.ids.length,season:group.type==='series'?'':'',includeEntries:true};
-        const r=await request('/api/playlist-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-        received.push({profile:group.profile,type:group.type,entries:r.entries||[]});
-        truncated ||= !!r.truncated;
-      }
-      if(truncated && ordered.some(row=>row.type==='series'))throw new Error('عدد الحلقات أكبر من حد التجهيز الآمن. اختر مسلسلات أقل في كل قائمة.');
-      const resolvedKeys=new Set(received.flatMap(group=>(group.entries||[]).map(entry=>selectionKey(group.profile,group.type,entry.parentId))));
-      const missing=ordered.filter(row=>!resolvedKeys.has(row.key));
-      if(missing.length)throw new Error(`تعذر استخراج ${missing.length} عنصر مختار (${missing.slice(0,3).map(x=>x.name).join('، ')}). لم يُحفظ الملف حتى لا تُفقد عناصر من قائمتك.`);
-      entries=customizeOrderedEntries(ordered,received);
-      if(!entries.length)throw new Error('تعذر تجهيز روابط العناصر التي اخترتها');
-    } else {
-      // Unselected export keeps the original full-search workflow.
-      const results=[];
-      for (let i=0;i<sources.length;i++) {
-        status.textContent=`استخراج المصدر ${i+1} من ${sources.length}…`;
-        const body={profile:sources[i],type,category:sources.length===1?category:'',query,format,limit:maxLinks,maxShows:Number($('#extractShows').value),season,includeEntries:true};
-        results.push(await request('/api/playlist-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}));
-      }
-      entries=results.flatMap(r=>r.entries||[]);
-      truncated=results.some(r=>r.truncated);
-    }
-    if(entries.length>maxLinks){
-      if(ordered.length)throw new Error(`اختياراتك تضم ${entries.length} رابطًا، والحد الحالي ${maxLinks}. ارفع الحد قبل التصدير حتى لا تفقد أي حلقة.`);
-      entries=entries.slice(0,maxLinks);truncated=true;
-    }
-    if(asDownload){
-      if(truncated)throw new Error('تجاوزت الاختيارات حد الروابط. ارفع الحد أو حدّد دفعة أصغر.');
-      const videos=entries.filter(row=>row.type!=='live');
-      if(!videos.length)throw new Error('اختر أفلامًا أو حلقات للتنزيل.');
-      const msg=await enqueueStudioList({text:playlistText(videos,'m3u')});
-      status.textContent=msg||'تم إلغاء اختيار المجلد';if(msg)toast(msg);return;
-    }
-    const contents=playlistText(entries,format);
-    saveTextFile(contents,`Infinity-Ordered-${Date.now()}.${format}`,format==='m3u'?'audio/x-mpegurl':'text/plain');
-    status.textContent=`تم حفظ ${entries.length} رابطًا بنفس ترتيب القائمة${truncated?' (تم تطبيق الحد الأقصى للروابط)':''}.`;
-    toast(`تم تصدير ${entries.length} رابطًا بالترتيب`);
-  }catch(err){status.textContent=err.message;toast(err.message,true);}
 }
 let downloadPaintTimer;
 window.novaDesktop?.onDownloadUpdate?.(data=>{
@@ -3678,40 +3394,6 @@ document.addEventListener('error',ev=>{
 document.addEventListener('input',ev=>{
 });
 document.addEventListener('change', ev => {
-  if (ev.target.matches('[data-extract-item]')) {
-    const key=ev.target.dataset.extractItem;
-    if(ev.target.checked) {
-      const candidate=extractCandidateLookup.get(key);
-      if(candidate) saveExtractQueue(addSelection(extractQueue,candidate));
-    } else saveExtractQueue(removeSelection(extractQueue,key));
-    return;
-  }
-  if (ev.target.matches('[data-extract-profile]')) {
-    if(ev.target.checked)extractProfiles.add(ev.target.dataset.extractProfile);
-    else extractProfiles.delete(ev.target.dataset.extractProfile);
-    clearExtractResults();
-    $('#playlistSelection')?.classList.add('hidden');
-    updatePlaylistCategories();return;
-  }
-  if(ev.target.id==='episodeSeasonFilter' && episodeEditor){episodeEditor.season=ev.target.value;renderEpisodeEditor();return;}
-  if(ev.target.matches('[data-episode-pick]') && episodeEditor){
-    const id=ev.target.dataset.episodePick;
-    if(ev.target.checked){if(!episodeEditor.order.includes(id))episodeEditor.order.push(id);}
-    else episodeEditor.order=episodeEditor.order.filter(x=>x!==id);
-    renderEpisodeEditor();return;
-  }
-  if(ev.target.id==='playlistProjectSelect'){
-    activePlaylistProjectId=ev.target.value;
-    localStorage.setItem('nova.playlist.activeProject',activePlaylistProjectId);
-    const project=playlistProjects.find(p=>p.id===activePlaylistProjectId);
-    $('#playlistProjectName').value=project?.name||'';
-    return;
-  }
-  if (ev.target.id === 'extractSort') {
-    if(ev.target.value!=='manual'){const mode=ev.target.value;saveExtractQueue(sortSelection(extractQueue,mode));ev.target.value=mode;}
-    return;
-  }
-  if (ev.target.id === 'extractType') {clearExtractResults();$('#playlistSelection')?.classList.add('hidden');updatePlaylistCategories();return;}
   if (ev.target.id === 'seasonSelect') { const season=String(ev.target.value);if(season.startsWith('related:')){const next=(app.relatedSeries||[]).find(row=>String(row.id)===season.slice(8));if(next)showDetails(next,'series');return;}app.activeSeason=season;app.currentDetail.episodeQuery='';app.currentDetail.episodeLimit=40;renderDetails(); }
   if (ev.target.id === 'downloadSpeed' || ev.target.id === 'downloadRetries') {
     const options={concurrent:downloadConcurrent,speedKBps:ev.target.id==='downloadSpeed'?Number(ev.target.value):downloadSpeed,maxRetries:ev.target.id==='downloadRetries'?Number(ev.target.value):downloadRetries};
@@ -3784,7 +3466,6 @@ document.addEventListener('click', async ev => {
     if (action === 'unified-open') return openUnifiedResult(node.dataset.groupIndex,node.dataset.sourceIndex);
     if(action==='studio-import-open'){$('#studioImportStatus').textContent='';$('#studioImportDialog').showModal();return;}
     if(action==='studio-import-close'){$('#studioImportDialog').close();return;}
-    if(action==='studio-download-selection'){await exportPlaylist(true);return;}
     if (action === 'download-refresh') { await refreshDownloads();return; }
     if (action === 'download-filter') { downloadFilter=node.dataset.filter||'all';renderDownloads();return; }
     if (action === 'download-bulk') {if(window.novaDesktop?.downloadsBulk){await window.novaDesktop.downloadsBulk(node.dataset.mode);await refreshDownloads();}return;}
@@ -3804,61 +3485,6 @@ document.addEventListener('click', async ev => {
     }
     if (action === 'download-control') {try {for(const id of node.dataset.downloadId.split(','))await window.novaDesktop.downloadAction(id,node.dataset.mode);await refreshDownloads();}catch(err){toast(err.message,true);}return;}
     if (action === 'download-show') {const t=localDownloads.get(node.dataset.downloadId);if(t?.filePath)await window.novaDesktop?.showDownload(t.filePath);return;}
-    if (action === 'project-save'||action==='project-new'||action==='project-open'||action==='project-export'||action==='project-delete'||action==='project-import'){
-      try{
-        if(action==='project-save')savePlaylistProject();
-        if(action==='project-new')savePlaylistProject(true);
-        if(action==='project-open')openPlaylistProject();
-        if(action==='project-export')downloadPlaylistProject();
-        if(action==='project-import')$('#playlistProjectFile').click();
-        if(action==='project-delete'){
-          const project=playlistProjects.find(p=>p.id===activePlaylistProjectId);
-          if(!project)throw new Error('اختار مشروعًا للحذف');
-          if(confirm(`حذف مشروع «${project.name}» المحفوظ؟`)){
-            writePlaylistProjects(removeProject(playlistProjects,project.id),'');
-            $('#novaProjectStatus').textContent='تم حذف المشروع المحفوظ؛ القائمة الحالية لم تتغير.';
-          }
-        }
-      }catch(err){toast(err.message,true);}
-      return;
-    }
-    if (action === 'extract-select-all') {
-      let rows=extractQueue;
-      document.querySelectorAll('[data-extract-item]').forEach(n=>{const candidate=extractCandidateLookup.get(n.dataset.extractItem);if(candidate)rows=addSelection(rows,candidate);});
-      saveExtractQueue(rows);return;
-    }
-    if (action === 'extract-clear-visible') {
-      let rows=extractQueue;
-      document.querySelectorAll('[data-extract-item]').forEach(n=>rows=removeSelection(rows,n.dataset.extractItem));
-      saveExtractQueue(rows);return;
-    }
-    if (action === 'extract-clear-all') {if(extractQueue.length&&confirm('تفريغ كل العناصر المختارة من البلايليست؟'))saveExtractQueue([]);return;}
-    if (action === 'extract-reset-order') {saveExtractQueue(sortSelection(extractQueue,'picked'));return;}
-    if (action === 'extract-dedupe') {const unique=removeDuplicateNames(extractQueue);const removed=extractQueue.length-unique.length;saveExtractQueue(unique);toast(removed?`تم حذف ${removed} عنصر مكرر مع الاحتفاظ بالأول`:'لا توجد أسماء مكررة');return;}
-    if (action === 'extract-episodes') {await openEpisodeEditor(node.dataset.key);return;}
-    if (action === 'ep-cancel') {episodeEditor=null;renderEpisodeEditor();return;}
-    if (action === 'ep-save') {if(!episodeEditor?.order.length)return toast('اختار حلقة واحدة على الأقل',true);
-      const all=new Map(episodeEditor.all.map(x=>[x.id,x]));
-      const order=episodeEditor.order.map(id=>all.get(id)).filter(Boolean);
-      saveExtractQueue(setEpisodeOrder(extractQueue,episodeEditor.key,order));episodeEditor=null;renderEpisodeEditor();toast(`تم حفظ ترتيب ${order.length} حلقة`);return;}
-    if (action === 'ep-reset') {if(episodeEditor){saveExtractQueue(setEpisodeOrder(extractQueue,episodeEditor.key,[],false));episodeEditor=null;renderEpisodeEditor();toast('تمت استعادة جميع حلقات المسلسل');}return;}
-    if (['ep-all','ep-none','ep-season-all','ep-season-none','ep-up','ep-down'].includes(action)) {updateEpisodeDraft(action,node.dataset.id);return;}
-    if (action === 'extract-edit') {extractEditKey=extractEditKey===node.dataset.key?'':node.dataset.key;renderExtractQueue();return;}
-    if (action === 'extract-edit-cancel') {extractEditKey='';renderExtractQueue();return;}
-    if (action === 'extract-edit-save') {
-      const editor=[...document.querySelectorAll('[data-editor-key]')].find(x=>x.dataset.editorKey===node.dataset.key);
-      if(!editor)return;
-      saveExtractQueue(updateSelectionMetadata(extractQueue,node.dataset.key,{
-        alias:editor.querySelector('.playlist-alias-input')?.value||'',
-        group:editor.querySelector('.playlist-group-input')?.value||''
-      }));extractEditKey='';renderExtractQueue();toast('تم حفظ الاسم والمجموعة في قائمة التصدير');return;
-    }
-    if (action === 'extract-up') {saveExtractQueue(shiftSelection(extractQueue,node.dataset.key,-1));return;}
-    if (action === 'extract-down') {saveExtractQueue(shiftSelection(extractQueue,node.dataset.key,1));return;}
-    if (action === 'extract-remove') {saveExtractQueue(removeSelection(extractQueue,node.dataset.key));return;}
-    if (action === 'extract-more') {extractCandidateCount+=150;renderExtractCandidates();return;}
-    if (action === 'playlist-preview') {await previewExtractCandidates();return;}
-    if (action === 'playlist-export') {await exportPlaylist();return;}
     if (action === 'ratings-save'){
       const row=node.closest('[data-key-row]'), input=row.querySelector('input');
       if(!input.value.trim()){input.focus();return;}
@@ -4380,7 +4006,7 @@ $('#video').addEventListener('dblclick',()=>{if(!artPlayer)toggleCinemaFullscree
 let libraryMode='online', offlineRows=[], offlineQuery='', globalRevision=0, globalChoices=[], globalCursor=-1;
 let pickerChoices=[], pickerGeneration=0, detailTarget=null, queueSequence=0, queueEdited=false, nextDetached=null;
 const sections=[
- ['home','الرئيسية'],['unified','المكتبة الموحدة'],['offline','المكتبة الأوفلاين'],['live','القنوات المباشرة'],['movie','الأفلام'],['series','المسلسلات'],['favorites','المفضلة'],['recent','شوهد مؤخرًا'],['downloads','التنزيلات'],['playlist','استوديو البلايليست'],['settings','مركز التحكم'],['accounts','الاشتراكات']
+ ['home','الرئيسية'],['unified','المكتبة الموحدة'],['offline','المكتبة الأوفلاين'],['live','القنوات المباشرة'],['movie','الأفلام'],['series','المسلسلات'],['favorites','المفضلة'],['recent','شوهد مؤخرًا'],['downloads','التنزيلات'],['playlist','قوائم التشغيل'],['settings','مركز التحكم'],['accounts','الاشتراكات']
 ];
 function libraryTabs(){
  return `<div class="library-tabs"><button type="button" data-action="library-mode" data-mode="online" aria-pressed="${libraryMode==='online'}">${e(t('navUnified'))}</button><button type="button" data-action="library-mode" data-mode="offline" aria-pressed="${libraryMode==='offline'}">${e(label('على الجهاز وGoogle Drive'))}</button></div>`;
@@ -4425,7 +4051,7 @@ async function findEverything(query,update,{mediaOnly=false,signal,progress=()=>
   for(const [view,title] of sections)add('view',label(title),view,'v:'+view,'الأقسام');
   for(const [key,title] of [...SETTINGS_GROUPS.flatMap(x=>x.fields),deleteConfirmation])add('setting',label(title),key,'s:'+key,'مركز التحكم');
   for(const p of app.profiles)add('account',p.name,p.id,'a:'+p.id,'الاشتراكات');
-  for(const p of playlistProjects)add('project',p.name,p.id,'p:'+p.id,'استوديو البلايليست');
+  for(const p of lists.all)add('project',p.name,p.id,'p:'+p.id,'قوائم التشغيل');
  }
  for(const r of [...Object.values(app.favorites||{}),...(Array.isArray(app.recent)?app.recent:[])]){
   if(!r?.item)continue;const item={...r.item,profile:r.profile||app.activeProfile,type:r.type};
@@ -4673,7 +4299,7 @@ async function chooseSearch(r){
  if(r.kind==='view'){if(r.data==='accounts')return openProfiles();libraryMode=r.data==='offline'?'offline':'online';return setView(r.data==='offline'?'unified':r.data);}
  if(r.kind==='setting'){await setView('settings');const el=document.querySelector('[data-setting="'+CSS.escape(r.data)+'"]');el?.focus();el?.scrollIntoView({block:'center'});return;}
  if(r.kind==='account'){openProfiles();profileFormMode(r.data);return;}
- if(r.kind==='project'){activePlaylistProjectId=r.data;await setView('playlist');openPlaylistProject();return;}
+ if(r.kind==='project'){await setView('playlist');lists.show(r.data);lists.render();return;}
  if(r.kind==='download'){downloadQuery=r.name;return setView('downloads');}
  if(r.kind==='offline'){const row=offlineQueueRow(r.data);return play(row.item,'movie',row.id,row.ext,{queue:[row],profile:'offline'});}
  if(r.kind==='episode'){return playRow({...r.data,item:{id:r.data.parentId,name:r.data.series},type:'series'},null);}
@@ -4725,13 +4351,13 @@ function playerAct(action,value=0,words=''){
   return action==='status'?{ok:true,...nowPlaying()}:{ok:true};
 }
 /** What the assistant does in the app beside its screens. */
-const listNamed=words=>{const w=aliasKey(words||'');return playlistProjects.find(p=>aliasKey(p.name)===w)||w&&playlistProjects.find(p=>aliasKey(p.name).includes(w)||w.includes(aliasKey(p.name)))||null;};
+const listNamed=words=>{const w=aliasKey(words||'');return lists.all.find(p=>aliasKey(p.name)===w)||w&&lists.all.find(p=>aliasKey(p.name).includes(w)||w.includes(aliasKey(p.name)))||null;};
 const sameTitle=(name,words)=>{const a=aliasKey(plainTitle(name||'')),b=aliasKey(plainTitle(words||''));return Boolean(b)&&(a===b||a.includes(b));};
 const listRow=w=>({...w.sources[0],type:w.type,profile:w.sources[0].profile||app.activeProfile,name:w.name||w.sources[0].name});
 const appControl={
   /** What would be lost, in words, when that cannot be brought back; otherwise nothing. */
   playlistLoss(act,name,works,title){
-    const p=listNamed(name)||(!name&&playlistProjects.length===1?playlistProjects[0]:null);if(!p)return '';if(act==='delete')return 'the whole playlist '+p.name+' ('+p.rows.length+')';
+    const p=listNamed(name)||(!name&&lists.all.length===1?lists.all[0]:null);if(!p)return '';if(act==='delete')return 'the whole playlist '+p.name+' ('+p.rows.length+')';
     const left=p.rows.filter(r=>!works.some(w=>w.sources.some(s=>String(s.id)===r.id&&w.type===r.type))&&!(title&&sameTitle(r.name,title)));return left.length?'':'the whole playlist '+p.name+', because this is its last title';
   },
   /** The saved playlists, and the list of what is playing now. */
@@ -4750,19 +4376,19 @@ const appControl={
       const added=assignQueue(rows);if(!added.length)return {ok:false,error:'There is nothing to play in that title.'};const at=queueCursor(),place=act==='queue_next'&&at>=0?at+1:app.playerQueue.length;if(at<0&&!nextDetached)nextDetached=added[0].queueKey;
       app.playerQueue=[...app.playerQueue.slice(0,place),...added,...app.playerQueue.slice(place)];queueEdited=true;renderCinemaQueue();return {ok:true,added:works.map(w=>w.name||w.sources[0].name),count:app.playerQueue.length};
     }
-    if(act==='names')return {ok:true,playlists:playlistProjects.map(p=>({name:p.name,titles:p.rows.length}))};
-    const known=listNamed(name)||(!name&&playlistProjects.length===1?playlistProjects[0]:null),names=playlistProjects.map(p=>p.name),again=()=>{if(app.view==='playlist')renderPlaylistStudio();};
+    if(act==='names')return {ok:true,playlists:lists.all.map(p=>({name:p.name,titles:p.rows.length}))};
+    const known=listNamed(name)||(!name&&lists.all.length===1?lists.all[0]:null),names=lists.all.map(p=>p.name);
     if(act==='create'||act==='add'&&!known&&name){
-      if(act==='create'&&playlistProjects.some(p=>aliasKey(p.name)===aliasKey(name)))return {ok:false,error:'There is already a playlist of this name. Use add.'};if(!name)return {ok:false,error:'Ask the person for a name.'};if(!works.length)return {ok:false,error:'A playlist needs at least one title. Find titles first and give their refs.'};
-      const id=crypto.randomUUID(),rows=works.map(listRow).reduce(addSelection,[]);writePlaylistProjects(upsertProject(playlistProjects,{id,name,rows}),id);again();return {ok:true,playlist:name,created:true,count:rows.length,rows:works};
+      if(act==='create'&&lists.all.some(p=>aliasKey(p.name)===aliasKey(name)))return {ok:false,error:'There is already a playlist of this name. Use add.'};if(!name)return {ok:false,error:'Ask the person for a name.'};if(!works.length)return {ok:false,error:'A playlist needs at least one title. Find titles first and give their refs.'};
+      const id=crypto.randomUUID(),rows=works.map(listRow).reduce(addSelection,[]);lists.write(upsertProject(lists.all,{id,name,rows}));return {ok:true,playlist:name,created:true,count:rows.length,rows:works};
     }
     if(!known)return {ok:false,error:'There is no playlist of that name.',playlists:names};
-    if(act==='add'){if(!works.length)return {ok:false,error:'Say in refs which titles. Use find first.'};const rows=works.map(listRow).reduce(addSelection,known.rows);if(rows.length===known.rows.length)return {ok:true,playlist:known.name,note:'It was already in the list.'};writePlaylistProjects(upsertProject(playlistProjects,{id:known.id,name:known.name,rows}),known.id);again();return {ok:true,playlist:known.name,added:rows.length-known.rows.length,count:rows.length};}
-    const drop=()=>{writePlaylistProjects(removeProject(playlistProjects,known.id),'');again();};
+    if(act==='add'){if(!works.length)return {ok:false,error:'Say in refs which titles. Use find first.'};const rows=works.map(listRow).reduce(addSelection,known.rows);if(rows.length===known.rows.length)return {ok:true,playlist:known.name,note:'It was already in the list.'};lists.write(upsertProject(lists.all,{id:known.id,name:known.name,rows}));return {ok:true,playlist:known.name,added:rows.length-known.rows.length,count:rows.length};}
+    const drop=()=>{lists.write(removeProject(lists.all,known.id));};
     if(act==='delete'){drop();return {ok:true,deleted:known.name};}
     if(act==='remove'){
       const gone=known.rows.filter(r=>works.some(w=>w.type===r.type&&w.sources.some(s=>String(s.id)===r.id))||title&&sameTitle(r.name,title));if(!gone.length)return {ok:false,error:'That title is not in this playlist.',titles:known.rows.slice(0,40).map(r=>r.name)};
-      const rows=known.rows.filter(r=>!gone.includes(r));if(rows.length)writePlaylistProjects(upsertProject(playlistProjects,{id:known.id,name:known.name,rows}),known.id);else drop();again();return {ok:true,playlist:known.name,removed:gone.map(r=>r.name),count:rows.length};
+      const rows=known.rows.filter(r=>!gone.includes(r));if(rows.length)lists.write(upsertProject(lists.all,{id:known.id,name:known.name,rows}));else drop();return {ok:true,playlist:known.name,removed:gone.map(r=>r.name),count:rows.length};
     }
     if(act==='play'){const rows=[];for(const r of known.rows)rows.push(...await playableRows(r).catch(()=>[]));if(!rows.length)return {ok:false,error:'Nothing in this playlist can be played now.'};const list=assignQueue(rows);await playRow(list[0],list);return {ok:true,playing:known.name,count:list.length};}
     const items=new Map();for(const k of new Set(known.rows.map(r=>r.profile+'|'+r.type))){const [owner,type]=[k.slice(0,k.lastIndexOf('|')),k.slice(k.lastIndexOf('|')+1)];items.set(k,new Map((app.profiles.some(p=>p.id===owner)?await getCatalog(type,'',owner).catch(()=>[]):[]).map(x=>[String(x.id),x])));}
@@ -4864,7 +4490,7 @@ function showPicker(title,html){const dialog=$('#libraryPicker');$('#pickerTitle
 $('#libraryPicker').addEventListener('close',()=>{pickerGeneration++;pickerChoices=[];if(app.nativeEmbedded)window.novaDesktop?.showNativeVideo?.(true).catch(()=>{});});
 function detailPicker(rows=null){
  const d=app.currentDetail;if(!rows&&!d)return;detailTarget=rows||[{...d.item,type:d.type,profile:app.activeProfile}];
- showPicker('أضف إلى بلايليست',`<label>${e(label('القائمة'))}<select id="targetProject"><option value="">${e(label('قائمة جديدة'))}</option>${playlistProjects.map(p=>`<option value="${e(p.id)}">${e(p.name)}</option>`).join('')}</select></label><label id="targetNameLabel">${e(label('اسم القائمة'))}<input id="targetProjectName" maxlength="90" autocomplete="off"></label><button class="btn btn-primary" data-action="detail-list-save">${e(label('إضافة'))}</button>`);
+ showPicker('أضف إلى قائمة تشغيل',`<label>${e(label('القائمة'))}<select id="targetProject"><option value="">${e(label('قائمة جديدة'))}</option>${lists.all.map(p=>`<option value="${e(p.id)}">${e(p.name)}</option>`).join('')}</select></label><label id="targetNameLabel">${e(label('اسم القائمة'))}<input id="targetProjectName" maxlength="90" autocomplete="off"></label><button class="btn btn-primary" data-action="detail-list-save">${e(label('إضافة'))}</button>`);
 }
 async function playableRows(item){
  const owner=item.profile||app.activeProfile,id=String(item.id);
@@ -4882,11 +4508,15 @@ async function playRow(row,list){
  selectSourceProfile(row.profile);
  return play(row.item,row.type,row.id,row.ext,{profile:row.profile,queue:list||[row],queueKey:row.queueKey,episodeEntries:row.episodeEntries||[],explicitResume:false});
 }
-async function studioPlay(){
- const rows=[];for(const item of extractQueue)rows.push(...await playableRows(item));
- if(!rows.length)throw Error(label('القائمة فارغة'));
- const list=assignQueue(rows);await playRow(list[0],list);
+/** Plays the titles of a playlist in their order, from one of them when it is named. */
+async function playList(items,key=''){
+ const rows=[];let at=0,failed;for(const item of items){if(item.key===key)at=rows.length;try{rows.push(...await playableRows(item));}catch(error){failed=error;}}
+ if(!rows.length)throw failed||Error(label('القائمة فاضية'));
+ const list=assignQueue(rows);await playRow(list[Math.min(at,list.length-1)],list);
 }
+const lists=createPlaylists({e,icon,label,toast,number,request,getCatalog,getCategories,load:loadLocal,save:saveLocal,saveFile:saveTextFile,play:playList,
+ profiles:()=>app.profiles,active:()=>app.activeProfile,picture:historyArt,search:(items,type,query)=>compileSearch(query).search(items,type).map(hit=>hit.row),
+ episodes:async row=>flattenEpisodes((await request(makeUrl('/api/info',{profile:row.profile,type:'series',id:row.id}))).episodes||{}),download:text=>enqueueStudioList({text})});
 function openQueuePicker(){
  showPicker('إضافة فيديو',`<label class="offline-filter">${icon('search')}<input id="queuePickerQuery" type="search" placeholder="${e(label('ابحث في التطبيق'))}"></label><div id="queuePickerChoices" class="picker-results"></div>`);
  searchQueuePicker();
@@ -5002,13 +4632,12 @@ document.addEventListener('click',async ev=>{
   if(action==='offline-play'){const list=assignQueue(offlineItems().map(offlineQueueRow)),row=list.find(x=>x.id===node.dataset.id);if(row)return await playRow(row,list);}
   if(action==='detail-to-list')return detailPicker();
   if(action==='detail-list-save'){
-   const existing=playlistProjects.find(x=>x.id===$('#targetProject').value),name=existing?.name||$('#targetProjectName').value.trim();
+   const existing=lists.all.find(x=>x.id===$('#targetProject').value),name=existing?.name||$('#targetProjectName').value.trim();
    if(!name){$('#targetProjectName').focus();throw Error(label('اكتب اسم القائمة'));}
    const id=existing?.id||crypto.randomUUID(),rows=detailTarget.reduce(addSelection,existing?.rows||[]);
-   writePlaylistProjects(upsertProject(playlistProjects,{id,name,rows}),id);$('#libraryPicker').close();toast(label('تم الحفظ')+' · '+name);return;
+   lists.write(upsertProject(lists.all,{id,name,rows}));$('#libraryPicker').close();toast(label('تم الحفظ')+' · '+name);return;
   }
   if(action==='index-episodes'){const state=await request('/api/episode-index',{method:'POST'});toast(label('فهرسة أسماء الحلقات')+' · '+state.done+'/'+state.total);return;}
-  if(action==='studio-play')return await studioPlay();
   if(action==='queue-add')return openQueuePicker();
   if(action==='queue-clear'){checkedQueueKeys.clear();app.playerQueue=[];queueEdited=true;nextDetached=null;renderCinemaQueue();}
  }catch(err){toast(err.message,true);}
@@ -5052,30 +4681,6 @@ $('#profileUrl').addEventListener('change',ev=>{
     const user=url.searchParams.get('username'),password=url.searchParams.get('password');
     if(user&&password){$('#profileUser').value=user;$('#profilePassword').value=password;ev.target.value=url.origin;toast('تم استخراج رابط Xtream وبيانات الاشتراك من get.php');}
   }catch{}
-});
-
-// Drag-and-drop is complemented by up/down controls for keyboard and accessibility users.
-document.addEventListener('dragstart', event=>{
-  const row=event.target.closest?.('[data-queue-key]'); if(!row)return;
-  extractDraggingKey=row.dataset.queueKey;
-  event.dataTransfer.effectAllowed='move';
-  event.dataTransfer.setData('text/plain',extractDraggingKey);
-  row.classList.add('dragging');
-});
-document.addEventListener('dragover',event=>{
-  const row=event.target.closest?.('[data-queue-key]');if(!row||!extractDraggingKey)return;
-  event.preventDefault();event.dataTransfer.dropEffect='move';
-  document.querySelectorAll('.playlist-queue-row.drag-target').forEach(x=>x.classList.remove('drag-target'));
-  if(row.dataset.queueKey!==extractDraggingKey)row.classList.add('drag-target');
-});
-document.addEventListener('drop',event=>{
-  const row=event.target.closest?.('[data-queue-key]');if(!row||!extractDraggingKey)return;
-  event.preventDefault();saveExtractQueue(moveSelection(extractQueue,extractDraggingKey,row.dataset.queueKey));
-  extractDraggingKey='';
-  document.querySelectorAll('.playlist-queue-row.drag-target').forEach(x=>x.classList.remove('drag-target'));
-});
-document.addEventListener('dragend',()=>{
-  extractDraggingKey='';document.querySelectorAll('.playlist-queue-row.dragging,.playlist-queue-row.drag-target').forEach(x=>x.classList.remove('dragging','drag-target'));
 });
 
 // Localize inserted UI controls. Playback clock ticks must not traverse the library.

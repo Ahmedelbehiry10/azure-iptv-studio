@@ -99,49 +99,14 @@ video{object-fit:var(--video-fit,contain)}
 .cinema-season-toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:21px}.cinema-season-toolbar label{display:flex;align-items:center;gap:10px;font-size:12px}.cinema-season-toolbar .season-select{margin:0;color:#fff}.nova-episode{background:#131b2d;border:1px solid #293752;padding:14px 18px;gap:13px;min-height:78px}.nova-episode:hover{background:#1b2845;border-color:#846bff}.nova-episode .episode-number{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid #ffffff22;background:#202943;border-radius:12px;color:#b9abff;font-size:19px;font-weight:700}.nova-episode .episode-label{flex:1;min-width:0}.nova-episode .episode-label strong{font-size:13px;color:#fff;display:block;margin-bottom:6px}.nova-episode .episode-label small{color:#93a2c0;font-size:11px}.cinema-empty{padding:40px 26px;background:var(--studio-surface);border:1px dashed var(--studio-border);border-radius:15px;text-align:center;font-size:13px;line-height:2;color:var(--studio-muted)}
 /* downloads and SeriesCraft-inspired playlist studio */
 .download-toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.download-list{display:grid;gap:12px}.download-task{background:var(--studio-surface);border:1px solid var(--studio-border);padding:20px 23px;border-radius:16px}.download-task-title,.download-task-footer{display:flex;align-items:center;justify-content:space-between;gap:18px}.download-task-title strong{font-size:14px;word-break:break-word}.download-state{white-space:nowrap;background:var(--studio-elevated);padding:6px 9px;border-radius:9px;color:var(--studio-muted);font-size:11px}.state-completed{color:#6eddb5}.state-error{color:#ffa0a9}.state-downloading{color:#bba9ff}.download-meter{height:7px;background:var(--studio-elevated);border:1px solid var(--studio-border);border-radius:10px;overflow:hidden;margin:18px 0 12px}.download-meter>span{display:block;height:100%;background:linear-gradient(90deg,#7365fa,#55bce9);border-radius:10px;transition:width .25s}.download-task-footer small{color:var(--studio-muted)}.download-task-actions{display:flex;flex-wrap:wrap;gap:5px}.download-task-actions .btn{font-size:11px;padding:7px 10px}.download-error{font-size:11px;color:#ff99a6;line-height:1.9;margin:11px 0 0}
-.playlist-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 25px}.playlist-grid label{display:flex;flex-direction:column;gap:9px;font-size:12px;color:var(--studio-muted)}.playlist-grid input,.playlist-grid select{width:100%;max-width:none;background:var(--studio-elevated);color:var(--studio-ink);border:1px solid var(--studio-border);border-radius:10px;padding:12px;outline:none;direction:rtl;text-align:right;font-family:inherit}.playlist-grid input:focus,.playlist-grid select:focus{border-color:var(--studio-accent)}.playlist-actions{display:flex;gap:10px;margin-top:27px;flex-wrap:wrap}.playlist-warning{margin:19px 0 8px!important;background:var(--studio-elevated);border:1px solid var(--studio-border);border-radius:10px;padding:13px 15px;color:var(--studio-muted);font-size:11px!important;line-height:1.85}.playlist-status{color:var(--studio-accent);font-size:12px;line-height:1.8;min-height:24px}
 @media(max-width:720px){.nova-cinema-main{padding:54px 23px 24px;grid-template-columns:110px minmax(0,1fr);gap:18px}.nova-cinema-poster{height:175px;border-radius:10px}.nova-cinema-copy h2{font-size:21px}.cinema-description{max-height:100px;font-size:11px}.nova-cinema-body{padding:20px}.cinema-data-grid,.playlist-grid{grid-template-columns:1fr}.download-task-footer{align-items:flex-start;flex-direction:column}.cinema-section-heading{align-items:flex-start;flex-direction:column}}
-.playlist-source-section{margin:0 0 22px;padding:18px 20px;border:1px solid var(--studio-border);background:var(--studio-elevated);border-radius:12px}.playlist-source-section>strong{display:block;margin-bottom:14px;color:var(--studio-ink);font-size:12px}.playlist-source-list{display:flex;flex-wrap:wrap;gap:9px}.playlist-source-list label{display:flex;align-items:center;gap:8px;background:var(--studio-surface);border:1px solid var(--studio-border);border-radius:9px;padding:9px 13px;font-size:12px;color:var(--studio-ink);cursor:pointer}.playlist-source-list input,.playlist-choice input{accent-color:var(--studio-accent-strong)}.playlist-preview-items{margin:24px 0;padding:18px;background:var(--studio-elevated);border:1px solid var(--studio-border);border-radius:12px}.playlist-preview-items #playlistRows{max-height:390px;overflow-y:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.playlist-choice{display:flex;gap:9px;align-items:center;padding:11px 12px;border:1px solid var(--studio-border);border-radius:8px;color:var(--studio-ink);font-size:12px;cursor:pointer}.playlist-choice span{flex:1;overflow-wrap:anywhere}.playlist-choice small{color:var(--studio-muted)}@media(max-width:700px){.playlist-preview-items #playlistRows{grid-template-columns:1fr}}
 /* NOVA 3.2 — Ordered Playlist Studio */
-.playlist-queue-panel{margin:27px 0 3px;background:linear-gradient(145deg,rgba(40,45,75,.45),rgba(9,16,33,.45));border:1px solid var(--studio-border);padding:24px;border-radius:18px}
-.playlist-queue-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:19px}
-.playlist-queue-header h2{font-size:18px;font-weight:750;color:var(--studio-ink);margin:9px 0}
-.playlist-queue-header p{font-size:12px;line-height:1.9;color:var(--studio-muted);margin:0;max-width:650px}
-.playlist-step-tag{font-size:10px;font-weight:750;letter-spacing:.035em;color:var(--studio-accent);border:1px solid var(--studio-border);padding:5px 9px;border-radius:7px}
-.playlist-queue-count{white-space:nowrap;font-size:13px;padding:10px 14px;background:var(--studio-elevated);border:1px solid var(--studio-border);border-radius:10px;color:var(--studio-ink)}
-.playlist-order-toolbar{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:0 0 15px}
-.playlist-order-toolbar label{display:flex;flex:1;min-width:180px;gap:7px;flex-direction:column;font-size:11px;color:var(--studio-muted)}
-.playlist-order-toolbar select{background:var(--studio-elevated);color:var(--studio-ink);border:1px solid var(--studio-border);border-radius:10px;padding:10px 13px;width:100%;font-family:inherit}
-.playlist-order-toolbar .btn{font-size:11px;padding:11px 12px}
-.playlist-queue-list{display:grid;gap:7px;max-height:460px;overflow-y:auto;padding:3px}
-.playlist-queue-row{display:flex;gap:11px;align-items:center;border:1px solid var(--studio-border);background:var(--studio-surface);border-radius:11px;padding:10px 12px;min-height:62px;transition:border-color .15s,background .15s;cursor:grab}
-.playlist-queue-row:active{cursor:grabbing}
-.playlist-queue-row:hover{border-color:var(--studio-accent)}
-.playlist-queue-row.dragging{opacity:.42;border-style:dashed}
-.playlist-queue-row.drag-target{border:2px dashed var(--studio-accent-strong);background:var(--studio-elevated)}
-.playlist-grab{font-size:23px;color:var(--studio-muted);line-height:1;user-select:none;flex:none}
-.playlist-position{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;color:var(--studio-accent);font-weight:800;font-variant-numeric:tabular-nums;background:var(--studio-elevated);border:1px solid var(--studio-border)}
-.playlist-queue-name{flex:1;min-width:0;font-size:13px;font-weight:600;color:var(--studio-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.playlist-queue-source{font-size:10px;color:var(--studio-muted);min-width:80px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.playlist-queue-actions{display:flex;gap:5px;flex:none;direction:ltr}
 .queue-icon-btn{display:grid;place-items:center;background:var(--studio-elevated);color:var(--studio-ink);border:1px solid var(--studio-border);border-radius:8px;width:33px;height:33px;font-size:18px;cursor:pointer}
 .queue-icon-btn:hover:not(:disabled){background:var(--studio-accent-strong);color:#fff}
 .queue-icon-btn:disabled{opacity:.3;cursor:default}
 .queue-icon-btn.queue-remove:hover{background:#bb3546}
-.playlist-order-empty{padding:23px;border:1px dashed var(--studio-border);border-radius:12px;color:var(--studio-muted);font-size:12px;text-align:center;line-height:1.9;grid-column:1/-1}
-.playlist-queue-note{font-size:11px;color:var(--studio-muted);margin-top:13px;line-height:1.8}
-.playlist-preview-items .playlist-choice{min-width:0}
-.playlist-preview-items .playlist-choice span{min-width:0}
-.playlist-preview-items .playlist-choice small{white-space:nowrap;font-size:10px;max-width:115px;text-overflow:ellipsis;overflow:hidden}
-:root[data-theme="light"] .playlist-queue-panel{background:linear-gradient(145deg,#f6f4ff,#fff)}
-@media(max-width:730px){.playlist-queue-panel{padding:14px}.playlist-queue-header{flex-direction:column}.playlist-queue-source{display:none}.playlist-queue-row{gap:6px;padding:9px}.playlist-grab{font-size:16px}.playlist-position{width:26px;height:26px}.queue-icon-btn{width:29px;height:30px}.playlist-queue-name{font-size:11px}}
 
 /* NOVA 4.6: inline playlist metadata editor */
-.playlist-queue-row {flex-wrap:wrap}
-.playlist-inline-editor {display:flex;flex-wrap:wrap;align-items:end;gap:10px;flex-basis:100%;margin:9px 0 4px;padding:12px;border-radius:12px;background:rgba(11,17,34,.38);border:1px solid rgba(141,153,189,.21)}
-.playlist-inline-editor label {display:flex;flex-direction:column;gap:5px;flex:1 1 160px;font-size:12px}
-.playlist-inline-editor input {padding:10px;border:1px solid rgba(141,153,189,.31);background:var(--surface,#141b2c);color:var(--text,#f1f5ff);border-radius:9px;min-width:0;width:100%}
-.playlist-original-name {opacity:.55;font-size:11px;font-weight:400}
 
 /* Watch progress UI — poster overlays + per-episode bars. */
 .poster-watch-progress{position:absolute;z-index:4;left:9px;right:9px;bottom:9px;height:5px;border-radius:999px;overflow:hidden;background:rgba(4,8,18,.62);box-shadow:0 1px 7px rgba(0,0,0,.35);backdrop-filter:blur(6px);pointer-events:none}
@@ -263,17 +228,6 @@ body { background: radial-gradient(ellipse 65% 25% at 70% -6%,rgba(96,66,185,.13
 #playerModal.nova-theater-active video{width:100%;height:100%;max-height:none;object-fit:contain}
 #playerModal.nova-theater-active .player-hint{display:none}
 /* NOVA 4.2 – editable playlist workspaces */
-.nova-projects{display:grid;gap:15px;margin:22px 0;padding:24px;border:1px solid rgba(141,113,243,.37);border-radius:20px;background:radial-gradient(ellipse at 95% 0%,rgba(117,91,224,.21),transparent 46%),linear-gradient(140deg,#151d33,#11192b);color:#eaf0ff}
-.nova-project-title{display:flex;align-items:start;justify-content:space-between;gap:12px}
-.nova-project-title h2{font-size:20px;line-height:1.4;margin:6px 0 5px;color:#f2f2ff}
-.nova-project-title p,.nova-project-status{font-size:12px;line-height:1.9;color:#9cadd0;margin:0}
-.nova-project-counter{font-size:12px;color:#c7baff;background:rgba(117,96,220,.14);border-radius:20px;padding:8px 12px;direction:ltr;white-space:nowrap}
-.nova-project-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.nova-project-controls label{display:grid;gap:7px;font-size:12px;color:#b6c0d7}
-.nova-project-controls input{background:rgba(11,20,38,.8);border:1px solid rgba(155,156,204,.35);padding:12px 14px;border-radius:11px;color:#f4f2ff;min-width:0;font:inherit}
-.nova-project-controls input:focus-visible{outline:2px solid #9b8cff;outline-offset:2px}
-.nova-project-buttons{display:flex;gap:9px;flex-wrap:wrap}
-.nova-project-buttons .btn{font-size:11px;padding:11px 13px;min-height:38px}
 .nova-buffer-status{display:flex;align-items:center;justify-content:space-between;gap:16px;direction:rtl;background:#0d1524;color:#a4b5d3;font-size:11px;padding:8px 22px;border-top:1px solid rgba(139,157,207,.1)}
 .nova-buffer-track{width:140px;height:5px;background:rgba(138,157,198,.2);border-radius:8px;overflow:hidden;display:block}
 .nova-buffer-track span{height:100%;width:0;display:block;background:linear-gradient(90deg,#8f78ff,#47cfbc);transition:width .3s}
@@ -310,23 +264,6 @@ body { background: radial-gradient(ellipse 65% 25% at 70% -6%,rgba(96,66,185,.13
 #playerModal.nova-embedded-active .video-wrap #playerLoading{visibility:hidden!important;}
 #playerModal.nova-embedded-active .nova-playback-tools{opacity:1!important;}
 .nova-ep-config{padding:7px 12px!important;min-width:max-content;width:auto!important;font-weight:800;color:#c8b8ff!important}
-.nova-episode-editor{border:1px solid rgba(139,110,255,.4);border-radius:18px;background:#0d1530;padding:22px;margin:20px 0;}
-.nova-episode-head{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;}
-.nova-episode-head strong{font-size:17px}.nova-episode-head p{font-size:12px;color:#a8b4d2;margin:7px 0}
-.nova-episode-tools{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;margin:16px 0}
-.nova-episode-tools label{display:flex;gap:8px;align-items:center}
-.nova-episode-columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.nova-episode-columns h4{margin:0 0 10px;font-size:14px}
-.nova-episode-picker,.nova-episode-picked{max-height:420px;overflow:auto;border-radius:12px;background:#090f22;padding:12px}
-.nova-episode-picker label{display:flex;gap:10px;padding:9px;border-bottom:1px solid #293050;align-items:center}
-.nova-episode-picker label span,.nova-episode-picked-row strong{flex:1;min-width:0;font-size:12px}
-.nova-episode-picker label small,.nova-episode-picked-row small{font-size:10px;color:#9da8c2}
-.nova-episode-picked-row{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid #293050}
-.nova-episode-picked-row button{border:1px solid #565c85;border-radius:5px;background:#202a4d;color:white;padding:4px 8px;cursor:pointer}
-.nova-episode-picked-row button:disabled{opacity:.3;cursor:default}
-.nova-episode-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px}
-.nova-episode-actions span{margin-inline-end:auto}
-@media(max-width:750px){.nova-episode-columns{grid-template-columns:1fr}}
 
 .nova-mpv-control-panel{border:1px solid rgba(122,99,230,.35);border-radius:14px;background:#111a34;margin:8px 14px;padding:13px}
 .nova-mpv-control-top{display:flex;justify-content:space-between;gap:12px;color:#e6e3ff;font-size:13px;margin-bottom:9px}
