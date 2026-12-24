@@ -17,7 +17,8 @@ test('single upload, gated fan-out, revocation, bounded replay and expiry',async
  await code(409,'create',secret);
  const join=async()=> (await json('join',invite,{name:'guest'})).id;
  const a=await join(),b=await join(),c=await join(),d=await join();
- await code(409,'join',invite);
+ for(let i=0;i<30;i++)await json('leave',await join()); // no limit on viewers
+ const crowd=[];for(let i=0;i<30;i++)crowd.push(await join());for(const g of crowd)await json('leave',g);
  await code(403,'stop',a);
  await code(403,'approve',b,{id:b});
  await code(204,'read',a);
@@ -78,9 +79,9 @@ test('host relay adapter sends one stream, restarts on admission and stops after
  assert.equal(pre.headers.get('access-control-allow-origin'),'http://127.0.0.1:4173');
  const guest=async(path,token,body={})=>original(base+'/'+path,{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(body)});
  const stream={getAudioTracks:()=>[{}]};
- assert.throws(()=>onlineParty('http://example.test',secret,stream));
+ assert.throws(()=>onlineParty('http://example.test',secret,()=>stream));
  const failures=[];
- const adapter=onlineParty('https://example.test',secret,stream,msg=>failures.push(msg));
+ const adapter=onlineParty('https://example.test',secret,()=>stream,msg=>failures.push(msg));
  const {owner,url}=await adapter.api('create');
  const join=async()=> (await (await guest('join',new URL(url).hash.slice(1))).json()).id;
  const a=await join(),b=await join();

@@ -21,7 +21,7 @@ export function socialRoom(guests,now=Date.now){
   const frames=users.filter(u=>u!==person&&!u.blocked).flatMap(u=>u.frames.filter(f=>f.seq>after)).sort((a,b)=>a.seq-b.seq);
   return {frames,after:audioSeq,blocked:!!person.blocked};
  }
- let phase='live',deadline=0,sequence=0,serial=0;
+ let film=true,phase='live',deadline=0,sequence=0,serial=0;
  function admitted(){
   return [...guests.values()].filter(g=>g.admitted);
  }
@@ -49,7 +49,7 @@ export function socialRoom(guests,now=Date.now){
    speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
    moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
-   ready:!!g?.ready,canStart:phase==='lobby'&&people.length>0&&people.every(p=>p.ready),
+   ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
    people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,blocked:!!p.blocked,ready:p.ready,self:p===g})),
    messages:messages.filter(m=>m.seq>(g?.since||0))
   };
@@ -66,6 +66,7 @@ export function socialRoom(guests,now=Date.now){
    if(data.inside.includes(p.number||0))p.called=now();else delete p.called;
    if(data.talking.includes(p.number||0))p.spoke=now();
   }
+  if(!g&&op==='film')film=data.on===true;
   if(!g&&op==='title')title=String(data.title||'').slice(0,80);
   if(!g&&op==='delegate')moderator=target?.number||0;
   if(!g||g.number===moderator){

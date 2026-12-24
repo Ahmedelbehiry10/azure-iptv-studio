@@ -60,7 +60,7 @@ form.onsubmit=async e=>{
  const button=form.querySelector('button');button.disabled=true;
  try{
   const res=await send('join',{avatar:Number(form.querySelector('[name=tint]:checked').value),name:form.querySelector('input').value.trim()});
-  if(!res.ok){message.textContent=res.status===409?'الغرفة ممتلئة':'الدعوة غير متاحة';button.disabled=false;return}
+  if(!res.ok){message.textContent=res.status===409?'في طلبات كتير مستنية الموافقة. جرّب كمان شوية':'الدعوة غير متاحة';button.disabled=false;return}
   token=(await res.json()).id;
   form.hidden=true;exit.hidden=false;message.textContent='في انتظار موافقة المضيف';
   chat=lounge(document.querySelector('main'),async data=>{

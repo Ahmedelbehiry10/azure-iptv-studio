@@ -16,9 +16,9 @@ test('lobby readiness, host-only countdown, cancellation and server clock',()=>{
  assert.deepEqual(room.view(b),{pending:true});
  room.act({op:'admit',id:'b'});
  room.act({op:'ready',ready:true},a);
- assert.equal(room.act({op:'start'}).phase,'lobby');
- room.act({op:'ready',ready:true},b);
  assert.equal(room.act({op:'start'},b).phase,'lobby');
+ // The host does not wait for everybody to press ready: b never did.
+ assert.equal(room.view().people.find(p=>p.name==='B').ready,false);
  assert.equal(room.act({op:'start'}).remaining,5000);
  time+=2000;
  assert.equal(room.act({op:'cancel'},a).remaining,3000);

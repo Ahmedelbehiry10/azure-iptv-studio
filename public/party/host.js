@@ -15,26 +15,41 @@ panel.innerHTML=`<img class="party-back" alt="" hidden>
 <label><input type="radio" name="partyWay" id="partyInternet"><span><strong>عبر الإنترنت</strong><small>تجريبي، ومحتاج خادم خاص بيك بتثق فيه</small></span></label></div>
 <label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label>
 <div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://relay.example" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
-<section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة المحتوى ده</span></label>
+<section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة اللي هعرضه في السهرة</span></label>
 <label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ونبدأ كلنا مع بعض بعد عدّ تنازلي</span></label><button id="partyStart" class="party-main">افتح الغرفة</button></section>
-<p class="party-note">لحد ٤ ضيوف. اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتقفل بعد ٤ ساعات أو لما تقفل الفيديو.</p></div></div>
+<p class="party-note">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز. اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></div></div>
 <article hidden><div class="party-door"><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالموبايل وادخل على طول</figcaption></figure>
 <div class="party-link"><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy" class="party-main">نسخ الدعوة</button></div>
 <div id="partyMembers"></div><div class="party-ticket"></div><button id="partyStop">إنهاء الغرفة</button></div><div class="party-room"></div></article>
 <p role="status"></p>`;
 document.body.append(panel);
 const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[readonly]'),consent=panel.querySelector('#partyConsent input');
-const status=text=>panel.querySelector('[role=status]').textContent=text;
-let room,poster='';
-video.addEventListener('azure-party-art',e=>{poster=e.detail});
-const filmName=()=>$('#watchTitle')?.textContent.trim()||'';
+const line=panel.querySelector('[role=status]'),kept=[panel.querySelector('.party-setup'),panel.querySelector('article'),line],live=panel.querySelector('.party-live');
+const status=text=>line.textContent=text;
+let room,poster='',spot=null,over=null;
+video.addEventListener('azure-party-art',e=>{poster=e.detail;tell()});
+const watching=()=>!$('#playerModal').classList.contains('hidden');
+const filmName=()=>watching()?$('#watchTitle')?.textContent.trim()||'':'';
+/* The page of the watch party shows this same room: its parts stand in the page, and move into the panel while that is open. */
+const listeners=new Set(),tell=()=>{for(const f of listeners)f(party.state)};
+function settle(){const inPage=!panel.open&&spot?.isConnected;for(const el of kept)(inPage?spot:panel).append(el)}
+export const party={
+ on(f){listeners.add(f)},
+ get state(){return {open:!!room?.owner,opening:!!room&&!room.owner,since:room?.since||0,film:!!room?.film,title:room?.film?filmName():'',poster:room?.film?poster:'',phase:room?.social?.phase||'',people:room?.social?.people||[],waiting:room?.members?.filter(m=>!m.admitted).length||0,votes:room?.social?.votes||null,link:link.value,wait:!!room?.waiting,over}},
+ place(el){spot=el;dress();settle();if(el){loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)}},
+ dress(art,name){hall={art,name};dress()},
+ say:data=>room?.owner?room.api('social',room.owner,{data}):Promise.reject(Error('الغرفة غير متاحة')),
+ stop:()=>stop()
+};
+let hall={};
 function dress(){
- panel.querySelector('.party-film').textContent=filmName();
- for(const i of panel.querySelectorAll('.party-back,.party-screen img')){i.hidden=!poster;i.onerror=()=>{i.hidden=true};if(poster&&i.src!==poster)i.src=poster}
+ const art=watching()?poster:hall.art||'';
+ panel.querySelector('.party-film').textContent=filmName()||hall.name||'';
+ for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true};if(art&&i.src!==art)i.src=art}
 }
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
 for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=!internet.checked;networkRow.hidden=internet.checked||network.options.length<2};
-panel.addEventListener('close',()=>{password.value=''});
+panel.addEventListener('close',()=>{password.value='';settle()});
 const api=async(action,token,data={})=>{
  const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(8000)});
  if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
@@ -53,34 +68,65 @@ async function loadNetworks(){
   if(!rows.length)status('اتصل بشبكة Wi-Fi أو كابل محلي لدعوة الضيوف');
  }catch{networkRow.hidden=true}
 }
-entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();dress();panel.showModal();loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)};
+entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();dress();panel.showModal();settle();loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)};
 panel.addEventListener('keydown',e=>e.stopPropagation());
 function stop(message='تم إنهاء الغرفة'){
  const r=room;if(!r)return;
  room=null;r.ticket?.();r.chat?.dispose();r.call?.dispose();clearTimeout(r.timer);
  for(const pc of r.peers.values())pc.close();
- r.stream.getTracks().forEach(t=>t.stop());
+ r.stream?.getTracks().forEach(t=>t.stop());
+ if(r.owner&&r.guests.size)over={at:r.since,minutes:Math.max(1,Math.round((Date.now()-r.since)/60000)),guests:[...r.guests.values()],films:[...r.films]};
  if(r.owner)r.api('stop',r.owner).catch(()=>{});
- panel.querySelector('article').hidden=true;
+ kept[1].hidden=true;
  consent.checked=false;start.disabled=false;link.value='';$('#partyMembers').replaceChildren();
  const badge=document.querySelector('.art-control-azure-party button');if(badge)delete badge.dataset.guests;
- panel.classList.remove('is-open');panel.querySelector('.party-live').hidden=true;panel.querySelector('.party-setup').hidden=false;
- entry.textContent='مشاهدة جماعية';status(message);
+ panel.classList.remove('is-open');live.hidden=true;kept[0].hidden=false;
+ entry.textContent='مشاهدة جماعية';status(message);tell();over=null;
 }
 $('#partyStop').onclick=()=>stop();
 $('#partyCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText(link.value);status('تم نسخ الدعوة')}
  catch{link.select();status('انسخ الرابط المحدد')}
 };
-for(const ev of ['emptied','ended','error','loadstart'])video.addEventListener(ev,()=>stop());
-video.addEventListener('play',()=>{if(room?.onBreak)video.pause()});
+/** The film that plays goes to everybody in the room. A new one takes the place of the last without a new invitation. */
+function attach(){
+ const r=room;if(!r?.owner||r.film||video.readyState<2||!video.videoWidth)return;
+ let stream;
+ if(!video.captureStream||video.mediaKeys)return status('الفيديو ده محمي ومش بيتشارك. اختار غيره');
+ try{stream=video.captureStream()}catch{return status('التقاط هذا المصدر غير متاح')}
+ const picture=stream.getVideoTracks()[0];if(!picture)return status('الفيديو غير قابل للمشاركة');
+ clearTimeout(r.leaving);r.stream=stream;r.film=true;r.films.add(safeTitle(filmName()));
+ for(const pc of r.peers.values())for(const l of pc.lines)l.sender.replaceTrack(track(r,l.kind)).catch(()=>{});
+ if(r.online)r.renew=true;
+ say(r,{op:'title',title:safeTitle(filmName())});say(r,{op:'film',on:true});
+ if(r.waiting&&Number.isFinite(video.duration)){r.held=true;video.pause()}
+ status(!stream.getAudioTracks().length?'هذا المصدر يرسل صورة فقط':r.waiting?'الفيلم جاهز. دوس «ابدأ» لما تتجمعوا':'');dress();tell();
+}
+const track=(r,kind)=>r.stream?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null,say=(r,data)=>r.api('social',r.owner,{data}).catch(()=>{});
+function detach(){
+ const r=room;if(!r?.film)return;r.film=r.held=false;r.online?.halt();
+ // Changing the source of the same film takes a moment: that is not told to the guests.
+ r.leaving=setTimeout(()=>{if(room===r&&!r.film){say(r,{op:'film',on:false});tell()}},1800);tell();
+}
+for(const ev of ['emptied','ended'])video.addEventListener(ev,detach);
+for(const ev of ['playing','loadeddata','play'])video.addEventListener(ev,attach);
+video.addEventListener('play',()=>{if(room?.onBreak||room?.held)video.pause()});
 window.addEventListener('pagehide',()=>stop());
-new MutationObserver(()=>{if($('#playerModal').classList.contains('hidden'))stop()}).observe($('#playerModal'),{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{if(!watching()&&panel.open)panel.close()}).observe($('#playerModal'),{attributes:true,attributeFilter:['class']});
+// Each guest gets a copy made for him. The graphics card makes H.264 copies, so many guests do not tire the processor.
+function preferCard(pc){
+ try{
+  const all=RTCRtpSender.getCapabilities('video').codecs,first=all.filter(c=>/h264/i.test(c.mimeType));
+  if(first.length)for(const t of pc.getTransceivers())if(t.receiver.track.kind==='video')t.setCodecPreferences([...first,...all.filter(c=>!first.includes(c))]);
+ }catch{}
+}
 async function accept(r,id,epoch){
  if(room!==r||r.peers.has(id))return;
  const pc=new RTCPeerConnection();pc.epoch=epoch;r.peers.set(id,pc);
  try{
-  for(const track of r.stream.getTracks())pc.addTrack(track,r.stream);
+  // Both lines are there from the start, also for a film without sound: the next one may have it.
+  pc.lines=['video','audio'].map(kind=>({kind,sender:pc.addTransceiver(track(r,kind)||kind,{direction:'sendonly',streams:[r.out]}).sender}));
+  preferCard(pc);
   const sdp=await description(pc);
   if(room===r&&r.peers.has(id))await api('offer',r.owner,{id,sdp});
  }catch{pc.close();r.peers.delete(id);status('تعذر توصيل الضيف')}
@@ -89,7 +135,8 @@ async function poll(r){
  try{
   const {members,social}=await r.api('poll',r.owner);
   if(r!==room)return;
-  r.chat.render(social);r.call?.sync(members,social.people);
+  r.social=social;r.members=members;for(const p of social.people)r.guests.set(p.number,p.name);
+  r.chat.render(social);r.call?.sync(members,social.people);tell();
   if(social.paused&&!r.onBreak){
    r.onBreak=true;r.resume=!video.paused;video.pause();
   }else if(!social.paused&&r.onBreak){
@@ -97,15 +144,16 @@ async function poll(r){
    if(r.resume)video.play().catch(()=>status('اضغط تشغيل لاستئناف العرض'));
   }
   if(r.waiting&&social.phase==='live'){
-   r.waiting=false;
-   if(r.paused)video.play().catch(()=>status('اضغط تشغيل لبدء الفيديو'));
+   r.waiting=false;const held=r.held;r.held=false;tell();
+   status('');
+   if(held)video.play().catch(()=>status('اضغط تشغيل لبدء الفيديو'));
   }
   for(const [id,pc] of r.peers)if(!members.some(g=>g.id===id&&g.epoch===pc.epoch)){pc.close();r.peers.delete(id)}
   const box=$('#partyMembers');
   for(const el of [...box.children])if(!members.some(g=>g.id===el.dataset.id))el.remove();
   const badge=document.querySelector('.art-control-azure-party button');if(badge)badge.dataset.guests=String(members.length);
   entry.textContent='● إدارة البث ('+members.length+')';
- const live=panel.querySelector('.party-live');live.hidden=false;live.textContent=members.length?members.length+' من 4 معاك':'مستنيين الضيوف';
+  live.hidden=false;live.textContent=members.length?members.length+' معاك':'مستنيين الضيوف';
   for(const {id,name,answer,approved,admitted,epoch} of members){
    let row=[...box.children].find(el=>el.dataset.id===id);
    if(!row){
@@ -119,14 +167,16 @@ async function poll(r){
     };
     box.append(row);
    }
+   row.classList.toggle('is-waiting',!admitted);
    if(!admitted||social.phase!=='live'){
     row.children[1].disabled=!!admitted||social.phase==='countdown';
     row.children[1].textContent=admitted?'في الصالة':'قبول';
     continue;
    }
+   if(!r.film&&(r.online?!approved:!r.peers.has(id))){row.children[1].disabled=true;row.children[1].textContent='مستني الفيلم';continue}
    if(!r.online&&!r.peers.has(id))accept(r,id,epoch);
    if(r.online){
-    if(!approved)await r.online.approve(id);
+    if(!approved||r.renew&&r.film){r.renew=false;await r.online.approve(id)}
     if(room!==r)return;
     row.children[1].disabled=true;
     row.children[1].textContent=approved?'مقبول':'جارٍ الربط';
@@ -145,15 +195,10 @@ async function poll(r){
 }
 start.onclick=async()=>{
  if(!consent.checked)return status('أكد إذن المشاركة أولاً');
- if(!video.videoWidth||video.paused||!video.captureStream||video.mediaKeys)return status('شغّل فيديو متوافقًا غير محمي أولاً');
- let stream;
- try{stream=video.captureStream()}catch{return status('التقاط هذا المصدر غير متاح')}
- if(!stream.getVideoTracks().length){stream.getTracks().forEach(t=>t.stop());return status('الفيديو غير قابل للمشاركة')}
- const r=room={peers:new Map(),stream};start.disabled=true;
- stream.getVideoTracks()[0].onended=()=>{if(room===r)stop()};
+ const r=room={peers:new Map(),out:new MediaStream(),films:new Set(),guests:new Map(),since:Date.now()};start.disabled=true;tell();
  try{
   if(internet.checked){
-   r.online=onlineParty(mode.querySelector('[type=url]').value,password.value,stream,msg=>{if(room===r)stop(msg)});
+   r.online=onlineParty(mode.querySelector('[type=url]').value,password.value,()=>r.film?r.stream:null,msg=>{if(room===r)stop(msg)},status);
    password.value='';
   }
   r.api=r.online?.api||api;
@@ -164,18 +209,18 @@ start.onclick=async()=>{
   if(r.waiting){
    await r.api('social',owner,{data:{op:'lobby'}});
    if(room!==r)return;
-   if(Number.isFinite(video.duration)){video.pause();r.paused=true}
   }
-  r.api('social',owner,{data:{op:'title',title:safeTitle(filmName())}}).catch(()=>{});
+  await r.api('social',owner,{data:{op:'film',on:false}});
+  if(room!==r)return;
   if(!r.online)r.call=hostCall({answer:(id,n,sdp)=>r.api('voiceAnswer',owner,{id,n,sdp}),tell:data=>r.api('social',owner,{data:{op:'call',...data}}).catch(()=>{})});
-  r.chat=lounge(panel.querySelector('.party-room'),data=>r.api('social',owner,{data}),true,!!r.online,r.call&&{transport:r.call});
+  r.chat=lounge(kept[1].querySelector('.party-room'),data=>r.api('social',owner,{data}),true,!!r.online,r.call&&{transport:r.call});
   import('./ticket.js').then(({ticket,drawCode})=>{
    if(room!==r)return;
-   drawCode(panel.querySelector('.party-code canvas').getContext('2d'),url,0,0,440);
-   r.ticket=ticket(panel.querySelector('.party-ticket'),url,$('#watchTitle')?.textContent,poster,!!r.online);
+   drawCode(kept[1].querySelector('.party-code canvas').getContext('2d'),url,0,0,440);
+   r.ticket=ticket(kept[1].querySelector('.party-ticket'),url,filmName()||hall.name,watching()?poster:hall.art||'',!!r.online);
   }).catch(()=>{if(room===r)status('تعذر إنشاء البطاقة، رابط الدعوة متاح')});
-  if(!r.online)lanAccessNotice(panel.querySelector('.party-door'));
-  link.value=url;panel.querySelector('article').hidden=false;panel.querySelector('.party-setup').hidden=true;panel.classList.add('is-open');
-  status(stream.getAudioTracks().length?'في انتظار الضيوف':'هذا المصدر يرسل صورة فقط');poll(r);
+  if(!r.online)lanAccessNotice(kept[1].querySelector('.party-door'));
+  link.value=url;kept[1].hidden=false;kept[0].hidden=true;panel.classList.add('is-open');
+  status('في انتظار الضيوف');attach();tell();poll(r);
  }catch(err){if(room===r)stop(err.message)}
 };

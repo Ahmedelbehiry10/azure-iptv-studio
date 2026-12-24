@@ -54,12 +54,7 @@ export async function createParty(ip,certificate){
    const {token,action,name,sdp,data,avatar}=JSON.parse(raw);
    const ip=req.socket.remoteAddress;
    if(action==='join'&&token===invite){
-    // Unadmitted requests must not hold the four seats: drop the oldest waiting one.
-    if(guests.size>=4){
-     const waiting=[...guests].filter(([,g])=>!g.admitted).sort((a,b)=>a[1].joined-b[1].joined)[0];
-     if(!waiting||Date.now()-waiting[1].joined<20000)return reply(409);
-     guests.delete(waiting[0]);
-    }
+    // Any number of guests may come. One device may only have two requests waiting for the host.
     if([...guests.values()].filter(g=>g.ip===ip&&!g.admitted).length>=2)return reply(429);
     const id=key();
     guests.set(id,{epoch:0,avatar,name:String(name||'ضيف').slice(0,32),last:Date.now(),joined:Date.now(),ip});
@@ -86,7 +81,7 @@ export async function createParty(ip,certificate){
   }catch{if(!res.headersSent)reply(400)}
  };
  const server=http.createServer(serve),safe=certificate?https.createServer(certificate,serve):null;
- for(const s of [server,safe])if(s){s.maxConnections=24;s.requestTimeout=10000}
+ for(const s of [server,safe])if(s){s.requestTimeout=10000}
  await new Promise((ok,no)=>server.once('error',no).listen(0,ip,ok));
  origin='http://'+ip+':'+server.address().port;
  // Without it the room still works; the guests hear the call but cannot speak.

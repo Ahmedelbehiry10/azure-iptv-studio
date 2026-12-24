@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createParty} from '../desktop/party.mjs';
-test('private invitations, isolation, capacity, removal and shutdown',async t=>{
+test('private invitations, isolation, any number of guests, removal and shutdown',async t=>{
  const r=await createParty('127.0.0.1');
  const host=(action,id,sdp)=>r.handle({token:r.owner,action,id,sdp});
  t.after(()=>{if(!r.closed)host('stop')});
@@ -16,10 +16,10 @@ test('private invitations, isolation, capacity, removal and shutdown',async t=>{
  assert.deepEqual(await (await send(id,'poll')).json(),{});
  host('offer',id,'test');
  assert.equal((await (await send(id,'poll')).json()).offer,'test');
- // Guests are admitted one by one (as the host would); the 4 seats then fill up.
+ // Guests are admitted one by one (as the host would); there is no limit on them.
  host('offer',id,'test');
- for(let i=0;i<3;i++){const res=await join();assert.equal(res.status,200);host('offer',(await res.json()).id,'test')}
- assert.equal((await join()).status,409);
+ for(let i=0;i<60;i++){const res=await join();assert.equal(res.status,200);host('offer',(await res.json()).id,'test')}
+ assert.equal(host('poll').members.length,61);
  host('remove',id);
  assert.equal((await send(id,'poll')).status,403);
  host('stop');assert.equal(r.closed,true);

@@ -3,7 +3,7 @@
 // where the person is, what they look at, and what he should hold.
 import {best,bitmapOf,layer} from './shared/scene-pictures.js';import {stand,onScreen} from './shared/jarvis-seats.js';
 const root=document.documentElement,main=document.getElementById('mainView'),nav=document.querySelector('#sidebar .nav');
-const PLACES={home:'home',live:'alone',sports:'alone',movie:'section',series:'section',unified:'section',playlist:'alone',favorites:'section',recent:'section',downloads:'alone',settings:'alone'};
+const PLACES={home:'home',live:'alone',sports:'alone',movie:'section',series:'section',unified:'section',playlist:'alone',party:'alone',favorites:'section',recent:'section',downloads:'alone',settings:'alone'};
 let worker=null,box=null,canvas=null,sent='',timer=0,late=0,failed=false,head=null,pointed='',hand='',cards=[],diving=0,mood='rest';const faces=new Set();
 const on=()=>root.dataset.world==='stark',still=()=>root.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches,rtl=()=>root.dir!=='ltr';
 // He is drawn at the true dots of the screen, up to 4K.

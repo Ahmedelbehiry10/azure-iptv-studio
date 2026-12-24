@@ -2,7 +2,7 @@
 import {planSchema,readPlan} from './smart-search.mjs';
 import {DEFAULT_SETTINGS,ALLOWED,RANGES} from '../public/shared/nova-settings.js';
 
-export const PAGES=['home','live','sports','movie','series','unified','favorites','recent','downloads','playlist','settings'];
+export const PAGES=['home','live','sports','movie','series','unified','favorites','recent','downloads','playlist','party','settings'];
 export const PLAYER=['status','pause','resume','forward','back','seek','restart','next','previous','volume','louder','quieter','mute','unmute','fullscreen','speed','captions','audio','small_window','television','next_channel','previous_channel','close'];
 export const ACTIONS=['back','refresh','search','show_all','scroll_down','scroll_up','top','bottom','download','follow','account','accounts','minimize','follow_sport','unfollow_sport','remind_match','forget_match'];
 export const MOVES=['next','previous','more','compare','keep','all'];

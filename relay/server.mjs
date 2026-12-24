@@ -92,7 +92,8 @@ export function relay(secret,now=Date.now){
     return send(404);
    }
    if(path==='/join'&&token===r.invite){
-    if(r.guests.size>=4)return send(409);
+    // No limit on viewers. Only requests that the host has not answered yet are bounded, so a leaked link cannot fill the memory.
+    if([...r.guests.values()].filter(g=>!g.approved&&!g.admitted).length>=200)return send(409);
     const id=key();
     r.guests.set(id,{avatar:body.avatar,name:String(body.name||'ضيف').slice(0,32),last:now(),approved:false});
     return send(200,{id});
@@ -109,7 +110,7 @@ export function relay(secret,now=Date.now){
    return send(200,r.chunks.get(body.seq));
   }catch{if(!res.headersSent)send(400)}
  });
- server.maxConnections=48;server.requestTimeout=12000;server.headersTimeout=10000;
+ server.requestTimeout=12000;server.headersTimeout=10000;
  server.once('close',()=>clearInterval(timer));
  return server;
 }

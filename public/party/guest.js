@@ -5,10 +5,10 @@ import {guestCall} from './call.js';
 const $=s=>document.querySelector(s),video=$('video'),form=$('form'),msg=$('p');
 // The secure page is given the seat that the guest already has, and the invite in case that seat is gone.
 const [invite,seat]=location.hash.slice(1).split('~');history.replaceState(null,'','#'+invite);
-let secure,moved=false,token=seat||invite,pc,timer,done=false;
+let resting=false,secure,moved=false,token=seat||invite,pc,timer,done=false;
 const send=async(action,extra={})=>{
  const r=await fetch('/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra}),keepalive:action==='leave',signal:AbortSignal.timeout(8000)});
- if(!r.ok)throw Error(r.status===409?'الغرفة ممتلئة':'الدعوة غير متاحة أو انتهت الجلسة');
+ if(!r.ok)throw Error(r.status===429?'في طلبين من الجهاز ده مستنيين موافقة المضيف':'الدعوة غير متاحة أو انتهت الجلسة');
  return r.json();
 };
 function end(message){
@@ -53,7 +53,10 @@ function enter(){
  chat=lounge(document.querySelector('main'),async data=>{
   const state=await send('social',{data});
   if(state.title&&$('#film').textContent!==state.title)$('#film').textContent=state.title;
-  if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
+  // Between two films the picture rests and says so.
+  if(state.phase){const between=state.film===false;document.querySelector('.partyStage').classList.toggle('is-between',between&&!video.hidden);
+   if(!video.hidden&&between!==resting){resting=between;msg.textContent=between?'المضيف بيختار الفيلم الجاي':'معك الآن • تحكم في الصوت من جهازك';if(!between)video.play().catch(()=>{})}}
+  if(state.phase&&video.hidden)document.querySelector('p').textContent=state.film===false?'أهلًا بك. المضيف لسه بيختار الفيلم':state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
   return state;
  },false,false,{transport:guestCall(send),move:secure&&!isSecureContext?move:null});
  poll();

@@ -111,10 +111,11 @@ export function lounge(root,request,host=false,online=false,call=null){
    const until=performance.now()+state.remaining;
    const tick=()=>{label.textContent='يبدأ العرض خلال '+Math.max(0,Math.ceil((until-performance.now())/1000))};
    tick();interval=setInterval(tick,150);
-  }else label.textContent=phase==='lobby'?'الجاهزون '+count+' من '+people.length:paused?'استراحة جماعية':'العرض جارٍ';
+  }else label.textContent=phase==='lobby'?'الجاهزون '+count+' من '+people.length:state.film===false?'بنختار الفيلم الجاي':paused?'استراحة جماعية':'العرض جارٍ';
   button.hidden=phase==='live'||(!manager&&phase==='countdown');
   button.disabled=manager&&(host||ready)&&phase==='lobby'&&!state.canStart;
   button.textContent=manager&&(host||ready)?(phase==='countdown'?'إلغاء العد':'ابدأ بعد ٥ ثوانٍ'):(ready?'تراجع عن الاستعداد':'أنا جاهز');
+  if(host&&phase==='lobby'&&state.film===false)button.textContent='اختار الفيلم الأول';
   const names=JSON.stringify([phase,people,manager,state.moderator]);
   if(names!==roster){
    roster=names;
@@ -131,7 +132,7 @@ export function lounge(root,request,host=false,online=false,call=null){
     if(manager&&!p.self&&(online||call))control(seat,p.blocked?'السماح بالكلام':'كتم #'+p.number,{op:'restrict',number:p.number,blocked:!p.blocked});
     if(host)control(seat,state.moderator===p.number?'سحب الإشراف':'خليه مشرف',{op:'delegate',number:state.moderator===p.number?0:p.number});
    }
-   for(let i=people.length;i<4;i++){const free=face(0,'','مكان فاضي');free.classList.add('is-free');delete free.dataset.seat;}
+   if(host){const free=face(0,'+','مكان مفتوح');free.classList.add('is-free');delete free.dataset.seat;}
   }
   for(const seat of box.querySelectorAll('[data-seat]:not(.is-free)')){
    const speaking=state.speaking?.includes(Number(seat.dataset.seat));

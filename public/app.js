@@ -43,6 +43,8 @@ import { catalogCacheKey, readCachedCatalog, writeCachedCatalog, clearCachedCata
 import { upsertProject, removeProject } from './shared/playlist-projects.js';
 import './shared/pop-select.js';
 import { createPlaylists } from './shared/playlists-view.js';
+import { createPartyPage } from './shared/party-page.js';
+import { party } from './party/host.js';
 import {createQueueView} from './shared/player-queue.js';
 import { currentBuffer, diagnosticEvent, buildDiagnosticReport } from './shared/nova-diagnostics.js';
 import { decidePlayerEngine, canFallbackToNative, retryDelay } from './shared/player-engine.js';
@@ -372,11 +374,12 @@ const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,o
   profiles:()=>[...app.profiles].sort((a,b)=>(b.id===app.activeProfile)-(a.id===app.activeProfile)).map(p=>({id:p.id,name:p.name})),liveOf:async id=>{const [items,categories]=await Promise.all([getCatalog('live','',id),getCategories('live',id).catch(()=>[])]);return {profile:id,items,categories};},
   playChannel:(profileId,item)=>{selectSourceProfile(profileId);return play(item,'live',item.id,item.extension,{profile:profileId});}});
 async function setView(view) {
-  const valid = ['home', 'live', 'sports', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'unified'].includes(view);
+  const valid = ['home', 'live', 'sports', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'party', 'unified'].includes(view);
   if (!valid) return;
   stopStory();stopClip();
   clearTimeout(searchDelay);shelfObserver?.disconnect();
   if(app.view==='playlist')lists.leave();
+  if(app.view==='party')evening.leave();
   if(app.view==='unified'){libraryAbort?.abort();unified.seq++;unified.loading=false;}
   smart.close();app.search='';$('#searchInput').value='';hideGlobalResults();
   app.view = view;
@@ -392,6 +395,7 @@ async function setView(view) {
   if (view === 'settings') { renderSettings(); return; }
   if (view === 'downloads') { await refreshDownloads(); return; }
   if (view === 'playlist') { lists.render(); return; }
+  if (view === 'party') { evening.render(); return; }
   if (view === 'sports') return sports.open($('#mainView'));
   if (view === 'unified' && libraryMode==='offline')return openOffline();
   if (view === 'unified') { if(!unified.selectedProfiles.size)app.profiles.forEach(p=>unified.selectedProfiles.add(p.id));return searchUnifiedLibrary(); }
@@ -4006,7 +4010,7 @@ $('#video').addEventListener('dblclick',()=>{if(!artPlayer)toggleCinemaFullscree
 let libraryMode='online', offlineRows=[], offlineQuery='', globalRevision=0, globalChoices=[], globalCursor=-1;
 let pickerChoices=[], pickerGeneration=0, detailTarget=null, queueSequence=0, queueEdited=false, nextDetached=null;
 const sections=[
- ['home','الرئيسية'],['unified','المكتبة الموحدة'],['offline','المكتبة الأوفلاين'],['live','القنوات المباشرة'],['movie','الأفلام'],['series','المسلسلات'],['favorites','المفضلة'],['recent','شوهد مؤخرًا'],['downloads','التنزيلات'],['playlist','قوائم التشغيل'],['settings','مركز التحكم'],['accounts','الاشتراكات']
+ ['home','الرئيسية'],['unified','المكتبة الموحدة'],['offline','المكتبة الأوفلاين'],['live','القنوات المباشرة'],['movie','الأفلام'],['series','المسلسلات'],['favorites','المفضلة'],['recent','شوهد مؤخرًا'],['downloads','التنزيلات'],['playlist','قوائم التشغيل'],['party','المشاهدة الجماعية'],['settings','مركز التحكم'],['accounts','الاشتراكات']
 ];
 function libraryTabs(){
  return `<div class="library-tabs"><button type="button" data-action="library-mode" data-mode="online" aria-pressed="${libraryMode==='online'}">${e(t('navUnified'))}</button><button type="button" data-action="library-mode" data-mode="offline" aria-pressed="${libraryMode==='offline'}">${e(label('على الجهاز وGoogle Drive'))}</button></div>`;
@@ -4517,6 +4521,11 @@ async function playList(items,key=''){
 const lists=createPlaylists({e,icon,label,toast,number,request,getCatalog,getCategories,load:loadLocal,save:saveLocal,saveFile:saveTextFile,play:playList,
  profiles:()=>app.profiles,active:()=>app.activeProfile,picture:historyArt,search:(items,type,query)=>compileSearch(query).search(items,type).map(hit=>hit.row),
  episodes:async row=>flattenEpisodes((await request(makeUrl('/api/info',{profile:row.profile,type:'series',id:row.id}))).episodes||{}),download:text=>enqueueStudioList({text})});
+const evening=createPartyPage({e,icon,label,toast,number,party,getCatalog,load:loadLocal,save:saveLocal,active:()=>app.activeProfile,lang:()=>settings.language,picture:item=>settings.images?historyArt(item):'',play:playList,
+ search:(items,type,query)=>compileSearch(query).search(items,type).map(hit=>hit.row),translate:el=>el&&translateInterface(el,settings.language),open:()=>setView('party'),
+ small:()=>{if(cinemaOpen()&&!miniMode)miniState(true);},full:()=>{if(cinemaOpen()&&miniMode)miniState(false);},
+ familiar:type=>{const seen=new Set();return [...app.recent,...Object.values(app.favorites)].filter(r=>r?.item&&r.type===type&&r.profile===app.activeProfile&&!seen.has(String(r.item.id))&&seen.add(String(r.item.id))).slice(0,12).map(r=>({...r.item,type,profile:r.profile}));},
+ remind:p=>{const box=$('#toast');toast(label('السهرة قربت')+': '+p.name+' · '+p.when);box.addEventListener('click',p.open,{once:true});}});
 function openQueuePicker(){
  showPicker('إضافة فيديو',`<label class="offline-filter">${icon('search')}<input id="queuePickerQuery" type="search" placeholder="${e(label('ابحث في التطبيق'))}"></label><div id="queuePickerChoices" class="picker-results"></div>`);
  searchQueuePicker();

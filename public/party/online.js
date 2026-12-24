@@ -1,8 +1,8 @@
 const mime='video/webm;codecs="vp8,opus"';
-export function onlineParty(address,secret,stream,onFailure){
+export function onlineParty(address,secret,film,onFailure,onNotice){
  const endpoint=new URL(address);
  if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.pathname!=='/'||endpoint.search||endpoint.hash||!secret)throw Error('أدخل عنوان HTTPS ومفتاح الخادم');
- if(!window.MediaRecorder?.isTypeSupported(mime)||!stream.getAudioTracks().length)throw Error('يتطلب البث عبر الإنترنت فيديو بصوت ودعم WebM');
+ if(!window.MediaRecorder?.isTypeSupported(mime))throw Error('الجهاز ده مش بيدعم البث عبر الإنترنت');
  const base=endpoint.origin;
  let revision=0,recorder,owner,closed=false,busy=false;
  async function request(action,token,data={},headers={}){
@@ -19,6 +19,8 @@ export function onlineParty(address,secret,stream,onFailure){
  }
  function begin(generation){
   halt();
+  const stream=film();if(!stream)return;
+  if(!stream.getAudioTracks().length)return onNotice('الفيديو ده من غير صوت، ومش هيوصل لضيوف الإنترنت');
   const current=recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1800000,audioBitsPerSecond:96000});
   let seq=0,queued=0,chain=Promise.resolve();
   current.ondataavailable=({data})=>{
@@ -34,6 +36,7 @@ export function onlineParty(address,secret,stream,onFailure){
   current.start(1000);
  }
  return {
+  halt,
   async api(action,token,data){
    if(action==='create'){
     const info=await request(action,secret);
