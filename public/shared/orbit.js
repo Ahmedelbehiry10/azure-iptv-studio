@@ -23,6 +23,17 @@ export function seats(count,{width,height,ring=false,lit=-1,phase=0}){
   }
   return {w,h,list:out};
 }
+/** The temple: the first place is large, in the heart of the gate; the others stand in two wings beside it, none over another. */
+export function wings(count,{width,height}){
+  const h=clamp(height*.40,190,430),w=h*.69,mid=height*.42,small=count>5?.55:.62,sw=w*small,sh=h*small,out=[];
+  if(count)out.push({x:0,y:mid,z:0,turn:0,fade:1,sx:1,sy:1});
+  const room=width/2-Math.min(110,width*.07)-w/2-26;
+  for(let i=1;i<count;i++){
+    const side=i%2?-1:1,k=(i-1)>>1,all=side<0?Math.ceil((count-1)/2):Math.floor((count-1)/2),rows=all>2?2:1,cols=Math.ceil(all/rows),col=Math.floor(k/rows),row=k%rows,step=Math.min(sw*1.24,room/cols),fit=Math.min(1,step/(sw*1.13)),spare=Math.max(0,room-cols*step);
+    out.push({x:side*(w/2+26+Math.min(spare*.4,70)+step*(col+.5)),y:mid+(rows>1?(row?1:-1)*sh*.55*fit:0)+(rows>1?0:col*8),z:0,turn:-side*(10+col*5),fade:.96-col*.07,sx:small*fit,sy:small*fit});
+  }
+  return {w,h,list:out};
+}
 /** New words are added at the end; the last one may still grow while it is being heard. */
 export function wordSteps(before,after){
   const a=before.split(/\s+/).filter(Boolean),b=after.split(/\s+/).filter(Boolean);let same=0;while(same<a.length&&same<b.length&&a[same]===b[same])same++;
@@ -33,9 +44,40 @@ export function orbit({icon,labels,still}){
   const el=document.createElement('section');el.className='orbit';el.hidden=true;
   el.innerHTML='<div class="orbit-glow" aria-hidden="true"></div><canvas aria-hidden="true"></canvas><div class="orbit-stage"></div><p class="orbit-tag"></p><div class="orbit-foot"><p class="orbit-words" dir="auto" aria-live="polite"></p><div class="orbit-actions"></div><p class="orbit-state" role="status"></p></div>';
   const $=s=>el.querySelector(s),stage=$('.orbit-stage'),canvas=$('canvas'),g=canvas.getContext('2d'),glow=$('.orbit-glow'),words=$('.orbit-words');
-  let label='',cards=[],ring=false,lit=-1,peek=-1,phase=0,over=false,beat=0,rest=0,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0;
+  let label='',cards=[],ring=false,lit=-1,peek=-1,phase=0,over=false,beat=0,rest=0,open=false,frame=0,spoken='',mood='asleep',level=0,amp=.1,waves=[],last=0,slow=0,quality=2,live=0,point=[0,0],lean=[0,0],closing=0,shutGate=0,order=[],births=[];
   const size=()=>({width:el.clientWidth||innerWidth,height:el.clientHeight||innerHeight});
 
+  // The Stargate theme: the cards live behind the water, come out of it and go back into it.
+  const temple=()=>!still()&&document.documentElement.dataset.world==='gate'&&Boolean(document.querySelector('#gateScene.is-ready')),tellGate=(name,detail)=>document.documentElement.dispatchEvent(new CustomEvent(name,{detail}));
+  const deep=()=>({x:0,y:size().height*.5,z:-1500,turn:0,fade:0,sx:.5,sy:.5});
+  document.documentElement.addEventListener('azure:gate-open',()=>{if(shutGate){clearTimeout(shutGate);shutGate=setTimeout(rise,260);}});
+  /** One card goes to its place by way of others, from wherever it is now. */
+  function travel(c,seat,ways,ms,wait=0){
+    const now=getComputedStyle(c.el),start={transform:now.transform,opacity:Number(now.opacity)};c.going?.cancel();put(c,seat);
+    const step=p=>({transform:shape(p),opacity:p.fade?1:0,...(p.at?{offset:p.at}:{}),...(p.ease?{easing:p.ease}:{})});
+    c.going=c.el.animate([{...start,easing:'cubic-bezier(.16,.8,.3,1)'},...ways.map(step),step(seat)],{duration:ms,delay:wait,fill:'backwards'});c.going.finished.catch(()=>{});
+  }
+  /** One after the other they come out of the water towards the person, and then each goes to its own place. The large one is last. */
+  function rise(){
+    shutGate=0;if(!open||!cards.length)return;births.forEach(clearTimeout);births=[];const s=wings(cards.length,size()),line=order.filter((c,i)=>i&&c.under);if(order[0]?.under)line.push(order[0]);
+    const gap=line.length>6?270:430;rest=performance.now()+line.length*gap+3400;
+    line.forEach((c,n)=>births.push(setTimeout(()=>{
+      if(!open||!c.under)return;c.under=false;c.el.classList.add('is-born');setTimeout(()=>c.el.classList.remove('is-born'),1500);tellGate('azure:gate-splash');
+      const at=order.indexOf(c),seat=s.list[at];if(!seat)return;
+      travel(c,seat,at?[{x:seat.x*.10,y:s.list[0].y+size().height*.015,z:90,turn:seat.x>0?-16:16,fade:1,sx:.8,sy:.8,at:.46,ease:'cubic-bezier(.55,.05,.25,1)'}]:[{...seat,z:150,at:.62,ease:'ease-in-out'}],1650);
+    },n*gap)));
+  }
+  /** In the temple the large place changes hands: the card that leaves it goes under and comes up in the place of the other. */
+  function gather(){
+    const s=wings(cards.length,size()),front=cards[lit>=0?lit:peek>=0?peek:cards.indexOf(order[0])],from=order.indexOf(front);stage.style.setProperty('--card-w',s.w+'px');stage.style.setProperty('--card-h',s.h+'px');
+    let old=null;if(from>0){old=order[0];order[0]=front;order[from]=old;}
+    order.forEach((c,i)=>{
+      const small=i>0;c.el.classList.toggle('is-small',small);c.el.classList.toggle('is-lit',!small&&lit>=0);c.el.classList.toggle('is-near',!small&&lit<0);if(c.under){put(c,deep());return;}
+      if(old&&c===front)travel(c,s.list[0],[{x:s.list[from].x*.45,y:s.list[0].y,z:170,turn:0,fade:1,sx:.85,sy:.85,at:.5,ease:'ease-in-out'}],1150);
+      else if(old&&c===old){tellGate('azure:gate-splash');travel(c,s.list[from],[{...deep(),at:.42,ease:'cubic-bezier(.16,.8,.3,1)'}],1500);}
+      else put(c,s.list[i]);
+    });return s;
+  }
   function face(c){
     const d=document.createElement('article');d.className='orbit-card';
     // The back is what is seen while a card turns.
@@ -47,37 +89,39 @@ export function orbit({icon,labels,still}){
     return d;
   }
   function blank(){const s=document.createElement('span');s.className='orbit-blank';s.innerHTML=icon('film');return s;}
-  function put(c,{x,y,z,turn,fade,sx=1,sy=1},wait=0){const s=c.el.style;s.transform=`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${turn.toFixed(1)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;s.opacity=fade?1:0;s.setProperty('--veil',(1-fade).toFixed(2));s.transitionDelay=wait?wait+'ms':'';s.zIndex=Math.round(z+1000);}
+  const shape=({x,y,z,turn,sx=1,sy=1})=>`translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${turn.toFixed(1)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
+  function put(c,{x,y,z,turn,fade,sx=1,sy=1},wait=0){const s=c.el.style;s.transform=shape({x,y,z,turn,sx,sy});s.opacity=fade?1:0;s.setProperty('--veil',(1-fade).toFixed(2));s.transitionDelay=wait?wait+'ms':'';s.zIndex=Math.round(z+1000);}
   const from=(rect,{w,h},width)=>({x:rect.left+rect.width/2-width/2,y:rect.top+rect.height/2,z:0,turn:0,fade:1,sx:rect.width/w,sy:rect.height/h});
   function arrange(wait=0){
+    if(temple()&&order.length===cards.length)return gather();
     const area=size(),s=seats(cards.length,{...area,ring,lit:lit>=0?lit:peek,phase});stage.style.setProperty('--card-w',s.w+'px');stage.style.setProperty('--card-h',s.h+'px');
     cards.forEach((c,i)=>{c.el.classList.toggle('is-lit',i===lit);c.el.classList.toggle('is-near',i===peek&&lit<0);put(c,s.list[i],wait*i);});return s;
   }
   /** While nothing is being pointed at, the ring turns and the found cards are gone through one by one. A hand near them stops it. */
   function turn(){
     clearTimeout(beat);if(!open||still())return;
-    const busy=mood==='thinking'||mood==='opening',pace=ring?1200:busy?1500:2700;
+    const busy=mood==='thinking'||mood==='opening',water=temple(),pace=water?busy?2400:4200:ring?1200:busy?1500:2700;
     beat=setTimeout(()=>{
       if(open&&!over&&!document.hidden&&performance.now()>rest&&lit<0&&mood!=='speaking'&&cards.length>2){
-        stage.classList.toggle('is-turning',ring);
-        if(ring)phase-=busy?.3:.09;else peek=(peek+1)%cards.length;
+        stage.classList.toggle('is-turning',ring&&!water);
+        if(water)peek=(cards.indexOf(order[0])+1)%cards.length;else if(ring)phase-=busy?.3:.09;else peek=(peek+1)%cards.length;
         arrange();
       }
       turn();
     },pace);
   }
 
-  function drop(list){list.forEach((c,i)=>{put(c,{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
+  function drop(list){const back=temple();if(back&&list.length)tellGate('azure:gate-splash');list.forEach((c,i)=>{c.going?.cancel();put(c,back?deep():{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
   /** Puts new cards in place of those that are there. A card that stays keeps its element, so it travels. */
   function set(next,{tag='',around=false}={}){
     label=tag;
-    const old=new Map(cards.map(c=>[c.key,c])),base=seats(next.length,{...size(),ring:around});
+    const old=new Map(cards.map(c=>[c.key,c])),water=temple(),base=water?wings(next.length,size()):seats(next.length,{...size(),ring:around});
     const made=next.map(c=>{
       const was=old.get(c.key);if(was&&!c.rect){old.delete(c.key);const e=face(c);e.style.cssText=was.el.style.cssText;was.el.replaceWith(e);return {...c,el:e};}
-      const e=face(c),n={...c,el:e};put(n,c.rect?from(c.rect,base,size().width):{x:0,y:size().height*.86,z:-420,turn:-200,fade:0,sx:.3,sy:.3});stage.append(e);return n;
+      const e=face(c),n={...c,el:e,under:water};put(n,water?deep():c.rect?from(c.rect,base,size().width):{x:0,y:size().height*.86,z:-420,turn:-200,fade:0,sx:.3,sy:.3});stage.append(e);return n;
     });
-    drop([...old.values()]);cards=made;ring=around;lit=peek=-1;phase=0;rest=performance.now()+(around?900:2600);stage.classList.remove('is-turning');$('.orbit-tag').textContent=tag;colour('');
-    stage.style.setProperty('--card-w',base.w+'px');stage.style.setProperty('--card-h',base.h+'px');void stage.offsetWidth;arrange(still()?0:Math.min(70,520/Math.max(1,made.length)));turn();
+    drop([...old.values()]);cards=made;order=water?[...made]:[];births.forEach(clearTimeout);births=[];ring=around;lit=peek=-1;phase=0;rest=performance.now()+(around?900:2600);stage.classList.remove('is-turning');$('.orbit-tag').textContent=tag;colour('');
+    stage.style.setProperty('--card-w',base.w+'px');stage.style.setProperty('--card-h',base.h+'px');void stage.offsetWidth;if(water&&!shutGate)shutGate=setTimeout(rise,60);arrange(still()?0:Math.min(70,520/Math.max(1,made.length)));turn();
   }
   function colour(art){
     const old=glow.lastElementChild;if((old?.dataset.art||'')===art)return;
@@ -129,15 +173,21 @@ export function orbit({icon,labels,still}){
   el.addEventListener('wheel',ev=>{if(!ev.target.closest('.orbit-actions'))ev.preventDefault();},{passive:false});
   addEventListener('resize',()=>{if(open){arrange();tick();}});
   return {el,set,light,say,actions,get isOpen(){return open;},get lit(){return cards[lit]?.ref||0;},cards:()=>cards,
-    open(home){clearTimeout(closing);const fresh=!open;open=true;el.hidden=false;el.classList.remove('is-leaving');born=last=performance.now();slow=16;quality=2;live=0;point=[0,0];lean=[0,0];if(fresh){stage.textContent='';cards=[];spoken='';words.textContent='';if(home?.length)set(home,{around:true});}document.documentElement.dataset.orbit='on';tick();},
+    open(home){clearTimeout(closing);const fresh=!open;open=true;el.hidden=false;el.classList.remove('is-leaving');born=last=performance.now();slow=16;quality=2;live=0;point=[0,0];lean=[0,0];if(fresh){stage.textContent='';cards=[];spoken='';words.textContent='';shutGate=temple()?setTimeout(rise,3400):0;if(home?.length)set(home,{around:true});}document.documentElement.dataset.orbit='on';tick();},
     /** `back` finds the place of a card on the page as it is now. */
     close(back=null){
-      if(!open)return;open=false;delete document.documentElement.dataset.orbit;cancelAnimationFrame(frame);frame=0;clearTimeout(beat);over=false;peek=-1;stage.classList.remove('is-turning');actions('');colour('');stage.style.transform='none';
+      if(!open)return;open=false;delete document.documentElement.dataset.orbit;clearTimeout(shutGate);shutGate=0;births.forEach(clearTimeout);births=[];order=[];cards.forEach(c=>{c.going?.cancel();c.el.classList.remove('is-small');});cancelAnimationFrame(frame);frame=0;clearTimeout(beat);over=false;peek=-1;stage.classList.remove('is-turning');actions('');colour('');stage.style.transform='none';
       const s=seats(cards.length,{...size(),ring});cards.forEach(c=>{const r=back?.(c);if(r)put(c,from(r,s,size().width));else put(c,{x:0,y:size().height*.9,z:-500,turn:0,fade:0,sx:.4,sy:.4});});
       el.classList.add('is-leaving');closing=setTimeout(()=>{if(open)return;el.hidden=true;stage.textContent='';words.textContent='';spoken='';cards=[];lit=-1;waves=[];},back&&!still()?760:0);
     },
     /** The chosen poster comes up to the eye before the film starts. */
-    async launch(ref){const c=cards.find(x=>x.ref===ref);if(!open||!c||still())return;light(ref);c.el.classList.add('is-launched');put(c,{x:0,y:size().height*.45,z:720,turn:0,fade:0});await new Promise(done=>setTimeout(done,460));},
+    async launch(ref){if(await this.dive(ref))return;const c=cards.find(x=>x.ref===ref);if(!open||!c||still())return;light(ref);c.el.classList.add('is-launched');put(c,{x:0,y:size().height*.45,z:720,turn:0,fade:0});await new Promise(done=>setTimeout(done,460));},
+    /** In the temple the chosen film goes through the gate, and the eye goes after it. `which` is a number or a card. */
+    async dive(which){
+      const c=typeof which==='number'?cards.find(x=>x.ref===which):which;if(!open||!c||!temple())return false;births.forEach(clearTimeout);births=[];clearTimeout(beat);over=true;stage.classList.remove('is-turning');stage.style.transform='none';
+      for(const o of cards){const at=getComputedStyle(o.el).transform;o.going?.cancel();if(o===c)o.el.style.transform=at;void o.el.offsetWidth;o.el.classList.add(o===c?'is-diving':'is-gone');if(o!==c){o.el.style.transitionDelay='';o.el.style.opacity=0;}}const s=c.el.style;s.transitionDelay='';s.zIndex=2000;s.transform=`translate3d(0,${(size().height*.5).toFixed(1)}px,-2600px) rotateY(0deg) scale(.6)`;
+      el.classList.add('is-diving');tellGate('azure:gate-dive',{art:c.art||''});await new Promise(done=>setTimeout(done,470));el.classList.remove('is-diving');over=false;return true;
+    },
     level(v){level=v;},mood(name,said){const was=mood;mood=name;
       // While it speaks only its words choose the card that stands in front.
       if(open&&was!==name){if(name==='speaking'&&peek>=0){peek=-1;arrange();}turn();}el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};

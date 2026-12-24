@@ -91,10 +91,13 @@ test('the title being spoken of is found in Arabic and English sentences',async(
   assert.ok(isRequest('عاوز فيلم كوميدي'));assert.ok(isRequest('شغّل الأول'));assert.ok(isRequest('إيه الجديد؟'));assert.ok(!isRequest('حارة النخيل'));assert.ok(!isRequest('The Dream Maze'));assert.ok(!isRequest('شغلانة'));
 });
 test('cards have a place each, stay inside, and the lit one stands in front',async()=>{
-  const {seats,wordSteps}=await import('../public/shared/orbit.js'),area={width:1426,height:864};
+  const {seats,wings,wordSteps}=await import('../public/shared/orbit.js'),area={width:1426,height:864};
   for(const n of [1,2,5,6,10]){const {list,w}=seats(n,area);assert.equal(list.length,n);assert.equal(new Set(list.map(p=>p.x.toFixed()+','+p.y.toFixed())).size,n);assert.ok(list.every(p=>Math.abs(p.x)+w/2<=area.width/2));}
   const lit=seats(5,{...area,lit:1}).list;assert.equal(lit[1].x,0);assert.ok(lit.every((p,i)=>i===1||p.z<lit[1].z&&p.fade<1));assert.equal(seats(0,area).list.length,0);
   for(const n of [2,3,6,10])for(let i=0;i<n;i++){const {list,w}=seats(n,{...area,lit:i});for(const [k,p] of list.entries())if(k!==i){assert.ok(Math.abs(p.x)>w*1.2);assert.ok(Math.abs(p.x)+w/2<=area.width/2);}assert.equal(new Set(list.map(p=>p.x.toFixed())).size,n);}
+  // In the temple no card stands over another, over the words below, or outside the window.
+  for(const area of [{width:1536,height:912},{width:1920,height:1080},{width:1280,height:720}])for(let n=1;n<=10;n++){const {list,w,h}=wings(n,area);assert.equal(list.length,n);
+    for(const [i,p] of list.entries()){const a=[w*p.sx/2,h*p.sy/2];assert.ok(Math.abs(p.x)+a[0]<area.width/2-40);assert.ok(p.y+a[1]<area.height*.70&&p.y-a[1]>area.height*.1);for(const q of list.slice(i+1))assert.ok(Math.abs(p.x-q.x)>=a[0]+w*q.sx/2||Math.abs(p.y-q.y)>=a[1]+h*q.sy/2,n+' '+i);}}
   assert.deepEqual(wordSteps('عاو','عاوز فيلم'),{keep:0,change:'عاوز',add:['فيلم'],total:2});assert.deepEqual(wordSteps('a b','a b c'),{keep:2,change:null,add:['c'],total:3});
 });
 test('the evening offers long films and the day short ones, from this subscription only',async()=>{

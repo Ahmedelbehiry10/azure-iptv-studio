@@ -134,9 +134,9 @@ const image=(src,cls)=>{const i=new Image();i.alt='';i.decoding='async';i.referr
 export function pictures(host,{still}){
   let now='',turn=0;host.innerHTML='<div class="scene-layers"></div><canvas></canvas>';const place=host.firstChild;live(host,still);
   return {
-    clear(){now='';turn++;place.textContent='';},
+    clear(){delete host.dataset.poster;now='';turn++;place.textContent='';},
     set({poster='',wide='',clip=''},{at='',instant=false,from=null}={}){
-      const key=at+'|'+(wide||poster);if(key===now)return;now=key;const mine=++turn,layer=document.createElement('div');layer.className='scene-layer'+(wide?' is-wide':'');
+      host.dataset.poster=poster||'';const key=at+'|'+(wide||poster);if(key===now)return;now=key;const mine=++turn,layer=document.createElement('div');layer.className='scene-layer'+(wide?' is-wide':'');
       const old=[...place.children];let shown=false;
       const show=()=>{
         if(mine!==turn||shown)return;shown=true;place.append(layer);const quick=instant||still();

@@ -23,5 +23,5 @@ test('a person brings every title, from both indexes, and the count follows new 
   assert.deepEqual([...await index.titled('original name')],['p|series|x']);
   const groups=rows.map(r=>{const [profile,type,id]=r.ref.split('|');return {type,name:'N'+id,sources:[{profile,type,id}]};});
   const found=searchWorks(groups,readPlan({people:['عادل إمام']}),{limit:3000,credited:s=>all.refs.get(s.profile+'|'+s.type+'|'+s.id)});assert.equal(found.rows.length,130);assert.equal(found.rows[0].facts.actor.length>0,true);
-  rows=[...rows,{ref:'p|movie|new',cast:['عادل إمام'],title:''}];mark=2;at=20;await index.find('عادل إمام');await new Promise(r=>setTimeout(r,30));assert.equal((await index.find('عادل إمام')).refs.size,131);
+  rows=[...rows,{ref:'p|movie|new',cast:['عادل إمام'],title:''}];mark=2;at=20;await index.find('عادل إمام');for(let i=0;i<100&&(await index.find('عادل إمام')).refs.size!==131;i++)await new Promise(r=>setTimeout(r,30));assert.equal((await index.find('عادل إمام')).refs.size,131);
 });

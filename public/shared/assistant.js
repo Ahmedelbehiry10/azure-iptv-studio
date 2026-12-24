@@ -84,8 +84,8 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   /** The posters that can be seen on the page now, with the place of each. */
   function posters(){
     const out=[],seen=new Set();for(const img of document.querySelectorAll('#mainView img')){
-      const r=img.getBoundingClientRect();if(r.width<44||r.height<56||r.width>420||r.bottom<90||r.top>innerHeight-40||r.right<0||r.left>innerWidth||!img.src||img.getAttribute('aria-hidden')||seen.has(img.src))continue;seen.add(img.src);
-      const owner=img.closest('[data-id],[aria-label],button,article');out.push({key:'home:'+out.length,name:(owner?.querySelector('h1,strong')?.textContent||owner?.getAttribute('aria-label')||'').trim().slice(0,90),art:img.src,rect:{left:r.left,top:r.top,width:r.width,height:r.height},from:img});if(out.length===10)break;}
+      const r=img.getBoundingClientRect();if(r.width<44||r.height<56||r.width>420||r.bottom<90||r.top>innerHeight-40||r.right<0||r.left>innerWidth||!img.src||img.getAttribute('aria-hidden')||/logo/.test(img.className)||seen.has(img.src))continue;seen.add(img.src);
+      const owner=img.closest('[data-id],[aria-label],button,article'),name=(owner?.querySelector('h1,strong')?.textContent||owner?.getAttribute('aria-label')||'').trim().slice(0,90);if(name&&out.some(o=>o.name===name))continue;out.push({key:'home:'+out.length,name,art:img.src,rect:{left:r.left,top:r.top,width:r.width,height:r.height},from:img});if(out.length===10)break;}
     return out;
   }
   const placeOf=c=>{const node=c.from?.isConnected?c.from:null,r=node?.getBoundingClientRect();return r&&r.width&&r.bottom>0&&r.top<innerHeight?r:null;};
@@ -179,7 +179,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     }
     if(step.tool==='recent'){const rows=keep(recent().slice(0,8));if(rows.length)stage(()=>show(rows,text('أكمل المشاهدة','Continue watching')));return {ok:true,titles:rows.map(({ref,row})=>({...brief(row,ref),...(row.stopped?{stopped:row.stopped}:{})}))};}
     if(step.tool==='play')return playRow(row,step.season,step.episode);
-    if(step.tool==='details'){if(row.type==='live')return playRow(row);if(inside()&&!step.ref)return {ok:true,note:'This page is already open.'};mark(page.querySelector('.orbit-card.is-lit img')||scene.cards().find(c=>c.ref===step.ref)?.el.querySelector('img'));await leavePage();openAt=reached;openRef=found.indexOf(row)+1;await openWork(row.sources[0],row);return {ok:true};}
+    if(step.tool==='details'){if(row.type==='live')return playRow(row);if(inside()&&!step.ref)return {ok:true,note:'This page is already open.'};mark(page.querySelector('.orbit-card.is-lit img')||scene.cards().find(c=>c.ref===step.ref)?.el.querySelector('img'));await scene.dive(step.ref||scene.lit);await leavePage();openAt=reached;openRef=found.indexOf(row)+1;await openWork(row.sources[0],row);return {ok:true};}
     if(step.tool==='favorite')return {ok:true,in_favorites:favorite(row.sources[0],row.type)};
     if(step.tool==='page'){if(player.now()){returning='';player.act('close');}await toWork();if(inside())closeWork();await goTo(step.page);return {ok:true};}
     if(step.tool==='player'){return player.act(step.player,step.value,step.text);}
@@ -280,8 +280,8 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     try{
       if(d.talkSay)await ask(d.talkSay);
       else if(d.talkCard){alive();tour.forEach(clearTimeout);tour=[];scene.light(Number(d.talkCard));}
-      else if('talkHome' in d){const c=scene.cards().find(x=>x.el.contains(b)),node=c?.from;finish();if(node?.isConnected)node.click();}
-      else if(d.talkOpen){const row=at(Number(d.talkOpen));await leavePage();await openWork(row.sources[0],row);}
+      else if('talkHome' in d){const c=scene.cards().find(x=>x.el.contains(b)),node=c?.from;await scene.dive(c);finish();if(node?.isConnected)node.click();}
+      else if(d.talkOpen){const row=at(Number(d.talkOpen));await scene.dive(Number(d.talkOpen));await leavePage();await openWork(row.sources[0],row);}
       else if(d.talkPlay){b.disabled=true;const r=await playRow(at(Number(d.talkPlay)));if(!r.ok)toast(r.error||r.choice_needed,true);b.disabled=false;}
       else if(d.talk==='orb'){ev.stopPropagation();wake();}
       else if(d.talk==='mute')talk.mute(!talk.muted);
