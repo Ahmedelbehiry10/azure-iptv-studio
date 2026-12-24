@@ -1,6 +1,22 @@
 // Azure UI localization. User-provided titles/descriptions are never translated.
 // Values: Arabic source, English, French, Italian, Spanish.
 const rows = [
+["متوقعة", "Expected", "Prévue", "Previsto", "Previsto"],
+["اختيارك", "Your choice", "Votre choix", "Tua scelta", "Tu elección"],
+["شغّل", "Play", "Lire", "Riproduci", "Reproducir"],
+["الجودات والقنوات", "Qualities and channels", "Qualités et chaînes", "Qualità e canali", "Calidades y canales"],
+["اختار الرقم", "Choose the number", "Choisir le numéro", "Scegli il numero", "Elige el número"],
+["مش في قنواتك؟ اختار بنفسك", "Not in your channels? Choose it", "Pas dans vos chaînes ? Choisissez", "Non è tra i tuoi canali? Scegli tu", "¿No está en tus canales? Elígelo"],
+["القناة دي اختيارك إنت.", "You chose this channel.", "Vous avez choisi cette chaîne.", "Hai scelto tu questo canale.", "Tú elegiste este canal."],
+["القناة المعلنة", "Announced channel", "Chaîne annoncée", "Canale annunciato", "Canal anunciado"],
+["القناة لسه ماتعلنتش. دي القنوات اللي بتنقل البطولة دي عادةً.", "The channel is not announced yet. These usually show this competition.", "La chaîne n’est pas encore annoncée. Celles-ci diffusent d’habitude cette compétition.", "Il canale non è ancora annunciato. Questi di solito trasmettono la competizione.", "El canal aún no se ha anunciado. Estos suelen emitir esta competición."],
+["القناة دي مش ظاهرة في اشتراكك. لو عندك باسم تاني، اختارها من هنا.", "This channel does not appear in your subscription. If you have it under another name, choose it here.", "Cette chaîne n’apparaît pas dans votre abonnement. Si vous l’avez sous un autre nom, choisissez-la ici.", "Questo canale non compare nel tuo abbonamento. Se lo hai con un altro nome, sceglilo qui.", "Este canal no aparece en tu suscripción. Si lo tienes con otro nombre, elígelo aquí."],
+["مش دي القناة؟ اختار بنفسك", "Not the right channel? Choose it yourself", "Pas la bonne chaîne ? Choisissez", "Non è il canale giusto? Scegli tu", "¿No es el canal? Elígelo tú"],
+["هيفتكر اختيارك لكل مباراة على القناة دي.", "Your choice is remembered for every match on this channel.", "Votre choix vaut pour tous les matchs de cette chaîne.", "La scelta vale per ogni partita su questo canale.", "Se recordará para cada partido en este canal."],
+["هيفتكر اختيارك للمباراة دي.", "Your choice is remembered for this match.", "Votre choix vaut pour ce match.", "La scelta vale per questa partita.", "Se recordará para este partido."],
+["دوّر في قنواتك", "Search your channels", "Chercher dans vos chaînes", "Cerca nei tuoi canali", "Busca en tus canales"],
+["مفيش قناة بالاسم ده", "No channel by this name", "Aucune chaîne à ce nom", "Nessun canale con questo nome", "Ningún canal con ese nombre"],
+["رجّع الاختيار التلقائي", "Back to the automatic choice", "Revenir au choix automatique", "Torna alla scelta automatica", "Volver a la elección automática"],
 ["جاري التحميل…", "Loading…", "Chargement…", "Caricamento…", "Cargando…"],
 ["الرياضة", "Sports", "Sport", "Sport", "Deportes"],
 ["اهتماماتي الرياضية", "My sports", "Mes sports", "I miei sport", "Mis deportes"],

@@ -1,5 +1,6 @@
 // The sports section and the choice of what to follow (the same list in the control centre). The server brings the matches;
 // this file sorts them into the day, the week and the month of the person, and keeps the scores moving while they look.
+import {sortChannels,channelsFor,firstChoice,nameHas} from './sports-channels.js';
 const DAY=864e5,two=n=>String(n).padStart(2,'0');
 export const dayKey=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`;};
 export const dayStart=(ms,add=0)=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime();};
@@ -16,14 +17,45 @@ export function monthGrid(now,matches,first=6){
   for(let i=-back;cells.length<35||cells.length%7;i++){const at=dayStart(today,i),k=dayKey(at);cells.push({key:k,at,past:i<0,beyond:i>31,today:i===0,matches:count.get(k)||[]});}
   return cells;
 }
-export function sportsView({request,label:L,icon,e,toast,lang,openView}){
-  let menu=null,data=null,root=null,range='day',picked='',league='',everything=false,timer=0,turn=0,choosing=false,seen=new Map(),drawn='';
+export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],liveOf,playChannel}){
+  let menu=null,data=null,root=null,range='day',picked='',league='',everything=false,timer=0,turn=0,choosing=false,seen=new Map(),drawn='',own=new Map(),lists=[],loadedOwn=false;const LIKED='azure.sports.quality';
   const loc=()=>lang()==='ar'?'ar-EG-u-nu-latn':lang(),fmt=(ms,o)=>new Intl.DateTimeFormat(loc(),o).format(ms),clock=ms=>fmt(ms,{hour:'numeric',minute:'2-digit'}),name=l=>lang()==='ar'?l.name:l.en||l.name,first=()=>lang()==='ar'?6:1;
   const call=(path,body)=>request('/api/sports/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);
   const dayName=ms=>{const d=Math.round((dayStart(ms)-dayStart(Date.now()))/DAY);return d===0?L('النهارده'):d===1?L('بكرة'):d===-1?L('امبارح'):fmt(ms,{weekday:'long'});};
   const badge=t=>`<span class="sp-badge" data-letter="${e((t.name||'?').replace(/^ال/,'').trim()[0]||'?')}">${t.logo?`<img src="${e(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span>`;
   const who=t=>lang()==='ar'?t.name:t.en||t.name;
-  const channel=m=>m.channels.length?`<span class="sp-tv is-sure" title="${e(L('القناة معلنة'))}">${icon('tv')}<b dir="auto">${e(m.channels.join(' · '))}</b></span>`:m.state==='over'||m.state==='off'?'':`<span class="sp-tv">${icon('tv')}${e(L(m.state==='live'?'القناة مش معلنة':'القناة لسه ماتعلنتش'))}</span>`;
+  const find=f=>{const l=lists.find(l=>l.profile===f.profile);return l?.items.find(i=>String(i.id)===f.id)||l?.items.find(i=>i.name===f.name)||null;},liked=()=>{try{return localStorage.getItem(LIKED)||'';}catch{return '';}};
+  const tvOf=m=>m.state==='over'||m.state==='off'?[]:channelsFor(m,own,{fixes:data?.fixes,seen:data?.seen,find});
+  /** The channel beside a match: a button when the person has it, words when they do not. */
+  function channel(m){
+    const list=tvOf(m);if(!list.length)return plain(m);if(!loadedOwn)return m.channels.length?plain(m):`<span class="sp-tv">${icon('tv')}${e(L('متوقعة'))}: <b dir="auto">${e(list[0].name)}</b></span>`;
+    return list.map((c,i)=>{const at=`data-id="${e(m.id)}" data-n="${i}"`,said=c.sure?'':`<small>${e(L(c.fixed?'اختيارك':'متوقعة'))}</small>`;
+      if(c.group)return `<span class="sp-play ${c.sure||c.fixed?'is-sure':''}"><button type="button" data-sp="play" ${at} aria-label="${e(L('شغّل'))} ${e(c.group.name)}">${icon('play')}<b dir="auto">${e(c.sure&&!c.fixed?c.name:c.group.name)}</b>${said}</button><button type="button" data-sp="tv" ${at} aria-label="${e(L('الجودات والقنوات'))}">${icon('chevrondown')}</button></span>`;
+      if(c.choices.length)return `<span class="sp-play"><button type="button" data-sp="tv" ${at}>${icon('tv')}<b dir="auto">${e(c.name)}</b>${said||`<small>${e(L('اختار الرقم'))}</small>`}${icon('chevrondown')}</button></span>`;
+      return `<span class="sp-tv ${c.sure?'is-sure':''}">${icon('tv')}${c.sure?'':e(L('متوقعة'))+': '}<b dir="auto">${e(c.name)}</b></span><button type="button" class="sp-link" data-sp="tv" ${at}>${e(L('مش في قنواتك؟ اختار بنفسك'))}</button>`;}).join('');
+  }
+  async function loadOwn(mine){const got=await Promise.allSettled(profiles().map(p=>liveOf(p.id)));if(mine!==turn)return;lists=got.filter(x=>x.status==='fulfilled').map(x=>x.value);own=sortChannels(lists);loadedOwn=lists.length>0;draw();}
+  const start=(o,keep)=>{if(keep)try{localStorage.setItem(LIKED,o.quality);}catch{}return Promise.resolve(playChannel(o.profile,o.item)).catch(err=>toast(err.message));};
+  /** Every quality of the channel, the other channels it may be on, and a way to say which one it really is. */
+  function tvMenu(m,n){
+    const c=tvOf(m)[n];if(!c)return;const from=document.activeElement,box=Object.assign(document.createElement('dialog'),{className:'sp-dialog'}),many=profiles().length>1,named=id=>profiles().find(p=>p.id===id)?.name||'',groups=c.group?[c.group]:c.choices;let shownRows=[];
+    // Two copies of one quality are told apart by a number.
+    const labelled=(g,o)=>{const same=g.options.filter(x=>x.profile===o.profile&&x.quality===o.quality),q=o.quality||L('تشغيل');return same.length>1?`${q} · ${same.indexOf(o)+1}`:q;};
+    const buttons=g=>{const best=firstChoice(g.options,c.fixed?g.options[0].quality:liked()),one=o=>{shownRows.push({o,g});return `<button type="button" data-row="${shownRows.length-1}" ${o===best?'class="is-first"':''} title="${e(o.item.name)}">${icon('play')}<bdi>${e(labelled(g,o))}</bdi></button>`;};
+      // With several subscriptions each has its own row under its name.
+      return [...new Set(g.options.map(o=>o.profile))].map(id=>`${many?`<p class="sp-from"><bdi>${e(named(id))}</bdi></p>`:''}<div>${g.options.filter(o=>o.profile===id).map(one).join('')}</div>`).join('');};
+    box.setAttribute('aria-labelledby','spTvTitle');box.innerHTML=`<header><div><h2 id="spTvTitle" dir="auto">${e(m.home?`${who(m.home)} - ${who(m.away)}`:m.title)}</h2><p>${e(c.fixed?L('القناة دي اختيارك إنت.'):c.sure?`${L('القناة المعلنة')}: ${c.name}`:L('القناة لسه ماتعلنتش. دي القنوات اللي بتنقل البطولة دي عادةً.'))}</p></div><button type="button" class="icon-btn" data-row="close" aria-label="${e(L('إغلاق'))}">×</button></header>
+      <div class="sp-options">${groups.map(g=>`<section><h3><bdi>${e(g.name)}</bdi></h3>${buttons(g)}</section>`).join('')||`<p class="sp-none">${e(L('القناة دي مش ظاهرة في اشتراكك. لو عندك باسم تاني، اختارها من هنا.'))}</p>`}</div>
+      <section class="sp-own"><h3>${e(L('مش دي القناة؟ اختار بنفسك'))}</h3><p>${e(L(c.fix.startsWith('tv:')?'هيفتكر اختيارك لكل مباراة على القناة دي.':'هيفتكر اختيارك للمباراة دي.'))}</p><label class="sp-search">${icon('search')}<input class="sp-in" type="search" placeholder="${e(L('دوّر في قنواتك'))}" aria-label="${e(L('دوّر في قنواتك'))}"></label><div class="sp-hits"></div>${c.fixed?`<button type="button" class="btn btn-ghost" data-row="auto">${e(L('رجّع الاختيار التلقائي'))}</button>`:''}</section>`;
+    const hits=box.querySelector('.sp-hits'),remember=async channel=>{data.fixes=await call('fix',{key:c.fix,channel});draw();},base=shownRows.length;
+    box.querySelector('input').addEventListener('input',ev=>{const typed=ev.target.value.trim();shownRows.length=base;hits.innerHTML='';if(!typed)return;const found=lists.flatMap(l=>l.items.map(item=>({profile:l.profile,item,quality:''}))).filter(o=>nameHas(o.item.name,typed)).slice(0,40);hits.innerHTML=found.map(o=>{shownRows.push({o,pick:true});return `<button type="button" data-row="${shownRows.length-1}"><span dir="auto">${e(o.item.name)}</span>${many?`<small dir="auto">${e(named(o.profile))}</small>`:''}</button>`;}).join('')||`<p class="sp-none">${e(L('مفيش قناة بالاسم ده'))}</p>`;});
+    box.addEventListener('click',async ev=>{if(ev.target===box)return box.close();const b=ev.target.closest('[data-row]');if(!b)return;if(b.dataset.row==='close')return box.close();
+      try{if(b.dataset.row==='auto'){await remember(null);return box.close();}const {o,g,pick}=shownRows[Number(b.dataset.row)];
+        // A number chosen from the usual channels of a match is also an answer to "which one is it".
+        if(pick||!c.group||c.fixed)await remember({profile:o.profile,id:String(o.item.id),name:o.item.name});box.close();await start(o,!pick&&Boolean(g));}catch(err){toast(err.message);}});
+    box.addEventListener('close',()=>{box.remove();if(from?.isConnected)from.focus();});document.body.append(box);box.showModal();
+  }
+  const plain=m=>m.channels.length?`<span class="sp-tv is-sure" title="${e(L('القناة معلنة'))}">${icon('tv')}<b dir="auto">${e(m.channels.join(' · '))}</b></span>`:m.state==='over'||m.state==='off'?'':`<span class="sp-tv">${icon('tv')}${e(L(m.state==='live'?'القناة مش معلنة':'القناة لسه ماتعلنتش'))}</span>`;
   function middle(m){
     const goals=m.score.every(n=>n!=null)?`<b class="sp-score" dir="ltr"><i>${m.score[lang()==='ar'?1:0]}</i><em>-</em><i>${m.score[lang()==='ar'?0:1]}</i></b>`:'';
     if(m.state==='live')return `${goals||`<b class="sp-score">${e(clock(m.start))}</b>`}<small class="sp-now">${m.minute?`<bdi>${m.minute}′</bdi>`:e(/استراحة/.test(m.said)?L('استراحة'):L('مباشر'))}</small>`;
@@ -70,19 +102,21 @@ export function sportsView({request,label:L,icon,e,toast,lang,openView}){
   async function open(target){
     const mine=++turn;clearTimeout(timer);root=target;league='';drawn='';data=null;choosing=false;
     root.innerHTML=`<div class="sp-view">${head()}<div class="sp-chips"></div><div class="sp-body" aria-busy="true"><p class="sp-none">${e(L('جاري التحميل…'))}</p></div></div>`;wire(root.querySelector('.sp-view'));
-    try{menu=await call('menu');if(mine!==turn)return;if(!menu.mine.picked)return choose();await load(mine);beat(2500);}
+    try{menu=await call('menu');if(mine!==turn)return;if(!menu.mine.picked)return choose();await load(mine);beat(2500);loadOwn(mine);}
     catch(err){if(mine===turn)root.querySelector('.sp-body').innerHTML=empty(L('تعذّر تحميل المباريات'),err.message,`<button type="button" class="btn btn-primary" data-sp="again">${e(L('جرّب تاني'))}</button>`);}
   }
   function choose(){
     const mine=++turn;clearTimeout(timer);choosing=true;const box=root.querySelector('.sp-view');box.innerHTML=`<div class="sp-head"><div><h1>${e(L('اهتماماتي الرياضية'))}</h1><p>${e(L('اختار اللي بتحب تتابعه. القائمة فيها البطولات الشغالة أو اللي هتبدأ خلال شهر، وبتتجدد لوحدها.'))}</p></div><button type="button" class="btn btn-primary" data-sp="done">${e(L('ورّيني المباريات'))}</button></div><div class="sp-picker"></div>`;
     picker(box.querySelector('.sp-picker'),()=>mine===turn);
   }
+  const matchOf=id=>data.matches.find(m=>m.id===id);
   function wire(view){
     // A crest that does not load leaves the first letter of the team.
     view.addEventListener('error',ev=>{if(ev.target.tagName==='IMG')ev.target.remove();},true);
     view.addEventListener('change',ev=>{if(ev.target.dataset.sp==='all'){everything=ev.target.checked;league='';load().catch(err=>toast(err.message));}});
     view.addEventListener('click',ev=>{const b=ev.target.closest('button[data-sp]');if(!b)return;const w=b.dataset.sp;
       if(w==='range'){range=b.dataset.id;draw();}else if(w==='league'){league=b.dataset.id;draw();}else if(w==='date'){picked=b.dataset.key;draw();}
+      else if(w==='play'){const c=tvOf(matchOf(b.dataset.id))[Number(b.dataset.n)];if(c?.group)start(c.fixed?c.group.options[0]:firstChoice(c.group.options,liked()));}else if(w==='tv')tvMenu(matchOf(b.dataset.id),Number(b.dataset.n));
       else if(w==='choose')choose();else if(w==='again')open(root);else if(w==='done'){(menu?.mine.picked?Promise.resolve():call('interests',{leagues:menu?.mine.leagues||[]})).then(()=>open(root)).catch(err=>toast(err.message));}});
   }
   /** The list of competitions: sport, then part of the world, then country. Each tick is kept at once. */

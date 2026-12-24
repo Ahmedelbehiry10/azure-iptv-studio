@@ -1,12 +1,12 @@
 // The matches of the coming month: fetched from the public pages, joined, kept on this computer and renewed by themselves.
 import {readFile,writeFile,rename} from 'node:fs/promises';import {join} from 'node:path';
-import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf} from './sports-leagues.mjs';import {joinMatches,team} from './sports-join.mjs';
+import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf} from './sports-leagues.mjs';import {joinMatches,team} from './sports-join.mjs';import {readChannel} from '../public/shared/sports-channels.js';
 const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
 /** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
 export const freshFor=(ahead,live=false)=>live?45e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
 export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
   const FILE=join(dir,'sports-v1.json'),MINE=join(dir,'sports-interests-v1.json');
-  let data={fg:{},yk:{},es:{},names:[],known:{},at:0},mine={leagues:[],teams:[],picked:false},loaded=null,busy=null,saving=null,trouble='',rows=null,step=0;const lame=new Map(),rest=k=>clock()-(lame.get(k)||0)<5*6e4;
+  let data={fg:{},yk:{},es:{},names:[],known:{},tv:{},at:0},mine={leagues:[],teams:[],fixes:{},picked:false},loaded=null,busy=null,saving=null,trouble='',rows=null,step=0;const lame=new Map(),rest=k=>clock()-(lame.get(k)||0)<5*6e4;
   const save=async(file,value)=>{const tmp=file+'.tmp';await writeFile(tmp,JSON.stringify(value),{mode:0o600});await rename(tmp,file);};
   const keep=()=>{clearTimeout(saving);saving=setTimeout(()=>save(FILE,data).catch(()=>{}),1500);saving.unref?.();};
   const load=()=>loaded||=(async()=>{try{data={...data,...JSON.parse(await readFile(FILE,'utf8'))};}catch{}try{mine={...mine,...JSON.parse(await readFile(MINE,'utf8'))};}catch{}})();
@@ -35,7 +35,10 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
     }finally{busy=null;step=0;}})();
   }
   function all(){
-    if(rows)return rows;const of=box=>Object.values(box).flatMap(d=>d.rows),done=joinMatches({fg:of(data.fg),yk:of(data.yk),es:Object.entries(data.es).flatMap(([leagueId,d])=>d.rows.map(r=>({...r,leagueId}))),known:data.known,now:clock()});data.known=done.known;return rows=done.matches;
+    if(rows)return rows;const of=box=>Object.values(box).flatMap(d=>d.rows),done=joinMatches({fg:of(data.fg),yk:of(data.yk),es:Object.entries(data.es).flatMap(([leagueId,d])=>d.rows.map(r=>({...r,leagueId}))),known:data.known,now:clock()});data.known=done.known;
+    // Which channels each competition was announced on, remembered after its pages are gone.
+    for(const m of done.matches)for(const name of m.channels){const c=readChannel(name);if(c){const t=data.tv[m.league]||={};t[m.id]=c.brand;for(const k of Object.keys(t).slice(0,-40))delete t[k];}}
+    return rows=done.matches;
   }
   const follows=m=>mine.leagues.includes(m.league)||mine.teams.length>0&&[m.home,m.away].some(t=>t&&!t.name.includes('|')&&mine.teams.some(x=>team(x)===team(t.name)));
   const leagueInfo=id=>byId.get(id)||[...new Set([...data.names,...Object.values(data.fg).flatMap(d=>d.rows.map(r=>r.league)),...Object.values(data.yk).flatMap(d=>d.rows.map(r=>r.league))])].map(leagueOf).find(l=>l.id===id)||null;
@@ -50,7 +53,8 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
   }
   async function matches({from=clock()-6*HOUR,to=clock()+AHEAD*DAY,everything=false}={}){
     await load();const list=all().filter(m=>m.start>=from&&m.start<=to&&(everything||follows(m))),info={};for(const m of list)info[m.league]||=card(leagueInfo(m.league)||{id:m.league,name:m.league,group:'other'});
-    return {matches:list,leagues:info,at:data.at,busy:Boolean(busy),trouble,now:clock()};
+    const seen={};for(const id of Object.keys(info)){const n={};for(const b of Object.values(data.tv[id]||{}))n[b]=(n[b]||0)+1;if(Object.keys(n).length)seen[id]=n;}
+    return {matches:list,leagues:info,seen,fixes:mine.fixes,at:data.at,busy:Boolean(busy),trouble,now:clock()};
   }
   /** While the person looks: today's page again by the minute, only when something they follow is on or about to begin. */
   async function live(){
@@ -63,7 +67,13 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
   }
   async function choose({leagues,teams}){
     await load();const text=(l,n,size)=>[...new Set((Array.isArray(l)?l:[]).filter(x=>typeof x==='string'&&x.length<=size))].slice(0,n);
-    mine={leagues:leagues?text(leagues,200,80):mine.leagues,teams:teams?text(teams,100,80):mine.teams,picked:true};await save(MINE,mine);return mine;
+    mine={...mine,leagues:leagues?text(leagues,200,80):mine.leagues,teams:teams?text(teams,100,80):mine.teams,picked:true};await save(MINE,mine);return mine;
   }
-  return {menu,matches,live,choose,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
+  /** The person says which of their channels it is; it holds for every match that names the same channel. */
+  async function fix({key,channel}){
+    await load();if(typeof key!=='string'||!/^(?:tv|m):.{1,80}$/.test(key))throw Error('bad key');const {[key]:_,...rest}=mine.fixes,s=(x,n)=>typeof x==='string'&&x&&x.length<=n?x:null;
+    if(channel){const f={profile:s(channel.profile,80),id:s(String(channel.id??''),120),name:s(channel.name,160)};if(!f.profile||!f.id||!f.name||/:\/\//.test(f.id+f.name))throw Error('bad channel');rest[key]=f;}
+    mine={...mine,fixes:Object.fromEntries(Object.entries(rest).slice(-300))};await save(MINE,mine);return mine.fixes;
+  }
+  return {menu,matches,live,choose,fix,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
 }

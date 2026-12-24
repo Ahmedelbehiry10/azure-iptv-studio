@@ -75,3 +75,20 @@ html[data-motion=off] :is(.sp-live>h2 i,.sp-match.is-goal .sp-score){animation:n
 @media(max-width:700px){.sp-month{gap:4px}.sp-month button{min-height:64px;padding:6px}.sp-dots,.sp-month button small{display:none}}
 /* JARVIS and the gate already write the name of the section, large, over their scene. */
 html:is([data-world=stark],[data-world=gate]) :is(#starkHead,#gateHead)~#mainView .sp-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* The channel of a match: play it at once, or open its qualities. */
+.sp-play{display:inline-flex;max-width:100%;border:1px solid var(--gold-line-2);border-radius:11px;background:color-mix(in srgb,var(--elevated) 88%,transparent);overflow:hidden}
+.sp-play button{display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:36px;padding:0 11px;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;transition:background .2s}
+.sp-play button svg{flex:none;width:16px;height:16px;color:var(--control-accent)}.sp-play b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sp-play small{flex:none;color:var(--quiet);font-size:12px}
+.sp-play button+button{padding:0 9px;border-inline-start:1px solid var(--gold-line-2)}.sp-play button:hover{background:var(--selection)}
+.sp-play.is-sure{border-color:var(--control-fill)}.sp-play.is-sure button:first-child{background:var(--control-fill);color:var(--control-on)}.sp-play.is-sure button:first-child :is(svg,small){color:inherit}.sp-play.is-sure button:first-child:hover{filter:brightness(1.1)}
+.sp-play button:focus-visible{outline-offset:-3px}
+.sp-link{padding:2px 0;border:0;background:none;color:var(--quiet);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.sp-link:hover{color:var(--ink)}
+.sp-dialog{width:min(680px,94vw);max-height:86vh;padding:22px 24px;border:1px solid var(--gold-line-2);border-radius:20px;background:var(--surface);color:var(--ink);overflow:auto;box-shadow:0 30px 90px rgba(0,0,0,.5)}
+.sp-dialog::backdrop{background:rgba(0,0,0,.62)}.sp-dialog header{display:flex;gap:16px;align-items:start;justify-content:space-between}.sp-dialog h2{margin:0;font-size:21px;line-height:1.35}.sp-dialog p{margin:4px 0 0;color:var(--quiet);font-size:14px;line-height:1.6}.sp-dialog h3{margin:0 0 8px;font-size:15px;color:var(--control-accent)}
+.sp-options{display:grid;gap:16px;margin-top:18px}.sp-options section>div{display:flex;flex-wrap:wrap;gap:8px}
+.sp-options button,.sp-hits button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 13px;border:1px solid var(--gold-line-2);border-radius:10px;background:var(--elevated);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.sp-options button svg{width:14px;height:14px;color:var(--control-accent)}.sp-options button:hover,.sp-hits button:hover{border-color:var(--control-accent)}.sp-options button.is-first{background:var(--control-fill);color:var(--control-on)}.sp-options button.is-first svg{color:inherit}.sp-dialog small{color:inherit;opacity:.8;font-size:12px}
+.sp-dialog button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sp-own{margin-top:22px;padding-top:16px;border-top:1px solid var(--gold-line-2)}.sp-own .sp-search{max-width:none;margin-top:10px}.sp-hits{display:grid;gap:6px;margin-top:10px;max-height:260px;overflow:auto}.sp-hits:empty{display:none}.sp-hits button{justify-content:space-between;text-align:start}.sp-own .btn{margin-top:12px}
+html[data-theme] .sp-dialog.sp-dialog .sp-search input.sp-in{flex:1;min-width:0;border:0 !important;outline:0;background:none !important;box-shadow:none !important;color:var(--ink) !important;font:inherit;font-size:15px}
+.sp-dialog .sp-from{margin:8px 0 6px}

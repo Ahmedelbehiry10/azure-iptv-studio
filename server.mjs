@@ -1392,6 +1392,7 @@ async function route(req, res) {
   }
   if(path.startsWith('/api/sports')){
     if(req.method==='POST'&&path==='/api/sports/interests'){const mine=await sports.choose(await readJson(req,40000));sports.renew().catch(()=>{});return json(res,mine);}
+    if(req.method==='POST'&&path==='/api/sports/fix')return json(res,await sports.fix(await readJson(req,4000)));
     if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,menu);}
     if(req.method==='GET'&&path==='/api/sports/live')return json(res,await sports.live());
     if(req.method==='GET'&&path==='/api/sports/matches')return json(res,await sports.matches({everything:reqUrl.searchParams.get('all')==='1'}));
