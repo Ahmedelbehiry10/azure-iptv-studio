@@ -1,19 +1,19 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
-title Azure IPTV Studio 6.5.5 - Clean Windows Build
+title Infinity Studio 6.5.5 - Clean Windows Build
 set "AZURE_VERSION=6.5.4"
 set "AZURE_OUT=dist\AZURE_6.5.5_PORTABLE"
 
 echo ================================================
-echo Azure IPTV Studio 6.5.5 - CLEAN / PRO PLAYER BUILD
+echo Infinity Studio 6.5.5 - CLEAN / PRO PLAYER BUILD
 echo ================================================
 echo.
 rem An older Azure instance retains the single-instance lock and may re-open
 rem its own UI when you start a newer executable. Never silently proceed.
-tasklist /FI "IMAGENAME eq Azure IPTV Studio.exe" /FO CSV /NH 2>nul | find /I "Azure IPTV Studio.exe" >nul
+tasklist /FI "IMAGENAME eq Infinity Studio.exe" /FO CSV /NH 2>nul | find /I "Infinity Studio.exe" >nul
 if not errorlevel 1 (
-  echo [STOP] Azure IPTV Studio is already running.
+  echo [STOP] Infinity Studio is already running.
   echo Close ALL running Azure windows and exit the app from Task Manager.
   echo Re-run this build only after the process has fully exited.
   goto failed
@@ -43,7 +43,7 @@ if exist "%AZURE_OUT%" (echo [ERROR] Release output is still locked & goto faile
 echo [6/8] Packaging the NEW app into a clean Windows folder...
 call npm run build:win:dir
 if errorlevel 1 goto failed
-if not exist "dist\win-unpacked\Azure IPTV Studio.exe" (echo [ERROR] EXE missing & goto failed)
+if not exist "dist\win-unpacked\Infinity Studio.exe" (echo [ERROR] EXE missing & goto failed)
 rename "dist\win-unpacked" "AZURE_6.5.5_PORTABLE"
 if errorlevel 1 goto failed
 
@@ -63,8 +63,8 @@ if errorlevel 1 echo [WARNING] Setup failed. The versioned portable folder and Z
 :success
 echo.
 echo [SUCCESS] AZURE 6.5.4 WITH THE UPDATED UI IS READY
- echo New EXE: %CD%\%AZURE_OUT%\Azure IPTV Studio.exe
- echo Portable ZIP: %CD%\dist\Azure IPTV Studio 6.5.4 PORTABLE.zip
+ echo New EXE: %CD%\%AZURE_OUT%\Infinity Studio.exe
+ echo Portable ZIP: %CD%\dist\Infinity Studio 6.5.4 PORTABLE.zip
  echo Open More to view the application version.
 echo IMPORTANT: Never launch an EXE from an older dist folder.
 explorer "%CD%\%AZURE_OUT%"

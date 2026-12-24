@@ -39,7 +39,7 @@ async function save({ file, password, subscriptions, keys, dirs, privateParts, v
         await copyLive(from, path.join(temp, n)); parts.push({ name: 'index/' + n, path: path.join(temp, n) });
       }
     }
-    const summary = { app: 'Azure IPTV Studio', version, at: Date.now(), subscriptions: secret.profiles?.map(p => String(p.name || '').slice(0, 80)) || [], keys: keys ? Object.entries({ TMDb: secret.ratings?.tmdbKey, OMDb: secret.ratings?.omdbKey, Gemini: secret.assistant?.gemini, Claude: secret.assistant?.claude, OpenAI: secret.openai }).filter(([, v]) => v).map(([n]) => n) : [], index: parts.some(p => p.name.startsWith('index/')) };
+    const summary = { app: 'Infinity Studio', version, at: Date.now(), subscriptions: secret.profiles?.map(p => String(p.name || '').slice(0, 80)) || [], keys: keys ? Object.entries({ TMDb: secret.ratings?.tmdbKey, OMDb: secret.ratings?.omdbKey, Gemini: secret.assistant?.gemini, Claude: secret.assistant?.claude, OpenAI: secret.openai }).filter(([, v]) => v).map(([n]) => n) : [], index: parts.some(p => p.name.startsWith('index/')) };
     return { ...await writeBackup({ file, password, summary, parts, onProgress, signal }), summary };
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }

@@ -1,4 +1,4 @@
-# Azure IPTV Studio Windows dependency installation & recovery.
+# Infinity Studio Windows dependency installation & recovery.
 # Approves the pinned Electron postinstall (see package.json allowScripts).
 # Supports a SHA-256-verified, user-supplied official Electron ZIP if GitHub times out.
 # User settings, subscriptions, downloads and npm cache are never deleted.

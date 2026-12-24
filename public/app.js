@@ -176,7 +176,7 @@ function applyLanguageChrome(){
   const ready = document.querySelector('.connection-status'); if(ready) ready.innerHTML = '<span class="green-dot"></span> ' + t('ready');
   const labels = {home:'navHome',live:'navLive',sports:'navSports',unified:'navUnified',movie:'navMovie',series:'navSeries',favorites:'navFavorites',recent:'navRecent',downloads:'navDownloads',playlist:'navPlaylist',settings:'navSettings'};
   document.querySelectorAll('.nav-item[data-view]').forEach(node=>{ const span=node.querySelector('span:last-child'); const key=labels[node.dataset.view]; if(span && key) span.textContent=node.dataset.view==='downloads'?label('التنزيلات'):t(key);});
-  document.title = `Azure IPTV Studio ${AZURE_UI_RELEASE} — By Ahmed EL-Behiry`;
+  document.title = `Infinity Studio ${AZURE_UI_RELEASE} — By Ahmed EL-Behiry`;
   translateInterface(document.body,settings.language);
 }
 const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"></use></svg>`;
@@ -240,7 +240,7 @@ function makeUrl(path, params = {}) { const u = new URL(path, location.href); Ob
 async function request(path, options = {}) {
   let res;
   try { res = await fetch(path, { credentials: 'same-origin', ...options }); }
-  catch { throw new Error('تعذر الاتصال بالمشغل المحلي. تأكد من تشغيل Azure IPTV Studio.'); }
+  catch { throw new Error('تعذر الاتصال بالمشغل المحلي. تأكد من تشغيل Infinity Studio.'); }
   const text = await res.text();
   let data; try { data = JSON.parse(text); } catch { throw new Error('الرد غير صالح من الخادم المحلي'); }
   if (!res.ok) throw Object.assign(new Error(data.error || `HTTP ${res.status}`),{status:res.status});
@@ -374,7 +374,7 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
   return promise;
 }
 async function getCategories(type, profileId = app.activeProfile) { return request(makeUrl('/api/categories', { profile: profileId, type })); }
-function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), sports: t('navSports'), movie: t('navMovie'), series: t('navSeries'), favorites: t('navFavorites'), recent: t('navRecent'), settings: t('navSettings'), downloads: t('navDownloads'), playlist: t('navPlaylist'), unified: t('navUnified') })[view] || 'Azure IPTV Studio'; }
+function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), sports: t('navSports'), movie: t('navMovie'), series: t('navSeries'), favorites: t('navFavorites'), recent: t('navRecent'), settings: t('navSettings'), downloads: t('navDownloads'), playlist: t('navPlaylist'), unified: t('navUnified') })[view] || 'Infinity Studio'; }
 const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,openView:v=>app.view===v?null:setView(v),onPage:()=>app.view==='sports',leavePlayer:()=>{if(!$('#playerModal').classList.contains('hidden'))playerAct('close');},
   profiles:()=>[...app.profiles].sort((a,b)=>(b.id===app.activeProfile)-(a.id===app.activeProfile)).map(p=>({id:p.id,name:p.name})),liveOf:async id=>{const [items,categories]=await Promise.all([getCatalog('live','',id),getCategories('live',id).catch(()=>[])]);return {profile:id,items,categories};},
   playChannel:(profileId,item)=>{selectSourceProfile(profileId);return play(item,'live',item.id,item.extension,{profile:profileId});}});
@@ -653,7 +653,7 @@ async function libraryAction(action,node){
   if(action==='lib-bulk-download')return askBulkDownload(works);
 }
 function askBulkDownload(works){
-  if(!window.novaDesktop?.startBatchDownload)throw Error('تنزيل الفيديو يحتاج تشغيل Azure IPTV Studio كتطبيق Windows.');
+  if(!window.novaDesktop?.startBatchDownload)throw Error('تنزيل الفيديو يحتاج تشغيل Infinity Studio كتطبيق Windows.');
   const films=works.filter(g=>g.type==='movie'),shows=works.filter(g=>g.type==='series'),live=works.length-films.length-shows.length;
   if(!films.length&&!shows.length)return toast(followText('القنوات المباشرة مش بتتنزّل','Live channels cannot be downloaded'),true);
   if(films.length+shows.length>100)return toast(followText('اختار ١٠٠ عنوان بالكتير في المرة','Choose at most 100 titles at a time'),true);
@@ -1860,16 +1860,16 @@ function downloadMeta(type,id,item){
   return {art,title:''};
 }
 async function downloadOne(type,id,ext,name='',item=app.currentDetail?.item) {
-  if (!window.novaDesktop?.startMediaDownload) throw new Error('تنزيل الفيديو يحتاج تشغيل Azure IPTV Studio كتطبيق Windows.');
+  if (!window.novaDesktop?.startMediaDownload) throw new Error('تنزيل الفيديو يحتاج تشغيل Infinity Studio كتطبيق Windows.');
   const data=await request('/api/download-link',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:app.activeProfile,type,id,ext,name})});
   const result=await window.novaDesktop.startMediaDownload({url:data.url,format:data.format,name:data.name,meta:downloadMeta(type,id,item)});
   if (result?.cancelled) return toast(result.message||'تم إلغاء اختيار الملف',Boolean(result.message));
-  toast('تمت إضافة الفيديو إلى مدير تنزيلات Azure.');
+  toast('تمت إضافة الفيديو إلى مدير تنزيلات Infinity.');
 }
 async function downloadSeason(allSeasons=false) {
   const d=app.currentDetail;
   if (!d||d.type!=='series') return;
-  if (!window.novaDesktop?.startBatchDownload) throw new Error('تنزيل الحلقات يحتاج تشغيل Azure IPTV Studio كتطبيق Windows.');
+  if (!window.novaDesktop?.startBatchDownload) throw new Error('تنزيل الحلقات يحتاج تشغيل Infinity Studio كتطبيق Windows.');
   const data=await request('/api/download-batch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:app.activeProfile,seriesId:d.item.id,family:true,name:d.item.name,season:allSeasons?'':app.activeSeason})});
   const out=await window.novaDesktop.startBatchDownload({links:data.links,meta:{art:downloadMeta('movie','',d.item).art,series:d.item.name}});
   if (out?.cancelled) return;
@@ -1901,7 +1901,7 @@ async function downloadQuickPlaylist(scope='all') {
   }
 }
 async function enqueueStudioList(input) {
-  if(!window.novaDesktop?.startBatchDownload)throw new Error('افتح نسخة Azure لويندوز لتنزيل الفيديوهات.');
+  if(!window.novaDesktop?.startBatchDownload)throw new Error('افتح نسخة Infinity لويندوز لتنزيل الفيديوهات.');
   const data=await request('/api/download-import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input)});
   const out=await window.novaDesktop.startBatchDownload({links:data.links});
   if(out?.cancelled)return '';
@@ -2166,7 +2166,7 @@ function openPlaylistProject(){
 function downloadPlaylistProject(){
   const project=playlistProjects.find(p=>p.id===activePlaylistProjectId);
   if(!project)throw new Error('اختار المشروع المطلوب');
-  saveTextFile(exportProject(project),`Azure-Project-${project.name.replace(/[\\/:*?"<>|]/g,'_')}.json`,'application/json');
+  saveTextFile(exportProject(project),`Infinity-Project-${project.name.replace(/[\\/:*?"<>|]/g,'_')}.json`,'application/json');
 }
 async function importPlaylistProjectFile(ev){
   const file=ev.target.files?.[0];if(!file)return;
@@ -2295,7 +2295,7 @@ async function exportPlaylist(asDownload=false) {
       status.textContent=msg||'تم إلغاء اختيار المجلد';if(msg)toast(msg);return;
     }
     const contents=playlistText(entries,format);
-    saveTextFile(contents,`Azure-Ordered-${Date.now()}.${format}`,format==='m3u'?'audio/x-mpegurl':'text/plain');
+    saveTextFile(contents,`Infinity-Ordered-${Date.now()}.${format}`,format==='m3u'?'audio/x-mpegurl':'text/plain');
     status.textContent=`تم حفظ ${entries.length} رابطًا بنفس ترتيب القائمة${truncated?' (تم تطبيق الحد الأقصى للروابط)':''}.`;
     toast(`تم تصدير ${entries.length} رابطًا بالترتيب`);
   }catch(err){status.textContent=err.message;toast(err.message,true);}
@@ -3865,7 +3865,7 @@ document.addEventListener('click', async ev => {
         updateRatingKeyRows(status,row);toast(label('تم تحديث المفتاح'));
       }catch(error){toast(error.message,true);}return;
     }
-    if (action === 'settings-reset') { if (confirm('إعادة ضبط إعدادات واجهة Azure فقط؟')) { Object.assign(settings, DEFAULT_SETTINGS); persistSettings(); renderSettings(); toast('تمت استعادة الإعدادات'); } return; }
+    if (action === 'settings-reset') { if (confirm('إعادة ضبط إعدادات واجهة Infinity فقط؟')) { Object.assign(settings, DEFAULT_SETTINGS); persistSettings(); renderSettings(); toast('تمت استعادة الإعدادات'); } return; }
     if (action === 'history-clear') { if (confirm('هل تريد حذف سجل المشاهدة المحلي؟')) { app.recent = []; persistPlaybackProgress(); toast('تم حذف سجل المشاهدة'); renderSettings(); } return; }
     if (action === 'progress-clear') { if (confirm('هل تريد حذف مواضع استكمال المشاهدة؟')) { app.progress = {}; app.progressMeta = {}; app.seriesProgress={};persistPlaybackProgress(); toast('تم حذف نقاط الاستكمال'); } return; }
     if (action === 'cache-clear') { try { await request('/api/catalog/index/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); resetCatalogMemory(); await clearCachedCatalog(); toast('تم مسح ذاكرة المكتبة والفهرس المحلي'); } catch(err){toast('تعذر مسح الفهرس: '+err.message,true);} return; }
@@ -3886,7 +3886,7 @@ document.addEventListener('click', async ev => {
       if(action==='follow-auto'){
         if(!r)return;
         saveFollow(app.activeProfile,item.id,{...r,auto:!r.auto});
-        if(!r.auto)toast(followText('مجلد التنزيلات','Downloads')+' / Azure IPTV Studio / Episodes');
+        if(!r.auto)toast(followText('مجلد التنزيلات','Downloads')+' / Infinity Studio / Episodes');
       }else{
         saveFollow(app.activeProfile,item.id,r?null:{...reconcile(null,app.currentInfo.episodes).record,id:String(item.id),name:item.name,logo:item.logo,token:crypto.randomUUID(),auto:false});
       }
@@ -4067,7 +4067,7 @@ function applySettings() {
 const deleteConfirmation=['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''];
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sparkles', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
-    ['theme','المظهر العام','select',[['midnight','Azure Night — ليلي غامق'],['light','Azure Day — نهاري فاتح'],['space','Azure Grid — فضائي'],['stark','نظام جارفيس — أيرون مان'],['stargate','ستارجيت — المعبد المصري']]],
+    ['theme','المظهر العام','select',[['midnight','Infinity Night — ليلي غامق'],['light','Infinity Day — نهاري فاتح'],['space','Infinity Grid — فضائي'],['stark','نظام جارفيس — أيرون مان'],['stargate','ستارجيت — المعبد المصري']]],
     ['language','لغة الواجهة','select',[['ar','العربية'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']]],
     ['density','كثافة العرض','select',[['comfortable','مريح'],['compact','مضغوط'],['spacious','واسع']]],
     ['posterSize','حجم البوسترات','select',[['small','صغير'],['medium','متوسط'],['large','كبير']]],
@@ -4102,7 +4102,7 @@ const SETTINGS_GROUPS = [
     ['playerFit','ملاءمة الفيديو للشاشة','select',[['contain','كامل الإطار بدون قص'],['cover','ملء الإطار مع قص الأطراف'],['fill','تمديد الصورة']]],
     ['pauseOnBlur','إيقاف الفيديو عند تصغير النافذة','toggle',''],
     ['playerTips','إظهار تعليمات الاختصارات أسفل المشغل','toggle',''],
-    ['alwaysOnTop','إبقاء نافذة Azure فوق البرامج الأخرى','toggle','Windows EXE فقط']
+    ['alwaysOnTop','إبقاء نافذة Infinity فوق البرامج الأخرى','toggle','Windows EXE فقط']
   ] }
 ];
 function sortOptions(selected) {
@@ -4167,8 +4167,8 @@ function renderSettings() {
   request('/api/ratings/config').then(s=>updateRatingKeyRows(s)).catch(()=>{});readKeyFacts();
 }
 function exportSettings() {
-  saveTextFile(JSON.stringify({ application: 'Azure IPTV Studio', version: 1, settings }, null, 2),
-    'Azure-IPTV-Studio-Preferences.json','application/json');
+  saveTextFile(JSON.stringify({ application: 'Infinity Studio', version: 1, settings }, null, 2),
+    'Infinity-Studio-Preferences.json','application/json');
   toast('تم تصدير التفضيلات بدون بيانات الاشتراكات');
 }
 async function importSettings(ev) {
@@ -4177,7 +4177,7 @@ async function importSettings(ev) {
   if (file.size > 30000) return toast('ملف الإعدادات كبير جدًا', true);
   try {
     const parsed = JSON.parse(await file.text());
-    if (!['Azure IPTV Studio', 'NOVA Studio'].includes(parsed.application) || parsed.version !== 1 || !parsed.settings) throw new Error('تنسيق الإعدادات غير معتمد');
+    if (!['Infinity Studio', 'Azure IPTV Studio', 'NOVA Studio'].includes(parsed.application) || parsed.version !== 1 || !parsed.settings) throw new Error('تنسيق الإعدادات غير معتمد');
     Object.assign(settings, normalizeSettings(parsed.settings));
     persistSettings(); renderSettings(); toast('تم استيراد الإعدادات بنجاح');
   } catch (err) { toast(err.message || 'ملف غير صالح', true); }
@@ -4962,19 +4962,19 @@ async function verifyAzureRuntime(){
   const badge = $('#azureBuildStamp');
   if(!badge) return;
   const release = AZURE_UI_RELEASE;
-  badge.textContent = `AZURE ${release} · NEW UI`;
+  badge.textContent = `INFINITY ${release} · NEW UI`;
   if (!window.novaDesktop?.getBuildInfo) return;
   try {
     const info = await window.novaDesktop.getBuildInfo();
     if(info?.version !== release) {
       badge.textContent = `UI ${release} / EXE ${info?.version||'UNKNOWN'} · VERSION MISMATCH`;
       badge.classList.add('azure-build-mismatch');
-      toast(`Version mismatch: UI ${release}, EXE ${info?.version||'?'} — close other Azure instances and rebuild.`,true);
+      toast(`Version mismatch: UI ${release}, EXE ${info?.version||'?'} — close other Infinity instances and rebuild.`,true);
     } else {
-      badge.textContent = `AZURE ${release} · ${info.packaged?'WINDOWS EXE':'DEVELOPMENT'}`;
+      badge.textContent = `INFINITY ${release} · ${info.packaged?'WINDOWS EXE':'DEVELOPMENT'}`;
     }
   } catch (error) {
-    badge.textContent = `AZURE ${release} · VERSION CHECK UNAVAILABLE`;
+    badge.textContent = `INFINITY ${release} · VERSION CHECK UNAVAILABLE`;
   }
 }
 // SeriesCraft convenience: paste an Xtream get.php URL to fill the three fields.

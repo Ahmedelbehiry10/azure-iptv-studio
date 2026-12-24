@@ -1,4 +1,4 @@
-# Azure IPTV Studio: recover a downloaded Electron runtime WITHOUT the npm ZIP extractor.
+# Infinity Studio: recover a downloaded Electron runtime WITHOUT the npm ZIP extractor.
 # Safe for user data: writes only under node_modules/electron/.
 # Windows PowerShell 5.1 compatible. Checks archive structure, ZIP integrity,
 # Windows x64 PE header and the version before committing any files.

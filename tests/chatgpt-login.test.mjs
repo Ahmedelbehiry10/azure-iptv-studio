@@ -39,7 +39,7 @@ test('a first sign-in registers this computer, checks the identity and keeps the
   const o=await openai();t.after(()=>o.server.close());const store=memory(),login=chatgptLogin({store,issuer:o.issuer});
   const got=await login.connect(o.browser);
   assert.deepEqual([got.connected,got.email,got.planUse,got.first],[true,'someone@example.com',true,true]);
-  const a=o.seen.authorize;assert.equal(a.get('client_id'),'dynamic_agent_client');assert.equal(a.get('agent_name_hint'),'Azure IPTV Studio');assert.match(a.get('ext_agent_host_id'),/^urn:uuid:/);assert.match(a.get('redirect_uri'),/^http:\/\/127\.0\.0\.1:\d+\/auth\/callback$/);
+  const a=o.seen.authorize;assert.equal(a.get('client_id'),'dynamic_agent_client');assert.equal(a.get('agent_name_hint'),'Infinity Studio');assert.match(a.get('ext_agent_host_id'),/^urn:uuid:/);assert.match(a.get('redirect_uri'),/^http:\/\/127\.0\.0\.1:\d+\/auth\/callback$/);
   assert.equal(o.seen.client,'oaiapp_1');assert.equal(await login.token(),'A0');
   assert.doesNotMatch(JSON.stringify(await login.status()),/A0|R0|eyJ/);
   await login.connect(o.browser);const b=o.seen.authorize;

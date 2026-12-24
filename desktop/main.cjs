@@ -23,14 +23,14 @@ globalThis.__azureKeyProtector = {
 };
 // A tester names the data folder. A run that this app started itself only inherits the name.
 const TESTING = Boolean(process.env.NOVA_DATA_DIR) && !process.env.AZURE_DATA_AUTO;
-const { dataHome, settled, takeBack } = require('./data-home.cjs'), backupFlow = require('./backup-flow.cjs');
+const { dataHome, settled, takeBack, origin: cameFrom } = require('./data-home.cjs'), backupFlow = require('./backup-flow.cjs');
 let HOME = null;
 if (TESTING) { if (process.env.AZURE_USER_DATA) app.setPath('userData', process.env.AZURE_USER_DATA); }
 else {
   // Every version of the app, wherever it was unzipped, reads the same folder.
   const place = process.env.AZURE_TEST_HOME || '';
   try { HOME = dataHome({ home: place || os.homedir(), appData: place ? path.join(place, 'AppData', 'Roaming') : app.getPath('appData'), exe: process.execPath }); }
-  catch (error) { console.error('[AZURE]', error.message); if (!indexOnly && !reminderOnly && !matchOnly) dialog.showErrorBox('Azure IPTV Studio', error.message); app.exit(1); process.exit(1); }
+  catch (error) { console.error('[AZURE]', error.message); if (!indexOnly && !reminderOnly && !matchOnly) dialog.showErrorBox('Infinity Studio', error.message); app.exit(1); process.exit(1); }
   app.setPath('userData', HOME.user);
   process.env.NOVA_DATA_DIR = HOME.data; process.env.AZURE_DATA_AUTO = '1';
 }
@@ -85,7 +85,7 @@ function assertMediaGrant(url, format = 'direct') {
   if (u.origin !== origin || !route.test(u.pathname) || u.search || u.hash || u.username || u.password) throw new Error('Unsafe media grant');
   return u.href;
 }
-function cleanFileName(name, fallback = 'Azure-video.mp4') {
+function cleanFileName(name, fallback = 'Infinity-video.mp4') {
   return String(name || fallback).replace(/[<>:\"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,130) || fallback;
 }
 
@@ -154,18 +154,18 @@ async function indexAfterClose() {
   backendApi = await import('../server.mjs');
   if (net?.fetch) backendApi.useMetadataFetch((url, options) => net.fetch(url, options));
   if (quitting) return;
-  tray = new Tray(path.join(__dirname, 'assets', 'azure.ico'));
+  tray = new Tray(path.join(__dirname, 'assets', 'infinity.ico'));
   tray.on('click', () => leaveBackground());
   let shown = '';
   const show = text => {
     if (text === shown || !tray) return; shown = text;
-    tray.setToolTip('Azure · ' + text);
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: text, enabled: false }, { type: 'separator' }, { label: 'افتح Azure', click: () => leaveBackground() }, { label: 'وقّف لحد ما أفتح التطبيق', click: () => app.quit() }]));
+    tray.setToolTip('Infinity · ' + text);
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: text, enabled: false }, { type: 'separator' }, { label: 'افتح Infinity', click: () => leaveBackground() }, { label: 'وقّف لحد ما أفتح التطبيق', click: () => app.quit() }]));
   };
   show('بيجهّز الفهرسة');
   // Said once, so nobody wonders why the icon stays after the window is gone.
   let told = false; try { told = JSON.parse(await fs.readFile(settingsFile(), 'utf8')).toldIndexing === true; } catch {}
-  if (!told && Notification.isSupported()) { new Notification({ title: 'Azure بيكمّل الفهرسة', body: 'هيقفل لوحده لما يخلص. تقدر توقفه من الأيقونة جنب الساعة.', silent: true }).show(); await saveSettings({ toldIndexing: true }).catch(() => {}); }
+  if (!told && Notification.isSupported()) { new Notification({ title: 'Infinity بيكمّل الفهرسة', body: 'هيقفل لوحده لما يخلص. تقدر توقفه من الأيقونة جنب الساعة.', silent: true }).show(); await saveSettings({ toldIndexing: true }).catch(() => {}); }
   indexRun = background.runBackground({
     index: backendApi.backgroundIndex, onBattery: () => powerMonitor.isOnBatteryPower(), onDone: () => app.quit(),
     onState: s => show(s.paused ? 'الفهرسة واقفة لحد ما توصّل الشاحن' : s.offline ? 'مستني الإنترنت' : s.checked < s.total ? `الفهرسة ${Math.floor(s.checked / s.total * 100)}%` : 'بيكمّل بيانات العناوين العربية')
@@ -181,10 +181,10 @@ ipcMain.handle('azure:backup', async (event, action, data = {}) => {
   if (backupJob) return { ok: false, reason: 'busy' };
   const page = event.sender, job = backupJob = new AbortController(); let told = 0;
   const onProgress = part => { const now = Date.now(); if (now - told > 150 && !page.isDestroyed()) { told = now; page.send('azure:backupProgress', part); } };
-  const filters = [{ name: 'Azure backup', extensions: ['azbackup'] }];
+  const filters = [{ name: 'Infinity backup', extensions: ['azbackup'] }];
   try {
     if (action === 'save') {
-      const day = new Date().toISOString().slice(0, 10), pick = await dialog.showSaveDialog(window, { defaultPath: path.join(app.getPath('documents'), `Azure-${day}.azbackup`), filters });
+      const day = new Date().toISOString().slice(0, 10), pick = await dialog.showSaveDialog(window, { defaultPath: path.join(app.getPath('documents'), `Infinity-${day}.azbackup`), filters });
       if (pick.canceled || !pick.filePath) return { ok: false, reason: 'cancelled' };
       const r = await backupFlow.save({ file: pick.filePath, password: String(data.password || ''), subscriptions: data.subscriptions === true, keys: data.keys === true, dirs: dataDirs(), privateParts: backendApi.privateParts, version: app.getVersion(), onProgress, signal: job.signal });
       return { ok: true, name: path.basename(pick.filePath), size: r.size };
@@ -264,7 +264,7 @@ async function matchesWhileClosed() {
 let checkingReminders;
 function notifyRenewals(){if(checkingReminders)return checkingReminders;checkingReminders=(async()=>{
  if(!backendApi||!Notification.isSupported())return;const accounts=await backendApi.reminders();if(!reminderOnly&&!PREVIEW)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
- for(const p of accounts.filter(x=>x.due)){const n=new Notification({title:'Azure IPTV Studio · تجديد الاشتراك',body:p.name+' · '+(p.days?'يتبقى '+p.days+' يوم':'ينتهي اليوم')+' · '+p.expires});
+ for(const p of accounts.filter(x=>x.due)){const n=new Notification({title:'Infinity Studio · تجديد الاشتراك',body:p.name+' · '+(p.days?'يتبقى '+p.days+' يوم':'ينتهي اليوم')+' · '+p.expires});
  n.on('click',async()=>{if(indexOnly)return leaveBackground();if(!window)await createWindow();window?.show();window?.focus();window?.webContents.send('azure:openSubscriptions');});const shown=new Promise(ok=>{const timer=setTimeout(()=>ok(false),4000);for(const [name,value] of [['show',true],['failed',false]])n.once(name,()=>{clearTimeout(timer);ok(value);});});n.show();if(await shown)await backendApi.markReminder(p.id,p.expires);}
  })().finally(()=>checkingReminders=null);return checkingReminders;}
 ipcMain.handle('azure:checkRenewals',event=>{assertSender(event);return notifyRenewals();});
@@ -355,7 +355,7 @@ ipcMain.handle('nova:downloadStart', async (event, media) => {
   assertSender(event);
   const format = media?.format === 'hls' ? 'hls' : 'direct';
   const url = assertMediaGrant(media?.url,format);
-  const name = cleanFileName(media?.name, 'Azure-video.mp4');
+  const name = cleanFileName(media?.name, 'Infinity-video.mp4');
   let ffmpeg = null;
   if (format === 'hls') {
     ffmpeg = await findFfmpeg(savedFfmpegPath);
@@ -368,7 +368,7 @@ ipcMain.handle('nova:downloadStart', async (event, media) => {
     }
   }
   const actualName = format === 'hls' ? cleanFileName(name.replace(/\.[^.]+$/, '') + '.mp4') : name;
-  const result = await dialog.showSaveDialog(window, { title:'حفظ الفيديو — Azure IPTV Studio', defaultPath: path.join(app.getPath('downloads'),actualName) });
+  const result = await dialog.showSaveDialog(window, { title:'حفظ الفيديو — Infinity Studio', defaultPath: path.join(app.getPath('downloads'),actualName) });
   if (result.canceled || !result.filePath) return {cancelled:true};
   const source = await backendApi.describeDownloadGrant(url,format);await readLimits();
   return downloads.add({ url, source, filePath:result.filePath, name:actualName, format, ffmpeg, meta:media?.meta });
@@ -384,7 +384,7 @@ ipcMain.handle('nova:downloadBatch', async (event,payload) => {
     if (!ffmpeg) throw new Error('ثبّت FFmpeg أو حمّل حلقات MP4/MKV المباشرة منفردة');
   }
   const automatic=payload.followEpisodes===true;
-  const target=path.join(app.getPath('downloads'),'Azure IPTV Studio','Episodes');
+  const target=path.join(app.getPath('downloads'),'Infinity Studio','Episodes');
   if(automatic)await fs.mkdir(target,{recursive:true});
   const folder = automatic?{filePaths:[target]}:await dialog.showOpenDialog(window,{title:'اختر مجلد حفظ الفيديوهات',properties:['openDirectory','createDirectory']});
   if (folder.canceled || !folder.filePaths?.length) return {cancelled:true};
@@ -477,7 +477,7 @@ async function createWindow() {
     if (!backend) {
       const engine = openBackend({ fork: utilityProcess.fork, protector: globalThis.__azureKeyProtector, watchFile, onLost: () => {
         if (quitting) return;
-        dialog.showErrorBox('Azure IPTV Studio', 'محرك المكتبة وقف فجأة. التطبيق هيفتح تاني لوحده.');
+        dialog.showErrorBox('Infinity Studio', 'محرك المكتبة وقف فجأة. التطبيق هيفتح تاني لوحده.');
         app.relaunch({ args: background.plainArgs(process.argv) }); app.quit();
       } });
       backendApi = engine.api;
@@ -485,7 +485,7 @@ async function createWindow() {
       backend = { ...started, close: engine.close };
       origin = backend.url;
       await readLimits();
-      if (HOME) settled(HOME.root);
+      if (HOME) { settled(HOME.root); void require('./old-name.cjs').retire({ from: cameFrom(HOME.root)?.user, user: HOME.user, renewals: !PREVIEW, id: APP_ID, readLink: file => shell.readShortcutLink(file), menu: process.env.AZURE_TEST_HOME || process.platform !== 'win32' ? '' : path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs') }).catch(error => console.error('[AZURE]', error.message)); }
       ytdlp = new YtdlpUpdater({ dir: path.join(app.getPath('userData'), 'yt-dlp'), bundled: () => locateTool('yt-dlp'), notify: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:ytdlpState', state); } });
       downloads.configure({storeFile:path.join(app.getPath('userData'),'download-queue.json'), renewUrl:async source=>{await readLimits();return backendApi.renewDownloadSource(source);}, resolveFfmpeg:()=>findFfmpeg(savedFfmpegPath), resolveYtdlp:()=>ytdlp.file(), connectionLimit:id=>limits[id]||0});
       await downloads.initialize();
@@ -494,8 +494,8 @@ async function createWindow() {
     }
     window = new BrowserWindow({
       width: 1440, height: 900, minWidth: 950, minHeight: 640,
-      backgroundColor: '#090e1c', autoHideMenuBar: true,
-      title: PREVIEW ? 'Azure IPTV Studio Preview' : 'Azure IPTV Studio', icon: path.join(__dirname, 'assets', 'azure.ico'),
+      backgroundColor: '#0b0a08', autoHideMenuBar: true,
+      title: PREVIEW ? 'Infinity Studio Preview' : 'Infinity Studio', icon: path.join(__dirname, 'assets', 'infinity.ico'),
       webPreferences: {
         nodeIntegration: false, contextIsolation: true, sandbox: true,
         preload: path.join(__dirname, 'preload.cjs'),
@@ -538,7 +538,7 @@ app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{
   .catch(err => {
     // Copied just now and the keys did not open: Windows shows another AppData to an app that was started from inside some programs.
     const again = !backend && HOME && takeBack(HOME.root);
-    dialog.showErrorBox('Azure IPTV Studio — Error', again ? 'ما قدرناش نفتح مفاتيحك المحفوظة. بياناتك القديمة زي ما هي. اقفل التطبيق وافتحه من فولدره على ويندوز، مش من جوه برنامج تاني.' : err.message); app.quit(); });
+    dialog.showErrorBox('Infinity Studio — Error', again ? 'ما قدرناش نفتح مفاتيحك المحفوظة. بياناتك القديمة زي ما هي. اقفل التطبيق وافتحه من فولدره على ويندوز، مش من جوه برنامج تاني.' : err.message); app.quit(); });
 app.on('activate', () => { if (!window) createWindow().catch(console.error); });
 app.on('before-quit', event => {
   if (quitting) return;

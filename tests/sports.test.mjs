@@ -30,7 +30,7 @@ test('names are learned from the only match of its hour, and a wrong live word i
 });
 test('the board keeps its pages, renews by age, and shows only what is followed',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'sports-'));let now=Date.UTC(2026,11,24,12),score=0;const asked=[];
-  const fetchImpl=async(url,o)=>{asked.push(url);assert.equal(o.headers['user-agent'],'AzureIPTVStudio');
+  const fetchImpl=async(url,o)=>{asked.push(url);assert.equal(o.headers['user-agent'],'InfinityStudio');
     if(url.includes('espn'))return {ok:true,json:async()=>({events:[]})};if(url.includes('yallakora'))return {ok:true,text:async()=>''};
     const d=new URL(url).searchParams.get('date'),[y,m,dd]=d.split('-'),live=now>=Date.UTC(2026,11,24,18)&&d==='2026-12-24';
     return {ok:true,text:async()=>fgPage(d<='2026-12-25'&&d>='2026-12-24'?[['الدوري المصري',[fgRow(d==='2026-12-24'?1:2,'الأهلي','زد',`${dd}-${m}-${y} - 20:00`)]],['الدوري البحريني',[fgRow(3,'الرفاع','المحرق',`${dd}-${m}-${y} - 19:00`)]]]:[],live?[{Id:1,HomeScore:score,AwayScore:0,CurrentMatchStatus:{MatchStatusName:'الشوط الأول',IsCounterEnabled:true,TimeElapsedBeforeStatus:0,TimeElapsed:{Minutes:10}}}]:[])};};

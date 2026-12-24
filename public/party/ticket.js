@@ -44,7 +44,7 @@ export function ticket(root,url,title,source,online){
    ctx.fillStyle='#102038';ctx.beginPath();ctx.moveTo(948,246);ctx.lineTo(1064,315);ctx.lineTo(948,384);ctx.fill();
   }
   ctx.fillStyle='#75e8d9';ctx.font='bold 28px sans-serif';ctx.textAlign='left';ctx.direction='ltr';
-  ctx.fillText('AZURE   /   WATCH PARTY',52,76);
+  ctx.fillText('INFINITY   /   WATCH PARTY',52,76);
   ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle='white';ctx.font='bold 52px sans-serif';
   ctx.fillText(safeTitle(field.value),725,176,665);
   ctx.font='bold 36px sans-serif';ctx.fillText('مستنيينك في السهرة',725,337,335);
@@ -71,7 +71,7 @@ export function ticket(root,url,title,source,online){
  field.oninput=paint;choose.onclick=()=>file.click();
  file.onchange=()=>{if(file.files[0])poster(file.files[0])};
  save.onclick=()=>{
-  const a=document.createElement('a');a.download='Azure-Watch-Party.png';a.href=canvas.toDataURL('image/png');a.click();
+  const a=document.createElement('a');a.download='Infinity-Watch-Party.png';a.href=canvas.toDataURL('image/png');a.click();
  };
  paint();if(source)poster(source);
  return ()=>{revision++;image?.close?.();canvas.width=0;section.remove()};

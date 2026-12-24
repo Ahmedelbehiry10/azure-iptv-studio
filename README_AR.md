@@ -12,7 +12,7 @@
 
 **حدود التحقق:** اختبارات المصدر والتخطيط لا تثبت تشغيل بث Xtream حقيقي أو دمج MPV المرئي على Windows قبل اختباره على جهازك. بعض البث المباشر لا يدعم التقديم.
 
-# Azure IPTV Studio 5.5.0
+# Infinity Studio 5.5.0
 
 **Windows IPTV player — By Ahmed EL-Behiry**
 

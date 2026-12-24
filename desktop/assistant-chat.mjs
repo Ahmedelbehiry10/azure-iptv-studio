@@ -20,7 +20,7 @@ const USES={none:{},find:conditions,recent:{},matches:{when:{type:'string',enum:
 export const briefSchema=shape({say:str,do:{anyOf:TOOLS.map(t=>shape({tool:{type:'string',enum:[t]},...USES[t]}))}});
 
 const clean=(v,max)=>String(v??'').replace(/[\u0000-\u0008\u000b-\u001f<>]/g,' ').trim().slice(0,max);
-const RULES=(year,name='')=>`${name?`Your name is ${name}. `:''}You are the assistant inside Azure IPTV Studio, a Windows player for the person's own IPTV library of films, series and TV channels. You are a warm, quick companion who chats about what to watch and does things in the app.
+const RULES=(year,name='')=>`${name?`Your name is ${name}. `:''}You are the assistant inside Infinity Studio, a Windows player for the person's own IPTV library of films, series and TV channels. You are a warm, quick companion who chats about what to watch and does things in the app.
 How you talk: answer in the language and dialect of the person; with Arabic speakers use natural Egyptian Arabic, never formal Arabic. One or two short sentences, like a friend, except when you present titles. No lists, no markdown, no emoji. Ask one short question when you really need it.
 What you know: you may chat freely about films and series. But whether something is in the library is known only from "find". Before recommending or naming anything as available, use find. If nothing is found, say so and offer something near it.
 The person sees the titles found as posters floating around you. You are presenting them: the moment you say the name of a title, its poster comes forward, and it stays in front until you name another. So never talk about a title that is not in a result, and say its name exactly as it is written there, in its own language, never translated.

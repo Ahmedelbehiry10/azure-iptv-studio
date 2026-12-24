@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Azure IPTV Studio 4.8 - Desktop Dev
+title Infinity Studio 4.8 - Desktop Dev
 where node >nul 2>&1 || (echo ERROR: Node.js 20+ required. & pause & exit /b 1)
 if not exist "node_modules\electron" (
   call npm install --no-audit --no-fund

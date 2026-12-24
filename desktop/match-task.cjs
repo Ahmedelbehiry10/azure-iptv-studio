@@ -4,7 +4,7 @@
 const fs = require('node:fs/promises'), path = require('node:path'), { promisify } = require('node:util'), { execFile } = require('node:child_process');
 const FLAG = '--match-reminder', OPEN = '--open-match=';
 const xml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const nameOf = dir => 'Azure IPTV Studio Matches ' + require('node:crypto').createHash('sha256').update(dir).digest('hex').slice(0, 10);
+const nameOf = dir => 'Infinity Studio Matches ' + require('node:crypto').createHash('sha256').update(dir).digest('hex').slice(0, 10);
 /** No end is set for the run: a person who opens the app from the notice goes on using that very program. */
 const taskXml = (exe, times) => `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">

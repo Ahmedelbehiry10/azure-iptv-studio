@@ -9,7 +9,7 @@ const ENDED=new Set(['invalid_grant','invalid_refresh_token','token_expired','re
 const b64=buf=>buf.toString('base64url'),random=()=>b64(crypto.randomBytes(32));
 export class LoginError extends Error{constructor(reason,message=reason){super(message);this.reason=reason;}}
 
-const page=(title,text)=>`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>Azure IPTV Studio</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#12100d;color:#f6efe0;font:18px/1.8 'Segoe UI',sans-serif;text-align:center"><main><h1 style="color:#e3bd76;font-size:26px">${title}</h1><p>${text}</p></main></body></html>`;
+const page=(title,text)=>`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>Infinity Studio</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#12100d;color:#f6efe0;font:18px/1.8 'Segoe UI',sans-serif;text-align:center"><main><h1 style="color:#e3bd76;font-size:26px">${title}</h1><p>${text}</p></main></body></html>`;
 
 /** Signature, issuer, audience, expiry and nonce. Returns the claims, or throws. */
 export function verifyIdToken(token,{keys,issuer,clientId,nonce,now=Date.now()}){
@@ -24,7 +24,7 @@ export function verifyIdToken(token,{keys,issuer,clientId,nonce,now=Date.now()})
 }
 
 /** `store` keeps one encrypted record; `fetchImpl` is the app's own network. */
-export function chatgptLogin({store,fetchImpl=fetch,issuer='https://auth.openai.com',resource='https://api.openai.com/v1',appName='Azure IPTV Studio',clock=Date.now,wait=300000}){
+export function chatgptLogin({store,fetchImpl=fetch,issuer='https://auth.openai.com',resource='https://api.openai.com/v1',appName='Infinity Studio',clock=Date.now,wait=300000}){
   let record=null,loading,attempt=null,refreshing=null;
   const load=()=>loading??=store.read().catch(()=>null).then(r=>{record=r&&typeof r==='object'?r:{};});
   const save=()=>store.write(record);

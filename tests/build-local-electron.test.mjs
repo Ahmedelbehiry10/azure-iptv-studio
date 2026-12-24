@@ -20,7 +20,7 @@ test('Azure 6.5.5 uses installed Electron runtime for Windows packaging', () => 
 test('clean Windows build uses unique release directory and refuses an old running instance', () => {
   const builder = read('BUILD_WINDOWS.bat');
   const portable = read('BUILD_AZURE_PORTABLE_ONLY.bat');
-  assert.match(builder, /tasklist \/FI "IMAGENAME eq Azure IPTV Studio\.exe"/);
+  assert.match(builder, /tasklist \/FI "IMAGENAME eq Infinity Studio\.exe"/);
   assert.match(builder, /call node scripts\\verify-local-electron\.cjs/);
   assert.match(builder, /rmdir \/s \/q "dist\\win-unpacked"/);
   assert.match(builder, /call npm run build:win:dir/);
@@ -29,5 +29,5 @@ test('clean Windows build uses unique release directory and refuses an old runni
   assert.match(builder, /scripts\\package-windows-zip\.ps1/);
   assert.match(builder, /if \/I "%AZURE_SKIP_INSTALLER%"=="1" goto success/);
   assert.match(portable, /set "AZURE_SKIP_INSTALLER=1"/);
-  assert.match(read('scripts/package-windows-zip.ps1'), /Azure IPTV Studio 6\.5\.5 PORTABLE\.zip/);
+  assert.match(read('scripts/package-windows-zip.ps1'), /Infinity Studio 6\.5\.5 PORTABLE\.zip/);
 });

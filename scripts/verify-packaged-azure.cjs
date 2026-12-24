@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.join(__dirname,'..');
 const dir = path.join(root,'dist','AZURE_6.5.5_PORTABLE');
-const exe = path.join(dir,'Azure IPTV Studio.exe');
+const exe = path.join(dir,'Infinity Studio.exe');
 const asar = path.join(dir,'resources','app.asar');
 for (const file of [exe,asar]) {
   if (!fs.existsSync(file) || !fs.statSync(file).size) { console.error('[ERROR] Missing: '+file); process.exit(1); }

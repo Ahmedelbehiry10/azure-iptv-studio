@@ -27,7 +27,7 @@ def download(spec):
     for attempt in range(3):
         partial = target.with_suffix(target.suffix + '.part')
         try:
-            request = urllib.request.Request(url, headers={'User-Agent':'Azure-IPTV-Studio-Build/5.10'})
+            request = urllib.request.Request(url, headers={'User-Agent':'Infinity-Studio-Build/5.10'})
             with urllib.request.urlopen(request, timeout=120) as data, partial.open('wb') as dest:
                 shutil.copyfileobj(data, dest, 1024*1024)
             if digest(partial) != expected:

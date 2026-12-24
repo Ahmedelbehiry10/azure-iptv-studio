@@ -8,7 +8,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo Azure IPTV Studio - Starting local player...
+echo Infinity Studio - Starting local player...
 echo If port 4173 is busy, NOVA will choose a different port automatically.
 set "NOVA_OPEN_BROWSER=1"
 node server.mjs

@@ -87,7 +87,7 @@ export function tvOutput({sourceFor,discover=discoverTV,cast=playCast,dlna=playD
    try{
      let read,ask;const received=new Promise(ok=>{read=ok;}),reached=new Promise(ok=>{ask=ok;});
      pipe=await relay(d,source,{onIdle:()=>{if(live())void idle(s);},onRead:read,onAsk:ask});
-     const words=item.subtitle&&d.type==='Google Cast'&&pipe.text?[{trackId:1,type:'TEXT',subtype:'SUBTITLES',trackContentId:pipe.text(shiftCues(item.subtitle,source.offset||0)),trackContentType:'text/vtt',name:'Azure',language:'ar'}]:undefined;
+     const words=item.subtitle&&d.type==='Google Cast'&&pipe.text?[{trackId:1,type:'TEXT',subtype:'SUBTITLES',trackContentId:pipe.text(shiftCues(item.subtitle,source.offset||0)),trackContentType:'text/vtt',name:'Infinity',language:'ar'}]:undefined;
      const media={url:pipe.url,mime:source.mime,live:source.live,...(converted?{converted:true}:{}),...(words?{tracks:words}:{}),duration:Math.max(0,s.duration-(source.offset||0)),title:s.title,position:converted?0:position};
      mine=await (d.type==='DLNA'?dlna:d.type==='AirPlay'?(apple?(dev,m)=>apple.play(dev,m,received):classicAirPlay):cast)(d,media);
      // A DLNA renderer answers Play before it opens the stream. Report success only once it actually asks for the video.
@@ -107,7 +107,7 @@ export function tvOutput({sourceFor,discover=discoverTV,cast=playCast,dlna=playD
      await notes();
      // Remembered from another day: its address may be another one now.
      if(d.saved||scan){await list();d=devices.get(id);if(!d)throw Error('التلفزيون ده مش ظاهر على الشبكة دلوقتي. اتأكد إنه شغال.');}
-     const same=d.type==='Browser'&&active?.id===id&&active.player.info().paired?active:null;if(!same)await stop();const rev=generation,position=Math.max(0,Number(item.position)||0);s={id,type:d.type,device:book.names[id]||d.name,source:await sourceFor(item),title:String(item.title||'Azure IPTV Studio').slice(0,220),duration:Math.max(0,Number(item.duration)||0),subtitle:typeof item.subtitle==='string'?item.subtitle.slice(0,2e6):''};
+     const same=d.type==='Browser'&&active?.id===id&&active.player.info().paired?active:null;if(!same)await stop();const rev=generation,position=Math.max(0,Number(item.position)||0);s={id,type:d.type,device:book.names[id]||d.name,source:await sourceFor(item),title:String(item.title||'Infinity Studio').slice(0,220),duration:Math.max(0,Number(item.duration)||0),subtitle:typeof item.subtitle==='string'?item.subtitle.slice(0,2e6):''};
      if(rev!==generation)throw Error('أُلغي العرض');
      const film={...item,subtitle:s.subtitle};
      if(d.type==='Browser'){

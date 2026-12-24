@@ -13,7 +13,7 @@ export function semanticModel(){
       try{
         if(!child){
           const {utilityProcess}=(await import('electron')).default;if(closed)return;
-          const c=child=utilityProcess.fork(fileURLToPath(new URL('./semantic-child.mjs',import.meta.url)),[],{serviceName:'Azure story search',stdio:'ignore'});
+          const c=child=utilityProcess.fork(fileURLToPath(new URL('./semantic-child.mjs',import.meta.url)),[],{serviceName:'Infinity story search',stdio:'ignore'});
           c.on('message',m=>{if(current?.id!==m.id)return;const t=current;current=null;m.error?t.reject(Error(m.error)):t.resolve(m.vectors);void next();});
           c.on('exit',()=>{if(child!==c)return;child=null;const t=current;current=null;t?.reject(Error('تعذر بدء نموذج البحث على الجهاز'));void next();});
         }

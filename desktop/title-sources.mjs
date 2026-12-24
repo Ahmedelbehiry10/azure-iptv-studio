@@ -118,7 +118,7 @@ export function titleSources({fetchImpl=fetch,token=()=>'',wait=1000}={}){
       [['movie','Q11424 Q24869 Q506240 Q24862 Q18011172 Q202866 Q229390 Q130232'],['series','Q5398426 Q581714 Q15416 Q21191270 Q1259759 Q526877 Q63952888 Q117467246']].flatMap(([k,ids])=>ids.split(' ').map(id=>'(wd:'+id+' "'+k+'")')).join(' ')+
       '} OPTIONAL{?i wdt:P345 ?imdb} OPTIONAL{?i wdt:P3135 ?el} OPTIONAL{?i wdt:P577|wdt:P580 ?d} OPTIONAL{?i rdfs:label ?l FILTER(LANG(?l) IN("ar","en"))} } GROUP BY ?i ?n ?k ?imdb ?el ?d LIMIT 2000';
     try{
-      const data=await get('wikidata','https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),{'User-Agent':'Azure-IPTV-Studio/6.5 (desktop app)',Accept:'application/sparql-results+json'});
+      const data=await get('wikidata','https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),{'User-Agent':'Infinity-Studio/6.5 (desktop app)',Accept:'application/sparql-results+json'});
       const works=new Map();
       for(const b of data?.results?.bindings||[]){
         const id=b.i.value.split('/').pop(),w=works.get(id+b.k.value)||{key:id,imdb:'',elcinema:'',wikidata:id,type:b.k.value,names:[],year:'',votes:0};
@@ -136,7 +136,7 @@ export function titleSources({fetchImpl=fetch,token=()=>'',wait=1000}={}){
       if(!sending)sending=sleep(wait*.35).then(async()=>{while(waiting.size)await flush();}).finally(()=>{sending=null;});
     });
   }
-  const page=path=>get('elcinema','https://elcinema.com/'+path,{Accept:'text/html','User-Agent':'Azure-IPTV-Studio/6.5'},true);
+  const page=path=>get('elcinema','https://elcinema.com/'+path,{Accept:'text/html','User-Agent':'Infinity-Studio/6.5'},true);
   async function elcinemaSearch(title){return searchPage(await page('search/work/?q='+encodeURIComponent(title.slice(0,100)))||'').slice(0,12);}
   async function elcinemaWork(id,type){const w=workPage(await page('work/'+Number(id)+'/')||'',id);return w&&(!w.type||w.type===type)?{...w,type}:null;}
   return {usable,elcinemaSearch,elcinemaWork,tmdbSearch,tmdbWork,cinemetaSearch,cinemetaWork,named,limits:()=>Object.fromEntries(Object.entries(lanes).map(([k,v])=>[k,v.limit]))};

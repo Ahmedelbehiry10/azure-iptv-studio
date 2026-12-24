@@ -44,7 +44,7 @@ export async function openBackup({file,password}){
   const h=await open(file,'r').catch(()=>{throw said('الملف مش موجود','missing');});let head,start,end;
   try{
     const first=Buffer.alloc(12);await h.read(first,0,12,0);const n=first.readUInt32BE(8);end=(await h.stat()).size-SEAL;start=12+n;
-    if(!first.subarray(0,8).equals(MAGIC)||n>200000||start>=end)throw said('ده مش ملف نسخة احتياطية من Azure','format');
+    if(!first.subarray(0,8).equals(MAGIC)||n>200000||start>=end)throw said('ده مش ملف نسخة احتياطية من Infinity','format');
     head=Buffer.alloc(n);await h.read(head,0,n,12);
   }finally{await h.close();}
   let info;try{info=JSON.parse(head);}catch{throw said('الملف تالف','damaged');}

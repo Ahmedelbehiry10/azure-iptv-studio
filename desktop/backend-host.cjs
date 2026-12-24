@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { backendLink } = require('./backend-link.cjs');
 function openBackend({ fork, protector, watchFile, onLost }) {
-  const child = fork(path.join(__dirname, 'backend-child.mjs'), [], { serviceName: 'Azure library', stdio: 'inherit' });
+  const child = fork(path.join(__dirname, 'backend-child.mjs'), [], { serviceName: 'Infinity library', stdio: 'inherit' });
   let model = null, closing = false;
   const semantic = () => model ??= import('./semantic-model.mjs').then(m => m.semanticModel());
   const line = backendLink(m => child.postMessage(m), {

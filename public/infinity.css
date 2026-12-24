@@ -1,0 +1,32 @@
+/* The Infinity Studio logo: one drawing that takes its colours from the theme. The shapes come from branding/make-logo.mjs. */
+:root{--logo-gold:#e6bf72;--logo-ink:#fdf7ea;--logo-by:#cdbf9f;--logo-glow:rgba(230,191,114,.34);--logo-back:radial-gradient(90% 70% at 50% 46%,#1b150c,#0b0a08 70%)}
+:root[data-theme=light]{--logo-gold:#8a5f18;--logo-ink:#1c150b;--logo-by:#5c5140;--logo-glow:rgba(138,95,24,.2);--logo-back:radial-gradient(90% 70% at 50% 46%,#fffdf8,#f6efe1 72%)}
+:root[data-world=grid]{--logo-gold:#66e4ff;--logo-ink:#f2fdff;--logo-by:#a9dbe7;--logo-glow:rgba(95,224,255,.55);--logo-back:radial-gradient(90% 70% at 50% 46%,#06222c,#01080c 72%)}
+:root[data-world=stark]{--logo-gold:#ffb85c;--logo-ink:#f3fbfd;--logo-by:#b7cdd4;--logo-glow:rgba(255,176,84,.42);--logo-back:radial-gradient(90% 70% at 50% 46%,#0d2027,#04090c 72%)}
+:root[data-world=gate]{--logo-gold:#ecd095;--logo-ink:#fffaf0;--logo-by:#d6c7a8;--logo-glow:rgba(130,200,255,.42);--logo-back:radial-gradient(90% 70% at 50% 46%,#1a1a1c,#080706 72%)}
+.il-gold{fill:var(--logo-gold);stroke:none}.il-gold-line{stroke:var(--logo-gold);fill:none;stroke-linejoin:round}.il-ink{fill:var(--logo-ink);stroke:none}.il-by{fill:var(--logo-by);stroke:none}
+html body #sidebar.sidebar>.brand{display:block !important;direction:ltr;box-sizing:content-box;min-width:0 !important;max-width:none !important;width:auto !important;padding:0 !important;line-height:0;overflow:visible}
+html body #sidebar.sidebar>.brand .il{display:block;width:auto;height:38px;aspect-ratio:426/100;stroke:none;overflow:visible;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45)) drop-shadow(0 0 9px var(--logo-glow))}
+html[data-theme=light] body #sidebar.sidebar>.brand .il{filter:none}
+.brand .il :is(.il-star,.il-play){transform-box:fill-box;transform-origin:center;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.brand:hover .il .il-star{transform:rotate(90deg) scale(1.16)}.brand:hover .il .il-play{transform:translateX(16px)}
+@media(max-width:1180px){html body #sidebar.sidebar>.brand .il{height:36px}}
+/* No room for the name: the sign stands alone. */
+@media(max-width:760px){html body #sidebar.sidebar>.brand{width:20px !important;overflow:hidden}}
+
+#infinityIntro{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;direction:ltr;pointer-events:none;background:var(--logo-back);animation:ii-away .5s ease 2s forwards}
+#infinityIntro svg{display:block;stroke:none;overflow:visible;width:100%;height:100%}
+.ii-stage{--u:clamp(56px,8.6vw,150px);display:flex;align-items:center;gap:calc(var(--u)*.2);animation:ii-near 2.5s cubic-bezier(.2,.7,.2,1) both}
+.ii-sign{position:relative;width:calc(var(--u)*.496);height:var(--u);filter:drop-shadow(0 0 calc(var(--u)*.12) var(--logo-glow))}
+.ii-sign>*{position:absolute;inset:0}
+/* A window that slides open while what is behind it stays in place: only transforms, so it is drawn off the main thread. */
+.ii-cut{overflow:hidden;animation:ii-open .95s cubic-bezier(.6,.05,.2,1) .1s both}.ii-cut>div{width:100%;height:100%;animation:ii-hold .95s cubic-bezier(.6,.05,.2,1) .1s both}
+.ii-cut.ii-side{animation-name:ii-open-x;animation-duration:.8s;animation-delay:.75s}.ii-cut.ii-side>div{animation-name:ii-hold-x;animation-duration:.8s;animation-delay:.75s}
+#infinityIntro .ii-star{transform-origin:50% 23.3%;animation:ii-star .7s cubic-bezier(.2,1.3,.4,1) .7s both}
+#infinityIntro .ii-play{animation:ii-play .6s cubic-bezier(.2,.9,.2,1) .85s both}
+.ii-copy{width:calc(var(--u)*3.55);height:calc(var(--u)*.94)}.ii-side{height:calc(var(--u)*.62)}
+#infinityIntro .ii-by{height:calc(var(--u)*.32);animation:ii-by .5s ease 1.25s both}
+@keyframes ii-open{from{transform:translateY(-101%)}}@keyframes ii-hold{from{transform:translateY(101%)}}
+@keyframes ii-open-x{from{transform:translateX(-101%)}}@keyframes ii-hold-x{from{transform:translateX(101%)}}
+@keyframes ii-star{from{transform:scale(0) rotate(-120deg);opacity:0}}@keyframes ii-play{from{transform:translateX(-22%);opacity:0}}
+@keyframes ii-by{from{transform:translateY(30%);opacity:0}}@keyframes ii-near{from{transform:scale(.95)}}@keyframes ii-away{to{opacity:0}}

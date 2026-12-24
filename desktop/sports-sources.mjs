@@ -2,7 +2,7 @@
 // FilGoal: every Arab league and the big European and African ones, with the channel, the ground and the minute.
 // Yallakora: channels that the first one does not know. ESPN: other sports, and football that neither of them lists.
 import {decodeXml} from './xmltv.mjs';
-export const AGENT='AzureIPTVStudio';
+export const AGENT='InfinityStudio';
 const words=s=>decodeXml(String(s||'').replace(/<[^>]+>/g,' ')).replace(/[\u0640\u200e\u200f]/g,'').replace(/\s+/g,' ').trim();
 const https=u=>u?.startsWith('//')?'https:'+u:/^https:\/\//.test(u||'')?u.replace(/\\/g,'/'):'';
 /** Both Egyptian sites write the hour of Cairo, which has a summer time. */

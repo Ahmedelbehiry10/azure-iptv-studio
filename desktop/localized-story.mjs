@@ -37,7 +37,7 @@ export function localizedStories({fetchImpl=fetch,file}={}){
       return data;}catch{return saved?.data||null;}finally{pending.delete(key);}})();pending.set(key,task);return task;
   }
   async function resource(url,format='json'){
-    const r=await fetchImpl(url,{signal:AbortSignal.timeout(6500),headers:{'User-Agent':'Azure-IPTV-Studio/5.10 (media metadata)',Accept:format==='text'?'text/html':'application/json'}});
+    const r=await fetchImpl(url,{signal:AbortSignal.timeout(6500),headers:{'User-Agent':'Infinity-Studio/5.10 (media metadata)',Accept:format==='text'?'text/html':'application/json'}});
     if(!r.ok){await r.body?.cancel();throw Error('metadata '+r.status);}
     const reader=r.body.getReader(),parts=[];let sum=0;try{while(true){const item=await reader.read();if(item.done)break;sum+=item.value.length;if(sum>3500000)throw Error('metadata limit');parts.push(Buffer.from(item.value));}}finally{await reader.cancel().catch(()=>{});}
     const body=Buffer.concat(parts,sum).toString();return format==='text'?body:JSON.parse(body);

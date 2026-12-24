@@ -16,7 +16,7 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
   async function get(url){
     for(let attempt=0;attempt<2;attempt++){
       let r;
-      try{r=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json','User-Agent':'Azure-IPTV-Studio/5.8'}});}
+      try{r=await fetchImpl(url,{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json','User-Agent':'Infinity-Studio/5.8'}});}
       catch(error){if(attempt===0)continue;throw error;}
       if(!r.ok){await r.body?.cancel().catch(()=>{});if(attempt===0&&[502,503,504].includes(r.status))continue;throw Error('Metadata HTTP '+r.status);}
       return r.json();

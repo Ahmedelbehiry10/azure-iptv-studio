@@ -44,10 +44,10 @@ export async function browserReceiver(device,source,{relay,onIdle=()=>{},positio
  /** The same film made again in a form that this television plays, from that second on. */
  async function convert(at){if(!again||swap)return swap;swap=(async()=>{const next=await again(at),fresh=await relay({ip:peer,local:device.local},next,{onIdle}).catch(e=>{next.close?.();throw e;});if(closed){fresh.close();return;}pipe?.close();if(source!==next)source.close?.();source=next;pipe=fresh;offset=next.offset||0;duration=duration||next.duration||0;tried=true;seen=null;pipeText=await words();order({load:pipe.url,at:0,text:pipeText});})().finally(()=>{swap=null;});return swap;}
  const timer=setTimeout(()=>{if(!peer)onIdle();},180000);timer.unref();
- const top='<!doctype html><html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Azure IPTV Studio</title><body style="background:#101927;color:white;font:24px sans-serif;margin:4%">';
+ const top='<!doctype html><html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Infinity Studio</title><body style="background:#101927;color:white;font:24px sans-serif;margin:4%">';
  async function serve(req,res){const ip=req.socket.remoteAddress,u=req.url;res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');
    if(req.headers.host!==new URL(base).host||(address(ip)&address(device.mask))!==(address(device.local)&address(device.mask))||(req.headers.origin&&req.headers.origin!==base)){res.writeHead(403).end();return;}
-   if(u==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(top+'<h1>Azure IPTV Studio</h1><form method=post action=/pair><label>TV code · رمز التلفزيون <input name=code maxlength=8 inputmode=numeric autofocus></label><button>Connect · اتصال</button></form></body></html>');return;}
+   if(u==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(top+'<h1>Infinity Studio</h1><form method=post action=/pair><label>TV code · رمز التلفزيون <input name=code maxlength=8 inputmode=numeric autofocus></label><button>Connect · اتصال</button></form></body></html>');return;}
    if(u==='/pair'&&req.method==='POST'){
      if(peer&&peer!==ip){res.writeHead(409).end();return;}
      if((tries.get(ip)||0)>=8||(!tries.has(ip)&&tries.size>=100)){res.writeHead(429).end();return;}tries.set(ip,(tries.get(ip)||0)+1);

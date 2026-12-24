@@ -25,6 +25,8 @@ const TEST_BASE = /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(process.env.AZURE_UPDAT
 const API = TEST_BASE || 'https://api.github.com';
 const HOSTS = new Set(['api.github.com', 'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com', 'github-releases.githubusercontent.com', ...(TEST_BASE ? ['127.0.0.1'] : [])]);
 const MANIFEST = 'azure-update.json';
+// What the program is called now. A copy that was installed under the earlier name moves on to this one with its update.
+const EXE = 'Infinity Studio.exe';
 const MAX_ZIP = 900 * 1024 * 1024;
 const CHECK_EVERY = 6 * 3600_000;
 
@@ -91,7 +93,7 @@ class Updater {
   async get(url, limit) {
     const u = new URL(url);
     if (!HOSTS.has(u.hostname) || (u.protocol !== 'https:' && !TEST_BASE)) throw Error('عنوان تحديث غير مسموح');
-    const res = await net.fetch(url, { headers: { 'User-Agent': 'Azure-IPTV-Updater', Accept: url.includes('/repos/') ? 'application/vnd.github+json' : 'application/octet-stream' }, signal: AbortSignal.timeout(limit > 1e6 ? 30 * 60_000 : 20_000) });
+    const res = await net.fetch(url, { headers: { 'User-Agent': 'Infinity-Studio-Updater', Accept: url.includes('/repos/') ? 'application/vnd.github+json' : 'application/octet-stream' }, signal: AbortSignal.timeout(limit > 1e6 ? 30 * 60_000 : 20_000) });
     const final = new URL(res.url || url);
     if (!HOSTS.has(final.hostname)) throw Error('تحويل لعنوان غير مسموح');
     if (res.status === 403 || res.status === 429) throw Error('GitHub رفض الطلب مؤقتًا (حد الطلبات). جرّب كمان شوية');
@@ -140,6 +142,7 @@ class Updater {
     return this.busy;
   }
 
+  nextExe(staged) { return [EXE, this.exeName].find(name => fs.existsSync(path.join(staged, name))) || ''; }
   async canWrite() {
     const probe = path.join(this.installDir, `.azure-update-${process.pid}.tmp`);
     try { await fsp.writeFile(probe, ''); await fsp.rm(probe); return true; } catch { return false; }
@@ -174,7 +177,7 @@ class Updater {
         const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
         await new Promise((resolve, reject) => execFile(tar, ['-xf', zip, '-C', staged], { windowsHide: true, timeout: 10 * 60_000 }, err => err ? reject(Error('فك ضغط التحديث فشل')) : resolve()));
         await fsp.rm(zip, { force: true });
-        if (!fs.existsSync(path.join(staged, this.exeName)) || !fs.existsSync(path.join(staged, 'resources', 'app.asar'))) throw Error('ملف التحديث ناقص');
+        if (!this.nextExe(staged) || !fs.existsSync(path.join(staged, 'resources', 'app.asar'))) throw Error('ملف التحديث ناقص');
         this.staged = staged;
         this.set({ status: 'ready' });
       } catch (error) {
@@ -195,7 +198,7 @@ class Updater {
     await fsp.rm(path.join(this.dir, 'update.log'), { force: true });
     const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     const config = path.join(this.dir, 'apply-args.json');
-    await fsp.writeFile(config, JSON.stringify({ ProcessId: process.pid, Source: this.staged, Target: this.installDir, Exe: this.exeName, Backup: path.join(this.dir, 'backup'), Log: path.join(this.dir, 'update.log'), From: this.state.current }), 'utf8');
+    await fsp.writeFile(config, JSON.stringify({ ProcessId: process.pid, Source: this.staged, Target: this.installDir, Exe: this.nextExe(this.staged), Old: this.exeName, Backup: path.join(this.dir, 'backup'), Log: path.join(this.dir, 'update.log'), From: this.state.current }), 'utf8');
     // PowerShell started "detached" (no console) exits at once without running anything, and an
     // attached child is killed with the app. "start" gives it its own hidden console instead.
     // Paths go through the JSON file, so only one quoted path is on this command line.
@@ -220,11 +223,11 @@ class Updater {
 const APPLY_SCRIPT = String.raw`param([string]$Config)
 $ErrorActionPreference = 'Stop'
 $c = Get-Content -LiteralPath $Config -Raw -Encoding UTF8 | ConvertFrom-Json
-$ProcessId = [int]$c.ProcessId; $Source = $c.Source; $Target = $c.Target; $Exe = $c.Exe; $Backup = $c.Backup; $Log = $c.Log; $From = $c.From
+$ProcessId = [int]$c.ProcessId; $Source = $c.Source; $Target = $c.Target; $Exe = $c.Exe; $Backup = $c.Backup; $Log = $c.Log; $From = $c.From; $Old = $c.Old
 $result = Join-Path (Split-Path -LiteralPath $Log) 'result.json'
 function Write-Log($m) { Add-Content -LiteralPath $Log -Value ((Get-Date).ToString('s') + ' ' + $m) -Encoding UTF8 }
 function Copy-Tree($from, $to) { & robocopy $from $to /E /R:5 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null; return $LASTEXITCODE }
-$ok = $false; $err = ''
+$ok = $false; $err = ''; $Open = $Old
 try {
   Write-Log "update from $From : waiting for $ProcessId"
   try { Wait-Process -Id $ProcessId -Timeout 120 -ErrorAction Stop } catch {}
@@ -245,12 +248,15 @@ try {
     Copy-Tree $Backup $Target | Out-Null
     throw 'نسخ الملفات الجديدة فشل'
   }
+  # The program has a new name: the file under the earlier one goes, unless the update brings it too.
+  if ($Old -ne $Exe -and -not (Test-Path -LiteralPath (Join-Path $Source $Old))) { Remove-Item -LiteralPath (Join-Path $Target $Old) -Force -ErrorAction SilentlyContinue }
+  $Open = $Exe
   Remove-Item -LiteralPath $Source -Recurse -Force -ErrorAction SilentlyContinue
   $ok = $true
   Write-Log 'done'
 } catch { $err = [string]$_; Write-Log ('error: ' + $err) }
 @{ ok = $ok; from = $From; error = $err } | ConvertTo-Json -Compress | Set-Content -LiteralPath $result -Encoding UTF8
-Start-Process -FilePath (Join-Path $Target $Exe)
+Start-Process -FilePath (Join-Path $Target $Open)
 `;
 
 module.exports = { Updater, compareVersions, parseVersion, verifyManifest, APPLY_SCRIPT };

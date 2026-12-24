@@ -18,7 +18,7 @@ export function buildDiagnosticReport({engine='HTML5',resolution='',buffer=null,
   const safeEngine=['HLS.js','HTML5','MPV'].includes(engine)?engine:'HTML5';
   const res=/^\d{1,5}x\d{1,5}$/.test(String(resolution))?resolution:'unknown';
   const reading=value=>Number.isFinite(value)?String(Math.max(0,Math.round(value))):'unavailable';
-  const lines=['Azure Player diagnostics (no streaming URLs or account details)',`Engine: ${safeEngine}`,`Resolution: ${res}`,`Buffered seconds: ${reading(buffer)}`,`Dropped frames: ${reading(dropped)}`];
+  const lines=['Infinity Player diagnostics (no streaming URLs or account details)',`Engine: ${safeEngine}`,`Resolution: ${res}`,`Buffered seconds: ${reading(buffer)}`,`Dropped frames: ${reading(dropped)}`];
   for(const ev of events.slice(-15)){
     const date=Number.isFinite(Date.parse(ev.time))?new Date(ev.time).toISOString():'unknown';
     const type=String(ev.kind||'video').replace(/[^a-z-]/g,'').slice(0,30);

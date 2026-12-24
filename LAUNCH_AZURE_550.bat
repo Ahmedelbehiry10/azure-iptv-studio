@@ -1,13 +1,13 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AZURE_EXE=%~dp0dist\AZURE_5.8.0_PORTABLE\Azure IPTV Studio.exe"
+set "AZURE_EXE=%~dp0dist\AZURE_5.8.0_PORTABLE\Infinity Studio.exe"
 if not exist "%AZURE_EXE%" (
  echo [ERROR] Version 5.8.0 not built. Run BUILD_AZURE_PORTABLE_ONLY.bat first.
  pause
  exit /b 1
 )
-tasklist /FI "IMAGENAME eq Azure IPTV Studio.exe" /FO CSV /NH 2>nul | find /I "Azure IPTV Studio.exe" >nul
+tasklist /FI "IMAGENAME eq Infinity Studio.exe" /FO CSV /NH 2>nul | find /I "Infinity Studio.exe" >nul
 if not errorlevel 1 (
  echo [STOP] A possibly older Azure instance is still running.
  echo Close ALL Azure windows in Task Manager, then run this file again.

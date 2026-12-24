@@ -8,7 +8,7 @@ set "MP=%ProgramFiles%\Windows Defender\MpCmdRun.exe"
 if exist "%ROOT%\setup-scan-stopped.txt" goto :securitystop
 if exist "%RUNTIME%\azure-ready.txt" goto :launch
 if exist "%RUNTIME%\" goto :incomplete
-echo Azure IPTV Studio 6.5.5 - first start for Windows x64
+echo Infinity Studio 6.5.5 - first start for Windows x64
 echo Downloading verified components from their publishers. This may take a few minutes.
 echo Nothing will be installed system-wide.
 if not exist "%CACHE%\" md "%CACHE%" || goto :failed

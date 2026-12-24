@@ -23,7 +23,7 @@ await test('NOVA selects another port when the requested one is already taken', 
   try {
     let url;
     for (let i = 0; i < 100; i++) {
-      url = output.match(/Azure IPTV Studio started at (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
+      url = output.match(/Infinity Studio started at (http:\/\/127\.0\.0\.1:\d+)/)?.[1];
       if (url) break;
       if (child.exitCode !== null) throw Error(`NOVA exited early: ${output}`);
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -32,7 +32,7 @@ await test('NOVA selects another port when the requested one is already taken', 
     assert.notEqual(Number(new URL(url).port), occupied, 'must avoid the occupied port');
     const res = await fetch(url + '/');
     assert.equal(res.status, 200);
-    assert.match(await res.text(), /Azure IPTV Studio/);
+    assert.match(await res.text(), /Infinity Studio/);
     assert.match(output, /is occupied/);
   } finally {
     child.kill('SIGTERM');

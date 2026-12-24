@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Signs Azure IPTV Studio releases for the built-in updater.
+// Signs Infinity Studio releases for the built-in updater.
 //
 //   node make-release.mjs keygen
 //       Creates the signing key once, in %USERPROFILE%\.azure-release\ (never share it,
@@ -38,6 +38,10 @@ if (args[0] === 'keygen') {
 } else if (args[0] === 'sign') {
   const zip = args[1];
   if (!zip || !fs.existsSync(zip)) die('حدد ملف الـ ZIP: node make-release.mjs sign <build.zip> --version 6.5.6');
+  // The updater of 6.5.5 and earlier looks for the program under its earlier name.
+  let inside = []; try { inside = execFileSync('tar', ['-tf', zip], { encoding: 'utf8', maxBuffer: 1 << 26 }).split(/\r?\n/); } catch { die('مش قادر أقرا الـ ZIP'); }
+  if (!inside.includes('Infinity Studio.exe')) die('الـ ZIP لازم يكون جواه Infinity Studio.exe في أول مستوى');
+  if (!inside.includes('Azure IPTV Studio.exe')) console.warn('! تنبيه: النسخ القديمة (6.5.5 وقبلها) مش هتقدر تتحدث من الـ ZIP ده. حط جواه كمان نسخة من البرنامج باسم Azure IPTV Studio.exe.');
   const version = flag('version').replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) die('اكتب رقم النسخة: --version 6.5.6');
   const channel = flag('channel', 'preview');
@@ -60,7 +64,7 @@ if (args[0] === 'keygen') {
   console.log('  المفتاح العام:', publicKeyOf(privateKey));
   console.log('\nارفع الإصدار (محتاج GitHub CLI، والـ tag لازم يطابق رقم النسخة):');
   const q = s => `"${s}"`;
-  console.log(`gh release create v${version} ${q(path.resolve(zip))} ${q(path.join(dir, 'azure-update.json'))} ${q(path.join(dir, 'azure-update.json.sig'))} --title ${q('Azure IPTV Studio ' + version)}${notesFile ? ' --notes-file ' + q(path.resolve(notesFile)) : ' --notes ""'}${channel === 'preview' ? ' --prerelease' : ''}`);
+  console.log(`gh release create v${version} ${q(path.resolve(zip))} ${q(path.join(dir, 'azure-update.json'))} ${q(path.join(dir, 'azure-update.json.sig'))} --title ${q('Infinity Studio ' + version)}${notesFile ? ' --notes-file ' + q(path.resolve(notesFile)) : ' --notes ""'}${channel === 'preview' ? ' --prerelease' : ''}`);
 } else {
   console.log('الاستخدام:\n  node make-release.mjs keygen\n  node make-release.mjs sign <build.zip> --version 6.5.6 [--channel preview] [--notes CHANGES.txt]');
 }

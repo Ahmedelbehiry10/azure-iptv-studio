@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-title Azure IPTV Studio - Repair Electron from downloaded ZIP
+title Infinity Studio - Repair Electron from downloaded ZIP
 
 echo ==============================================================
 echo  AZURE 5.5 - REPAIR CACHED ELECTRON WITHOUT RE-DOWNLOADING

@@ -46,7 +46,7 @@ test('5.3: two themes, dark brand, side playlist, resume season, and five langua
  assert.match(app,/مواسم منفصلة من نفس الاشتراك/);
  assert.match(css,/nova-sidebar-collapsed \.nova-player-layout/);
  assert.match(css,/grid-template-columns:minmax\(0,1fr\) 0px/);
- assert.match(css,/azure-a-icon-dark\.png/);
+ assert.match(css,/infinity-mark\.svg/);
  assert.match(css,/\.cinema-timeline\{direction:ltr/);
  for(const lang of ['ar','en','fr','it','es'])assert.match(locale,new RegExp("'"+lang+"'"));
  assert.doesNotMatch(html,/data-view="epg"/);

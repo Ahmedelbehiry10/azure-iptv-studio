@@ -6,7 +6,7 @@ const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElem
 panel.id='partyPanel';
 panel.dir='rtl';
 panel.innerHTML=`<form method="dialog"><button aria-label="إغلاق">×</button></form>
-<small>AZURE • WATCH PARTY</small><h2>مشاهدة جماعية</h2>
+<small>INFINITY • WATCH PARTY</small><h2>مشاهدة جماعية</h2>
 <section id="partyMode"><label><input type="checkbox" id="partyInternet"> بث عبر الإنترنت • تجريبي</label><label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label><div hidden><input type="url" dir="ltr" placeholder="https://relay.example" aria-label="عنوان الخادم"><input type="password" autocomplete="off" aria-label="مفتاح المضيف" placeholder="مفتاح المضيف"><p>خادم موثوق فقط. يستقبل الصوت والصورة ويوزعهما، وقد يتوقف العرض لحظة عند قبول ضيف جديد. يتطلب متصفحًا يدعم WebM.</p></div><p>على شبكة محلية موثوقة فقط. الدعوة عبر HTTP، والصوت والصورة باتصال مباشر لكل ضيف. تأكد من هوية الضيف قبل القبول.</p></section>
 <section id="partyConsent"><label><input type="checkbox"> لدي إذن بمشاركة المحتوى</label>
 <br><label><input id="partyWait" type="checkbox"> صالة انتظار وعدّ تنازلي بعد استعداد الجميع</label><br><button id="partyStart">إنشاء غرفة</button></section>

@@ -1146,7 +1146,7 @@ async function route(req, res) {
     if(body?.patch===true)watchProgress.patch(body.changes);else watchProgress.save(body);
     return json(res,{ok:true});
   }
-  if (req.method === 'GET' && path === '/api/epg') return fail(res, 'تم تعطيل دليل البرامج في Azure', 410);
+  if (req.method === 'GET' && path === '/api/epg') return fail(res, 'تم تعطيل دليل البرامج في Infinity', 410);
   if(path==='/api/library/metadata'){
     if(req.method==='GET')return json(res,workMetadata().read(Number(reqUrl.searchParams.get('cursor')||0)));
     if(req.method!=='POST')return fail(res,'Method not allowed',405);
@@ -1275,7 +1275,7 @@ async function route(req, res) {
     if(title)return json(res,{photos:await faces.fromWork(names,{title,type,elcinema:work?.elcinema||'',year:work?.year||String(`${reqUrl.searchParams.get('year')||''} ${reqUrl.searchParams.get('title')||''}`).match(/\b(?:19|20)\d{2}\b/)?.[0]||''})});
     return json(res,{photos:await faces.lookup(names)});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Azure IPTV Studio', version: '6.5.5-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Infinity Studio', version: '6.5.5-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);
@@ -1656,7 +1656,7 @@ async function startServer() {
   if (!connected) await listenOn(0);
   PORT = server.address().port;
   const address = `http://${HOST}:${PORT}`;
-  console.log(`Azure IPTV Studio started at ${address}`);
+  console.log(`Infinity Studio started at ${address}`);
   console.log(`OPEN PLAYER: ${address}`);
   if (process.platform === 'win32' && process.env.NOVA_OPEN_BROWSER === '1') {
     // Only enabled by START_WINDOWS.bat; tests and service mode won't open a browser.

@@ -1,4 +1,4 @@
-# Azure IPTV Studio
+# Infinity Studio
 
 تطبيق Windows x64 لإدارة مكتبة IPTV وتشغيل القنوات والأفلام والحلقات وتنزيلها. الإصدار الحالي 6.5.5.
 

@@ -19,7 +19,7 @@ New-Item $staging -ItemType Directory | Out-Null
 function Get-VerifiedFile($urls,$file,$sha) {
   foreach($url in $urls){
     try{
-      $h=@{'User-Agent'='Azure-IPTV-Studio'}
+      $h=@{'User-Agent'='Infinity-Studio'}
       if($url -like 'https://api.github.com/*' -and $env:GH_TOKEN){$h.Authorization='Bearer '+$env:GH_TOKEN}
       Invoke-WebRequest -UseBasicParsing -Uri $url -Headers $h -OutFile $file
       if((Get-FileHash $file -Algorithm SHA256).Hash -eq $sha){return}

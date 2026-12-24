@@ -1,4 +1,4 @@
-# نشر نسخة جديدة من Azure IPTV Studio على GitHub Releases
+# نشر نسخة جديدة من Infinity Studio على GitHub Releases
 
 التطبيق مش هيثبّت أي نسخة إلا لو كانت موقّعة بمفتاحك. المفتاح موجود هنا:
 
@@ -10,7 +10,7 @@
 ## كل نسخة جديدة
 
 1. **ارفع رقم النسخة** في `package.json` (مثلًا `6.5.6`). لازم يكون أكبر من النسخة اللي عند الناس، وخلي `azureChannel` و`azureUpdate` زي ما هما.
-2. **ابني الـ ZIP** زي العادة. جوّاه لازم يبقى `Azure IPTV Studio.exe` و`resources\app.asar` في أول مستوى، من غير فولدر فوقهم.
+2. **ابني الـ ZIP** زي العادة. جوّاه لازم يبقى `Infinity Studio.exe` و`resources\app.asar` في أول مستوى، من غير فولدر فوقهم. لو لسه فيه ناس على 6.5.5 أو أقدم، حط كمان نسخة من نفس البرنامج باسم `Azure IPTV Studio.exe`، لأن التحديث عندهم بيدوّر على الاسم القديم.
 3. **وقّع الإصدار**:
 
    ```powershell
@@ -21,7 +21,7 @@
 4. **ارفع التلات ملفات** على GitHub. السكريبت بيطبع الأمر جاهز، وده محتاج [GitHub CLI](https://cli.github.com/):
 
    ```powershell
-   gh release create v6.5.6 "…zip" "…\azure-update.json" "…\azure-update.json.sig" --title "Azure IPTV Studio 6.5.6" --notes-file CHANGES.txt --prerelease
+   gh release create v6.5.6 "…zip" "…\azure-update.json" "…\azure-update.json.sig" --title "Infinity Studio 6.5.6" --notes-file CHANGES.txt --prerelease
    ```
 
    ممكن ترفعهم من صفحة الـ Releases في المتصفح كمان. المهم إن الـ tag يبقى `v` + رقم النسخة، وإن أسماء الملفات تفضل زي ما هي.

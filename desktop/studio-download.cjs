@@ -8,6 +8,7 @@ function toolsFolders() {
   return [
     process.resourcesPath && path.join(process.resourcesPath, 'tools'),
     path.join(__dirname, '..', 'tools'),
+    process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA,'InfinityStudio','tools'),
     process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA,'AzureIPTVStudio','tools'),
     // PATH is a last resort only: a packaged build ships its own tools.
     ...(process.resourcesPath && !process.defaultApp ? [] : (process.env.PATH || '').split(path.delimiter))
@@ -35,7 +36,7 @@ const REFUSED=/HTTP Error (?:403|429|456|458|503|509)\b/;
 async function downloadFragments(task, manager) {
   const downloader=await (manager.resolveYtdlp || (()=>locateTool('yt-dlp')))();
   const ffmpeg=task.ffmpeg || await manager.resolveFfmpeg?.() || await locateTool('ffmpeg');
-  if(!downloader || !ffmpeg) throw new Error('أدوات تنزيل HLS غير مكتملة. افتح مجلد tools في حزمة Azure.');
+  if(!downloader || !ffmpeg) throw new Error('أدوات تنزيل HLS غير مكتملة. افتح مجلد tools في حزمة Infinity.');
   const input=await manager.freshUrl(task);
   const address=new URL(input);
   if(/^\/api\/external\/[a-f0-9]{48}$/.test(address.pathname)) address.pathname+='/stream.m3u8';

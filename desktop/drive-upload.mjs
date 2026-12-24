@@ -14,7 +14,7 @@ export function driveUploads({access,canUpload,fetchImpl,library}){
   const metadata=value=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
   async function folder(signal){
     folderTask??=(async()=>{const f=await find("mimeType = 'application/vnd.google-apps.folder' and "+prop('azureOfflineFolder','v1'),signal);if(f)return f.id;
-      return (await json(endpoint+'?fields=id',metadata({name:'Azure IPTV Studio',mimeType:'application/vnd.google-apps.folder',appProperties:{azureOfflineFolder:'v1'}}),signal)).id;})().finally(()=>{folderTask=null;});return folderTask;
+      return (await json(endpoint+'?fields=id',metadata({name:'Infinity Studio',mimeType:'application/vnd.google-apps.folder',appProperties:{azureOfflineFolder:'v1'}}),signal)).id;})().finally(()=>{folderTask=null;});return folderTask;
   }
   async function transfer(job,id){
     const file=await library.openForUpload(id),signal=job.controller.signal;try{

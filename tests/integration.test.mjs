@@ -66,7 +66,7 @@ await test('NOVA IPTV local end-to-end profiles/catalog/playback', async () => {
     }
     assert.ok(ok, 'app started');
     const homepage = await fetch(appUrl+'/');
-    assert.match(await homepage.text(), /Azure IPTV Studio/);
+    assert.match(await homepage.text(), /Infinity Studio/);
     const cookie = homepage.headers.get('set-cookie').split(';')[0];
     const denied = await fetch(appUrl+'/api/profiles');
     assert.equal(denied.status, 403, 'cookie protected');

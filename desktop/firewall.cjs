@@ -4,7 +4,7 @@
 // status() only reads. allow() runs only when the user presses the button, and Windows asks for consent (UAC) itself.
 const {execFile} = require('node:child_process');
 
-const RULE = 'Azure IPTV Studio (local network)';
+const RULE = 'Infinity Studio (local network)', OLD_RULE = 'Azure IPTV Studio (local network)';
 const quote = s => "'" + String(s).replace(/'/g, "''") + "'";
 
 function powershell(script, timeout = 20000) {
@@ -43,7 +43,7 @@ async function allow(program = process.execPath) {
   if (process.platform !== 'win32') return {ok: true};
   const inner = `$p=${quote(program)}
 Get-NetFirewallApplicationFilter -Program $p -ErrorAction SilentlyContinue | Get-NetFirewallRule | Where-Object { $_.Direction -eq 'Inbound' -and $_.Action -eq 'Block' -and ([string]$_.Profile -match 'Private|Any') } | Remove-NetFirewallRule
-Get-NetFirewallRule -DisplayName ${quote(RULE)} -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+Get-NetFirewallRule -DisplayName ${quote(RULE)},${quote(OLD_RULE)} -ErrorAction SilentlyContinue | Remove-NetFirewallRule
 New-NetFirewallRule -DisplayName ${quote(RULE)} -Description 'Watch Party guests and TVs on your home network' -Direction Inbound -Action Allow -Program $p -Profile Private | Out-Null`;
   const encoded = Buffer.from(inner, 'utf16le').toString('base64');
   // Start-Process -Verb RunAs shows the Windows consent prompt. Declining it throws, and nothing changes.

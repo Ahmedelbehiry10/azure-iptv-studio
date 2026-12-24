@@ -7,7 +7,7 @@ test('6.5.5 release stamp and control-center language switch exist in delivered 
   const html = read('public/index.html');
   const css = read('public/azure-core.css')+read('public/azure-theme.css');
   const app = read('public/app.js');
-  assert.match(html, /AZURE 6\.5\.5 · PRO PLAYER/);
+  assert.match(html, /INFINITY 6\.5\.5 · PRO PLAYER/);
   assert.doesNotMatch(html, /id="azureLanguageQuick"/);
   assert.match(app, /\['language','لغة الواجهة','select'/);
   assert.match(html, /data-view="settings"/);

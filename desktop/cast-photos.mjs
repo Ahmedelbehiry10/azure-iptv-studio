@@ -36,7 +36,7 @@ export function castPhotos({fetchImpl=fetch,file,identify}={}){
   const cache=new Map(),inflight=new Map(),works=new Map();let writes=Promise.resolve(),line=Promise.resolve();
   const loaded=file?readFile(file,'utf8').then(raw=>{for(const [k,v] of JSON.parse(raw))cache.set(k,v);}).catch(()=>{}):Promise.resolve();
   async function get(url,again=true){
-    const r=await fetchImpl(url,{signal:AbortSignal.timeout(12000),headers:{Accept:'application/json','User-Agent':'Azure-IPTV-Studio/6.5'}});
+    const r=await fetchImpl(url,{signal:AbortSignal.timeout(12000),headers:{Accept:'application/json','User-Agent':'Infinity-Studio/6.5'}});
     if(!r.ok){
       await r.body?.cancel().catch(()=>{});
       // Asked too quickly: wait as told, once.
@@ -46,7 +46,7 @@ export function castPhotos({fetchImpl=fetch,file,identify}={}){
     return r.json();
   }
   async function page(url){
-    const r=await fetchImpl(url,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{Accept:'text/html','User-Agent':'Azure-IPTV-Studio/6.5'}});
+    const r=await fetchImpl(url,{signal:AbortSignal.timeout(12000),redirect:'error',headers:{Accept:'text/html','User-Agent':'Infinity-Studio/6.5'}});
     if(!r.ok){await r.body?.cancel().catch(()=>{});throw Error('Photos HTTP '+r.status);}
     return (await r.text()).slice(0,1500000);
   }

@@ -4,7 +4,7 @@ import {normalizeSearchText} from '../public/shared/nova-search.js';
 
 const wikidata='https://www.wikidata.org/w/api.php';
 const tmdb='https://api.themoviedb.org/3/';
-const header={'User-Agent':'Azure-IPTV-Studio/5.12 (https://github.com/Ahmedelbehiry10/azure-iptv-studio)','Accept':'application/json'};
+const header={'User-Agent':'Infinity-Studio/5.12 (https://github.com/Ahmedelbehiry10/azure-iptv-studio)','Accept':'application/json'};
 const clean=s=>String(s||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 const url=(base,params)=>base+'?'+new URLSearchParams(params);
 const arabic=s=>/\p{Script=Arabic}/u.test(s);

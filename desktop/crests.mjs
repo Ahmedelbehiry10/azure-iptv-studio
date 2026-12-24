@@ -2,7 +2,7 @@
 // drawn with, so the app fetches them: from these servers alone, as pictures, and each one once.
 const HOSTS=new Set(['semedia.filgoal.com','a.espncdn.com']),MOST=2e6;
 const kind=b=>b[0]===0x89&&b[1]===0x50?'image/png':b[0]===0xff&&b[1]===0xd8?'image/jpeg':b.subarray(0,4).toString('latin1')==='RIFF'&&b.subarray(8,12).toString('latin1')==='WEBP'?'image/webp':b.subarray(0,3).toString('latin1')==='GIF'?'image/gif':'';
-export function crestStore({fetchImpl=fetch,agent='AzureIPTVStudio',keep=300}={}){
+export function crestStore({fetchImpl=fetch,agent='InfinityStudio',keep=300}={}){
   const kept=new Map();
   async function bring(url){
     const r=await fetchImpl(url,{redirect:'error',headers:{'user-agent':agent,accept:'image/*'},signal:AbortSignal.timeout(8000)});if(!r.ok||Number(r.headers.get('content-length')||0)>MOST)throw Error('no crest');

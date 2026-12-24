@@ -635,12 +635,7 @@ html[data-theme] .profile-select.royal-open{border-color:var(--gold-2) !importan
 html[data-theme] .profile-select select#profileSelect{cursor:pointer}
 html[data-theme] .profile-select select#profileSelect:focus-visible{outline:none !important;box-shadow:none !important}
 
-/* 28. AS monogram: no box behind it, just the gold mark with a faint glow. */
-html[data-theme] .brand .brand-emblem.brand-emblem{background:transparent !important;box-shadow:none !important;border:0 !important;border-radius:0 !important;padding:0 !important;overflow:visible !important}
-html[data-theme] .brand .brand-emblem.brand-emblem img{content:url('/assets/azure-a-icon.png') !important;object-fit:contain !important;background:transparent !important;border-radius:0 !important;
-  filter:drop-shadow(0 2px 10px color-mix(in srgb,var(--gold-2) 30%,transparent)) !important;transition:transform .4s var(--royal-ease),filter .4s}
-html[data-theme] .brand:hover .brand-emblem.brand-emblem img{transform:scale(1.06) rotate(-3deg);filter:drop-shadow(0 3px 14px color-mix(in srgb,var(--gold-2) 48%,transparent)) !important}
-:root[data-theme=light] .brand .brand-emblem.brand-emblem img{content:url('/assets/azure-a-icon-light.png') !important;filter:drop-shadow(0 1px 1px rgba(70,46,10,.3)) drop-shadow(0 3px 8px rgba(120,84,30,.2)) !important}
+/* 28. The mark that shows while a video opens. The logo itself is in infinity.css. */
 html[data-theme] #playerModal .azure-loading-mark{background:transparent !important;border-radius:0 !important;box-shadow:none !important;filter:drop-shadow(0 4px 18px rgba(221,181,108,.35)) !important}
 
 /* 29. Settings (Control Center): a sticky rail on the start side (mode switch, search, section list with a gold marker on

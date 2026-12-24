@@ -266,10 +266,7 @@
   --azure-silver:#ededed;
   --accent:#ff1e1e;
 }
-/* The brand mark itself always stays red on white. */
 .brand{direction:ltr;justify-content:flex-start!important;align-items:center!important;gap:10px!important;padding:2px 3px 23px!important;min-width:0}
-.brand-emblem{transform:none!important;flex:0 0 54px!important;width:54px!important;height:54px!important;border-radius:15px!important;background:#fff!important;box-shadow:0 8px 28px rgba(255,30,30,.20),inset 0 0 0 1px #ffffff!important;overflow:hidden;display:flex!important;align-items:center;justify-content:center;padding:0!important}
-.brand-emblem img{width:100%;height:100%;object-fit:contain;display:block}
 .brand .azure-brand-copy{min-width:0;display:flex;flex-direction:column;gap:4px}
 .brand .azure-brand-copy strong{font-size:clamp(14px,1.15vw,17px)!important;letter-spacing:-.35px!important;font-weight:850!important;white-space:normal;line-height:1.25;direction:ltr;text-align:left;color:var(--studio-ink)}
 .brand .azure-brand-copy strong span{color:var(--azure-red)!important}
@@ -298,11 +295,10 @@
 #playerModal .player-placeholder .azure-loading-mark{flex:0 0 auto;object-fit:contain;width:72px;height:72px;display:block;background:#fff;border-radius:20px;padding:2px;box-shadow:0 14px 38px rgba(255,30,30,.2);margin-bottom:19px}
 #playerModal .player-placeholder .spinner{border-top-color:var(--azure-red)}
 /* Signature wordmark integrated into the home hero, never in the video surface. */
-:root[data-accent="red"] .nova-featured::after{content:""!important;position:absolute;inset:auto 24px 12px auto;width:70px;height:70px;pointer-events:none;background:url('/assets/azure-a-icon.png') center/contain no-repeat;border-radius:18px;opacity:.14;filter:grayscale(.1)}
-:root[data-accent="red"] .hero::after{content:"AZURE"!important;letter-spacing:-9px!important;font-size:clamp(55px,9vw,132px)!important;color:#fff!important;opacity:.045!important}
+:root[data-accent="red"] .nova-featured::after{content:""!important;position:absolute;inset:auto 24px 12px auto;width:70px;height:70px;pointer-events:none;background:url('/assets/infinity-mark.svg') center/contain no-repeat;border-radius:18px;opacity:.14;filter:grayscale(.1)}
+:root[data-accent="red"] .hero::after{content:"INFINITY"!important;letter-spacing:-9px!important;font-size:clamp(55px,9vw,132px)!important;color:#fff!important;opacity:.045!important}
 :root[data-theme="light"][data-accent="red"] .hero{background:radial-gradient(circle at 25% 50%,#ffd6d6,transparent 55%),linear-gradient(110deg,#f5ecec,#fff)!important}
 :root[data-theme="light"][data-accent="red"] .hero h2,:root[data-theme="light"][data-accent="red"] .hero p{color:#292c34}
-:root[data-theme="light"] .brand-emblem{border:1px solid #eaeaea}
 /* Large type remains readable in compact sidebars. */
 @media(max-width:1200px){.sidebar{width:242px;min-width:242px}.brand-emblem{width:49px!important;height:49px!important;flex-basis:49px!important}.brand .azure-brand-copy strong{font-size:14px!important}.brand .azure-brand-copy small{font-size:8px!important}}
 @media(max-width:850px){.sidebar{width:260px;min-width:260px}.brand .azure-brand-copy strong{font-size:15px!important}}
@@ -317,8 +313,6 @@
 :root[data-theme="midnight"]{color-scheme:dark;--bg:#07101f;--side:#091224;--panel:#0d182c;--panel2:#15243f;--text:#ecf3ff;--muted:#9eb0ca;--line:rgba(178,194,222,.12)}
 :root[data-theme="graphite"]{color-scheme:dark;--bg:#0b0d10;--side:#0f1117;--panel:#151a21;--panel2:#1b2330;--text:#f5f7fb;--muted:#a9b3c4;--line:rgba(255,255,255,.11)}
 :root[data-theme="light"]{color-scheme:light;--bg:#f4f7fb;--side:#ffffff;--panel:#ffffff;--panel2:#eef3fb;--text:#16253e;--muted:#667792;--line:rgba(24,39,65,.1)}
-:root[data-theme="midnight"] .brand-emblem,:root[data-theme="graphite"] .brand-emblem{background:linear-gradient(145deg,#111d34,#060b14)!important;border-color:rgba(255,255,255,.12)!important;box-shadow:0 14px 32px rgba(0,0,0,.35)}
-:root[data-theme="midnight"] .brand-emblem img,:root[data-theme="graphite"] .brand-emblem img{filter:drop-shadow(0 10px 20px rgba(0,0,0,.35));}
 #playerModal .player-head,
 #playerModal .cinema-transport,
 #playerModal .nova-player-sidebar,
@@ -439,9 +433,6 @@
 :root[data-theme="midnight"] .nav-item.active{color:#ffb5c1!important;background:#5c172b66!important}
 :root[data-theme="midnight"] .topbar,:root[data-theme="midnight"] .sidebar{background:#0a1120!important}
 /* Genuine matching dark logo: no opaque white rectangle in dark mode. */
-:root[data-theme="midnight"] .brand-emblem{background:#111a28!important;box-shadow:inset 0 0 0 1px #ffffff25,0 7px 26px #0007!important}
-:root[data-theme="midnight"] .brand-emblem img{content:url('/assets/azure-a-icon-dark.png');filter:none!important}
-:root[data-theme="light"] .brand-emblem{background:#fff!important}
 .brand .azure-brand-copy{flex:1;min-width:0}
 .brand .azure-brand-copy strong{font-size:clamp(12px,1.1vw,17px)!important;white-space:nowrap!important}
 .brand .azure-brand-copy small{white-space:nowrap!important;font-size:10px!important;max-width:none!important}
@@ -575,8 +566,6 @@ html,body { overflow-x:hidden; }
 .app-shell { display:block!important; min-height:100vh!important; }
 .sidebar { position:sticky!important; top:0!important; z-index:40!important; width:100%!important; height:auto!important; min-height:0!important; display:flex!important; flex-direction:row!important; align-items:center!important; padding:10px clamp(12px,2vw,28px)!important; gap:clamp(12px,1.4vw,23px)!important; background:var(--panel)!important; color:var(--text)!important; border:0!important; border-bottom:1px solid var(--line)!important; backdrop-filter:blur(22px); box-shadow:0 6px 24px rgba(0,0,0,.075); }
 .sidebar .brand { display:flex!important;flex:none!important;align-items:center!important;gap:10px!important; min-width:190px; max-width:245px; padding:0!important; }
-.sidebar .brand-emblem { width:42px!important;height:42px!important;flex:none!important; }
-.sidebar .brand-emblem img { width:42px!important;height:42px!important;object-fit:contain; }
 .sidebar .azure-brand-copy strong { display:block;font-size:16px!important;white-space:nowrap; }
 .sidebar .azure-brand-copy small { display:block;font-size:10px!important;white-space:nowrap!important;letter-spacing:.01em; }
 .sidebar .nav { flex:1 1 auto!important;display:flex!important; flex-direction:row!important; align-items:center!important;gap:5px!important; margin:0!important;padding:0 3px!important; overflow-x:auto!important; overflow-y:hidden!important;scrollbar-width:thin; white-space:nowrap!important; min-width:0!important; }
@@ -890,7 +879,6 @@ html body .app-shell{background:var(--canvas)!important;color:var(--ink)}
 #mainView [hidden],#sidebar [hidden],#detailsContent [hidden]{display:none!important}
 html body #sidebar{display:flex!important;position:sticky!important;inset-block-start:0!important;box-sizing:border-box;min-width:0!important;gap:clamp(10px,1.3vw,22px)!important;padding:8px var(--frame)!important;min-height:64px!important;background:var(--surface)!important;box-shadow:none!important;border-bottom:1px solid var(--border)!important;backdrop-filter:none}
 #sidebar .brand{min-width:0!important;max-width:none!important;gap:8px!important}
-#sidebar .brand-emblem,#sidebar .brand-emblem img{width:35px!important;height:35px!important;flex:0 0 35px!important;border-radius:9px!important;box-shadow:none!important}
 #sidebar .brand .azure-brand-copy{gap:1px}
 #sidebar .brand .azure-brand-copy strong{font-family:"Segoe UI",system-ui,sans-serif;font-size:15px!important;line-height:1.25!important}
 #sidebar .brand .azure-brand-copy small{font-family:"Segoe UI",system-ui,sans-serif;font-size:10px!important}
