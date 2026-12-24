@@ -203,6 +203,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       const a=step.action;if(!a)return {ok:false,error:'Unknown action.'};
       if(['download','follow'].includes(a)){const w=at(step.ref);if(!w)return {ok:false,error:'There is no title with that number. Use find first.'};if(a==='follow')await leavePage();return control[a](w,step.season,step.episode);}
       if(a==='minimize'){await api?.talk?.('minimize');return {ok:true};}
+      if(a==='remind_match'||a==='forget_match'){const w=at(step.ref)||front();if(w?.type!=='match')return {ok:false,error:'There is no match with that number. Use matches first.'};if(a==='remind_match'&&w.match.state!=='soon')return {ok:false,error:'This match has already begun or is over.'};await sports.remind(w.match,a==='remind_match');return {ok:true,[a==='remind_match'?'will_remind_of':'no_reminder_for']:w.name};}
       if(a==='follow_sport'||a==='unfollow_sport')return sports.follow(step.text,a==='follow_sport');
       if(a==='back'&&scene.isOpen){close();return {ok:true};}
       await toWork();
@@ -248,8 +249,8 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   async function openMatch(row){await scene.dive(found.indexOf(row)+1);await leavePage();finish();await sports.present(row.match);}
   /** A plain request about matches is answered here, without any model. False when the words are not one. */
   async function matchesOnly(q,signal){
-    const want=sportsRequest(q);if(!want)return false;const whens=want.when?[want.when]:want.play&&want.text?['month']:want.result?['live','today','yesterday']:want.text?['month']:['today'];let r=null,when=whens[0];
-    const here=want.play&&!want.text&&!want.when&&(at(0)?.type==='match'?at(0):front());if(here){const done=await playRow(here).catch(error=>({ok:false,error:error.message}));if(done.ok)return true;if(done.ask){finish();sports.choose(here.match);return true;}caption(sports.whyNot(here.match));return true;}
+    const want=sportsRequest(q);if(!want)return false;const whens=want.when?[want.when]:want.remind?['month']:want.play&&want.text?['month']:want.result?['live','today','yesterday']:want.text?['month']:['today'];let r=null,when=whens[0];
+    const here=(want.play||want.remind)&&!want.text&&!want.when&&(at(0)?.type==='match'?at(0):front());if(here&&want.remind&&here.match.state==='soon'){caption(sports.nameOf(here.match)+': '+await sports.remind(here.match,true));return true;}if(here&&want.play){const done=await playRow(here).catch(error=>({ok:false,error:error.message}));if(done.ok)return true;if(done.ask){finish();sports.choose(here.match);return true;}caption(sports.whyNot(here.match));return true;}
     try{for(when of whens){r=await sports.look({when,text:want.text});if(signal?.aborted)return true;if(!r.ok)break;
       // Who asks for a result does not mean a match that has not begun.
       if(want.result&&!want.when)r.rows=r.rows.filter(x=>['live','over'].includes(x.match.state));if(r.rows.length)break;}
@@ -257,6 +258,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     const said=words=>{caption(words);point(words,true);messages.push({role:'assistant',content:words});};
     if(!r.ok){said(text('لسه ماختارتش بطولات تتابعها. افتح الرياضة واختار اهتماماتك.','You have not chosen competitions yet. Open Sports and choose your interests.'));return true;}
     if(!r.rows.length){said(text('مالقيتش مباريات للطلب ده.','I found no matches for that.')+(r.near?' '+text('أقرب مباراة','Next match')+': '+sports.tell(r.near):''));if(want.text&&!r.near)await plainSearch(q,signal);return true;}
+    if(want.remind){const first=[...r.rows].filter(x=>x.match.state==='soon').sort((a,b)=>a.match.start-b.match.start)[0];if(first){show(keep([first]),sportsTag(when,want.text));said(first.name+': '+await sports.remind(first.match,true));return true;}}
     if(want.play){
       const first=r.rows.find(x=>['live','soon'].includes(x.match.state))||r.rows[0],kept=keep([first]);show(kept,sportsTag(when,want.text));const done=await playRow(first).catch(error=>({ok:false,error:error.message}));if(done.ok||signal?.aborted)return true;
       said(sports.tell(first.match));if(done.ask){await leavePage();sports.choose(first.match);}return true;

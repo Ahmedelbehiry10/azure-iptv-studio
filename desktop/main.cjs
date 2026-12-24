@@ -1,10 +1,11 @@
 'use strict';
-const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification, safeStorage, powerSaveBlocker, powerMonitor, Tray, Menu, utilityProcess } = require('electron');
+const { app, BrowserWindow, shell, session, ipcMain, dialog, screen, net, Notification, safeStorage, powerSaveBlocker, powerMonitor, Tray, Menu, nativeImage, utilityProcess } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const renewal=require('./renewal-reminders.cjs'),reminderOnly=process.argv.includes('--renewal-reminder');
+const matchTask=require('./match-task.cjs'),matchOnly=process.argv.includes(matchTask.FLAG);
 const background=require('./background-index.cjs'),indexOnly=process.argv.includes(background.FLAG);
 // Watch Party: a phone on the Wi-Fi often cannot resolve the random ".local" names Chromium puts in place of the
 // host's address, so the call never connects. The room is LAN-only and the guest already knows this address from the invite.
@@ -29,7 +30,7 @@ else {
   // Every version of the app, wherever it was unzipped, reads the same folder.
   const place = process.env.AZURE_TEST_HOME || '';
   try { HOME = dataHome({ home: place || os.homedir(), appData: place ? path.join(place, 'AppData', 'Roaming') : app.getPath('appData'), exe: process.execPath }); }
-  catch (error) { console.error('[AZURE]', error.message); if (!indexOnly && !reminderOnly) dialog.showErrorBox('Azure IPTV Studio', error.message); app.exit(1); process.exit(1); }
+  catch (error) { console.error('[AZURE]', error.message); if (!indexOnly && !reminderOnly && !matchOnly) dialog.showErrorBox('Azure IPTV Studio', error.message); app.exit(1); process.exit(1); }
   app.setPath('userData', HOME.user);
   process.env.NOVA_DATA_DIR = HOME.data; process.env.AZURE_DATA_AUTO = '1';
 }
@@ -88,8 +89,11 @@ function cleanFileName(name, fallback = 'Azure-video.mp4') {
   return String(name || fallback).replace(/[<>:\"/\\|?*\x00-\x1f]/g,'_').replace(/[. ]+$/,'').slice(0,130) || fallback;
 }
 
-if (!app.requestSingleInstanceLock({ exe: process.execPath })) app.quit(); else settleData();
-app.on('second-instance', (_e,argv,_dir,other) => {if(indexOnly&&!argv.includes('--renewal-reminder')){if(!argv.includes(background.FLAG))leaveBackground(other?.exe);return;}if(argv.includes('--renewal-reminder')){notifyRenewals().catch(()=>{});return;} if (window) { window.show(); window.focus(); } });
+// The copy that came second has already told the first one. It ends at once: an ordinary quit is asynchronous, and it went on
+// opening its window and a second library engine on the same data.
+if (!app.requestSingleInstanceLock({ exe: process.execPath })) { app.exit(0); process.exit(0); }
+settleData();
+app.on('second-instance', (_e,argv,_dir,other) => {if(argv.includes(matchTask.FLAG)){void tellMatches({fresh:true});return;}if(matchOnly&&!window){if(!argv.includes(background.FLAG)&&!argv.includes('--renewal-reminder'))openFully(matchTask.wanted(argv));return;}if(indexOnly&&!argv.includes('--renewal-reminder')){if(!argv.includes(background.FLAG))leaveBackground(other?.exe);return;}if(argv.includes('--renewal-reminder')){notifyRenewals().catch(()=>{});return;} if (window) { const id=matchTask.wanted(argv); if (id) return showMatch(id); window.show(); window.focus(); } });
 
 function assertSender(event) {
   const frame = event.senderFrame?.url || '';
@@ -141,9 +145,9 @@ ipcMain.handle('azure:keepIndexing', async (event, on) => {
   return keepIndexing;
 });
 /** The app was opened while its windowless run was working: close that one, then start normally. */
-function leaveBackground(exe) {
+function leaveBackground(exe, match = '') {
   if (reopen) return;
-  reopen = { args: background.plainArgs(process.argv), ...(exe && path.isAbsolute(exe) && fsSync.existsSync(exe) ? { execPath: exe } : {}) };
+  reopen = { args: [...background.plainArgs(process.argv), ...(match ? [matchTask.OPEN + match] : [])], ...(exe && path.isAbsolute(exe) && fsSync.existsSync(exe) ? { execPath: exe } : {}) };
   app.quit();
 }
 async function indexAfterClose() {
@@ -214,6 +218,49 @@ async function readSettings() {
   } catch { /* first launch */ }
 }
 // Internal Windows download manager: save locally without external downloader integration.
+// --- matches: told while the app is open, and by a short run without a window while it is closed
+let telling = null, matchToOpen = matchTask.wanted(process.argv);
+/** The windowless run ends and the app starts in the ordinary way. */
+const openFully = (match = '') => leaveBackground(undefined, match);
+function showMatch(id) {
+  if (indexOnly) return leaveBackground(undefined, id);
+  if (!window) return openFully(id);
+  if (window.isMinimized()) window.restore(); window.show(); window.focus(); window.webContents.send('azure:openMatch', id);
+}
+function tellMatches(options = {}) {
+  return telling ||= (async () => {
+    if (!backendApi || quitting) return 0;
+    const news = await backendApi.matchNews.due({ goals: Boolean(window), ...options });
+    for (const { crest, ...n } of news) {
+      // In front of the person the app says it itself; Windows says it when they are somewhere else.
+      if (window && !window.isDestroyed()) { window.webContents.send('azure:match', n); if (window.isFocused()) continue; }
+      if (!Notification.isSupported()) continue;
+      let icon; try { icon = crest ? nativeImage.createFromBuffer(Buffer.from(crest)) : undefined; } catch {}
+      const note = new Notification({ title: n.heading, body: n.body, ...(icon && !icon.isEmpty() ? { icon } : {}) });
+      shownNotes.add(note); note.on('click', () => { shownNotes.delete(note); showMatch(n.id); }); note.on('failed', (_e, error) => console.error('[AZURE] Notice:', error)); note.show();
+    }
+    if (news.length) void planMatches();
+    return news.length;
+  })().catch(error => { console.error('[AZURE] Matches:', error.message); return 0; }).finally(() => { telling = null; });
+}
+// A notice that nothing holds is thrown away with its click.
+const shownNotes = new Set();
+async function planMatches() {
+  if (TESTING || process.platform !== 'win32' || !app.isPackaged || !backendApi) return;
+  try { await matchTask.sync({ dir: app.getPath('userData'), exe: process.execPath, times: await backendApi.matchNews.times() }); } catch (error) { console.error('[AZURE] Match task:', error.message); }
+}
+ipcMain.handle('azure:matches', (event, action) => { assertSender(event); if (action === 'open') { const id = matchToOpen; matchToOpen = ''; return id; } if (action === 'plan') { void planMatches(); void tellMatches(); } return ''; });
+setInterval(() => void tellMatches(), 45000).unref();
+setInterval(() => void planMatches(), 20 * 60000).unref();
+async function matchesWhileClosed() {
+  backendApi = await import('../server.mjs');
+  if (net?.fetch) backendApi.useMetadataFetch((url, options) => net.fetch(url, options));
+  const told = await tellMatches({ fresh: true, goals: false }), wait = ms => new Promise(ok => setTimeout(ok, ms));
+  await Promise.race([backendApi.matchNews.renew(), wait(4 * 60000)]); await planMatches();
+  // The notice stays clickable for a while; the program needs to be there for that.
+  if (told) await wait(5 * 60000);
+  if (!window) app.quit();
+}
 let checkingReminders;
 function notifyRenewals(){if(checkingReminders)return checkingReminders;checkingReminders=(async()=>{
  if(!backendApi||!Notification.isSupported())return;const accounts=await backendApi.reminders();if(!reminderOnly&&!PREVIEW)await renewal.register(app,shell,accounts.some(p=>p.reminder&&p.days!=null&&p.days>=0)).catch(()=>{});
@@ -482,11 +529,11 @@ async function createWindow() {
     window.on('closed', () => { partyConsentUntil=0;cancelVoice();window = null; });
   } finally { openingWindow = false; }
 }
-app.whenReady().then(async () => { if(indexOnly)return indexAfterClose(); if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();
+app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{backendApi?.matchNews.renew().then(()=>tellMatches()).catch(()=>{});},8000)); if(indexOnly)return indexAfterClose(); if(matchOnly)return matchesWhileClosed(); if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();
   // Created before the window, so the page's first question about updates gets an answer.
   updater = new Updater({ send: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:updateState', state); }, quit: () => app.quit() });
   await createWindow();
-  updater.start().catch(console.error);
+  updater.start().catch(console.error); setTimeout(()=>void planMatches(),90000).unref();
   if (app.isPackaged) ytdlp.start().catch(console.error); })
   .catch(err => {
     // Copied just now and the keys did not open: Windows shows another AppData to an app that was started from inside some programs.
@@ -498,7 +545,8 @@ app.on('before-quit', event => {
   quitting = true;event.preventDefault();
   (async()=>{
     backupJob?.abort();cancelVoice();voice?.close();if(speech)(await speech).close();await downloads.shutdown();
-    if (indexOnly) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (reopen) app.relaunch(reopen); return; }
+    if (indexOnly || matchOnly && !backend) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (reopen) app.relaunch(reopen); return; }
+    if (backend && !sessionEnding) await Promise.race([planMatches(), new Promise(ok => setTimeout(ok, 4000))]);
     if (backend && keepIndexing && !restoring && !sessionEnding && updater?.view().status !== 'installing') {
       try { if (background.hasWork(await backendApi.backgroundIndex.state())) app.relaunch({ args: [...background.plainArgs(process.argv), background.FLAG] }); } catch (error) { console.error('[AZURE]', error.message); }
     }

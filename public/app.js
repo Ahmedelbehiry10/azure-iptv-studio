@@ -375,7 +375,7 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
 }
 async function getCategories(type, profileId = app.activeProfile) { return request(makeUrl('/api/categories', { profile: profileId, type })); }
 function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), sports: t('navSports'), movie: t('navMovie'), series: t('navSeries'), favorites: t('navFavorites'), recent: t('navRecent'), settings: t('navSettings'), downloads: t('navDownloads'), playlist: t('navPlaylist'), unified: t('navUnified') })[view] || 'Azure IPTV Studio'; }
-const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,openView:v=>app.view===v?null:setView(v),onPage:()=>app.view==='sports',
+const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,openView:v=>app.view===v?null:setView(v),onPage:()=>app.view==='sports',leavePlayer:()=>{if(!$('#playerModal').classList.contains('hidden'))playerAct('close');},
   profiles:()=>[...app.profiles].sort((a,b)=>(b.id===app.activeProfile)-(a.id===app.activeProfile)).map(p=>({id:p.id,name:p.name})),liveOf:async id=>{const [items,categories]=await Promise.all([getCatalog('live','',id),getCategories('live',id).catch(()=>[])]);return {profile:id,items,categories};},
   playChannel:(profileId,item)=>{selectSourceProfile(profileId);return play(item,'live',item.id,item.extension,{profile:profileId});}});
 async function setView(view) {

@@ -4,6 +4,7 @@ import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,leaguesOfFilgoal} from
 const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
 /** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
 export const freshFor=(ahead,live=false)=>live?45e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
+const REGION=/بطولات|أفريقيا|آسيا|أوروبا|العالم|أمريكا|دولي/;
 export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
   const FILE=join(dir,'sports-v1.json'),MINE=join(dir,'sports-interests-v1.json');
   let data={fg:{},yk:{},es:{},names:[],known:{},tv:{},at:0},mine={leagues:[],teams:[],fixes:{},picked:false},loaded=null,busy=null,saving=null,trouble='',rows=null,step=0;const lame=new Map(),rest=k=>clock()-(lame.get(k)||0)<5*6e4;
@@ -27,9 +28,9 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
     data.es[league.id]={at:clock(),rows:list.filter(r=>r.start>clock()-2*DAY&&r.start<clock()+(AHEAD+1)*DAY)};rows=null;keep();return 1;
   }
   /** Renews what is due, one page after another, so that no site is pressed. */
-  function renew(){
+  function renew(days=AHEAD){
     return busy||=(async()=>{await load();try{
-      for(let i=0;i<AHEAD;i++){step=i;if(await day(i))await wait(pause);}await day(-1);step=AHEAD;
+      for(let i=0;i<Math.min(days,AHEAD);i++){step=i;if(await day(i))await wait(pause);}await day(-1);if(days<AHEAD)return;step=AHEAD;
       const due=[...LEAGUES].sort((a,b)=>mine.leagues.includes(b.id)-mine.leagues.includes(a.id));for(const l of due)try{if(await handbook(l))await wait(pause/3);}catch{data.es[l.id]={at:clock()-2*DAY,rows:data.es[l.id]?.rows||[]};}
       const first=dayAt(-1);for(const box of [data.fg,data.yk])for(const d of Object.keys(box))if(d<first)delete box[d];data.at=clock();keep();
     }finally{busy=null;step=0;}})();
@@ -40,25 +41,38 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
     for(const m of done.matches)for(const name of m.channels){const c=readChannel(name);if(c){const t=data.tv[m.league]||={};t[m.id]=c.brand;for(const k of Object.keys(t).slice(0,-40))delete t[k];}}
     return rows=done.matches;
   }
-  const follows=m=>mine.leagues.includes(m.league)||mine.teams.length>0&&[m.home,m.away].some(t=>t&&!t.name.includes('|')&&mine.teams.some(x=>team(x)===team(t.name)));
+  // Several clubs share a name (الأهلي is in Egypt, Saudi Arabia and Qatar), so a chosen team is its name and the land whose own
+  // competitions its crest plays in. A name without a land is an older choice and means all of them.
+  let lands=null,landsOf=null;
+  function landOf(t){
+    const list=all();if(landsOf!==list){const count=new Map();for(const m of list){const c=leagueInfo(m.league)?.country;if(c&&!REGION.test(c))for(const t of [m.home,m.away])if(t?.logo){const n=count.get(t.logo)||{};n[c]=(n[c]||0)+1;count.set(t.logo,n);}}
+      lands=new Map([...count].map(([k,n])=>[k,Object.entries(n).sort((a,b)=>b[1]-a[1])[0][0]]));landsOf=list;}
+    return lands.get(t.logo)||'';
+  }
+  const teamId=t=>landOf(t)?t.name+'~'+landOf(t):t.name,sameTeam=(x,t)=>{const [n,land]=x.split('~');return team(n)===team(t.name)&&(!land||land===landOf(t));};
+  const hasTeam=m=>mine.teams.length>0&&[m.home,m.away].some(t=>t&&!t.name.includes('|')&&mine.teams.some(x=>sameTeam(x,t))),follows=m=>mine.leagues.includes(m.league)||hasTeam(m);
   const leagueInfo=id=>byId.get(id)||[...new Set([...data.names,...Object.values(data.fg).flatMap(d=>d.rows.map(r=>r.league)),...Object.values(data.yk).flatMap(d=>d.rows.map(r=>r.league))])].map(leagueOf).find(l=>l.id===id)||null;
   const card=({id,name,en,group,country,sport})=>({id,name,en,group,country,sport});
   /** What the person can choose from: what is being played or begins within the month, and whatever is already chosen. */
   async function menu(){
     await load();const now=clock(),count=new Map();for(const m of all())if(m.start>now-3*HOUR){const c=count.get(m.league)||{count:0,next:m.start,live:0};c.count++;c.live+=m.state==='live';count.set(m.league,c);}
+    // What came into the month since the first gathering is shown as new for a week.
+    if(!busy&&data.at){const first=!data.born;data.born||={};let more=false;for(const id of count.keys())if(!(id in data.born)){data.born[id]=first?0:now;more=true;}if(more)keep();}
     const ids=new Set([...count.keys(),...mine.leagues]),order=GROUPS.map(g=>g[0]),place=new Map(LEAGUES.map((l,i)=>[l.id,i]));
-    const leagues=[...ids].map(leagueInfo).filter(Boolean).map(l=>({...card(l),...(count.get(l.id)||{count:0,next:0,live:0})})).sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||(place.get(a.id)??999)-(place.get(b.id)??999)||a.name.localeCompare(b.name,'ar'));
-    const teams=new Map();for(const m of all())for(const t of [m.home,m.away])if(t?.logo&&!t.name.includes('|')&&!teams.has(team(t.name)))teams.set(team(t.name),{name:t.name,logo:t.logo||'',league:m.league});
-    return {progress:busy?Math.round(step/AHEAD*100):100,groups:GROUPS.map(([id,name,en])=>({id,name,en})),leagues,teams:[...teams.values()],mine,at:data.at,busy:Boolean(busy),trouble};
+    const leagues=[...ids].map(leagueInfo).filter(Boolean).map(l=>({...card(l),...(now-(data.born?.[l.id]||0)<7*DAY?{fresh:true}:{}),...(count.get(l.id)||{count:0,next:0,live:0})})).sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||(place.get(a.id)??999)-(place.get(b.id)??999)||a.name.localeCompare(b.name,'ar'));
+    const teams=new Map();for(const m of all())for(const t of [m.home,m.away])if(t?.logo&&!t.name.includes('|')){const id=teamId(t),land=landOf(t),key=team(t.name)+'~'+land;if(!teams.has(key))teams.set(key,{id,name:t.name,logo:t.logo,league:m.league,land});}
+    for(const [k,t] of teams)if(!t.land&&[...teams.values()].some(x=>x!==t&&x.land&&team(x.name)===team(t.name)))teams.delete(k);
+    const chosen=[...new Set(mine.teams.flatMap(x=>{const same=[...teams.values()].filter(t=>x.includes('~')?sameTeam(x,t):team(t.name)===team(x));return same.length?same.map(t=>t.id):[x];}))];
+    return {progress:busy?Math.round(step/AHEAD*100):100,groups:GROUPS.map(([id,name,en])=>({id,name,en})),leagues,teams:[...teams.values()],mine:{...mine,teams:chosen},at:data.at,busy:Boolean(busy),trouble};
   }
   async function matches({from=clock()-6*HOUR,to=clock()+AHEAD*DAY,everything=false}={}){
-    await load();const list=all().filter(m=>m.start>=from&&m.start<=to&&(everything||follows(m))).map(m=>everything&&follows(m)?{...m,mine:true}:m),info={};for(const m of list)info[m.league]||=card(leagueInfo(m.league)||{id:m.league,name:m.league,group:'other'});
+    await load();const list=all().filter(m=>m.start>=from&&m.start<=to&&(everything||follows(m))).map(m=>({...m,...(everything&&follows(m)?{mine:true}:{}),...(hasTeam(m)?{fav:true}:{})})),info={};for(const m of list)info[m.league]||=card(leagueInfo(m.league)||{id:m.league,name:m.league,group:'other'});
     const seen={};for(const id of Object.keys(info)){const n={};for(const b of Object.values(data.tv[id]||{}))n[b]=(n[b]||0)+1;if(Object.keys(n).length)seen[id]=n;}
     return {matches:list,leagues:info,seen,fixes:mine.fixes,at:data.at,busy:Boolean(busy),trouble,now:clock()};
   }
   /** While the person looks: today's page again by the minute, only when something they follow is on or about to begin. */
-  async function live(){
-    await load();const now=clock(),hot=all().filter(m=>follows(m)&&m.state!=='over'&&m.state!=='off'&&m.start<now+10*6e4&&m.start>now-4*HOUR);
+  async function live(wants=follows){
+    await load();const now=clock(),hot=all().filter(m=>wants(m)&&m.state!=='over'&&m.state!=='off'&&m.start<now+10*6e4&&m.start>now-4*HOUR);
     if(hot.length&&!busy){
       const alone=hot.filter(m=>!m.id.startsWith('fg')),booked=new Set(alone.map(m=>m.league).filter(id=>byId.get(id)?.espn));for(const id of booked)await handbook(byId.get(id),true).catch(()=>{});
       const second=alone.some(m=>!booked.has(m.league));if(second||alone.length<hot.length){await day(0,true,second);if(hot.some(m=>cairoDay(m.start)<dayAt(0)))await day(-1,true,second);}
@@ -75,5 +89,5 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
     if(channel){const f={profile:s(channel.profile,80),id:s(String(channel.id??''),120),name:s(channel.name,160)};if(!f.profile||!f.id||!f.name||/:\/\//.test(f.id+f.name))throw Error('bad channel');rest[key]=f;}
     mine={...mine,fixes:Object.fromEntries(Object.entries(rest).slice(-300))};await save(MINE,mine);return mine.fixes;
   }
-  return {menu,matches,live,choose,fix,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
+  return {all:async()=>{await load();return all();},follows,hasTeam,state:()=>({busy:Boolean(busy),trouble}),menu,matches,live,choose,fix,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
 }

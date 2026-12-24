@@ -47,3 +47,12 @@ test('the month starts on the first day of the week and marks the days that have
   const now=new Date(2026,11,24,15).getTime(),cells=monthGrid(now,[{start:now+DAY},{start:now+DAY+HOUR}],6);assert.equal(new Date(cells[0].at).getDay(),6);assert.equal(cells.length%7,0);assert.equal(cells.find(c=>c.today).key,'2026-12-24');assert.equal(cells.find(c=>c.key==='2026-12-25').matches.length,2);assert.equal(new Set(cells.map(c=>c.key)).size,cells.length);
   assert.deepEqual(byDay([{start:now+DAY},{start:now}]).map(d=>d[0]),[dayKey(now),dayKey(now+DAY)]);
 });
+test('clubs of one name in two lands are two choices; an older choice without a land means both',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'sports-')),now=Date.UTC(2026,11,24,12),b=sportsBoard({dir,clock:()=>now,pause:0,fetchImpl:async url=>{
+    if(url.includes('espn'))return {ok:true,json:async()=>({events:[]})};if(url.includes('yallakora'))return {ok:true,text:async()=>''};const d=new URL(url).searchParams.get('date');
+    // The crest carries the number of its row.
+    return {ok:true,text:async()=>fgPage(d==='2026-12-25'?[['الدوري المصري',[fgRow(1,'الأهلي','زد','25-12-2026 - 20:00')]],['الدوري السعودي للمحترفين',[fgRow(2,'الأهلي','الفتح','25-12-2026 - 20:00')]]]:[],[])};}});
+  await b.renew();const own=async()=>(await b.matches()).matches.map(m=>m.league),ids=(await b.menu()).teams.filter(t=>t.name==='الأهلي').map(t=>t.id).sort();assert.deepEqual(ids,['الأهلي~السعودية','الأهلي~مصر']);
+  await b.choose({teams:['الأهلي~مصر']});assert.deepEqual(await own(),['egy1']);assert.equal((await b.matches()).matches[0].fav,true);
+  await b.choose({teams:['الأهلي']});assert.equal((await own()).length,2);assert.deepEqual((await b.menu()).mine.teams.sort(),ids);await b.flush();await rm(dir,{recursive:true,force:true});
+});

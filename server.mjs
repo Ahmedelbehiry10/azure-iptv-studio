@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { readXmltv, programmesFor, channelKey } from './desktop/xmltv.mjs';
 import {sportsBoard} from './desktop/sports-board.mjs';
+import {matchReminders} from './desktop/sports-remind.mjs';
 import {crestStore} from './desktop/crests.mjs';
 import { spawn } from 'node:child_process';
 import { normalizeXtreamItems, flattenEpisodes, isDirectDownloadExtension, episodeFilename, safeFilename } from './public/shared/nova-core.js';
@@ -108,7 +109,16 @@ const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.r
 // Matches of the coming month. Its pages are asked only after the person has opened the section once, and never told who asks.
 const crest=crestStore();
 const sports=sportsBoard({dir:DATA_DIR,fetchImpl:(...args)=>metadataSource(...args)});
-const sportsTimer=setInterval(()=>{sports.wanted().then(yes=>yes&&sports.renew()).catch(()=>{});},20*60000);sportsTimer.unref();
+const remind=matchReminders({dir:DATA_DIR,board:sports});
+/** The matches renew themselves: shortly after the start, every twenty minutes, and sooner after a time without the internet. */
+let sportsAt=0;const renewSports=(force=false)=>{if(!force&&Date.now()-sportsAt<(sports.state().trouble?4:19)*60000)return;sportsAt=Date.now();return sports.wanted().then(yes=>yes&&sports.renew()).catch(()=>{});};
+setTimeout(renewSports,20000).unref();const sportsTimer=setInterval(()=>void renewSports(),5*60000);sportsTimer.unref();
+export const matchNews={
+  /** What the person has to be told now. `fresh` first asks for today's page, for a run that Windows woke only for this. */
+  async due({goals=true,fresh=false}={}){if(!await sports.wanted())return [];if(fresh)await Promise.race([sports.renew(1).catch(()=>{}),new Promise(ok=>setTimeout(ok,25000))]);
+    const list=await remind.due({goals});return Promise.all(list.map(async n=>{const t=n.side===1?n.away:n.home;try{return {...n,crest:t?.logo?(await crest(t.logo)).data:null};}catch{return n;}}));},
+  async times(){return await sports.wanted()?remind.times():[];},renew:()=>renewSports(true)
+};
 const artwork=titleArt({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'title-art-v1.json')});
 const faces=castPhotos({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'cast-photos-v3.json'),identify:({title,type,year})=>identityIndex.resolve(title,{type,year,exact:true,lang:/[\u0600-\u06ff]/.test(title)?'ar':'en'})});
 const stories=localizedStories({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'stories-v1.json')});
@@ -1394,10 +1404,11 @@ async function route(req, res) {
   }
   if(path.startsWith('/api/sports')){
     if(req.method==='POST'&&path==='/api/sports/interests'){const mine=await sports.choose(await readJson(req,40000));sports.renew().catch(()=>{});return json(res,mine);}
+    if(req.method==='POST'&&path==='/api/sports/remind')return json(res,await remind.set(await readJson(req,2000)));
     if(req.method==='POST'&&path==='/api/sports/fix')return json(res,await sports.fix(await readJson(req,4000)));
-    if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,menu);}
+    if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,{...menu,remind:await remind.view()});}
     if(req.method==='GET'&&path==='/api/sports/live')return json(res,await sports.live());
-    if(req.method==='GET'&&path==='/api/sports/matches')return json(res,await sports.matches({everything:reqUrl.searchParams.get('all')==='1',...(reqUrl.searchParams.get('past')==='1'?{from:Date.now()-48*36e5}:{})}));
+    if(req.method==='GET'&&path==='/api/sports/matches'){const got=await sports.matches({everything:reqUrl.searchParams.get('all')==='1',...(reqUrl.searchParams.get('past')==='1'?{from:Date.now()-48*36e5}:{})});return json(res,{...got,matches:await remind.mark(got.matches)});}
     if(req.method==='GET'&&path==='/api/sports/crest'){try{const {data,type}=await crest(reqUrl.searchParams.get('u')||'');res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});return res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});return res.end();}}
   }
   if(path==='/api/episode-search'&&req.method==='GET')return json(res,await episodeIndex.query(String(reqUrl.searchParams.get('q')||'').slice(0,150),profiles));

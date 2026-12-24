@@ -3,7 +3,8 @@
 import {sortChannels,channelsFor,firstChoice,nameHas,readChannel} from './sports-channels.js';
 import {sportsStage} from './sports-stage.js';
 import {matchPoster} from './match-poster.js';
-import {askedFor,plainWords,wantedWords} from './sports-ask.js';
+import {matchAlerts} from './match-alert.js';
+import {askedFor,plainWords,wantedWords,fill} from './sports-ask.js';
 const DAY=864e5,two=n=>String(n).padStart(2,'0');
 export const dayKey=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`;};
 export const dayStart=(ms,add=0)=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime();};
@@ -20,8 +21,8 @@ export function monthGrid(now,matches,first=6){
   for(let i=-back;cells.length<35||cells.length%7;i++){const at=dayStart(today,i),k=dayKey(at);cells.push({key:k,at,past:i<0,beyond:i>31,today:i===0,matches:count.get(k)||[]});}
   return cells;
 }
-export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],liveOf,playChannel,openView=()=>{},onPage=()=>false}){
-  let menu=null,data=null,root=null,range='day',picked='',league='',everything=false,timer=0,turn=0,choosing=false,seen=new Map(),drawn='',own=new Map(),lists=[],loadedOwn=false,kb=null,ownJob=null,stage=null;const LIKED='azure.sports.quality';
+export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],liveOf,playChannel,openView=()=>{},onPage=()=>false,leavePlayer=()=>false}){
+  let menu=null,data=null,root=null,range='day',picked='',league='',everything=false,timer=0,turn=0,choosing=false,seen=new Map(),drawn='',today='',own=new Map(),lists=[],loadedOwn=false,kb=null,ownJob=null,stage=null;const LIKED='azure.sports.quality';
   const loc=()=>lang()==='ar'?'ar-EG-u-nu-latn':lang(),fmt=(ms,o)=>new Intl.DateTimeFormat(loc(),o).format(ms),clock=ms=>fmt(ms,{hour:'numeric',minute:'2-digit'}),name=l=>lang()==='ar'?l.name:l.en||l.name,first=()=>lang()==='ar'?6:1;
   const call=(path,body)=>request('/api/sports/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);
   const dayName=ms=>{const d=Math.round((dayStart(ms)-dayStart(Date.now()))/DAY);return d===0?L('النهارده'):d===1?L('بكرة'):d===-1?L('امبارح'):fmt(ms,{weekday:'long'});};
@@ -36,6 +37,12 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
       if(c.group)return `<span class="sp-play ${c.sure||c.fixed?'is-sure':''}"><button type="button" data-sp="play" ${at} aria-label="${e(L('شغّل'))} ${e(c.group.name)}">${icon('play')}<b dir="auto">${e(c.sure&&!c.fixed?c.name:c.group.name)}</b>${said}</button><button type="button" data-sp="tv" ${at} aria-label="${e(L('الجودات والقنوات'))}">${icon('chevrondown')}</button></span>`;
       if(c.choices.length)return `<span class="sp-play"><button type="button" data-sp="tv" ${at}>${icon('tv')}<b dir="auto">${e(c.name)}</b>${said||`<small>${e(L('اختار الرقم'))}</small>`}${icon('chevrondown')}</button></span>`;
       return `<span class="sp-tv ${c.sure?'is-sure':''}">${icon('tv')}${c.sure?'':e(L('متوقعة'))+': '}<b dir="auto">${e(c.name)}</b></span><button type="button" class="sp-link" data-sp="tv" ${at}>${e(L('مش في قنواتك؟ اختار بنفسك'))}</button>`;}).join('');
+  }
+  /** The bell of a match that has not begun. */
+  const bell=m=>m.state!=='soon'?'':`<button type="button" class="sp-bell" data-sp="bell" data-id="${e(m.id)}" aria-pressed="${Boolean(m.bell)}">${icon('bell')}<span>${e(L(m.bell?'هفكّرك':'فكّرني'))}</span></button>`,foot=m=>channel(m)+bell(m);
+  async function remind(m,on){
+    const r=await call('remind',{id:m.id,on});if(menu)menu.remind=r;for(const box of [data,kb])for(const x of box?.matches||[])if(x.id===m.id)x.bell=on;draw();void window.novaDesktop?.matches?.('plan');
+    return on?m.unsure?L('هفكّرك أول ما الموعد يتأكد.'):fill(L('هفكّرك قبل الماتش بـ {n} دقيقة.'),{n:r.before}):L('مش هفكّرك بالماتش ده.');
   }
   /** The person's live channels, read again after a while or when the subscriptions changed. */
   function ownReady(){
@@ -71,7 +78,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     if(m.state==='over')return `${goals}<small>${e(L('انتهت'))}</small>`;if(m.state==='off')return `<b class="sp-hour">${e(clock(m.start))}</b><small class="is-off">${e(L('اتأجلت أو اتلغت'))}</small>`;
     return m.unsure?`<b class="sp-hour is-open">${e(L('الموعد لسه ماتأكدش'))}</b>`:`<b class="sp-hour">${e(clock(m.start))}</b>`;
   }
-  const row=m=>`<li class="sp-match is-${m.state}" data-id="${e(m.id)}">${m.home&&m.away?`<span class="sp-side">${badge(m.home)}<strong dir="auto">${e(who(m.home))}</strong></span><span class="sp-mid">${middle(m)}</span><span class="sp-side is-away">${badge(m.away)}<strong dir="auto">${e(who(m.away))}</strong></span>`:`<span class="sp-side is-event"><strong dir="auto">${e(m.title||'')}</strong></span><span class="sp-mid">${middle(m)}</span><span></span>`}<span class="sp-foot">${channel(m)}${m.ground?`<span class="sp-ground" dir="auto">${e(m.ground)}</span>`:''}</span></li>`;
+  const row=m=>`<li class="sp-match is-${m.state}" data-id="${e(m.id)}">${m.home&&m.away?`<span class="sp-side">${badge(m.home)}<strong dir="auto">${e(who(m.home))}</strong></span><span class="sp-mid">${middle(m)}</span><span class="sp-side is-away">${badge(m.away)}<strong dir="auto">${e(who(m.away))}</strong></span>`:`<span class="sp-side is-event"><strong dir="auto">${e(m.title||'')}</strong></span><span class="sp-mid">${middle(m)}</span><span></span>`}<span class="sp-foot"><span class="sp-acts">${foot(m)}</span>${m.ground?`<span class="sp-ground" dir="auto">${e(m.ground)}</span>`:''}</span></li>`;
   const order=()=>(menu?.leagues||[]).map(l=>l.id),info=id=>data?.leagues?.[id]||kb?.leagues?.[id]||menu?.leagues?.find(l=>l.id===id)||{name:id};
   const dayBlock=list=>byLeague(list,order()).map(([id,ms])=>`<section class="sp-league"><h3>${e(name(info(id)))}<small>${e(info(id).country||'')}</small></h3><ul>${ms.map(row).join('')}</ul></section>`).join('');
   const empty=(title,text,button='')=>`<div class="sp-empty">${icon('ball')}<h2>${e(title)}</h2><p>${e(text)}</p>${button}</div>`;
@@ -92,7 +99,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
   function chips(){const n=new Map();for(const m of data?.matches||[])n.set(m.league,(n.get(m.league)||0)+1);if(n.size<2)return '';return `<button type="button" data-sp="league" data-id="" aria-pressed="${!league}">${e(L('الكل'))}</button>`+[...n].sort((a,b)=>order().indexOf(a[0])-order().indexOf(b[0])).map(([id])=>`<button type="button" data-sp="league" data-id="${e(id)}" aria-pressed="${league===id}">${e(name(info(id)))}</button>`).join('');}
   function said(){if(!data)return '';if(data.trouble&&!data.busy)return L('مواقع المباريات مش بترد دلوقتي. هيجرّب تاني لوحده.');if(data.busy)return L('بيحدّث المباريات…');return data.at?`${L('آخر تحديث')} ${clock(data.at)}`:'';}
   function draw(){
-    if(!root?.isConnected)return;const box=root.querySelector('.sp-body');if(!box)return;stage?.update(data?.matches||[],{order:order(),teams:menu?.mine.teams||[]});
+    today=dayKey(Date.now());    if(!root?.isConnected)return;const box=root.querySelector('.sp-body');if(!box)return;stage?.update(data?.matches||[],{order:order()});
     for(const b of root.querySelectorAll('[data-sp=range]'))b.setAttribute('aria-pressed',b.dataset.id===range);root.querySelector('[data-sp=all]').checked=everything;root.querySelector('.sp-said').textContent=said();
     const c=chips(),strip=root.querySelector('.sp-chips');if(strip.dataset.was!==c){strip.dataset.was=c;strip.innerHTML=c;}
     const html=body();if(html===drawn)return;drawn=html;const at=scrollY,focus=box.contains(document.activeElement)?document.activeElement.dataset.key:'';box.innerHTML=html;if(focus)box.querySelector(`[data-key="${focus}"]`)?.focus();scrollTo(0,at);
@@ -102,7 +109,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
   async function load(now=turn){const got=await call('matches'+(everything?'?all=1':''));if(now!==turn)return;data=got;draw();}
   function beat(ms){clearTimeout(timer);const mine=turn;timer=setTimeout(async()=>{
     if(mine!==turn||!root?.isConnected)return;let wait=30000;
-    if(!document.hidden)try{if(data?.busy||!data?.matches.length)wait=6000;const live=await call('live');if(mine!==turn)return;if(live.hot||live.busy||data?.busy||live.at!==data?.at)await load(mine);if(!live.hot&&!live.busy)wait=60000;}catch{wait=60000;}
+    if(!document.hidden)try{if(data?.busy||!data?.matches.length)wait=6000;const live=await call('live');if(mine!==turn)return;if(live.hot||live.busy||data?.busy||live.at!==data?.at)await load(mine);if(!live.hot&&!live.busy)wait=60000;if(today!==dayKey(Date.now()))draw();}catch{wait=60000;}
     if(mine===turn)beat(wait);},ms);}
   const head=()=>`<div class="sp-head"><div><h1 class="sp-title">${e(L('الرياضة'))}</h1><p class="sp-said" role="status"></p></div>
     <div class="sp-range" role="group" aria-label="${e(L('المدة'))}">${[['day','اليوم'],['week','الأسبوع'],['month','الشهر']].map(([id,t])=>`<button type="button" data-sp="range" data-id="${id}">${e(L(t))}</button>`).join('')}</div>
@@ -110,7 +117,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     <button type="button" class="btn btn-secondary" data-sp="choose">${icon('sliders')}${e(L('اهتماماتي الرياضية'))}</button></div>`;
   async function open(target){
     const mine=++turn;clearTimeout(timer);root=target;league='';drawn='';data=null;choosing=false;
-    root.innerHTML=`<div class="sp-view">${head()}<div class="sp-chips"></div><div class="sp-body" aria-busy="true"><p class="sp-none">${e(L('جاري التحميل…'))}</p></div></div>`;const view=root.querySelector('.sp-view');stage?.stop();stage||=sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league:id=>name(info(id)),channel,tvOf,badge,poster});view.prepend(stage.el);stage.el.hidden=true;stage.start();wire(view);
+    root.innerHTML=`<div class="sp-view">${head()}<div class="sp-chips"></div><div class="sp-body" aria-busy="true"><p class="sp-none">${e(L('جاري التحميل…'))}</p></div></div>`;const view=root.querySelector('.sp-view');stage?.stop();stage||=sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league:id=>name(info(id)),channel:foot,tvOf,badge,poster});view.prepend(stage.el);stage.el.hidden=true;stage.start();wire(view);
     try{menu=await call('menu');if(mine!==turn)return;if(!menu.mine.picked)return choose();await load(mine);beat(2500);loadOwn(mine);}
     catch(err){if(mine===turn)root.querySelector('.sp-body').innerHTML=empty(L('تعذّر تحميل المباريات'),err.message,`<button type="button" class="btn btn-primary" data-sp="again">${e(L('جرّب تاني'))}</button>`);}
   }
@@ -126,20 +133,29 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     view.addEventListener('click',ev=>{const b=ev.target.closest('button[data-sp]');if(!b)return;const w=b.dataset.sp;
       if(w==='range'){range=b.dataset.id;draw();}else if(w==='league'){league=b.dataset.id;draw();}else if(w==='date'){picked=b.dataset.key;draw();}
       else if(w==='play'){const c=tvOf(matchOf(b.dataset.id))[Number(b.dataset.n)];if(c?.group)start(c.fixed?c.group.options[0]:firstChoice(c.group.options,liked()));}else if(w==='tv')tvMenu(matchOf(b.dataset.id),Number(b.dataset.n));
+      else if(w==='bell'){const m=matchOf(b.dataset.id);b.disabled=true;remind(m,!m.bell).then(words=>toast(words)).catch(err=>toast(err.message,true)).finally(()=>{b.disabled=false;});}
       else if(w==='front')stage.show(matchOf(b.dataset.id));else if(w==='choose')choose();else if(w==='again')open(root);else if(w==='done'){(menu?.mine.picked?Promise.resolve():call('interests',{leagues:menu?.mine.leagues||[]})).then(()=>open(root)).catch(err=>toast(err.message));}});
   }
   /** The list of competitions: sport, then part of the world, then country. Each tick is kept at once. */
   async function picker(box,alive=()=>box.isConnected){
     let find='',sport='',last='';const opened=new Set(),fold=s=>String(s||'').normalize('NFKD').replace(/[\u064b-\u065f\u0300-\u036f]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase(),SPORTS={football:'كرة القدم',basketball:'كرة السلة',handball:'كرة اليد',volleyball:'الكرة الطايرة',tennis:'تنس',race:'سباقات',fight:'فنون قتالية'};
     box.innerHTML=`<div class="sp-find"><label class="sp-search">${icon('search')}<input class="sp-in" type="search" placeholder="${e(L('دوّر على بطولة أو بلد أو فريق'))}" aria-label="${e(L('دوّر على بطولة أو بلد أو فريق'))}"></label><div class="sp-chips"></div></div><p class="sp-said" role="status"></p><div class="sp-list"></div>`;
+    const row=(title,note,control)=>`<label class="setting-row"><span class="setting-copy"><strong>${e(L(title))}</strong>${note?`<small>${e(L(note))}</small>`:''}</span>${control}</label>`,pick=(key,list,now)=>`<select class="studio-select" data-remind="${key}">${list.map(([v,t])=>`<option value="${v}" ${v===now?'selected':''}>${e(t)}</option>`).join('')}</select>`,flip=(key,on)=>`<input type="checkbox" class="studio-switch" data-remind="${key}" ${on?'checked':''}>`;
+    /** When and about what the app speaks up. */
+    function reminders(){
+      if(!menu?.remind||box.querySelector('.sp-remind'))return;const r=menu.remind,part=document.createElement('section');part.className='sp-remind';
+      part.innerHTML=`<h3>${icon('bell')}${e(L('التذكير بالماتشات'))}</h3><div class="settings-fields">`+row('فكّرني لوحدك','والجرس جنب أي ماتش بيشغّل تذكيره أو يوقفه.',pick('auto',[['teams',L('بماتشات فرقي المفضلة')],['all',L('بكل الماتشات اللي بتابعها')],['none',L('باللي أختاره بالجرس بس')]],r.auto))+row('قبل الماتش بـ','',pick('before',[5,10,15,30,60].map(n=>[n,fill(L('{n} دقيقة'),{n})]),r.before))+row('الأجوال والنتيجة النهائية','بتوصلك أول ما تحصل والتطبيق مفتوح.',flip('goals',r.goals))+row('فكّرني والتطبيق مقفول','ويندوز بيصحّي التطبيق ثواني في معاد التذكير من غير ما يفتحه قدامك.',flip('closed',r.closed))+'</div>';
+      box.prepend(part);
+    }
     const put=()=>{
+      reminders();
       const has=new Set(menu.mine.leagues),teams=new Set(menu.mine.teams),q=fold(find).trim(),hit=l=>(!sport||l.sport===sport)&&(!q||[l.name,l.en,l.country].some(x=>fold(x).includes(q))),kinds=[...new Set(menu.leagues.map(l=>l.sport))];
       const chosen=menu.leagues.filter(l=>has.has(l.id)).length;box.querySelector('.sp-said').textContent=menu.busy?`${L('بيجمع البطولات')} ${menu.progress}%`:`${L('بتتابع')} ${chosen} ${L('بطولة')}${teams.size?` · ${teams.size} ${L('فريق')}`:''}`;
       const chipsHtml=kinds.length>1?[['','الكل'],...kinds.map(k=>[k,SPORTS[k]||k])].map(([k,t])=>`<button type="button" data-kind="${k}" aria-pressed="${k===sport}">${e(L(t))}</button>`).join(''):'';box.querySelector('.sp-chips').innerHTML=chipsHtml;
-      const found=menu.teams.filter(t=>teams.has(t.name)||q.length>1&&fold(t.name).includes(q)).sort((a,b)=>teams.has(b.name)-teams.has(a.name)||fold(b.name).startsWith(q)-fold(a.name).startsWith(q)||a.name.length-b.name.length).slice(0,24);
-      const html=(found.length?`<section class="sp-group"><h3>${e(L('الفرق'))}</h3><div class="sp-teams">${found.map(t=>`<label class="sp-team"><input type="checkbox" data-team="${e(t.name)}" ${teams.has(t.name)?'checked':''}>${badge(t)}<span dir="auto">${e(t.name)}</span></label>`).join('')}</div></section>`:'')+menu.groups.map(g=>{
+      const found=menu.teams.filter(t=>teams.has(t.id)||q.length>1&&fold(t.name).includes(q)).sort((a,b)=>teams.has(b.id)-teams.has(a.id)||fold(b.name).startsWith(q)-fold(a.name).startsWith(q)||a.name.length-b.name.length).slice(0,24);
+      const html=(found.length?`<section class="sp-group"><h3>${e(L('الفرق'))}</h3><div class="sp-teams">${found.map(t=>`<label class="sp-team"><input type="checkbox" data-team="${e(t.id)}" ${teams.has(t.id)?'checked':''}>${badge(t)}<span dir="auto">${e(t.name)}</span>${t.land&&menu.teams.some(x=>x!==t&&x.name===t.name)?`<small>${e(L(t.land))}</small>`:''}</label>`).join('')}</div></section>`:'')+menu.groups.map(g=>{
         const list=menu.leagues.filter(l=>l.group===g.id&&hit(l));if(!list.length)return '';const lands=[...new Set(list.map(l=>l.country))];
-        return `<section class="sp-group"><h3>${e(L(g.name))}</h3><div class="sp-lands">${lands.map(land=>{const mine=list.filter(l=>l.country===land),on=mine.filter(l=>has.has(l.id)).length;return `<fieldset><legend><label><input type="checkbox" data-land="${e(g.id+'|'+land)}" ${on===mine.length?'checked':''} ${on&&on<mine.length?'data-some':''}><strong>${e(L(land))}</strong></label></legend>${mine.map(l=>`<label class="sp-pick"><input type="checkbox" data-league="${e(l.id)}" ${has.has(l.id)?'checked':''}><span dir="auto">${e(name(l))}</span><small>${l.live?`<em>${e(L('شغالة دلوقتي'))}</em>`:l.count?`${l.count} ${e(L('مباراة'))} · ${e(dayKey(l.next)===dayKey(Date.now())?L('النهارده'):fmt(l.next,{day:'numeric',month:'short'}))}`:e(L('مفيش مباريات الشهر ده'))}</small></label>`).join('')}</fieldset>`;}).join('')}</div></section>`;}).join('')||`<p class="sp-none">${e(menu.busy?L('أول مرة بتاخد دقيقة أو اتنين، وبعدها القائمة بتتجدد لوحدها.'):L('مفيش نتيجة بالاسم ده'))}</p>`;
+        return `<section class="sp-group"><h3>${e(L(g.name))}</h3><div class="sp-lands">${lands.map(land=>{const mine=list.filter(l=>l.country===land),on=mine.filter(l=>has.has(l.id)).length;return `<fieldset><legend><label><input type="checkbox" data-land="${e(g.id+'|'+land)}" ${on===mine.length?'checked':''} ${on&&on<mine.length?'data-some':''}><strong>${e(L(land))}</strong></label></legend>${mine.map(l=>`<label class="sp-pick"><input type="checkbox" data-league="${e(l.id)}" ${has.has(l.id)?'checked':''}><span dir="auto">${e(name(l))}${l.fresh?`<mark>${e(L('جديدة'))}</mark>`:''}</span><small>${l.live?`<em>${e(L('شغالة دلوقتي'))}</em>`:l.count?`${l.count} ${e(L('مباراة'))} · ${e(dayKey(l.next)===dayKey(Date.now())?L('النهارده'):fmt(l.next,{day:'numeric',month:'short'}))}`:e(L('مفيش مباريات الشهر ده'))}</small></label>`).join('')}</fieldset>`;}).join('')}</div></section>`;}).join('')||`<p class="sp-none">${e(menu.busy?L('أول مرة بتاخد دقيقة أو اتنين، وبعدها القائمة بتتجدد لوحدها.'):L('مفيش نتيجة بالاسم ده'))}</p>`;
       if(html===last)return;last=html;const list=box.querySelector('.sp-list'),f=list.contains(document.activeElement)?document.activeElement.dataset:null,key=f&&Object.entries(f)[0];list.innerHTML=html;
       list.querySelectorAll('[data-some]').forEach(x=>x.indeterminate=true);if(key)list.querySelector(`[data-${key[0]}="${CSS.escape(key[1])}"]`)?.focus({preventScroll:true});
     };
@@ -148,7 +164,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     box.addEventListener('error',ev=>{if(ev.target.tagName==='IMG')ev.target.remove();},true);
     box.addEventListener('input',ev=>{if(ev.target.type==='search'){find=ev.target.value;put();}});
     box.addEventListener('click',ev=>{const b=ev.target.closest('[data-kind]');if(b){sport=b.dataset.kind;put();}});
-    box.addEventListener('change',ev=>{const x=ev.target,set=(list,ids,on)=>on?[...new Set([...list,...ids])]:list.filter(i=>!ids.includes(i));if(!menu)return;
+    box.addEventListener('change',ev=>{const x=ev.target;if(x.dataset.remind){const k=x.dataset.remind,v=x.type==='checkbox'?x.checked:k==='before'?Number(x.value):x.value;call('remind',{[k]:v}).then(r=>{if(menu)menu.remind=r;void window.novaDesktop?.matches?.('plan');}).catch(err=>toast(err.message,true));return;}const set=(list,ids,on)=>on?[...new Set([...list,...ids])]:list.filter(i=>!ids.includes(i));if(!menu)return;
       if(x.dataset.league)menu.mine.leagues=set(menu.mine.leagues,[x.dataset.league],x.checked);else if(x.dataset.team)menu.mine.teams=set(menu.mine.teams,[x.dataset.team],x.checked);
       else if(x.dataset.land){const [g,land]=x.dataset.land.split('|');menu.mine.leagues=set(menu.mine.leagues,menu.leagues.filter(l=>l.group===g&&l.country===land&&(!sport||l.sport===sport)).map(l=>l.id),x.checked);}else return;keep();});
     if(menu)put();await watch();
@@ -187,15 +203,23 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
   async function follow(text,on){
     menu=await call('menu');const words=wantedWords(text);if(!words.length)return {ok:false,error:'Say which competition or team.'};
     const score=(...names)=>{let best=0;for(const n of names.map(plainWords).filter(Boolean)){const parts=wantedWords(n);if(words.every(w=>parts.some(p=>p===w||w.length>3&&p.startsWith(w))))best=Math.max(best,parts.length===words.length?3:1);}return best;};
-    const all=[...menu.leagues.map(l=>({kind:'leagues',id:l.id,name:name(l),n:score(l.name,l.en)})),...menu.teams.map(t=>({kind:'teams',id:t.name,name:t.name,n:score(t.name)}))].filter(x=>x.n).sort((a,b)=>b.n-a.n||a.name.length-b.name.length),best=all.filter(x=>x.n===all[0].n);
+    const all=[...menu.leagues.map(l=>({kind:'leagues',id:l.id,name:name(l),n:score(l.name,l.en)})),...menu.teams.map(t=>({kind:'teams',id:t.id,name:menu.teams.some(x=>x!==t&&x.name===t.name)&&t.land?`${t.name} (${t.land})`:t.name,n:Math.max(score(t.name),t.land?score(t.name+' '+t.land):0)}))].filter(x=>x.n).sort((a,b)=>b.n-a.n||a.name.length-b.name.length),best=all.filter(x=>x.n===all[0].n);
     if(!all.length)return {ok:false,error:'No competition or team with that name is playing within the month.'};if(best.length>1)return {ok:false,choice_needed:'Several have this name.',choices:best.slice(0,8).map(x=>x.name)};
     const hit=best[0],had=menu.mine[hit.kind].includes(hit.id);if(had!==on){menu.mine=await call('interests',{leagues:menu.mine.leagues,teams:menu.mine.teams,[hit.kind]:on?[...menu.mine[hit.kind],hit.id]:menu.mine[hit.kind].filter(x=>x!==hit.id)});knew=0;if(root?.isConnected&&onPage()&&!choosing)await open(root);}
     return {ok:true,[on?'following':'no_longer_following']:hit.name};
   }
-  const line=m=>{stage||=sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league:id=>name(info(id)),channel,tvOf,badge,poster});return stage.line(m);};
+  /** What the app tells while the person is in front of it. The section itself already shows a goal large. */
+  const alertOf=matchAlerts({escape:e,icon,label:L,badge,score:n=>`<i>${n.score[lang()==='ar'?1:0]}</i><em>-</em><i>${n.score[lang()==='ar'?0:1]}</i>`,onPlay:r=>r.play().catch(err=>toast(err.message,true)),onShow:id=>openMatch(id)});
+  function news(n){
+    if(n.kind!=='before'&&onPage()&&!choosing&&!document.hidden&&(document.querySelector('#playerModal')?.classList.contains('hidden')??true))return;
+    alertOf(n,know().then(async()=>{const m=matchOf(n.id),r=m&&await ready(m);return r?.ok?{name:r.channel,play:r.go}:null;}));
+  }
+  async function openMatch(id){leavePlayer();await know().catch(()=>{});const m=kb?.matches.find(x=>x.id===id);await openView('sports');if(m)stage?.show(m);}
+  const desk=window.novaDesktop;if(desk?.onMatch){desk.onMatch(news);desk.onOpenMatch(id=>void openMatch(id));setTimeout(async()=>{call('remind',{lang:lang()}).catch(()=>{});const id=await desk.matches('open').catch(()=>'');if(id)void openMatch(id);},2500);}
+  const line=m=>{stage||=sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league:id=>name(info(id)),channel:foot,tvOf,badge,poster});return stage.line(m);};
   /** Why a match cannot be played, in the person's words. */
   const whyNot=m=>m.state==='over'?L('انتهت'):m.state==='off'?L('اتأجلت أو اتلغت'):L(tvOf(m).length?'القناة دي مش ظاهرة في اشتراكك.':'القناة مش معلنة');
-  return {open,look,ready,follow,brief,whyNot,nameOf:pairOf,isOn:()=>onPage()&&!choosing,fronts:async()=>Promise.all((stage?.all()||[]).map(card)),tell:m=>line(m).replace(/[\u2068\u2069]/g,''),front:()=>onPage()?stage?.front()||null:null,choose:m=>{const n=tvOf(m).findIndex(c=>!c.group);tvMenu(m,Math.max(0,n));},
+  return {open,look,ready,follow,remind,brief,whyNot,nameOf:pairOf,isOn:()=>onPage()&&!choosing,fronts:async()=>Promise.all((stage?.all()||[]).map(card)),tell:m=>line(m).replace(/[\u2068\u2069]/g,''),front:()=>onPage()?stage?.front()||null:null,choose:m=>{const n=tvOf(m).findIndex(c=>!c.group);tvMenu(m,Math.max(0,n));},
     async present(m){await openView('sports');stage?.show(m);},
     section:()=>`<section class="studio-section" id="azureSports"><div class="studio-section-head"><span class="studio-section-icon">${icon('ball')}</span><div><h2>${e(L('اهتماماتي الرياضية'))}</h2><p>${e(L('اختار اللي بتحب تتابعه. القائمة فيها البطولات الشغالة أو اللي هتبدأ خلال شهر، وبتتجدد لوحدها.'))}</p></div></div><div class="sp-picker"></div></section>`,
     /** In the control centre the list is asked for only when the person gets to it. */
