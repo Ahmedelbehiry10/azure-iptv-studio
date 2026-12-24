@@ -1,5 +1,6 @@
 // The Stargate theme: every section stands in the same temple, and going to another one leads through the gate. The gate dials
 // when the app starts and when the assistant is called; the film that is chosen comes up out of its water. A worker draws it all.
+import {best,bitmapOf,layer} from './shared/scene-pictures.js';
 const root=document.documentElement,main=document.getElementById('mainView'),nav=document.querySelector('#sidebar .nav');
 const PLACES={home:'home',live:'live',movie:'movie',series:'series',unified:'library',playlist:'library',favorites:'favorites',recent:'recent',downloads:'downloads',settings:'settings'};
 let worker=null,box=null,canvas=null,sent='',timer=0,late=0,failed=false,head=null,began=false,pointed='',pictureKey='',turn=0,diving=0,dived=0;
@@ -43,13 +44,8 @@ function tell(){
 const soon=()=>{clearTimeout(timer);timer=setTimeout(tell,40);clearTimeout(late);late=setTimeout(tell,900);};
 
 // --- the film in the water: the chosen one at home and in its own page, the one pointed at in a section
-const layer=host=>{const l=[...(host?.querySelectorAll('.scene-layer')||[])].at(-1);return l?.querySelector('.scene-wide:not(.scene-soft)')||l?.querySelector('.scene-card img')||l?.querySelector('img');};
 /** The poster that belongs to the picture, which the page notes on the scene. */
 const cover=()=>talking()?'':(shown('detailsModal')?document.querySelector('.film-scene .scene-art'):view()==='home'?main?.querySelector('.is-living .scene-layers')?.parentElement:null)?.dataset.poster||'';
-const large=u=>/^https:\/\/image\.tmdb\.org\/t\/p\/w(?:92|154|185|300|342|500)\//.test(u)?u.replace(/\/w\d+\//,'/w780/'):u;
-const fetchPicture=u=>new Promise((ok,no)=>{const i=new Image();i.crossOrigin='anonymous';i.referrerPolicy='no-referrer';i.decoding='async';i.onload=()=>ok(i);i.onerror=no;i.src=u;});
-const best=u=>large(u)===u?fetchPicture(u):fetchPicture(large(u)).catch(()=>fetchPicture(u));
-const bitmapOf=(i,most)=>createImageBitmap(i,{resizeWidth:Math.min(most,i.naturalWidth),resizeQuality:'high',colorSpaceConversion:'none',premultiplyAlpha:'none'});
 function which(){
   if(talking())return document.querySelector('.orbit-card.is-lit img')||document.querySelector('.orbit-card img');
   if(shown('detailsModal'))return layer(document.querySelector('.film-scene'));if(view()==='home')return layer(main?.querySelector('.is-living'));if(view()==='settings'||view()==='live')return null;

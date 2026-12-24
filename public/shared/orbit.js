@@ -1,5 +1,6 @@
 // The scene of the assistant: posters leave the page, gather around a sphere of light, and go back to their places.
 // It only draws. What is shown and what a click does is decided by assistant.js.
+import {seat,onScreen} from './jarvis-seats.js';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /** Where each card stands. One arc for a few, two rows for many, a ring for the page's own posters. */
@@ -51,6 +52,14 @@ export function orbit({icon,labels,still}){
   const temple=()=>!still()&&document.documentElement.dataset.world==='gate'&&Boolean(document.querySelector('#gateScene.is-ready')),tellGate=(name,detail)=>document.documentElement.dispatchEvent(new CustomEvent(name,{detail}));
   const deep=()=>({x:0,y:size().height*.5,z:-1500,turn:0,fade:0,sx:.5,sy:.5});
   document.documentElement.addEventListener('azure:gate-open',()=>{if(shutGate){clearTimeout(shutGate);shutGate=setTimeout(rise,260);}});
+  // The Iron Man theme: JARVIS holds the films in his scene. The cards here lie exactly over them, for the hand, the keyboard and the words.
+  const jarvis=()=>document.documentElement.dataset.world==='stark'&&Boolean(document.querySelector('#starkScene.is-ready'));
+  function hold(){
+    const {width,height}=size(),flip=document.documentElement.dir==='ltr'?1:-1,near=lit>=0?-1:peek;el.classList.add('is-held');
+    cards.forEach((c,i)=>{const s=onScreen(seat({place:'hall',n:cards.length,i,focus:lit,shape:width/height,flip}),.667,width,height);c.going?.cancel();c.el.style.setProperty('--card-w',s.w.toFixed(1)+'px');c.el.style.setProperty('--card-h',s.h.toFixed(1)+'px');c.el.classList.toggle('is-lit',i===lit);c.el.classList.toggle('is-near',i===near);c.el.classList.toggle('is-tiny',lit>=0&&i!==lit);put(c,{x:s.x-width/2,y:s.y,z:0,turn:0,fade:1});});
+    tellGate('azure:mind-hand',{cards:cards.map(({key,art})=>({key,art})),lit,near});
+  }
+  document.documentElement.addEventListener('azure:mind-plain',e=>cards.find(c=>c.key===e.detail)?.el.classList.add('is-plain'));
   /** One card goes to its place by way of others, from wherever it is now. */
   function travel(c,seat,ways,ms,wait=0){
     const now=getComputedStyle(c.el),start={transform:now.transform,opacity:Number(now.opacity)};c.going?.cancel();put(c,seat);
@@ -93,6 +102,7 @@ export function orbit({icon,labels,still}){
   function put(c,{x,y,z,turn,fade,sx=1,sy=1},wait=0){const s=c.el.style;s.transform=shape({x,y,z,turn,sx,sy});s.opacity=fade?1:0;s.setProperty('--veil',(1-fade).toFixed(2));s.transitionDelay=wait?wait+'ms':'';s.zIndex=Math.round(z+1000);}
   const from=(rect,{w,h},width)=>({x:rect.left+rect.width/2-width/2,y:rect.top+rect.height/2,z:0,turn:0,fade:1,sx:rect.width/w,sy:rect.height/h});
   function arrange(wait=0){
+    if(jarvis())return hold();el.classList.remove('is-held');
     if(temple()&&order.length===cards.length)return gather();
     const area=size(),s=seats(cards.length,{...area,ring,lit:lit>=0?lit:peek,phase});stage.style.setProperty('--card-w',s.w+'px');stage.style.setProperty('--card-h',s.h+'px');
     cards.forEach((c,i)=>{c.el.classList.toggle('is-lit',i===lit);c.el.classList.toggle('is-near',i===peek&&lit<0);put(c,s.list[i],wait*i);});return s;
@@ -100,18 +110,18 @@ export function orbit({icon,labels,still}){
   /** While nothing is being pointed at, the ring turns and the found cards are gone through one by one. A hand near them stops it. */
   function turn(){
     clearTimeout(beat);if(!open||still())return;
-    const busy=mood==='thinking'||mood==='opening',water=temple(),pace=water?busy?2400:4200:ring?1200:busy?1500:2700;
+    const busy=mood==='thinking'||mood==='opening',water=temple(),held=jarvis(),pace=held?busy?900:2600:water?busy?2400:4200:ring?1200:busy?1500:2700;
     beat=setTimeout(()=>{
       if(open&&!over&&!document.hidden&&performance.now()>rest&&lit<0&&mood!=='speaking'&&cards.length>2){
-        stage.classList.toggle('is-turning',ring&&!water);
-        if(water)peek=(cards.indexOf(order[0])+1)%cards.length;else if(ring)phase-=busy?.3:.09;else peek=(peek+1)%cards.length;
+        stage.classList.toggle('is-turning',ring&&!water&&!held);
+        if(water)peek=(cards.indexOf(order[0])+1)%cards.length;else if(ring&&!held)phase-=busy?.3:.09;else peek=(peek+1)%cards.length;
         arrange();
       }
       turn();
     },pace);
   }
 
-  function drop(list){const back=temple();if(back&&list.length)tellGate('azure:gate-splash');list.forEach((c,i)=>{c.going?.cancel();put(c,back?deep():{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
+  function drop(list){if(jarvis()){for(const c of list)c.el.remove();return;}const back=temple();if(back&&list.length)tellGate('azure:gate-splash');list.forEach((c,i)=>{c.going?.cancel();put(c,back?deep():{x:(i%2?1:-1)*(size().width*.4+i*20),y:size().height*(.2+.07*(i%5)),z:-900,turn:i%2?-55:55,fade:0});c.el.classList.add('is-gone');setTimeout(()=>c.el.remove(),still()?0:900);});}
   /** Puts new cards in place of those that are there. A card that stays keeps its element, so it travels. */
   function set(next,{tag='',around=false}={}){
     label=tag;
@@ -146,7 +156,7 @@ export function orbit({icon,labels,still}){
     const day=document.documentElement.dataset.theme==='light',world=document.documentElement.dataset.world,grid=world==='grid',gold=grid?'120,228,255':day?'150,104,34':'224,184,112',near=grid?'236,253,255':day?'96,62,12':'255,241,208';
     const want=mood==='listening'?.12+Math.min(1,level*1.25)*.88:mood==='speaking'?.42+.2*Math.sin(t/140)+.12*Math.sin(t/57):mood==='thinking'||mood==='opening'?.24:.08;
     amp+=(want-amp)*.14;live+=(1-live)*.05;
-    // In the workshop and temple themes the reactor or the gate of the page's scene is the assistant; it only needs to know how strong the voice is.
+    // In the Iron Man and temple themes JARVIS or the gate of the page's scene is the assistant; it only needs to know how strong the voice is.
     if(world==='stark'&&document.getElementById('starkScene')||world==='gate'&&document.getElementById('gateScene')){document.documentElement.dispatchEvent(new CustomEvent('azure:voice-level',{detail:amp}));if(!still())frame=requestAnimationFrame(draw);return;}
     const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
     const halo=g.createRadialGradient(x,y,R*.4,x,y,R*5.5);halo.addColorStop(0,`rgba(${gold},${.3*live})`);halo.addColorStop(1,`rgba(${gold},0)`);g.fillStyle=halo;g.fillRect(x-R*6,y-R*6,R*12,R*12);
@@ -177,18 +187,20 @@ export function orbit({icon,labels,still}){
     /** `back` finds the place of a card on the page as it is now. */
     close(back=null){
       if(!open)return;open=false;delete document.documentElement.dataset.orbit;clearTimeout(shutGate);shutGate=0;births.forEach(clearTimeout);births=[];order=[];cards.forEach(c=>{c.going?.cancel();c.el.classList.remove('is-small');});cancelAnimationFrame(frame);frame=0;clearTimeout(beat);over=false;peek=-1;stage.classList.remove('is-turning');actions('');colour('');stage.style.transform='none';
-      const s=seats(cards.length,{...size(),ring});cards.forEach(c=>{const r=back?.(c);if(r)put(c,from(r,s,size().width));else put(c,{x:0,y:size().height*.9,z:-500,turn:0,fade:0,sx:.4,sy:.4});});
+      const s=seats(cards.length,{...size(),ring});cards.forEach(c=>{const r=back?.(c);if(r)put(c,from(r,s,size().width));else put(c,{x:0,y:size().height*.9,z:-500,turn:0,fade:0,sx:.4,sy:.4});});if(jarvis())tellGate('azure:mind-hand',{cards:[],lit:-1,near:-1});
       el.classList.add('is-leaving');closing=setTimeout(()=>{if(open)return;el.hidden=true;stage.textContent='';words.textContent='';spoken='';cards=[];lit=-1;waves=[];},back&&!still()?760:0);
     },
     /** The chosen poster comes up to the eye before the film starts. */
     async launch(ref){if(await this.dive(ref))return;const c=cards.find(x=>x.ref===ref);if(!open||!c||still())return;light(ref);c.el.classList.add('is-launched');put(c,{x:0,y:size().height*.45,z:720,turn:0,fade:0});await new Promise(done=>setTimeout(done,460));},
     /** In the temple the chosen film goes through the gate, and the eye goes after it. `which` is a number or a card. */
     async dive(which){
-      const c=typeof which==='number'?cards.find(x=>x.ref===which):which;if(!open||!c||!temple())return false;births.forEach(clearTimeout);births=[];clearTimeout(beat);over=true;stage.classList.remove('is-turning');stage.style.transform='none';
+      const c=typeof which==='number'?cards.find(x=>x.ref===which):which;
+      if(open&&c&&!still()&&jarvis()){clearTimeout(beat);over=true;el.classList.add('is-diving');tellGate('azure:mind-dive',{key:c.key});await new Promise(done=>setTimeout(done,620));el.classList.remove('is-diving');over=false;return true;}
+     if(!open||!c||!temple())return false;births.forEach(clearTimeout);births=[];clearTimeout(beat);over=true;stage.classList.remove('is-turning');stage.style.transform='none';
       for(const o of cards){const at=getComputedStyle(o.el).transform;o.going?.cancel();if(o===c)o.el.style.transform=at;void o.el.offsetWidth;o.el.classList.add(o===c?'is-diving':'is-gone');if(o!==c){o.el.style.transitionDelay='';o.el.style.opacity=0;}}const s=c.el.style;s.transitionDelay='';s.zIndex=2000;s.transform=`translate3d(0,${(size().height*.5).toFixed(1)}px,-2600px) rotateY(0deg) scale(.6)`;
       el.classList.add('is-diving');tellGate('azure:gate-dive',{art:c.art||''});await new Promise(done=>setTimeout(done,470));el.classList.remove('is-diving');over=false;return true;
     },
-    level(v){level=v;},mood(name,said){const was=mood;mood=name;
+    level(v){level=v;},mood(name,said){const was=mood;mood=name;if(was!==name)tellGate('azure:mind-mood',name);
       // While it speaks only its words choose the card that stands in front.
       if(open&&was!==name){if(name==='speaking'&&peek>=0){peek=-1;arrange();}turn();}el.dataset.talk=name;$('.orbit-state').textContent=said;tick();}};
 }
