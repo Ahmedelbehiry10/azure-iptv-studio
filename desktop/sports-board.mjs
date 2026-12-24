@@ -1,0 +1,69 @@
+// The matches of the coming month: fetched from the public pages, joined, kept on this computer and renewed by themselves.
+import {readFile,writeFile,rename} from 'node:fs/promises';import {join} from 'node:path';
+import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf} from './sports-leagues.mjs';import {joinMatches,team} from './sports-join.mjs';
+const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
+/** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
+export const freshFor=(ahead,live=false)=>live?45e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
+export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
+  const FILE=join(dir,'sports-v1.json'),MINE=join(dir,'sports-interests-v1.json');
+  let data={fg:{},yk:{},es:{},names:[],known:{},at:0},mine={leagues:[],teams:[],picked:false},loaded=null,busy=null,saving=null,trouble='',rows=null,step=0;const lame=new Map(),rest=k=>clock()-(lame.get(k)||0)<5*6e4;
+  const save=async(file,value)=>{const tmp=file+'.tmp';await writeFile(tmp,JSON.stringify(value),{mode:0o600});await rename(tmp,file);};
+  const keep=()=>{clearTimeout(saving);saving=setTimeout(()=>save(FILE,data).catch(()=>{}),1500);saving.unref?.();};
+  const load=()=>loaded||=(async()=>{try{data={...data,...JSON.parse(await readFile(FILE,'utf8'))};}catch{}try{mine={...mine,...JSON.parse(await readFile(MINE,'utf8'))};}catch{}})();
+  const wait=ms=>new Promise(r=>{setTimeout(r,ms).unref?.();});
+  async function page(url,kind='text'){try{const r=await fetchImpl(url,{headers:{'user-agent':AGENT,'accept-language':'ar'},signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);return await (kind==='json'?r.json():r.text());}catch(e){lame.set(new URL(url).host,clock());throw e;}}
+  const dayAt=i=>cairoDay(clock()+i*DAY);
+  async function day(i,live=false,second=false){
+    const d=dayAt(i),[y,m,dd]=d.split('-').map(Number),stale=box=>clock()-(box[d]?.at||0)>freshFor(i,live),jobs=[];
+    if(stale(data.fg)&&!rest('www.filgoal.com'))jobs.push(page('https://www.filgoal.com/matches/?date='+d).then(t=>{const list=readFilgoal(t),names=leaguesOfFilgoal(t);if(!list.length&&!names.length)throw Error('changed page');if(names.length)data.names=names;data.fg[d]={at:clock(),rows:list};}));
+    // Its page is the lighter help: channels of the next days, and the days that the first one has not filled yet. By the minute it is asked only for a match that nobody else has.
+    if(second?clock()-(data.yk[d]?.at||0)>2*6e4&&!rest('www.yallakora.com'):!live&&stale(data.yk)&&!rest('www.yallakora.com'))jobs.push(page(`https://www.yallakora.com/matches-center?date=${m}/${dd}/${y}`).then(t=>{data.yk[d]={at:clock(),rows:readYallakora(t,d)};}));
+    const done=await Promise.allSettled(jobs),bad=done.find(x=>x.status==='rejected');if(bad)trouble=String(bad.reason?.message||bad.reason).slice(0,80);else if(jobs.length)trouble='';if(jobs.length){rows=null;keep();}return jobs.length;
+  }
+  async function handbook(league,live=false){
+    const old=data.es[league.id],followed=mine.leagues.includes(league.id);if(!league.espn||rest('site.api.espn.com')||clock()-(old?.at||0)<(live?45e3:followed?12*HOUR:3*DAY))return 0;
+    const now0=clock(),months=[...new Set(Array.from({length:AHEAD+3},(_,i)=>new Date(now0+(i-2)*DAY).toISOString().slice(0,7).replace('-','')))],list=[];
+    for(const k of months)list.push(...readEspn(await page(`https://site.api.espn.com/apis/site/v2/sports/${league.espn}/scoreboard?limit=300&dates=${k}`,'json')));
+    data.es[league.id]={at:clock(),rows:list.filter(r=>r.start>clock()-2*DAY&&r.start<clock()+(AHEAD+1)*DAY)};rows=null;keep();return 1;
+  }
+  /** Renews what is due, one page after another, so that no site is pressed. */
+  function renew(){
+    return busy||=(async()=>{await load();try{
+      for(let i=0;i<AHEAD;i++){step=i;if(await day(i))await wait(pause);}await day(-1);step=AHEAD;
+      const due=[...LEAGUES].sort((a,b)=>mine.leagues.includes(b.id)-mine.leagues.includes(a.id));for(const l of due)try{if(await handbook(l))await wait(pause/3);}catch{data.es[l.id]={at:clock()-2*DAY,rows:data.es[l.id]?.rows||[]};}
+      const first=dayAt(-1);for(const box of [data.fg,data.yk])for(const d of Object.keys(box))if(d<first)delete box[d];data.at=clock();keep();
+    }finally{busy=null;step=0;}})();
+  }
+  function all(){
+    if(rows)return rows;const of=box=>Object.values(box).flatMap(d=>d.rows),done=joinMatches({fg:of(data.fg),yk:of(data.yk),es:Object.entries(data.es).flatMap(([leagueId,d])=>d.rows.map(r=>({...r,leagueId}))),known:data.known,now:clock()});data.known=done.known;return rows=done.matches;
+  }
+  const follows=m=>mine.leagues.includes(m.league)||mine.teams.length>0&&[m.home,m.away].some(t=>t&&!t.name.includes('|')&&mine.teams.some(x=>team(x)===team(t.name)));
+  const leagueInfo=id=>byId.get(id)||[...new Set([...data.names,...Object.values(data.fg).flatMap(d=>d.rows.map(r=>r.league)),...Object.values(data.yk).flatMap(d=>d.rows.map(r=>r.league))])].map(leagueOf).find(l=>l.id===id)||null;
+  const card=({id,name,en,group,country,sport})=>({id,name,en,group,country,sport});
+  /** What the person can choose from: what is being played or begins within the month, and whatever is already chosen. */
+  async function menu(){
+    await load();const now=clock(),count=new Map();for(const m of all())if(m.start>now-3*HOUR){const c=count.get(m.league)||{count:0,next:m.start,live:0};c.count++;c.live+=m.state==='live';count.set(m.league,c);}
+    const ids=new Set([...count.keys(),...mine.leagues]),order=GROUPS.map(g=>g[0]),place=new Map(LEAGUES.map((l,i)=>[l.id,i]));
+    const leagues=[...ids].map(leagueInfo).filter(Boolean).map(l=>({...card(l),...(count.get(l.id)||{count:0,next:0,live:0})})).sort((a,b)=>order.indexOf(a.group)-order.indexOf(b.group)||(place.get(a.id)??999)-(place.get(b.id)??999)||a.name.localeCompare(b.name,'ar'));
+    const teams=new Map();for(const m of all())for(const t of [m.home,m.away])if(t?.logo&&!t.name.includes('|')&&!teams.has(team(t.name)))teams.set(team(t.name),{name:t.name,logo:t.logo||'',league:m.league});
+    return {progress:busy?Math.round(step/AHEAD*100):100,groups:GROUPS.map(([id,name,en])=>({id,name,en})),leagues,teams:[...teams.values()],mine,at:data.at,busy:Boolean(busy),trouble};
+  }
+  async function matches({from=clock()-6*HOUR,to=clock()+AHEAD*DAY,everything=false}={}){
+    await load();const list=all().filter(m=>m.start>=from&&m.start<=to&&(everything||follows(m))),info={};for(const m of list)info[m.league]||=card(leagueInfo(m.league)||{id:m.league,name:m.league,group:'other'});
+    return {matches:list,leagues:info,at:data.at,busy:Boolean(busy),trouble,now:clock()};
+  }
+  /** While the person looks: today's page again by the minute, only when something they follow is on or about to begin. */
+  async function live(){
+    await load();const now=clock(),hot=all().filter(m=>follows(m)&&m.state!=='over'&&m.state!=='off'&&m.start<now+10*6e4&&m.start>now-4*HOUR);
+    if(hot.length&&!busy){
+      const alone=hot.filter(m=>!m.id.startsWith('fg')),booked=new Set(alone.map(m=>m.league).filter(id=>byId.get(id)?.espn));for(const id of booked)await handbook(byId.get(id),true).catch(()=>{});
+      const second=alone.some(m=>!booked.has(m.league));if(second||alone.length<hot.length){await day(0,true,second);if(hot.some(m=>cairoDay(m.start)<dayAt(0)))await day(-1,true,second);}
+    }
+    return {hot:hot.length>0,...await matches({from:now-6*HOUR,to:now+DAY})};
+  }
+  async function choose({leagues,teams}){
+    await load();const text=(l,n,size)=>[...new Set((Array.isArray(l)?l:[]).filter(x=>typeof x==='string'&&x.length<=size))].slice(0,n);
+    mine={leagues:leagues?text(leagues,200,80):mine.leagues,teams:teams?text(teams,100,80):mine.teams,picked:true};await save(MINE,mine);return mine;
+  }
+  return {menu,matches,live,choose,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
+}

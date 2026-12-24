@@ -2,7 +2,7 @@
 // when the app starts and when the assistant is called; the film that is chosen comes up out of its water. A worker draws it all.
 import {best,bitmapOf,layer} from './shared/scene-pictures.js';
 const root=document.documentElement,main=document.getElementById('mainView'),nav=document.querySelector('#sidebar .nav');
-const PLACES={home:'home',live:'live',movie:'movie',series:'series',unified:'library',playlist:'library',favorites:'favorites',recent:'recent',downloads:'downloads',settings:'settings'};
+const PLACES={home:'home',live:'live',sports:'live',movie:'movie',series:'series',unified:'library',playlist:'library',favorites:'favorites',recent:'recent',downloads:'downloads',settings:'settings'};
 let worker=null,box=null,canvas=null,sent='',timer=0,late=0,failed=false,head=null,began=false,pointed='',pictureKey='',turn=0,diving=0,dived=0;
 const on=()=>root.dataset.world==='gate',still=()=>root.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches,rtl=()=>root.dir!=='ltr';
 // The scene is drawn at the true dots of the screen, up to 4K.

@@ -15,6 +15,6 @@ test('moving a section stays inside the list',()=>{
 });
 test('every section is a direct button of the bar',()=>{
   const nav=readFileSync(new URL('../public/index.html',import.meta.url),'utf8').match(/<nav class="nav"[\s\S]*?<\/nav>/)[0];
-  assert.deepEqual([...nav.matchAll(/data-view="(\w+)"/g)].map(m=>m[1]),['home','live','movie','series','unified','favorites','downloads','playlist','settings']);
+  assert.deepEqual([...nav.matchAll(/data-view="(\w+)"/g)].map(m=>m[1]),['home','live','sports','movie','series','unified','favorites','downloads','playlist','settings']);
   assert.match(nav,/id="manageBtn"/);assert.doesNotMatch(nav,/popover/);
 });

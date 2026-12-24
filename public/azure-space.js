@@ -1,5 +1,5 @@
 // The space theme: starts the city of light, flies to another part of it with every page, and stops it whenever it would be in the way.
-const root=document.documentElement,EYES={home:[0,1.05,-.02,0],live:[0,5.6,-.1,0],movie:[.75,.5,.07,-.16],series:[-.8,2.7,-.03,.2],unified:[0,12.5,-.5,.35],favorites:[0,.35,.2,0],recent:[-.6,1.5,.02,.3],downloads:[0,8.2,-.36,-.3],playlist:[.5,3.6,-.05,-.4],settings:[0,3.4,.03,.75]};
+const root=document.documentElement,EYES={home:[0,1.05,-.02,0],live:[0,5.6,-.1,0],sports:[0,5.6,-.1,0],movie:[.75,.5,.07,-.16],series:[-.8,2.7,-.03,.2],unified:[0,12.5,-.5,.35],favorites:[0,.35,.2,0],recent:[-.6,1.5,.02,.3],downloads:[0,8.2,-.36,-.3],playlist:[.5,3.6,-.05,-.4],settings:[0,3.4,.03,.75]};
 let worker=null,canvas=null,sent='',scrolled=0,timer=0;
 const space=()=>root.dataset.world==='grid';
 const shown=id=>{const el=document.getElementById(id);return Boolean(el)&&!el.classList.contains('hidden');};

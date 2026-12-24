@@ -4,7 +4,7 @@
 const fs = require('node:fs'), path = require('node:path');
 const { FILES: INDEX } = require('./index-folder.cjs');
 const CACHES = ['title-aliases-v1.json', 'stories-v1.json', 'public-metadata-v1.json', 'cast-photos-v3.json', 'title-art-v1.json', 'episode-index-v1.json'];
-const STATE = 'azure-ui-state-v1.json', WATCHED = 'azure-watch-progress-v1.json', CHOICES = 'assistant-v1.json';
+const STATE = 'azure-ui-state-v1.json', WATCHED = 'azure-watch-progress-v1.json', CHOICES = 'assistant-v1.json', SPORTS = 'sports-interests-v1.json';
 const PRIVATE = ['profiles.enc.json', 'ratings.enc.json', 'assistant-keys.enc.json', 'speech.enc.json'];
 const READY = 'restore-ready.json', STAGE = 'restore-pending', BEFORE = 'before-restore';
 /** Without the subscriptions only choices are kept: favourites, lists and history belong to a subscription. */
@@ -13,7 +13,7 @@ const plainKey = key => ['nova.studio.settings', 'nova.player.autoFallback', 'az
 function allowed({ user, data, index }) {
   const map = new Map();
   for (const n of [STATE, WATCHED]) map.set('user/' + n, { to: path.join(user, n), json: true });
-  for (const n of [CHOICES, ...CACHES]) map.set('data/' + n, { to: path.join(data, n), json: true });
+  for (const n of [CHOICES, SPORTS, ...CACHES]) map.set('data/' + n, { to: path.join(data, n), json: true });
   for (const n of INDEX) map.set('index/' + n, { to: path.join(index, n), db: true });
   return map;
 }
@@ -26,7 +26,7 @@ async function save({ file, password, subscriptions, keys, dirs, privateParts, v
     let state = {}; try { state = JSON.parse(read(path.join(dirs.user, STATE)) || '{}'); } catch {}
     if (!subscriptions) state = Object.fromEntries(Object.entries(state).filter(([k]) => plainKey(k)));
     add('user/' + STATE, Buffer.from(JSON.stringify(state)));
-    add('data/' + CHOICES, read(path.join(dirs.data, CHOICES)));
+    for (const n of [CHOICES, SPORTS]) add('data/' + n, read(path.join(dirs.data, n)));
     const secret = await privateParts.read({ subscriptions, keys });
     if (Object.keys(secret).length) add('private.json', Buffer.from(JSON.stringify(secret)));
     if (subscriptions) {

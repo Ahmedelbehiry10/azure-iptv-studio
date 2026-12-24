@@ -1,0 +1,77 @@
+/* The sports section. Every colour is a role of the theme, so all five wear it. */
+.sp-view{display:grid;gap:18px;max-width:1500px;margin-inline:auto;padding-block:8px 60px}
+.sp-head{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px}
+.sp-head>div:first-child{flex:1 1 260px;min-width:0}
+.sp-head h1{margin:0;font-size:clamp(26px,2.4vw,38px);font-weight:900;line-height:1.2;color:var(--ink)}
+.sp-head p,.sp-said{margin:4px 0 0;color:var(--quiet);font-size:14px;line-height:1.6}
+.sp-range{display:flex;padding:4px;border:1px solid var(--gold-line-2);border-radius:14px;background:var(--royal-glass)}
+.sp-range button,.sp-chips button{border:0;background:transparent;color:var(--quiet);font:inherit;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
+.sp-range button{min-width:84px;min-height:40px;padding:0 16px;border-radius:10px}
+.sp-range button[aria-pressed=true],.sp-chips button[aria-pressed=true]{background:var(--control-fill);color:var(--control-on)}
+.sp-range button:hover:not([aria-pressed=true]),.sp-chips button:hover:not([aria-pressed=true]){color:var(--ink)}
+.sp-view :is(button,input):focus-visible,.sp-picker :is(button,input):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sp-all{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:600;cursor:pointer}
+.sp-chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}.sp-chips:empty{display:none}
+.sp-chips button{flex:none;min-height:36px;padding:0 15px;border:1px solid var(--gold-line-2);border-radius:99px;background:var(--royal-glass);font-size:14px}
+.sp-body{display:grid;gap:26px;min-width:0}
+.sp-day{display:grid;gap:16px;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 500px}
+.sp-day>h2,.sp-live>h2{display:flex;align-items:baseline;gap:10px;margin:0;font-size:22px;font-weight:900;color:var(--ink)}
+.sp-day>h2 small{font-size:14px;font-weight:600;color:var(--quiet)}
+.sp-league{padding:14px 18px 8px;border:1px solid var(--gold-line-2);border-radius:18px;background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.sp-league h3{display:flex;align-items:baseline;gap:10px;margin:0 0 6px;font-size:16px;font-weight:800;color:var(--control-accent)}
+.sp-league h3 small{font-size:13px;font-weight:600;color:var(--quiet)}
+.sp-view ul{list-style:none;margin:0;padding:0}
+.sp-match{display:grid;grid-template-columns:minmax(0,1fr) 132px minmax(0,1fr) minmax(210px,.7fr);align-items:center;gap:6px 14px;padding:12px 0;color:var(--ink)}
+.sp-match+.sp-match{border-top:1px solid var(--gold-line)}
+.sp-side{display:flex;align-items:center;gap:12px;min-width:0;flex-direction:row-reverse}
+.sp-side.is-away{flex-direction:row;justify-content:flex-start}.sp-side.is-event{justify-content:flex-end}
+.sp-side strong{font-size:16px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}
+.sp-badge{position:relative;flex:none;display:grid;place-items:center;width:38px;height:38px}
+.sp-badge:not(:has(img)){border-radius:50%;background:var(--elevated);color:var(--quiet);border:1px solid var(--gold-line-2)}
+.sp-badge:not(:has(img))::after{content:attr(data-letter);font-weight:800;font-size:16px}
+.sp-badge img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.sp-mid{display:grid;justify-items:center;gap:2px;text-align:center}
+.sp-hour,.sp-score{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sp-hour.is-open{font-size:13px;font-weight:700;color:var(--quiet);white-space:normal}
+.sp-score{display:flex;gap:8px;font-size:23px}.sp-score i,.sp-score em{font-style:normal}.sp-score em{opacity:.5}
+.sp-mid small{font-size:13px;font-weight:600;color:var(--quiet)}.sp-mid small.is-off{color:var(--control-accent)}
+.sp-mid .sp-now{padding:1px 10px;border-radius:99px;background:#c4202b;color:#fff;font-weight:800}
+.sp-foot{display:grid;gap:3px;min-width:0;justify-items:start}
+.sp-tv{display:inline-flex;align-items:center;gap:7px;min-width:0;font-size:13px;color:var(--quiet)}.sp-tv svg{flex:none;width:17px;height:17px}
+.sp-tv.is-sure{padding:4px 11px;border-radius:9px;background:var(--selection);color:var(--ink)}.sp-tv.is-sure svg{color:var(--control-accent)}.sp-tv b{font-size:14px}
+.sp-ground,.sp-of{font-size:13px;color:var(--quiet);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.sp-of{color:var(--control-accent);font-weight:700}
+.sp-live{display:grid;gap:14px}.sp-live>h2{align-items:center}.sp-live>h2 i{width:11px;height:11px;border-radius:50%;background:#e02d39;animation:sp-beat 1.6s ease-in-out infinite}
+.sp-live ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:16px}
+.sp-live .sp-match{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);padding:20px 18px 14px;border:1px solid var(--gold-line-2);border-radius:20px;background:linear-gradient(180deg,color-mix(in srgb,var(--elevated) 92%,transparent),color-mix(in srgb,var(--surface) 88%,transparent));box-shadow:0 14px 34px rgba(0,0,0,.24)}
+.sp-live .sp-side{flex-direction:column;justify-content:start;text-align:center;gap:8px;align-self:start}.sp-live .sp-badge{width:62px;height:62px}
+.sp-live .sp-score{font-size:42px;line-height:1.1}.sp-live .sp-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 14px;margin-top:8px;padding-top:12px;border-top:1px solid var(--gold-line)}
+.sp-match.is-goal .sp-score{animation:sp-goal 1.5s cubic-bezier(.2,.8,.2,1) 2}
+@keyframes sp-beat{50%{opacity:.35;transform:scale(.8)}}
+@keyframes sp-goal{0%{transform:scale(1)}25%{transform:scale(1.35);color:var(--control-accent)}100%{transform:scale(1)}}
+html[data-motion=off] :is(.sp-live>h2 i,.sp-match.is-goal .sp-score){animation:none}
+@media(prefers-reduced-motion:reduce){.sp-live>h2 i,.sp-match.is-goal .sp-score{animation:none}}
+.sp-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.sp-wd{text-align:center;font-size:13px;font-weight:700;color:var(--quiet)}
+.sp-month button{display:grid;align-content:start;justify-items:start;gap:4px;min-height:96px;padding:10px 12px;border:1px solid var(--gold-line);border-radius:14px;background:color-mix(in srgb,var(--surface) 70%,transparent);color:var(--ink);font:inherit;text-align:start;cursor:pointer;transition:border-color .2s,background .2s}
+.sp-month button b{font-size:18px;font-weight:800}.sp-month button small{font-size:13px;color:var(--quiet)}
+.sp-month button.has:hover{border-color:var(--control-accent)}.sp-month button[aria-pressed=true]{border-color:var(--control-accent);background:var(--selection)}
+.sp-month button.is-today b{padding:0 9px;border-radius:99px;background:var(--control-fill);color:var(--control-on)}.sp-month button:disabled{opacity:.35;cursor:default}
+.sp-dots{display:flex;flex-wrap:wrap;gap:5px;height:22px;max-width:100%;overflow:hidden}.sp-dots .sp-badge{width:22px;height:22px}
+.sp-none{margin:0;padding:18px 0;color:var(--quiet)}
+.sp-empty{display:grid;justify-items:center;gap:10px;padding:70px 20px;text-align:center;color:var(--quiet)}.sp-empty svg{width:54px;height:54px;color:var(--control-accent)}.sp-empty h2{margin:0;color:var(--ink);font-size:22px}.sp-empty p{margin:0;max-width:52ch}.sp-empty .btn svg{width:18px}
+.sp-picker{display:grid;gap:14px}.sp-find{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.sp-search{flex:1 1 280px;max-width:460px;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border:1px solid var(--gold-line-2);border-radius:13px;background:var(--royal-glass);color:var(--quiet)}
+.sp-search svg{flex:none;width:19px;height:19px}html[data-theme] #mainView#mainView .sp-search input.sp-in{flex:1;min-width:0;border:0;outline:0;background:none !important;box-shadow:none !important;color:var(--ink);font:inherit;font-size:15px}.sp-search:focus-within{border-color:var(--focus)}
+.sp-list{display:grid;gap:26px}.sp-group{display:grid;gap:12px}.sp-group>h3{margin:0;font-size:18px;font-weight:900;color:var(--ink)}
+.sp-lands{columns:290px;column-gap:14px}
+.sp-lands fieldset{break-inside:avoid;min-width:0;margin:0 0 14px;padding:12px 14px;border:1px solid var(--gold-line-2);border-radius:16px;background:color-mix(in srgb,var(--surface) 80%,transparent)}
+.sp-lands legend{float:inline-start;width:100%;padding:0 0 6px}.sp-lands legend label,.sp-pick{display:flex;align-items:center;gap:10px;cursor:pointer}
+.sp-lands legend strong{font-size:15px;color:var(--control-accent)}
+.sp-pick{clear:both;padding-block:4px;min-height:38px;color:var(--ink);font-size:15px}.sp-pick span{flex:1;min-width:0;line-height:1.35}.sp-pick small{flex:none;font-size:13px;color:var(--quiet)}.sp-pick em{font-style:normal;font-weight:700;color:var(--control-accent)}
+.sp-picker input[type=checkbox]{flex:none;width:19px;height:19px;margin:0;accent-color:var(--control-fill)}
+.sp-teams{display:flex;flex-wrap:wrap;gap:10px}.sp-team{display:flex;align-items:center;gap:9px;padding:7px 13px;border:1px solid var(--gold-line-2);border-radius:99px;color:var(--ink);cursor:pointer}.sp-team .sp-badge{width:26px;height:26px}.sp-team:has(:checked){background:var(--selection);border-color:var(--control-accent)}
+@media(max-width:1180px){.sp-match{grid-template-columns:minmax(0,1fr) 120px minmax(0,1fr)}.sp-foot{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px}}
+@media(max-width:700px){.sp-month{gap:4px}.sp-month button{min-height:64px;padding:6px}.sp-dots,.sp-month button small{display:none}}
+/* JARVIS and the gate already write the name of the section, large, over their scene. */
+html:is([data-world=stark],[data-world=gate]) :is(#starkHead,#gateHead)~#mainView .sp-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

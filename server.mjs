@@ -31,6 +31,7 @@ import dns from 'node:dns/promises';
 import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { readXmltv, programmesFor, channelKey } from './desktop/xmltv.mjs';
+import {sportsBoard} from './desktop/sports-board.mjs';
 import { spawn } from 'node:child_process';
 import { normalizeXtreamItems, flattenEpisodes, isDirectDownloadExtension, episodeFilename, safeFilename } from './public/shared/nova-core.js';
 import { playlistText } from './public/shared/playlist-export.js';
@@ -103,6 +104,9 @@ let metadataSource=(...args)=>fetch(...args),keyUsage;
 const metadataFetch=(...args)=>{keyUsage?.note(args[0]);return metadataSource(...args);};
 export function useMetadataFetch(fn){metadataSource=fn;}
 const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.resolve(name,options),fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
+// Matches of the coming month. Its pages are asked only after the person has opened the section once, and never told who asks.
+const sports=sportsBoard({dir:DATA_DIR,fetchImpl:(...args)=>metadataSource(...args)});
+const sportsTimer=setInterval(()=>{sports.wanted().then(yes=>yes&&sports.renew()).catch(()=>{});},20*60000);sportsTimer.unref();
 const artwork=titleArt({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'title-art-v1.json')});
 const faces=castPhotos({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'cast-photos-v3.json'),identify:({title,type,year})=>identityIndex.resolve(title,{type,year,exact:true,lang:/[\u0600-\u06ff]/.test(title)?'ar':'en'})});
 const stories=localizedStories({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'stories-v1.json')});
@@ -1385,6 +1389,12 @@ async function route(req, res) {
     if (!validType(type)) throw new Error('القسم غير صالح');
     const category = reqUrl.searchParams.get('category') || '';
     return json(res, await catalogFor(p, type, category));
+  }
+  if(path.startsWith('/api/sports')){
+    if(req.method==='POST'&&path==='/api/sports/interests'){const mine=await sports.choose(await readJson(req,40000));sports.renew().catch(()=>{});return json(res,mine);}
+    if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,menu);}
+    if(req.method==='GET'&&path==='/api/sports/live')return json(res,await sports.live());
+    if(req.method==='GET'&&path==='/api/sports/matches')return json(res,await sports.matches({everything:reqUrl.searchParams.get('all')==='1'}));
   }
   if(path==='/api/episode-search'&&req.method==='GET')return json(res,await episodeIndex.query(String(reqUrl.searchParams.get('q')||'').slice(0,150),profiles));
   if(path==='/api/episode-index'&&req.method==='POST'){

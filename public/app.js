@@ -47,6 +47,7 @@ import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,n
 import {installAssistant,isRequest} from './shared/assistant.js';
 import {assistantSettings} from './shared/assistant-settings.js';
 import {backupSettings} from './shared/backup-view.js';
+import {sportsView} from './shared/sports-view.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
 const AZURE_UI_RELEASE = '6.5.5';
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
@@ -105,7 +106,7 @@ const TYPE_NAMES = { live: 'القنوات المباشرة', movie: 'الأفل
 const TYPE_ICONS = { live: 'tv', movie: 'film', series: 'series' };
 const I18N = {
   ar: {
-    navHome:'الرئيسية',navLive:'القنوات المباشرة',navUnified:'المكتبة الموحدة',navMovie:'الأفلام',navSeries:'المسلسلات',navFavorites:'المفضلة',navRecent:'شوهد مؤخرًا',navDownloads:'مركز التنزيلات',navPlaylist:'استوديو البلايليست',navSettings:'مركز التحكم',
+    navHome:'الرئيسية',navSports:'الرياضة',navLive:'القنوات المباشرة',navUnified:'المكتبة الموحدة',navMovie:'الأفلام',navSeries:'المسلسلات',navFavorites:'المفضلة',navRecent:'شوهد مؤخرًا',navDownloads:'مركز التنزيلات',navPlaylist:'استوديو البلايليست',navSettings:'مركز التحكم',
     search:'ابحث عن قناة، فيلم، مسلسل…', addSubscription:'إضافة اشتراك', manageSubscriptions:'إدارة الاشتراكات', browse:'التصفّح', ready:'جاهز للبث', chooseSubscription:'اختر اشتراكًا',
     typeLive:'القنوات المباشرة', typeMovie:'الأفلام', typeSeries:'المسلسلات',
     goodMorning:'صباح الخير', goodEvening:'مساء الخير', homeTag:'مكتبتك، قوائمك وتنزيلاتك — في تجربة واحدة متكاملة.', homePick:'اكتشف المحتوى وتابع مشاهدتك من نفس المكان.',
@@ -113,7 +114,7 @@ const I18N = {
     language:'اللغة', noGuide:'تم حذف دليل البرامج من هذه النسخة'
   },
   en: {
-    navHome:'Home',navLive:'Live TV',navUnified:'Unified Library',navMovie:'Movies',navSeries:'Series',navFavorites:'Favorites',navRecent:'Recently Watched',navDownloads:'Download Center',navPlaylist:'Playlist Studio',navSettings:'Control Center',
+    navHome:'Home',navSports:'Sports',navLive:'Live TV',navUnified:'Unified Library',navMovie:'Movies',navSeries:'Series',navFavorites:'Favorites',navRecent:'Recently Watched',navDownloads:'Download Center',navPlaylist:'Playlist Studio',navSettings:'Control Center',
     search:'Search channels, movies, series…', addSubscription:'Add Subscription', manageSubscriptions:'Manage Subscriptions', browse:'Browse', ready:'Ready to stream', chooseSubscription:'Choose subscription',
     typeLive:'Live TV', typeMovie:'Movies', typeSeries:'Series',
     goodMorning:'Good morning', goodEvening:'Good evening', homeTag:'Your library, playlists, and downloads — all in one polished experience.', homePick:'Discover content and continue watching from one place.',
@@ -121,7 +122,7 @@ const I18N = {
     language:'Language', noGuide:'EPG removed in this build'
   },
   fr: {
-    navHome:'Accueil',navLive:'TV en direct',navUnified:'Bibliothèque unifiée',navMovie:'Films',navSeries:'Séries',navFavorites:'Favoris',navRecent:'Vu récemment',navDownloads:'Téléchargements',navPlaylist:'Studio playlist',navSettings:'Centre de contrôle',
+    navHome:'Accueil',navSports:'Sport',navLive:'TV en direct',navUnified:'Bibliothèque unifiée',navMovie:'Films',navSeries:'Séries',navFavorites:'Favoris',navRecent:'Vu récemment',navDownloads:'Téléchargements',navPlaylist:'Studio playlist',navSettings:'Centre de contrôle',
     search:'Rechercher chaînes, films, séries…', addSubscription:'Ajouter un abonnement', manageSubscriptions:'Gérer les abonnements', browse:'Parcourir', ready:'Prêt à diffuser', chooseSubscription:'Choisir un abonnement',
     typeLive:'TV en direct', typeMovie:'Films', typeSeries:'Séries',
     goodMorning:'Bonjour', goodEvening:'Bonsoir', homeTag:'Votre bibliothèque, vos playlists et vos téléchargements — dans une seule expérience.', homePick:'Découvrez du contenu et reprenez la lecture au même endroit.',
@@ -129,7 +130,7 @@ const I18N = {
     language:'Langue', noGuide:'Guide TV supprimé dans cette version'
   },
   it: {
-    navHome:'Home',navLive:'Live TV',navUnified:'Libreria unificata',navMovie:'Film',navSeries:'Serie',navFavorites:'Preferiti',navRecent:'Visti di recente',navDownloads:'Centro download',navPlaylist:'Studio playlist',navSettings:'Centro di controllo',
+    navHome:'Home',navSports:'Sport',navLive:'Live TV',navUnified:'Libreria unificata',navMovie:'Film',navSeries:'Serie',navFavorites:'Preferiti',navRecent:'Visti di recente',navDownloads:'Centro download',navPlaylist:'Studio playlist',navSettings:'Centro di controllo',
     search:'Cerca canali, film, serie…', addSubscription:'Aggiungi abbonamento', manageSubscriptions:'Gestisci abbonamenti', browse:'Sfoglia', ready:'Pronto per lo streaming', chooseSubscription:'Scegli abbonamento',
     typeLive:'Live TV', typeMovie:'Film', typeSeries:'Serie',
     goodMorning:'Buongiorno', goodEvening:'Buonasera', homeTag:'La tua libreria, le tue playlist e i download — in un’unica esperienza.', homePick:'Scopri contenuti e riprendi la visione dallo stesso posto.',
@@ -137,7 +138,7 @@ const I18N = {
     language:'Lingua', noGuide:'EPG rimosso in questa versione'
   },
   es: {
-    navHome:'Inicio',navLive:'TV en vivo',navUnified:'Biblioteca unificada',navMovie:'Películas',navSeries:'Series',navFavorites:'Favoritos',navRecent:'Visto recientemente',navDownloads:'Centro de descargas',navPlaylist:'Estudio de playlist',navSettings:'Centro de control',
+    navHome:'Inicio',navSports:'Deportes',navLive:'TV en vivo',navUnified:'Biblioteca unificada',navMovie:'Películas',navSeries:'Series',navFavorites:'Favoritos',navRecent:'Visto recientemente',navDownloads:'Centro de descargas',navPlaylist:'Estudio de playlist',navSettings:'Centro de control',
     search:'Buscar canales, películas, series…', addSubscription:'Agregar suscripción', manageSubscriptions:'Gestionar suscripciones', browse:'Explorar', ready:'Listo para reproducir', chooseSubscription:'Elegir suscripción',
     typeLive:'TV en vivo', typeMovie:'Películas', typeSeries:'Series',
     goodMorning:'Buenos días', goodEvening:'Buenas noches', homeTag:'Tu biblioteca, listas y descargas — en una sola experiencia.', homePick:'Descubre contenido y continúa viendo desde el mismo lugar.',
@@ -173,7 +174,7 @@ function applyLanguageChrome(){
   const choose = $('#profileSelect option[value=""]'); if(choose) choose.textContent = t('chooseSubscription');
   const sideCaption = document.querySelector('.side-caption'); if(sideCaption) sideCaption.textContent = t('browse');
   const ready = document.querySelector('.connection-status'); if(ready) ready.innerHTML = '<span class="green-dot"></span> ' + t('ready');
-  const labels = {home:'navHome',live:'navLive',unified:'navUnified',movie:'navMovie',series:'navSeries',favorites:'navFavorites',recent:'navRecent',downloads:'navDownloads',playlist:'navPlaylist',settings:'navSettings'};
+  const labels = {home:'navHome',live:'navLive',sports:'navSports',unified:'navUnified',movie:'navMovie',series:'navSeries',favorites:'navFavorites',recent:'navRecent',downloads:'navDownloads',playlist:'navPlaylist',settings:'navSettings'};
   document.querySelectorAll('.nav-item[data-view]').forEach(node=>{ const span=node.querySelector('span:last-child'); const key=labels[node.dataset.view]; if(span && key) span.textContent=node.dataset.view==='downloads'?label('التنزيلات'):t(key);});
   document.title = `Azure IPTV Studio ${AZURE_UI_RELEASE} — By Ahmed EL-Behiry`;
   translateInterface(document.body,settings.language);
@@ -373,9 +374,10 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
   return promise;
 }
 async function getCategories(type, profileId = app.activeProfile) { return request(makeUrl('/api/categories', { profile: profileId, type })); }
-function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), movie: t('navMovie'), series: t('navSeries'), favorites: t('navFavorites'), recent: t('navRecent'), settings: t('navSettings'), downloads: t('navDownloads'), playlist: t('navPlaylist'), unified: t('navUnified') })[view] || 'Azure IPTV Studio'; }
+function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), sports: t('navSports'), movie: t('navMovie'), series: t('navSeries'), favorites: t('navFavorites'), recent: t('navRecent'), settings: t('navSettings'), downloads: t('navDownloads'), playlist: t('navPlaylist'), unified: t('navUnified') })[view] || 'Azure IPTV Studio'; }
+const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,openView:v=>setView(v)});
 async function setView(view) {
-  const valid = ['home', 'live', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'unified'].includes(view);
+  const valid = ['home', 'live', 'sports', 'movie', 'series', 'favorites', 'recent', 'settings', 'downloads', 'playlist', 'unified'].includes(view);
   if (!valid) return;
   stopStory();stopClip();
   clearTimeout(searchDelay);shelfObserver?.disconnect();
@@ -395,6 +397,7 @@ async function setView(view) {
   if (view === 'settings') { renderSettings(); return; }
   if (view === 'downloads') { await refreshDownloads(); return; }
   if (view === 'playlist') { renderPlaylistStudio(); return; }
+  if (view === 'sports') return sports.open($('#mainView'));
   if (view === 'unified' && libraryMode==='offline')return openOffline();
   if (view === 'unified') { if(!unified.selectedProfiles.size)app.profiles.forEach(p=>unified.selectedProfiles.add(p.id));return searchUnifiedLibrary(); }
   if (!profile()) { renderNoProfile(); return; }
@@ -4142,12 +4145,13 @@ function renderSettings() {
       <button class="btn btn-ghost" data-action="cache-clear">${icon('refresh')} مسح ذاكرة القوائم</button><button class="btn btn-ghost" data-action="history-clear">حذف سجل المشاهدة</button><button class="btn btn-ghost" data-action="progress-clear">مسح نقاط الاستكمال</button><button class="btn btn-ghost" data-action="settings-reset">استعادة الإعدادات</button></div></section>
     ${backups.section()}
     <section class="studio-section"><h2>ترتيب الرئيسية</h2><div id="homeLayout"></div></section>
+    ${sports.section()}
     ${assistant.section()}
     <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>مدير مفاتيح التقييمات</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form">${[['TMDb','tmdbKey','azureTmdbToken','https://www.themoviedb.org/settings/api','القصة والممثلين والتقييم والبوستر'],['OMDb','omdbKey','azureOmdbKey','https://www.omdbapi.com/apikey.aspx','تقييمات IMDb وRotten Tomatoes وMetacritic']].map(([name,key,id,link,about])=>`<div class="rating-key-row" data-key-row="${key}"><header><strong>${name}</strong><span data-key-status></span></header><p>${e(label(about))}</p><dl><div><dt>${e(label('المفتاح'))}</dt><dd data-key-end dir="ltr">—</dd></div><div><dt>${e(label(key==='tmdbKey'?'عناوين اتعرّف عليها':'عناوين ليها رقم IMDb'))}</dt><dd data-key-coverage>—</dd></div><div><dt>${e(label(key==='tmdbKey'?'الاستهلاك':'استهلاك اليوم من التطبيق'))}</dt><dd data-key-usage>—</dd></div></dl><p class="key-result" role="status"></p><div class="key-actions"><button class="btn btn-secondary" data-action="ratings-test" hidden>${e(label('اختبار المفتاح'))}</button><button class="btn btn-secondary" data-action="ratings-edit" data-field="${key}">إضافة أو تعديل</button><button class="btn btn-ghost" data-action="ratings-remove" data-field="${key}" hidden>حذف</button><a href="${link}" target="_blank" rel="noreferrer">${e(label('هات مفتاح'))}</a></div><div class="key-editor" hidden><label>${name}<input type="password" dir="ltr" autocomplete="new-password" id="${id}"></label><button class="btn btn-primary" data-action="ratings-save" data-field="${key}">حفظ</button><button class="btn btn-ghost" data-action="ratings-cancel">إلغاء</button></div></div>`).join('')}<span id="azureRatingsStatus" role="status"></span></div></section>
     <section class="studio-section" id="azureIndexing"><div class="studio-section-head"><span class="studio-section-icon">${icon('search')}</span><div><h2>${e(label('فهرسة المكتبة'))}</h2><p>${e(label('بتجيب القصة والممثلين والتقييم لكل عنوان في اشتراكاتك.'))}</p></div></div></section>
     <section class="studio-section azure-update-section" id="azureUpdates"><div class="studio-section-head"><span class="studio-section-icon">${icon('refresh')}</span><div><h2>التحديثات</h2><p>التطبيق بيتأكد إن كل نسخة جديدة موقّعة من صاحب التطبيق قبل ما يثبّتها.</p></div></div></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Ctrl + Space',smartText('كلّم المساعد','Talk to the assistant')],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
-  configureHome();assistant.mount();backups.mount();
+  configureHome();assistant.mount();backups.mount();sports.mount($('#azureSports'));
   const nav=$('.settings-jump');
   for(const [i,section] of [...document.querySelectorAll('.studio-groups > section')].entries()){
     section.id ||= 'control-section-'+i;
