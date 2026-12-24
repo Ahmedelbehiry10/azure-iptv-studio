@@ -48,7 +48,7 @@ const soon=()=>{clearTimeout(timer);timer=setTimeout(tell,40);clearTimeout(late)
 const cover=()=>talking()?'':(shown('detailsModal')?document.querySelector('.film-scene .scene-art'):view()==='home'?main?.querySelector('.is-living .scene-layers')?.parentElement:null)?.dataset.poster||'';
 function which(){
   if(talking())return document.querySelector('.orbit-card.is-lit img')||document.querySelector('.orbit-card img');
-  if(shown('detailsModal'))return layer(document.querySelector('.film-scene'));if(view()==='home')return layer(main?.querySelector('.is-living'));if(view()==='settings'||view()==='live')return null;
+  if(shown('detailsModal'))return layer(document.querySelector('.film-scene'));if(view()==='home')return layer(main?.querySelector('.is-living'));if(view()==='sports')return main?.querySelector('.sp-stage:not([hidden]) .sp-wide[src]')||null;if(view()==='settings'||view()==='live')return null;
   return [...(main?.querySelectorAll('.media-card img,.nova-unified-poster img')||[])].find(i=>i.src===pointed)||main?.querySelector('.media-card .poster img,.nova-unified-poster img');
 }
 function light(source){

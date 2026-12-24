@@ -52,7 +52,7 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
     return {progress:busy?Math.round(step/AHEAD*100):100,groups:GROUPS.map(([id,name,en])=>({id,name,en})),leagues,teams:[...teams.values()],mine,at:data.at,busy:Boolean(busy),trouble};
   }
   async function matches({from=clock()-6*HOUR,to=clock()+AHEAD*DAY,everything=false}={}){
-    await load();const list=all().filter(m=>m.start>=from&&m.start<=to&&(everything||follows(m))),info={};for(const m of list)info[m.league]||=card(leagueInfo(m.league)||{id:m.league,name:m.league,group:'other'});
+    await load();const list=all().filter(m=>m.start>=from&&m.start<=to&&(everything||follows(m))).map(m=>everything&&follows(m)?{...m,mine:true}:m),info={};for(const m of list)info[m.league]||=card(leagueInfo(m.league)||{id:m.league,name:m.league,group:'other'});
     const seen={};for(const id of Object.keys(info)){const n={};for(const b of Object.values(data.tv[id]||{}))n[b]=(n[b]||0)+1;if(Object.keys(n).length)seen[id]=n;}
     return {matches:list,leagues:info,seen,fixes:mine.fixes,at:data.at,busy:Boolean(busy),trouble,now:clock()};
   }

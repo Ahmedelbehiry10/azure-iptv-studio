@@ -9,7 +9,9 @@ const on=()=>root.dataset.world==='stark',still=()=>root.dataset.motion==='off'|
 // He is drawn at the true dots of the screen, up to 4K.
 const sharp=r=>{const w=r.width||innerWidth,h=r.height||innerHeight,k=Math.min(devicePixelRatio||1,3840/w,2160/h);return {w:Math.round(w*k),h:Math.round(h*k)};};
 const shown=id=>{const el=document.getElementById(id);return Boolean(el)&&!el.classList.contains('hidden');},view=()=>nav?.querySelector('.nav-item.active[data-view]')?.dataset.view||'home',talking=()=>root.dataset.orbit==='on';
-const where=()=>diving&&cards.length||talking()?'hall':diving||shown('detailsModal')?'film':PLACES[view()]||'section';
+/** In the sports section he holds the picture of the match that the section presents. */
+const match=()=>view()==='sports'?main?.querySelector('.sp-stage:not([hidden])')?.dataset.tall||'':'',placeOf=()=>match()?'match':PLACES[view()]||'section';
+const where=()=>diving&&cards.length||talking()?'hall':diving||shown('detailsModal')?'film':placeOf();
 function open(){
   if(worker||failed)return;
   box=document.createElement('div');box.id='starkScene';box.setAttribute('aria-hidden','true');canvas=document.createElement('canvas');box.append(canvas);document.body.prepend(box);
@@ -44,7 +46,7 @@ const nameOf=u=>/^https:\/\/image\.tmdb\.org\/t\/p\/\w+\//.test(u)?u.split('/').
 function looked(){
   if(shown('detailsModal'))return document.querySelector('.film-scene .scene-art')?.dataset.poster||layer(document.querySelector('.film-scene'))?.src||'';
   if(view()==='home')return main?.querySelector('.is-living .scene-layers')?.parentElement?.dataset.poster||layer(main?.querySelector('.is-living'))?.src||'';
-  if(PLACES[view()]==='alone')return '';
+  if(view()==='sports')return match();if(PLACES[view()]==='alone')return '';
   const all=[...(main?.querySelectorAll('.media-card .poster img,.nova-unified-poster img')||[])];return (all.find(i=>i.src===pointed)||all[0])?.src||'';
 }
 /** Two cards may share a picture; each still needs a name of its own. */

@@ -88,7 +88,7 @@ export function orbit({icon,labels,still}){
     });return s;
   }
   function face(c){
-    const d=document.createElement('article');d.className='orbit-card';
+    const d=document.createElement('article');d.className='orbit-card'+(String(c.key).startsWith('match:')&&c.art?' is-match':'');
     // The back is what is seen while a card turns.
     const back=document.createElement('span');back.className='orbit-back';back.setAttribute('aria-hidden','true');back.innerHTML='<i></i>';d.append(back);
     const b=document.createElement('button');b.type='button';b.className='orbit-open';if(c.ref)b.dataset.talkCard=c.ref;else b.dataset.talkHome='';b.setAttribute('aria-label',c.name);

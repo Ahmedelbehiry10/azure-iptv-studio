@@ -1,6 +1,9 @@
 // The sports section and the choice of what to follow (the same list in the control centre). The server brings the matches;
 // this file sorts them into the day, the week and the month of the person, and keeps the scores moving while they look.
-import {sortChannels,channelsFor,firstChoice,nameHas} from './sports-channels.js';
+import {sortChannels,channelsFor,firstChoice,nameHas,readChannel} from './sports-channels.js';
+import {sportsStage} from './sports-stage.js';
+import {matchPoster} from './match-poster.js';
+import {askedFor,plainWords,wantedWords} from './sports-ask.js';
 const DAY=864e5,two=n=>String(n).padStart(2,'0');
 export const dayKey=ms=>{const d=new Date(ms);return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`;};
 export const dayStart=(ms,add=0)=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime();};
@@ -17,15 +20,15 @@ export function monthGrid(now,matches,first=6){
   for(let i=-back;cells.length<35||cells.length%7;i++){const at=dayStart(today,i),k=dayKey(at);cells.push({key:k,at,past:i<0,beyond:i>31,today:i===0,matches:count.get(k)||[]});}
   return cells;
 }
-export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],liveOf,playChannel}){
-  let menu=null,data=null,root=null,range='day',picked='',league='',everything=false,timer=0,turn=0,choosing=false,seen=new Map(),drawn='',own=new Map(),lists=[],loadedOwn=false;const LIKED='azure.sports.quality';
+export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],liveOf,playChannel,openView=()=>{},onPage=()=>false}){
+  let menu=null,data=null,root=null,range='day',picked='',league='',everything=false,timer=0,turn=0,choosing=false,seen=new Map(),drawn='',own=new Map(),lists=[],loadedOwn=false,kb=null,ownJob=null,stage=null;const LIKED='azure.sports.quality';
   const loc=()=>lang()==='ar'?'ar-EG-u-nu-latn':lang(),fmt=(ms,o)=>new Intl.DateTimeFormat(loc(),o).format(ms),clock=ms=>fmt(ms,{hour:'numeric',minute:'2-digit'}),name=l=>lang()==='ar'?l.name:l.en||l.name,first=()=>lang()==='ar'?6:1;
   const call=(path,body)=>request('/api/sports/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);
   const dayName=ms=>{const d=Math.round((dayStart(ms)-dayStart(Date.now()))/DAY);return d===0?L('النهارده'):d===1?L('بكرة'):d===-1?L('امبارح'):fmt(ms,{weekday:'long'});};
   const badge=t=>`<span class="sp-badge" data-letter="${e((t.name||'?').replace(/^ال/,'').trim()[0]||'?')}">${t.logo?`<img src="${e(t.logo)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span>`;
   const who=t=>lang()==='ar'?t.name:t.en||t.name;
   const find=f=>{const l=lists.find(l=>l.profile===f.profile);return l?.items.find(i=>String(i.id)===f.id)||l?.items.find(i=>i.name===f.name)||null;},liked=()=>{try{return localStorage.getItem(LIKED)||'';}catch{return '';}};
-  const tvOf=m=>m.state==='over'||m.state==='off'?[]:channelsFor(m,own,{fixes:data?.fixes,seen:data?.seen,find});
+  const tvOf=m=>m.state==='over'||m.state==='off'?[]:channelsFor(m,own,{fixes:(data||kb)?.fixes,seen:(data||kb)?.seen,find});
   /** The channel beside a match: a button when the person has it, words when they do not. */
   function channel(m){
     const list=tvOf(m);if(!list.length)return plain(m);if(!loadedOwn)return m.channels.length?plain(m):`<span class="sp-tv">${icon('tv')}${e(L('متوقعة'))}: <b dir="auto">${e(list[0].name)}</b></span>`;
@@ -34,8 +37,14 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
       if(c.choices.length)return `<span class="sp-play"><button type="button" data-sp="tv" ${at}>${icon('tv')}<b dir="auto">${e(c.name)}</b>${said||`<small>${e(L('اختار الرقم'))}</small>`}${icon('chevrondown')}</button></span>`;
       return `<span class="sp-tv ${c.sure?'is-sure':''}">${icon('tv')}${c.sure?'':e(L('متوقعة'))+': '}<b dir="auto">${e(c.name)}</b></span><button type="button" class="sp-link" data-sp="tv" ${at}>${e(L('مش في قنواتك؟ اختار بنفسك'))}</button>`;}).join('');
   }
-  async function loadOwn(mine){const got=await Promise.allSettled(profiles().map(p=>liveOf(p.id)));if(mine!==turn)return;lists=got.filter(x=>x.status==='fulfilled').map(x=>x.value);own=sortChannels(lists);loadedOwn=lists.length>0;draw();}
+  /** The person's live channels, read again after a while or when the subscriptions changed. */
+  function ownReady(){
+    const ids=profiles().map(p=>p.id).sort().join('|');if(ownJob&&ownJob.ids===ids&&Date.now()-ownJob.at<6e5)return ownJob.job;
+    const mine=ownJob={ids,at:Date.now()};mine.job=(async()=>{const got=await Promise.allSettled(profiles().map(p=>liveOf(p.id)));if(ownJob!==mine)return;lists=got.filter(x=>x.status==='fulfilled').map(x=>x.value);own=sortChannels(lists);loadedOwn=lists.length>0;if(!loadedOwn)ownJob=null;})();return mine.job;
+  }
+  async function loadOwn(mine){await ownReady();if(mine===turn)draw();}
   const start=(o,keep)=>{if(keep)try{localStorage.setItem(LIKED,o.quality);}catch{}return Promise.resolve(playChannel(o.profile,o.item)).catch(err=>toast(err.message));};
+  async function correct(key,channel){const fixes=await call('fix',{key,channel});for(const box of [data,kb])if(box)box.fixes=fixes;draw();}
   /** Every quality of the channel, the other channels it may be on, and a way to say which one it really is. */
   function tvMenu(m,n){
     const c=tvOf(m)[n];if(!c)return;const from=document.activeElement,box=Object.assign(document.createElement('dialog'),{className:'sp-dialog'}),many=profiles().length>1,named=id=>profiles().find(p=>p.id===id)?.name||'',groups=c.group?[c.group]:c.choices;let shownRows=[];
@@ -47,7 +56,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     box.setAttribute('aria-labelledby','spTvTitle');box.innerHTML=`<header><div><h2 id="spTvTitle" dir="auto">${e(m.home?`${who(m.home)} - ${who(m.away)}`:m.title)}</h2><p>${e(c.fixed?L('القناة دي اختيارك إنت.'):c.sure?`${L('القناة المعلنة')}: ${c.name}`:L('القناة لسه ماتعلنتش. دي القنوات اللي بتنقل البطولة دي عادةً.'))}</p></div><button type="button" class="icon-btn" data-row="close" aria-label="${e(L('إغلاق'))}">×</button></header>
       <div class="sp-options">${groups.map(g=>`<section><h3><bdi>${e(g.name)}</bdi></h3>${buttons(g)}</section>`).join('')||`<p class="sp-none">${e(L('القناة دي مش ظاهرة في اشتراكك. لو عندك باسم تاني، اختارها من هنا.'))}</p>`}</div>
       <section class="sp-own"><h3>${e(L('مش دي القناة؟ اختار بنفسك'))}</h3><p>${e(L(c.fix.startsWith('tv:')?'هيفتكر اختيارك لكل مباراة على القناة دي.':'هيفتكر اختيارك للمباراة دي.'))}</p><label class="sp-search">${icon('search')}<input class="sp-in" type="search" placeholder="${e(L('دوّر في قنواتك'))}" aria-label="${e(L('دوّر في قنواتك'))}"></label><div class="sp-hits"></div>${c.fixed?`<button type="button" class="btn btn-ghost" data-row="auto">${e(L('رجّع الاختيار التلقائي'))}</button>`:''}</section>`;
-    const hits=box.querySelector('.sp-hits'),remember=async channel=>{data.fixes=await call('fix',{key:c.fix,channel});draw();},base=shownRows.length;
+    const hits=box.querySelector('.sp-hits'),remember=channel=>correct(c.fix,channel),base=shownRows.length;
     box.querySelector('input').addEventListener('input',ev=>{const typed=ev.target.value.trim();shownRows.length=base;hits.innerHTML='';if(!typed)return;const found=lists.flatMap(l=>l.items.map(item=>({profile:l.profile,item,quality:''}))).filter(o=>nameHas(o.item.name,typed)).slice(0,40);hits.innerHTML=found.map(o=>{shownRows.push({o,pick:true});return `<button type="button" data-row="${shownRows.length-1}"><span dir="auto">${e(o.item.name)}</span>${many?`<small dir="auto">${e(named(o.profile))}</small>`:''}</button>`;}).join('')||`<p class="sp-none">${e(L('مفيش قناة بالاسم ده'))}</p>`;});
     box.addEventListener('click',async ev=>{if(ev.target===box)return box.close();const b=ev.target.closest('[data-row]');if(!b)return;if(b.dataset.row==='close')return box.close();
       try{if(b.dataset.row==='auto'){await remember(null);return box.close();}const {o,g,pick}=shownRows[Number(b.dataset.row)];
@@ -63,7 +72,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     return m.unsure?`<b class="sp-hour is-open">${e(L('الموعد لسه ماتأكدش'))}</b>`:`<b class="sp-hour">${e(clock(m.start))}</b>`;
   }
   const row=m=>`<li class="sp-match is-${m.state}" data-id="${e(m.id)}">${m.home&&m.away?`<span class="sp-side">${badge(m.home)}<strong dir="auto">${e(who(m.home))}</strong></span><span class="sp-mid">${middle(m)}</span><span class="sp-side is-away">${badge(m.away)}<strong dir="auto">${e(who(m.away))}</strong></span>`:`<span class="sp-side is-event"><strong dir="auto">${e(m.title||'')}</strong></span><span class="sp-mid">${middle(m)}</span><span></span>`}<span class="sp-foot">${channel(m)}${m.ground?`<span class="sp-ground" dir="auto">${e(m.ground)}</span>`:''}</span></li>`;
-  const order=()=>(menu?.leagues||[]).map(l=>l.id),info=id=>data?.leagues?.[id]||menu?.leagues?.find(l=>l.id===id)||{name:id};
+  const order=()=>(menu?.leagues||[]).map(l=>l.id),info=id=>data?.leagues?.[id]||kb?.leagues?.[id]||menu?.leagues?.find(l=>l.id===id)||{name:id};
   const dayBlock=list=>byLeague(list,order()).map(([id,ms])=>`<section class="sp-league"><h3>${e(name(info(id)))}<small>${e(info(id).country||'')}</small></h3><ul>${ms.map(row).join('')}</ul></section>`).join('');
   const empty=(title,text,button='')=>`<div class="sp-empty">${icon('ball')}<h2>${e(title)}</h2><p>${e(text)}</p>${button}</div>`;
   const shown=()=>(data?.matches||[]).filter(m=>!league||m.league===league);
@@ -83,12 +92,12 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
   function chips(){const n=new Map();for(const m of data?.matches||[])n.set(m.league,(n.get(m.league)||0)+1);if(n.size<2)return '';return `<button type="button" data-sp="league" data-id="" aria-pressed="${!league}">${e(L('الكل'))}</button>`+[...n].sort((a,b)=>order().indexOf(a[0])-order().indexOf(b[0])).map(([id])=>`<button type="button" data-sp="league" data-id="${e(id)}" aria-pressed="${league===id}">${e(name(info(id)))}</button>`).join('');}
   function said(){if(!data)return '';if(data.trouble&&!data.busy)return L('مواقع المباريات مش بترد دلوقتي. هيجرّب تاني لوحده.');if(data.busy)return L('بيحدّث المباريات…');return data.at?`${L('آخر تحديث')} ${clock(data.at)}`:'';}
   function draw(){
-    if(!root?.isConnected)return;const box=root.querySelector('.sp-body');if(!box)return;
+    if(!root?.isConnected)return;const box=root.querySelector('.sp-body');if(!box)return;stage?.update(data?.matches||[],{order:order(),teams:menu?.mine.teams||[]});
     for(const b of root.querySelectorAll('[data-sp=range]'))b.setAttribute('aria-pressed',b.dataset.id===range);root.querySelector('[data-sp=all]').checked=everything;root.querySelector('.sp-said').textContent=said();
     const c=chips(),strip=root.querySelector('.sp-chips');if(strip.dataset.was!==c){strip.dataset.was=c;strip.innerHTML=c;}
     const html=body();if(html===drawn)return;drawn=html;const at=scrollY,focus=box.contains(document.activeElement)?document.activeElement.dataset.key:'';box.innerHTML=html;if(focus)box.querySelector(`[data-key="${focus}"]`)?.focus();scrollTo(0,at);
     // A goal is felt: the number that changed lights up once.
-    const next=new Map();for(const m of data?.matches||[]){const s=m.score.join('-');next.set(m.id,s);if(m.state==='live'&&seen.has(m.id)&&seen.get(m.id)!==s&&!seen.get(m.id).startsWith('-'))box.querySelector(`[data-id="${CSS.escape(m.id)}"]`)?.classList.add('is-goal');}seen=next;
+    const next=new Map();for(const m of data?.matches||[]){const s=m.score.join('-');next.set(m.id,s);if(m.state==='live'&&seen.has(m.id)&&seen.get(m.id)!==s&&!seen.get(m.id).startsWith('-'))box.querySelector(`[data-id="${CSS.escape(m.id)}"]`)?.classList.add('is-goal');if(m.state==='live'&&m.home&&m.away&&seen.has(m.id)&&/^\d+-\d+$/.test(seen.get(m.id))&&seen.get(m.id)!==s&&m.score[0]+m.score[1]>seen.get(m.id).split('-').reduce((a,b)=>a+Number(b),0))stage?.goal(m);}seen=next;
   }
   async function load(now=turn){const got=await call('matches'+(everything?'?all=1':''));if(now!==turn)return;data=got;draw();}
   function beat(ms){clearTimeout(timer);const mine=turn;timer=setTimeout(async()=>{
@@ -101,15 +110,15 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     <button type="button" class="btn btn-secondary" data-sp="choose">${icon('sliders')}${e(L('اهتماماتي الرياضية'))}</button></div>`;
   async function open(target){
     const mine=++turn;clearTimeout(timer);root=target;league='';drawn='';data=null;choosing=false;
-    root.innerHTML=`<div class="sp-view">${head()}<div class="sp-chips"></div><div class="sp-body" aria-busy="true"><p class="sp-none">${e(L('جاري التحميل…'))}</p></div></div>`;wire(root.querySelector('.sp-view'));
+    root.innerHTML=`<div class="sp-view">${head()}<div class="sp-chips"></div><div class="sp-body" aria-busy="true"><p class="sp-none">${e(L('جاري التحميل…'))}</p></div></div>`;const view=root.querySelector('.sp-view');stage?.stop();stage||=sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league:id=>name(info(id)),channel,tvOf,badge,poster});view.prepend(stage.el);stage.el.hidden=true;stage.start();wire(view);
     try{menu=await call('menu');if(mine!==turn)return;if(!menu.mine.picked)return choose();await load(mine);beat(2500);loadOwn(mine);}
     catch(err){if(mine===turn)root.querySelector('.sp-body').innerHTML=empty(L('تعذّر تحميل المباريات'),err.message,`<button type="button" class="btn btn-primary" data-sp="again">${e(L('جرّب تاني'))}</button>`);}
   }
   function choose(){
-    const mine=++turn;clearTimeout(timer);choosing=true;const box=root.querySelector('.sp-view');box.innerHTML=`<div class="sp-head"><div><h1>${e(L('اهتماماتي الرياضية'))}</h1><p>${e(L('اختار اللي بتحب تتابعه. القائمة فيها البطولات الشغالة أو اللي هتبدأ خلال شهر، وبتتجدد لوحدها.'))}</p></div><button type="button" class="btn btn-primary" data-sp="done">${e(L('ورّيني المباريات'))}</button></div><div class="sp-picker"></div>`;
+    const mine=++turn;clearTimeout(timer);choosing=true;stage?.stop();const box=root.querySelector('.sp-view');box.innerHTML=`<div class="sp-head"><div><h1>${e(L('اهتماماتي الرياضية'))}</h1><p>${e(L('اختار اللي بتحب تتابعه. القائمة فيها البطولات الشغالة أو اللي هتبدأ خلال شهر، وبتتجدد لوحدها.'))}</p></div><button type="button" class="btn btn-primary" data-sp="done">${e(L('ورّيني المباريات'))}</button></div><div class="sp-picker"></div>`;
     picker(box.querySelector('.sp-picker'),()=>mine===turn);
   }
-  const matchOf=id=>data.matches.find(m=>m.id===id);
+  const matchOf=id=>data?.matches.find(m=>m.id===id)||kb?.matches.find(m=>m.id===id);
   function wire(view){
     // A crest that does not load leaves the first letter of the team.
     view.addEventListener('error',ev=>{if(ev.target.tagName==='IMG')ev.target.remove();},true);
@@ -117,7 +126,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     view.addEventListener('click',ev=>{const b=ev.target.closest('button[data-sp]');if(!b)return;const w=b.dataset.sp;
       if(w==='range'){range=b.dataset.id;draw();}else if(w==='league'){league=b.dataset.id;draw();}else if(w==='date'){picked=b.dataset.key;draw();}
       else if(w==='play'){const c=tvOf(matchOf(b.dataset.id))[Number(b.dataset.n)];if(c?.group)start(c.fixed?c.group.options[0]:firstChoice(c.group.options,liked()));}else if(w==='tv')tvMenu(matchOf(b.dataset.id),Number(b.dataset.n));
-      else if(w==='choose')choose();else if(w==='again')open(root);else if(w==='done'){(menu?.mine.picked?Promise.resolve():call('interests',{leagues:menu?.mine.leagues||[]})).then(()=>open(root)).catch(err=>toast(err.message));}});
+      else if(w==='front')stage.show(matchOf(b.dataset.id));else if(w==='choose')choose();else if(w==='again')open(root);else if(w==='done'){(menu?.mine.picked?Promise.resolve():call('interests',{leagues:menu?.mine.leagues||[]})).then(()=>open(root)).catch(err=>toast(err.message));}});
   }
   /** The list of competitions: sport, then part of the world, then country. Each tick is kept at once. */
   async function picker(box,alive=()=>box.isConnected){
@@ -144,7 +153,50 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
       else if(x.dataset.land){const [g,land]=x.dataset.land.split('|');menu.mine.leagues=set(menu.mine.leagues,menu.leagues.filter(l=>l.group===g&&l.country===land&&(!sport||l.sport===sport)).map(l=>l.id),x.checked);}else return;keep();});
     if(menu)put();await watch();
   }
-  return {open,
+  // --- what the assistant asks of this section
+  const pairOf=m=>m.home&&m.away?`${who(m.home)} - ${who(m.away)}`:m.title,poster=(m,wide)=>matchPoster(m,{home:who(m.home),away:who(m.away),top:m.state==='live'||m.state==='over'?(m.score.every(n=>n!=null)?`${m.score[0]} - ${m.score[1]}`:L('مباشر')):clock(m.start),bottom:`${dayName(m.start)} · ${name(info(m.league))}`},{wide,rtl:lang()==='ar'});
+  let knew=0;
+  async function know(){
+    if(!menu||Date.now()-knew>6e4||kb?.busy){const [a,b]=await Promise.all([call('menu'),call('matches?all=1&past=1')]);menu=a;kb=b;knew=Date.now();}
+    await Promise.race([ownReady(),new Promise(ok=>setTimeout(ok,9000))]);
+  }
+  const plainDay=ms=>{const d=Math.round((dayStart(ms)-dayStart(Date.now()))/DAY);return d===0?'today':d===1?'tomorrow':d===-1?'yesterday':new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(ms);};
+  /** What the assistant is told about a match. */
+  function brief(m){
+    const tv=tvOf(m),t=tv.find(c=>c.group)||tv[0],goals=m.score.every(n=>n!=null),can=t?t.group?true:t.choices.length?'the channel has to be chosen':false:false;
+    return {type:'match',name:pairOf(m),competition:name(info(m.league)),when:`${plainDay(m.start)} ${dayKey(m.start)===dayKey(Date.now())||!m.unsure?new Date(m.start).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'time not confirmed'}`,state:{live:'on now',over:'finished',off:'postponed or cancelled',soon:'not started'}[m.state],...(goals&&m.home?{score:`${who(m.home)} ${m.score[0]}, ${who(m.away)} ${m.score[1]}`}:{}),...(m.state==='live'&&m.minute?{minute:m.minute}:{}),...(t?{channel:t.fixed&&t.group?t.group.name:t.name,channel_is:t.fixed?'chosen by the person':t.sure?'announced':'only expected, not announced yet'}:m.state==='over'||m.state==='off'?{}:{channel:'not announced'}),...(m.state==='over'||m.state==='off'?{}:{can_play:can,...(t&&!t.group&&!t.choices.length?{why_not:'the channel was not found in the subscriptions'}:{})})};
+  }
+  const card=async m=>({type:'match',key:m.id,match:m,name:pairOf(m),also:[m.home,m.away].filter(Boolean).map(who),about:`${dayName(m.start)} ${clock(m.start)} · ${name(info(m.league))}`,art:m.home&&m.away?await Promise.race([poster(m,false).catch(()=>''),new Promise(ok=>setTimeout(()=>ok(''),5000))]):'',sources:[{match:m.id}],facts:{}});
+  async function look({when='today',text=''}={}){
+    await know();if(!menu.mine.picked&&!wantedWords(text).length)return {ok:false,error:'The person has not chosen any competitions yet. Ask which leagues or teams they like, then use app with follow_sport for each.'};
+    const list=askedFor(kb.matches,{when,text,leagues:kb.leagues,order:order(),follows:m=>Boolean(m.mine)}),rows=await Promise.all(list.slice(0,10).map(card));let next=null;
+    if(!list.length)next=askedFor(kb.matches.filter(m=>m.start>Date.now()),{when:'month',text,leagues:kb.leagues,order:order(),follows:m=>Boolean(m.mine)}).sort((a,b)=>a.start-b.start)[0];
+    return {ok:true,total:list.length,rows,...(next?{next:brief(next),near:next}:{}),busy:kb.busy,trouble:Boolean(kb.trouble)};
+  }
+  /** Finds what to play for a match. `go` plays it; without it the result says what is missing. */
+  async function ready(m,words=''){
+    await know();m=kb.matches.find(x=>x.id===m.id)||m;if(m.state==='over'||m.state==='off')return {ok:false,error:m.state==='over'?'This match is over.':'This match was postponed or cancelled.'};
+    const tv=tvOf(m),all=tv.flatMap(c=>c.group?[{c,g:c.group}]:c.choices.map(g=>({c,g})));if(!tv.length)return {ok:false,error:'No channel is known for this match. The person can choose one of their channels in the sports section.'};
+    if(!all.length)return {ok:false,error:'The channel is not in the subscriptions.',channel:tv.map(c=>c.name)};
+    const w=plainWords(words),asked=w&&readChannel(words),fit=w&&(asked&&all.find(x=>x.g.key===asked.key)||all.find(x=>nameHas(x.g.name,words))||/^\d{1,2}$/.test(w)&&all.find(x=>x.g.no===Number(w)&&!x.g.kind)),hit=fit||all.find(x=>x.c.group);
+    if(!hit)return {ok:false,choice_needed:'Which channel? The match is not announced on a certain one.',channels:all.slice(0,14).map(x=>x.g.name),ask:true};
+    const options=hit.g.options,q=options.find(o=>o.quality&&(' '+w+' ').includes(' '+plainWords(o.quality)+' ')),o=q||(hit.c.fixed?options[0]:firstChoice(options,liked()));
+    return {ok:true,channel:hit.g.name,...(o.quality?{quality:o.quality}:{}),...(m.start-Date.now()>9e5?{note:`The match begins ${plainDay(m.start)} at ${new Date(m.start).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}; the channel shows something else until then.`}:{}),go:async()=>{if(!hit.c.group)await correct(hit.c.fix,{profile:o.profile,id:String(o.item.id),name:o.item.name}).catch(()=>{});await start(o,Boolean(q));}};
+  }
+  /** Adds a competition or a team to what the person follows, or takes it away. */
+  async function follow(text,on){
+    menu=await call('menu');const words=wantedWords(text);if(!words.length)return {ok:false,error:'Say which competition or team.'};
+    const score=(...names)=>{let best=0;for(const n of names.map(plainWords).filter(Boolean)){const parts=wantedWords(n);if(words.every(w=>parts.some(p=>p===w||w.length>3&&p.startsWith(w))))best=Math.max(best,parts.length===words.length?3:1);}return best;};
+    const all=[...menu.leagues.map(l=>({kind:'leagues',id:l.id,name:name(l),n:score(l.name,l.en)})),...menu.teams.map(t=>({kind:'teams',id:t.name,name:t.name,n:score(t.name)}))].filter(x=>x.n).sort((a,b)=>b.n-a.n||a.name.length-b.name.length),best=all.filter(x=>x.n===all[0].n);
+    if(!all.length)return {ok:false,error:'No competition or team with that name is playing within the month.'};if(best.length>1)return {ok:false,choice_needed:'Several have this name.',choices:best.slice(0,8).map(x=>x.name)};
+    const hit=best[0],had=menu.mine[hit.kind].includes(hit.id);if(had!==on){menu.mine=await call('interests',{leagues:menu.mine.leagues,teams:menu.mine.teams,[hit.kind]:on?[...menu.mine[hit.kind],hit.id]:menu.mine[hit.kind].filter(x=>x!==hit.id)});knew=0;if(root?.isConnected&&onPage()&&!choosing)await open(root);}
+    return {ok:true,[on?'following':'no_longer_following']:hit.name};
+  }
+  const line=m=>{stage||=sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league:id=>name(info(id)),channel,tvOf,badge,poster});return stage.line(m);};
+  /** Why a match cannot be played, in the person's words. */
+  const whyNot=m=>m.state==='over'?L('انتهت'):m.state==='off'?L('اتأجلت أو اتلغت'):L(tvOf(m).length?'القناة دي مش ظاهرة في اشتراكك.':'القناة مش معلنة');
+  return {open,look,ready,follow,brief,whyNot,nameOf:pairOf,isOn:()=>onPage()&&!choosing,fronts:async()=>Promise.all((stage?.all()||[]).map(card)),tell:m=>line(m).replace(/[\u2068\u2069]/g,''),front:()=>onPage()?stage?.front()||null:null,choose:m=>{const n=tvOf(m).findIndex(c=>!c.group);tvMenu(m,Math.max(0,n));},
+    async present(m){await openView('sports');stage?.show(m);},
     section:()=>`<section class="studio-section" id="azureSports"><div class="studio-section-head"><span class="studio-section-icon">${icon('ball')}</span><div><h2>${e(L('اهتماماتي الرياضية'))}</h2><p>${e(L('اختار اللي بتحب تتابعه. القائمة فيها البطولات الشغالة أو اللي هتبدأ خلال شهر، وبتتجدد لوحدها.'))}</p></div></div><div class="sp-picker"></div></section>`,
     /** In the control centre the list is asked for only when the person gets to it. */
     mount(section){const box=section?.querySelector('.sp-picker');if(!box)return;const eye=new IntersectionObserver(seen=>{if(seen.some(x=>x.isIntersecting)){eye.disconnect();picker(box);}},{rootMargin:'200px'});eye.observe(section);}};

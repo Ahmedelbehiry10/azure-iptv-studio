@@ -375,7 +375,7 @@ async function getCatalog(type, category = '', profileId = app.activeProfile, {f
 }
 async function getCategories(type, profileId = app.activeProfile) { return request(makeUrl('/api/categories', { profile: profileId, type })); }
 function viewTitle(view) { return ({ home: t('navHome'), live: t('navLive'), sports: t('navSports'), movie: t('navMovie'), series: t('navSeries'), favorites: t('navFavorites'), recent: t('navRecent'), settings: t('navSettings'), downloads: t('navDownloads'), playlist: t('navPlaylist'), unified: t('navUnified') })[view] || 'Azure IPTV Studio'; }
-const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,
+const sports=sportsView({request,label,icon,e,toast,lang:()=>settings.language,openView:v=>app.view===v?null:setView(v),onPage:()=>app.view==='sports',
   profiles:()=>[...app.profiles].sort((a,b)=>(b.id===app.activeProfile)-(a.id===app.activeProfile)).map(p=>({id:p.id,name:p.name})),liveOf:async id=>{const [items,categories]=await Promise.all([getCatalog('live','',id),getCategories('live',id).catch(()=>[])]);return {profile:id,items,categories};},
   playChannel:(profileId,item)=>{selectSourceProfile(profileId);return play(item,'live',item.id,item.extension,{profile:profileId});}});
 async function setView(view) {
@@ -4764,7 +4764,7 @@ const appControl={
     return {ok:true,setting:key,from:was,now:settings[key]};
   }
 };
-const smart=installAssistant({control:appControl,accounts:()=>app.profiles.map(p=>p.name),request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,
+const smart=installAssistant({sports,control:appControl,accounts:()=>app.profiles.map(p=>p.name),request,escape:e,icon,text:smartText,number,toast,settings:()=>settings,player:{now:nowPlaying,act:playerAct,duck:duckPlayer},goTo:setView,
   image:s=>historyArt(s.profile?corrected(s,s.type,s.profile):s),openSettings:()=>smart.settings(),openWork:(s,group)=>openWorkSource(s,group),mark:img=>film.mark(img),
   opened:()=>{const d=!$('#detailsModal').classList.contains('hidden')&&app.currentDetail;return d&&['movie','series'].includes(d.type)?{type:d.type,name:d.item.name,sources:[{...d.item,type:d.type,profile:d.owner}],facts:{},resume:Boolean(resumeRecord({type:d.type,item:d.item},app.progressMeta,app.seriesProgress))}:null;},closeWork:()=>closeDetails(true),
   play:(s,group)=>{takeSource(s,group);return play(s,s.type,s.id,s.extension);},

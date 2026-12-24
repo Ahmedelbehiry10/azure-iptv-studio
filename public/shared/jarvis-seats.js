@@ -10,6 +10,7 @@ export function stand({place,films=0,focus=-1,shape,flip}){
   }
   if(shape<1.05)return {x:0,y:.75,z:-.4,r:Math.min(.6,W*.5)};
   if(place==='home'||place==='film')return {x:flip*W*.735,y:.24,z:-.25,r:Math.min(.66,W*.23)};
+  if(place==='match')return {x:flip*W*.78,y:.27,z:-.25,r:Math.min(.68,W*.23)};
   if(place==='section')return {x:flip*W*.76,y:.36,z:-.25,r:.60};
   return {x:flip*W*.62,y:.32,z:0,r:.66};
 }
@@ -19,7 +20,7 @@ export function seat({place,n,i,focus=-1,shape,flip,diving=false}){
   if(diving&&(i===focus||n===1))return {x:0,y:0,z:EYE-1.02,h:Math.max(1.55,shape*1.1),yaw:0,dim:0};
   if(place!=='hall'){
     if(shape<1.05)return {x:0,y:-.15,z:-.2,h:.01,yaw:0,dim:1};
-    return place==='section'?{x:flip*W*.375,y:.33,z:.15,h:1.24,yaw:flip*.12,dim:0}:{x:flip*W*(W<2.95?.33:.285),y:.16,z:.35,h:W<2.95?Math.max(1,1.55-(2.95-W)*.85):1.55,yaw:flip*.13,dim:0};
+    return place==='match'?{x:flip*W*.335,y:.25,z:.15,h:W<2.6?1.3:1.6,yaw:flip*.12,dim:0}:place==='section'?{x:flip*W*.375,y:.33,z:.15,h:1.24,yaw:flip*.12,dim:0}:{x:flip*W*(W<2.95?.33:.285),y:.16,z:.35,h:W<2.95?Math.max(1,1.55-(2.95-W)*.85):1.55,yaw:flip*.13,dim:0};
   }
   if(shape<1.05){const cols=n>4?3:2,w=Math.min(.62,W*1.8/cols),row=Math.floor(i/cols);return i===focus?{x:0,y:-.05,z:.9,h:1.15,yaw:0,dim:0}:{x:(i%cols-(cols-1)/2)*w*1.06,y:.15-row*w*1.55,z:0,h:w*1.4,yaw:0,dim:focus>=0?.85:0};}
   if(focus>=0){

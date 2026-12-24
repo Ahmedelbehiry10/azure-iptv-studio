@@ -5,6 +5,7 @@ import {spots} from './speech-script.js';
 import {orbit} from './orbit.js';
 import {appHands} from './app-hands.js';
 import {wakeListener,isGoodbye} from './wake-name.js';
+import {sportsRequest} from './sports-ask.js';
 const GENRES={comedy:['كوميدي','Comedy'],action:['أكشن','Action'],drama:['دراما','Drama'],crime:['جريمة','Crime'],horror:['رعب','Horror'],romance:['رومانسي','Romance'],thriller:['إثارة','Thriller'],scifi:['خيال علمي','Sci-fi'],fantasy:['فانتازيا','Fantasy'],adventure:['مغامرات','Adventure'],
   animation:['رسوم متحركة','Animation'],family:['عائلي','Family'],documentary:['وثائقي','Documentary'],war:['حرب','War'],history:['تاريخي','History'],mystery:['غموض','Mystery'],music:['موسيقى','Music'],western:['ويسترن','Western'],sport:['رياضة','Sport'],religious:['ديني','Religious']};
 const KIND={movie:['فيلم','Film'],series:['مسلسل','Series'],live:['قناة','Channel']};
@@ -41,7 +42,7 @@ export const mentions=(sentence,titles)=>spots(sentence,titles).map(h=>h.ref).fi
 /** Whether what was typed in the search box is said to the assistant rather than a title to look up. */
 export const isRequest=q=>/^(عاوز|عايز|عوز|هات|جيب|شغل|رشح|اقترح|دور|وريني|افتح|كمل|كمّل|وقف|ممكن|ايه|إيه|مين|فين|انهي|أنهي|حاجة|find|play|show|suggest|recommend|open|what|which|who|i want|i need|something|can you|continue|resume)(\s|$)/i.test(q.trim().replace(/[\u064b-\u065f]/g,''))||q.trim().split(/\s+/).length>5||/[?؟]$/.test(q.trim());
 
-export function installAssistant({request,escape:e,icon,text,country,number,image,settings,toast,openSettings,openWork,mark,opened,closeWork,play,resume,episodes,seasonOf,ordinary,recent,favorite,player,goTo,enter,leave,control,accounts=()=>[]}){
+export function installAssistant({request,escape:e,icon,text,country,number,image,settings,toast,openSettings,openWork,mark,opened,closeWork,play,resume,episodes,seasonOf,ordinary,recent,favorite,player,goTo,enter,leave,control,sports,accounts=()=>[]}){
   const api=window.novaDesktop,bars='<i></i><i></i><i></i><i></i>',langKey='azure.voiceLanguage.v1';
   const mic='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="talk-slash" d="M4 4l16 16"/></svg>',loud='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="talk-slash" d="M4 4l16 16"/></svg>';
   const still=()=>!settings().animations||matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -77,14 +78,14 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(!film&&returning==='playing'){returning='';if(used&&shelf)setTimeout(()=>{if(!over()&&!scene.isOpen&&used){if(origin!==null)scrollTo({top:origin,behavior:'instant'});open();show(shelf.rows,shelf.tag);}},260);}
   }
   function caption(words,me=false){scene.say(words,me);const p=mini.querySelector('p');p.textContent=me?'':words.slice(-220);clearTimeout(captionTimer);captionTimer=setTimeout(()=>{p.textContent='';},7000);}
-  const IDEAS=()=>[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
+  const IDEAS=()=>sports.isOn()?[text('ماتشات النهارده إيه؟','What matches are on today?'),text('إيه الماتشات الشغالة دلوقتي؟','Which matches are on now?'),text('ماتشات بكرة','Matches tomorrow')]:[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
   const ideas=()=>IDEAS().map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('');
-  const about=row=>{const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' · ');};
+  const about=row=>{if(row.type==='match')return row.about;const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' · ');};
   const nameOf=row=>row.name||row.sources[0].name;
   /** The posters that can be seen on the page now, with the place of each. */
   function posters(){
     const out=[],seen=new Set();for(const img of document.querySelectorAll('#mainView img')){
-      const r=img.getBoundingClientRect();if(r.width<44||r.height<56||r.width>420||r.bottom<90||r.top>innerHeight-40||r.right<0||r.left>innerWidth||!img.src||img.getAttribute('aria-hidden')||/logo/.test(img.className)||seen.has(img.src))continue;seen.add(img.src);
+      const r=img.getBoundingClientRect();if(img.closest('.sp-view')||r.width<44||r.height<56||r.width>420||r.bottom<90||r.top>innerHeight-40||r.right<0||r.left>innerWidth||!img.src||img.getAttribute('aria-hidden')||/logo/.test(img.className)||seen.has(img.src))continue;seen.add(img.src);
       const owner=img.closest('[data-id],[aria-label],button,article'),name=(owner?.querySelector('h1,strong')?.textContent||owner?.getAttribute('aria-label')||'').trim().slice(0,90);if(name&&out.some(o=>o.name===name))continue;out.push({key:'home:'+out.length,name,art:img.src,rect:{left:r.left,top:r.top,width:r.width,height:r.height},from:img});if(out.length===10)break;}
     return out;
   }
@@ -96,7 +97,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   function close(){if(!scene.isOpen)return;scene.close();leave();if(!returning)origin=null;place();}
   function show(rows,tag=''){
     shelf={rows,tag};shelves=[...shelves.filter(s=>s.rows!==rows),shelf].slice(-12);pointed=openRef=0;if(over())return;if(inside())closeWork();atWork=false;if(!scene.isOpen)open();scene.actions('');
-    scene.set(rows.map(({ref,row})=>({key:row.type+':'+(row.key||nameOf(row)),ref,name:nameOf(row),about:about(row),live:row.type==='live',art:settings().images?row.sources.map(image).find(Boolean)||'':''})),{tag});
+    scene.set(rows.map(({ref,row})=>({key:row.type+':'+(row.key||nameOf(row)),ref,name:nameOf(row),about:about(row),live:row.type==='live',art:row.type==='match'?row.art:settings().images?row.sources.map(image).find(Boolean)||'':''})),{tag});
   }
   /** Lights the title that is being spoken of. Between two titles the scene goes through the cards by itself. */
   function point(words,all=false){
@@ -109,7 +110,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(!all)return scene.light(refs.at(-1));refs.slice(0,4).forEach((r,i)=>tour.push(setTimeout(()=>scene.light(r),350+i*1900)));
   }
   /** Every title that was found in this conversation; those on the screen first. */
-  const allNames=()=>{const seen=new Set(),out=[];for(const s of [shelf,...shelves.toReversed()])for(const {ref,row} of s?.rows||[]){const name=nameOf(row);if(!seen.has(name)){seen.add(name);out.push({ref,name});}}return out;};
+  const allNames=()=>{const seen=new Set(),out=[];for(const s of [shelf,...shelves.toReversed()])for(const {ref,row} of s?.rows||[]){for(const name of waysOf(row))if(!seen.has(name)){seen.add(name);out.push({ref,name});}}return out;};
   let read={key:'',hits:[]};
   /** Where the words name titles. The words grow while they are spoken, the answer is worked out once for each piece. */
   function named(words){const key=(shelf?.rows[0]?.ref||0)+'|'+shelves.length+'|'+words;if(read.key!==key)read={key,hits:spots(words,allNames())};return read.hits;}
@@ -119,7 +120,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(!has(shelf)){const s=shelves.findLast(has)||{rows:[{ref,row:found[ref-1]}],tag:''};show(s.rows,s.tag);}else if(!scene.isOpen||inside())show(shelf.rows,shelf.tag);
     tour.forEach(clearTimeout);tour=[];scene.light(ref);
   }
-  const shelfNames=()=>(shelf?.rows||[]).map(({ref,row})=>({ref,name:nameOf(row)}));
+  const shelfNames=()=>(shelf?.rows||[]).flatMap(({ref,row})=>waysOf(row).map(name=>({ref,name})));
+  /** A match is known by either of its teams. */
+  function waysOf(row){return row.type==='match'?row.also:[nameOf(row)];}
+  const tell=(row,ref)=>row.type==='match'?{ref,...sports.brief(row.match)}:brief(row,ref);
   /** The voice has come this far: these words are written, and the title that it is at stands in front. */
   function follow(words,at){
     if(mine)heardDone();if(at<reached)openAt=led.at=0;reached=at;answer=words;const end=words.slice(at).search(/\s/);caption(end<0?words:words.slice(0,at+end));
@@ -143,12 +147,15 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
 
   // --- what it can do in the app
   const keep=rows=>rows.map(row=>{const ref=found.length+1;found.push(row);return {ref,row};});
-  const at=ref=>ref||!inside()?found[(ref||scene.lit)-1]:opened();
+  const at=ref=>ref||!inside()?found[(ref||scene.lit)-1]||(ref?undefined:front()):opened();
+  /** The match that the sports section shows large. */
+  function front(){const m=sports.front();return m&&{type:'match',match:m,name:sports.nameOf(m),also:[],sources:[{}],facts:{}};}
   function planWords(p){
     const y=p.year_from&&p.year_to?(p.year_from===p.year_to?String(p.year_from):p.year_from+' – '+p.year_to):p.year_from?text('من ','From ')+p.year_from:p.year_to?text('لحد ','Up to ')+p.year_to:'';
     return [p.type!=='all'?text(...KIND[p.type]):'',...p.titles.slice(0,1),...p.like.slice(0,1).map(n=>text('زي ','Like ')+n),...p.genres.map(g=>GENRES[g]&&text(...GENRES[g])),...p.people.slice(0,1),...p.countries.map(country),y,p.minutes_max?text('أقل من ','Under ')+number(p.minutes_max)+text(' دقيقة',' min'):'',p.rating_min?'★ '+p.rating_min+'+':''].filter(Boolean).slice(0,7).join(' · ');
   }
-  async function playRow(row,season,episode){
+  async function playRow(row,season,episode,words=''){
+    if(row.type==='match'){const r=await sports.ready(row.match,words);if(!r.ok)return r;await leavePage(row);const {go,...said}=r;await go();return {...said,playing:row.name};}
     const s=row.sources[0];
     if(row.type!=='series'){await leavePage(row);await (row.resume?resume(row):play(s,row));return {ok:true,playing:row.name||s.name};}
     if(!season&&!episode){await leavePage(row);await resume(row);return {ok:true,playing:row.name||s.name};}
@@ -166,7 +173,11 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   /** `stage` puts something on the screen when the words said before it have been heard. */
   async function run(step,signal,stage=fn=>fn()){
     const row=['play','details','favorite','show'].includes(step.tool)?at(step.ref):null;
-    if(['play','details','favorite'].includes(step.tool)&&!row)return {ok:false,error:'There is no title with that number. Use find first.'};
+    if(['play','details','favorite'].includes(step.tool)&&!row)return {ok:false,error:'There is no title with that number. Use find first, or matches for sports.'};
+    if(step.tool==='matches'){
+      const {rows=[],near:_,...r}=await sports.look({when:step.when,text:step.text});const kept=keep(rows);if(kept.length)stage(()=>show(kept,sportsTag(step.when,step.text)));
+      return {...r,...(r.ok?{matches:kept.map(({ref,row})=>tell(row,ref)),...(r.busy?{note:'The list is still being gathered; more may come.'}:r.trouble?{note:'The sources do not answer now, so scores may be old.'}:{})}:{})};
+    }
     if(step.tool==='find'){
       const r=await request('/api/ai/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'-',plan:step.find}),signal});
       if(!r.ok)return {ok:false,error:'The conditions were empty. Say what to look for.'};
@@ -175,10 +186,12 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     }
     if(step.tool==='show'){
       if(!row)return {ok:false,error:'There is no title with that number. Use find first.'};const ref=found.indexOf(row)+1;
-      stage(()=>{led={ref,at:reached};bring(ref);});return {ok:true,...brief(row,ref)};
+      stage(()=>{led={ref,at:reached};bring(ref);});return {ok:true,...tell(row,ref)};
     }
     if(step.tool==='recent'){const rows=keep(recent().slice(0,8));if(rows.length)stage(()=>show(rows,text('أكمل المشاهدة','Continue watching')));return {ok:true,titles:rows.map(({ref,row})=>({...brief(row,ref),...(row.stopped?{stopped:row.stopped}:{})}))};}
-    if(step.tool==='play')return playRow(row,step.season,step.episode);
+    if(step.tool==='play')return playRow(row,step.season,step.episode,step.text);
+    if(row?.type==='match'&&step.tool==='favorite')return {ok:false,error:'For a team or a competition use app with follow_sport.'};
+    if(row?.type==='match'&&step.tool==='details'){await openMatch(row);return {ok:true};}
     if(step.tool==='details'){if(row.type==='live')return playRow(row);if(inside()&&!step.ref)return {ok:true,note:'This page is already open.'};mark(page.querySelector('.orbit-card.is-lit img')||scene.cards().find(c=>c.ref===step.ref)?.el.querySelector('img'));await scene.dive(step.ref||scene.lit);await leavePage();openAt=reached;openRef=found.indexOf(row)+1;await openWork(row.sources[0],row);return {ok:true};}
     if(step.tool==='favorite')return {ok:true,in_favorites:favorite(row.sources[0],row.type)};
     if(step.tool==='page'){if(player.now()){returning='';player.act('close');}await toWork();if(inside())closeWork();await goTo(step.page);return {ok:true};}
@@ -190,6 +203,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       const a=step.action;if(!a)return {ok:false,error:'Unknown action.'};
       if(['download','follow'].includes(a)){const w=at(step.ref);if(!w)return {ok:false,error:'There is no title with that number. Use find first.'};if(a==='follow')await leavePage();return control[a](w,step.season,step.episode);}
       if(a==='minimize'){await api?.talk?.('minimize');return {ok:true};}
+      if(a==='follow_sport'||a==='unfollow_sport')return sports.follow(step.text,a==='follow_sport');
       if(a==='back'&&scene.isOpen){close();return {ok:true};}
       await toWork();
       if(a==='show_all'){if(!everything.rows.length)return {ok:false,error:'Nothing was found yet. Use find first.'};control.showAll(everything.rows,everything.tag);return {ok:true,shown:everything.rows.length};}
@@ -201,7 +215,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   }
   // In the workshop theme the assistant speaks like the computer of the house.
   const context=()=>{const c=seen();const manner={stark:'butler',gate:'guide'}[document.documentElement.dataset.world];return manner?{...(c||{}),manner}:c;};
-  const seen=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:n;};
+  const seen=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:!n&&front()?{sports_page:{match_in_front:{ref:0,name:front().name}}}:n;};
 
   // --- typed conversation
   function setup(reason,source){
@@ -214,20 +228,40 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     try{
       for(let i=0;i<16;i++){
         const r=await request('/api/ai/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,now:context()}),signal});if(signal?.aborted||busy!==current)return;
-        if(!r.ok){setup(r.reason,r.chosen);const q=messages.at(-1)?.content;messages.pop();if(q&&!q.startsWith('[app]'))await plainSearch(q,signal);return;}
+        if(!r.ok){const words=messages.at(-1)?.content;if(words&&!words.startsWith('[app]')&&await matchesOnly(words,signal))return;setup(r.reason,r.chosen);const q=messages.at(-1)?.content;messages.pop();if(q&&!q.startsWith('[app]'))await plainSearch(q,signal);return;}
         const {step}=r;messages.push({role:'assistant',content:r.wrote});
         if(step.say&&step.say.trim()!==told){
           // Aloud, the words are written and the titles come forward as the voice reaches them.
           told=said=step.say.trim();if(speak&&aloud)void speak(said);else{caption(said);point(said,true);}
         }
         if(step.tool==='none')return;
-        let result;try{if(!['find','recent','end','player','favorite','setting'].includes(step.tool)&&!await heard())return;result=await run(step,signal,stage);}catch(error){if(signal?.aborted)return;result={ok:false,error:String(error.message||error).slice(0,200)};}
+        let result;try{if(!['find','recent','matches','end','player','favorite','setting'].includes(step.tool)&&!await heard())return;result=await run(step,signal,stage);}catch(error){if(signal?.aborted)return;result={ok:false,error:String(error.message||error).slice(0,200)};}
         if(busy!==current)return;messages.push({role:'user',content:'[app] '+JSON.stringify(result)});
         // An action that worked and was already announced needs no second answer.
-        if(step.tool==='end'||result.ok&&step.say&&!['find','recent','look','press','write'].includes(step.tool)&&!(step.tool==='app'&&step.action==='search')&&!(step.tool==='player'&&step.player==='status'))return;
+        if(step.tool==='end'||result.ok&&step.say&&!['find','recent','matches','look','press','write'].includes(step.tool)&&!(step.tool==='app'&&step.action==='search')&&!(step.tool==='player'&&step.player==='status'))return;
       }
     }catch(error){if(!signal?.aborted&&busy===current)setup('offline');}
     finally{if(busy===current){busy=null;state('asleep');}}
+  }
+  const DAYS={live:['شغالة دلوقتي','On now'],today:['النهارده','Today'],tomorrow:['بكرة','Tomorrow'],week:['الأسبوع','Week'],month:['الشهر','Month'],yesterday:['امبارح','Yesterday']};
+  function sportsTag(when,words){return [words,text(...(DAYS[when]||DAYS.today))].filter(Boolean).join(' · ');}
+  async function openMatch(row){await scene.dive(found.indexOf(row)+1);await leavePage();finish();await sports.present(row.match);}
+  /** A plain request about matches is answered here, without any model. False when the words are not one. */
+  async function matchesOnly(q,signal){
+    const want=sportsRequest(q);if(!want)return false;const whens=want.when?[want.when]:want.play&&want.text?['month']:want.result?['live','today','yesterday']:want.text?['month']:['today'];let r=null,when=whens[0];
+    const here=want.play&&!want.text&&!want.when&&(at(0)?.type==='match'?at(0):front());if(here){const done=await playRow(here).catch(error=>({ok:false,error:error.message}));if(done.ok)return true;if(done.ask){finish();sports.choose(here.match);return true;}caption(sports.whyNot(here.match));return true;}
+    try{for(when of whens){r=await sports.look({when,text:want.text});if(signal?.aborted)return true;if(!r.ok)break;
+      // Who asks for a result does not mean a match that has not begun.
+      if(want.result&&!want.when)r.rows=r.rows.filter(x=>['live','over'].includes(x.match.state));if(r.rows.length)break;}
+      if(want.result&&r.ok&&!r.rows.length)r=await sports.look({when:when='month',text:want.text});}catch(error){if(!signal?.aborted)caption(error.message);return true;}
+    const said=words=>{caption(words);point(words,true);messages.push({role:'assistant',content:words});};
+    if(!r.ok){said(text('لسه ماختارتش بطولات تتابعها. افتح الرياضة واختار اهتماماتك.','You have not chosen competitions yet. Open Sports and choose your interests.'));return true;}
+    if(!r.rows.length){said(text('مالقيتش مباريات للطلب ده.','I found no matches for that.')+(r.near?' '+text('أقرب مباراة','Next match')+': '+sports.tell(r.near):''));if(want.text&&!r.near)await plainSearch(q,signal);return true;}
+    if(want.play){
+      const first=r.rows.find(x=>['live','soon'].includes(x.match.state))||r.rows[0],kept=keep([first]);show(kept,sportsTag(when,want.text));const done=await playRow(first).catch(error=>({ok:false,error:error.message}));if(done.ok||signal?.aborted)return true;
+      said(sports.tell(first.match));if(done.ask){await leavePage();sports.choose(first.match);}return true;
+    }
+    show(keep(r.rows),sportsTag(when,want.text));said(r.rows.slice(0,4).map(x=>sports.tell(x.match)).join(' '));return true;
   }
   /** Without a model the words still find titles in the ordinary way, and they are shown alike. */
   async function plainSearch(q,signal){
@@ -235,9 +269,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     const kept=$('.orbit-actions').innerHTML;show(keep(rows.map(r=>({type:r.data.type,name:r.name,sources:[r.data],facts:{year:r.data.year}}))),text('نتايج البحث العادي','Ordinary search results'));scene.actions(kept);
   }
   let typing=null;
-  async function ask(words){
+  /** `plain`: a request of the app's own buttons, which needs no model when it is about matches. */
+  async function ask(words,plain=false){
     const q=String(words||'').trim().slice(0,500);if(!q)return;heardTurn++;heardWords=q;if(used&&isGoodbye(q,called.name,called.heard))return finish();alive();clearInterval(ending);ending=null;sleepWhy='';if(!over()&&!inside()&&!atWork)open();scene.actions('');caption(q,true);messages.push({role:'user',content:q});mine=answer='';if(talk.type(q))return;
-    typing?.abort();typing=new AbortController();talk.hush();await reply(typing.signal,talk.on?line=>aloud?talk.say(line):null:null);
+    typing?.abort();typing=new AbortController();talk.hush();if(plain&&await matchesOnly(q,typing.signal))return;await reply(typing.signal,talk.on?line=>aloud?talk.say(line):null:null);
   }
 
   // --- spoken conversation
@@ -265,24 +300,26 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   function chime(){try{const c=new AudioContext(),g=c.createGain();g.connect(c.destination);g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.12,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.55);for(const [f,t] of [[660,0],[990,.12]]){const o=c.createOscillator();o.frequency.value=f;o.connect(g);o.start(c.currentTime+t);o.stop(c.currentTime+.6);}setTimeout(()=>c.close(),900);}catch{}}
   async function byName(rest,lead){
     chime();void api.talk('front').catch(()=>{});if(isGoodbye(rest)){lead();return wakeup.refresh();}
-    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();caption(text('أيوه، سامعك','Yes, I am listening'));if(!rest)scene.actions(ideas());}await talk.start(lead);}else lead();
+    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();caption(text('أيوه، سامعك','Yes, I am listening'));if(!rest){scene.actions(ideas());void matchesFirst();}}await talk.start(lead);}else lead();
   }
   function setCalled(v){called={name:v.name||'',wake:Boolean(v.wake),heard:v.heard||[]};wakeup.refresh();if(!called.wake)waiting=false;paint();}
   if(api?.talk)setTimeout(()=>request('/api/ai/wake').then(setCalled).catch(()=>{}),2500);
 
   function wake(){
-    if(!talk.on){alive();sleepWhy='';const fresh=!scene.isOpen;if(!over()&&!inside()){open();if(fresh){caption(text('قولّي نفسك تتفرج على إيه','Tell me what you feel like watching'));scene.actions(ideas());}}void talk.start();}
+    if(!talk.on){alive();sleepWhy='';const fresh=!scene.isOpen;if(!over()&&!inside()){open();if(fresh){caption(sports.isOn()?text('اسألني عن أي ماتش','Ask me about any match'):text('قولّي نفسك تتفرج على إيه','Tell me what you feel like watching'));void matchesFirst();scene.actions(ideas());}}void talk.start();}
     else if(talk.muted)talk.mute(false);else if(now==='speaking')talk.hush();else{talk.end();if(!scene.isOpen&&!over()&&!shelf)finish();}
   }
+  /** Called in the sports section: its matches are the first thing in its hands. */
+  async function matchesFirst(){if(!sports.isOn()||shelf)return;const rows=await sports.fronts().catch(()=>[]);if(rows.length&&scene.isOpen&&!shelf&&!busy)show(keep(rows),text('أهم المباريات','Top matches'));}
   function forget(){finish();messages=[];found=[];}
   document.addEventListener('click',async ev=>{
     const b=ev.target.closest?.('[data-talk],[data-talk-say],[data-talk-open],[data-talk-play],[data-talk-card],[data-talk-home]');if(!b||b.tagName!=='BUTTON')return;const d=b.dataset;
     try{
-      if(d.talkSay)await ask(d.talkSay);
+      if(d.talkSay)await ask(d.talkSay,true);
       else if(d.talkCard){alive();tour.forEach(clearTimeout);tour=[];scene.light(Number(d.talkCard));}
       else if('talkHome' in d){const c=scene.cards().find(x=>x.el.contains(b)),node=c?.from;await scene.dive(c);finish();if(node?.isConnected)node.click();}
-      else if(d.talkOpen){const row=at(Number(d.talkOpen));await scene.dive(Number(d.talkOpen));await leavePage();await openWork(row.sources[0],row);}
-      else if(d.talkPlay){b.disabled=true;const r=await playRow(at(Number(d.talkPlay)));if(!r.ok)toast(r.error||r.choice_needed,true);b.disabled=false;}
+      else if(d.talkOpen){const row=at(Number(d.talkOpen));if(row.type==='match')return void await openMatch(row);await scene.dive(Number(d.talkOpen));await leavePage();await openWork(row.sources[0],row);}
+      else if(d.talkPlay){b.disabled=true;const row=at(Number(d.talkPlay)),r=await playRow(row);if(r.ask){finish();sports.choose(row.match);}else if(!r.ok)toast(row.type==='match'?sports.whyNot(row.match):r.error||r.choice_needed,true);b.disabled=false;}
       else if(d.talk==='orb'){ev.stopPropagation();wake();}
       else if(d.talk==='mute')talk.mute(!talk.muted);
       else if(d.talk==='aloud'){aloud=!aloud;localStorage.setItem('azure.talk.aloud',aloud?'on':'off');if(!aloud)talk.hush();paint();}

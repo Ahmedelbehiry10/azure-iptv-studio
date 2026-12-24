@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { readXmltv, programmesFor, channelKey } from './desktop/xmltv.mjs';
 import {sportsBoard} from './desktop/sports-board.mjs';
+import {crestStore} from './desktop/crests.mjs';
 import { spawn } from 'node:child_process';
 import { normalizeXtreamItems, flattenEpisodes, isDirectDownloadExtension, episodeFilename, safeFilename } from './public/shared/nova-core.js';
 import { playlistText } from './public/shared/playlist-export.js';
@@ -105,6 +106,7 @@ const metadataFetch=(...args)=>{keyUsage?.note(args[0]);return metadataSource(..
 export function useMetadataFetch(fn){metadataSource=fn;}
 const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.resolve(name,options),fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'public-metadata-v1.json')});
 // Matches of the coming month. Its pages are asked only after the person has opened the section once, and never told who asks.
+const crest=crestStore();
 const sports=sportsBoard({dir:DATA_DIR,fetchImpl:(...args)=>metadataSource(...args)});
 const sportsTimer=setInterval(()=>{sports.wanted().then(yes=>yes&&sports.renew()).catch(()=>{});},20*60000);sportsTimer.unref();
 const artwork=titleArt({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'title-art-v1.json')});
@@ -909,7 +911,7 @@ async function serveStatic(pathname, res) {
     if (pathname === '/' && bundledHls) {
       content = Buffer.from(content.toString('utf8').replace('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js', '/vendor/hls.min.js'));
     }
-    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https:; img-src 'self' http: https: data:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, ...(ISSUE_COOKIE_OVER_HTTP ? {'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`} : {}) });
+    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https:; img-src 'self' http: https: data: blob:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, ...(ISSUE_COOKIE_OVER_HTTP ? {'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`} : {}) });
     res.end(content);
   } catch { fail(res, 'Not found', 404); }
 }
@@ -1395,7 +1397,8 @@ async function route(req, res) {
     if(req.method==='POST'&&path==='/api/sports/fix')return json(res,await sports.fix(await readJson(req,4000)));
     if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,menu);}
     if(req.method==='GET'&&path==='/api/sports/live')return json(res,await sports.live());
-    if(req.method==='GET'&&path==='/api/sports/matches')return json(res,await sports.matches({everything:reqUrl.searchParams.get('all')==='1'}));
+    if(req.method==='GET'&&path==='/api/sports/matches')return json(res,await sports.matches({everything:reqUrl.searchParams.get('all')==='1',...(reqUrl.searchParams.get('past')==='1'?{from:Date.now()-48*36e5}:{})}));
+    if(req.method==='GET'&&path==='/api/sports/crest'){try{const {data,type}=await crest(reqUrl.searchParams.get('u')||'');res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});return res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});return res.end();}}
   }
   if(path==='/api/episode-search'&&req.method==='GET')return json(res,await episodeIndex.query(String(reqUrl.searchParams.get('q')||'').slice(0,150),profiles));
   if(path==='/api/episode-index'&&req.method==='POST'){
