@@ -3,7 +3,7 @@
 import {best,layer} from './shared/scene-pictures.js';
 const root=document.documentElement,main=document.getElementById('mainView'),nav=document.querySelector('#sidebar .nav');
 const KINDS={cinema:'night',gallery:'day'},PLACES={home:'home',live:'live',sports:'live',party:'live',movie:'movie',series:'series',settings:'settings'};
-let worker=null,box=null,canvas=null,sent='',timer=0,late=0,failed=false,head=null,pointed='',pictureKey='',turn=0,drawn='';
+let mood='',worker=null,box=null,canvas=null,sent='',timer=0,late=0,failed=false,head=null,pointed='',pictureKey='',turn=0,drawn='';
 const kind=()=>KINDS[root.dataset.world]||'',still=()=>root.dataset.motion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sharp=r=>{const w=r.width||innerWidth,h=r.height||innerHeight,k=Math.min(devicePixelRatio||1,2560/w,1600/h);return {w:Math.round(w*k),h:Math.round(h*k)};};
 const shown=id=>{const el=document.getElementById(id);return Boolean(el)&&!el.classList.contains('hidden');},view=()=>nav?.querySelector('.nav-item.active[data-view]')?.dataset.view||'home',talking=()=>root.dataset.orbit==='on'&&!over();
@@ -38,7 +38,7 @@ function tell(){
   if(!kind()){if(worker)close();failed=false;root.removeAttribute('data-room-off');head?.remove();head=null;return;}
   title();if(worker&&drawn!==kind())close();if(!worker)open();if(!worker)return;put();
   const away=box.parentElement===document.body&&scrollY>innerHeight*.62,playing=shown('playerModal')&&!document.body.classList.contains('mini-playback')||[...document.querySelectorAll('video')].some(v=>!v.paused&&!v.ended&&v.clientWidth>innerWidth*.5);
-  const next={run:!document.hidden&&!away&&!playing,still:still(),flip:root.dir==='ltr'?-1:1,size:sharp(box.getBoundingClientRect()),hour:sunHour(new Date()),place:place()},key=JSON.stringify({...next,hour:Math.round(next.hour*4)});
+  const next={run:!document.hidden&&!away&&!playing,still:still(),flip:root.dir==='ltr'?-1:1,size:sharp(box.getBoundingClientRect()),hour:sunHour(new Date()),place:place(),mood,cards:talking()?document.querySelectorAll('.orbit-card:not(.is-gone)').length:0},key=JSON.stringify({...next,hour:Math.round(next.hour*4)});
   if(key!==sent){sent=key;worker.postMessage(next);}choose();
 }
 const soon=()=>{clearTimeout(timer);timer=setTimeout(tell,40);clearTimeout(late);late=setTimeout(tell,900);};
@@ -71,5 +71,6 @@ new MutationObserver(()=>{if(kind()&&talking())soon();}).observe(document.body,{
 document.addEventListener('visibilitychange',tell);addEventListener('resize',soon);for(const e of ['play','pause','ended'])document.addEventListener(e,()=>{if(kind())soon();},true);
 addEventListener('scroll',()=>{if(!kind()||!box)return;drift();clearTimeout(timer);timer=setTimeout(tell,120);},{passive:true});
 let asked=0;addEventListener('pointermove',e=>{if(!worker||asked)return;asked=requestAnimationFrame(()=>{asked=0;worker?.postMessage({aim:[e.clientX/innerWidth-.5,e.clientY/innerHeight-.5]});});},{passive:true});
+root.addEventListener('azure:mind-mood',e=>{mood=e.detail;if(worker)worker.postMessage({mood});});
 let beat=0;root.addEventListener('azure:voice-level',e=>{if(!worker||Math.abs(e.detail-beat)<.015)return;beat=e.detail;worker.postMessage({amp:beat});});
 setInterval(()=>{if(worker)tell();},300000);tell();

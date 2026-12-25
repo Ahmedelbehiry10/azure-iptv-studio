@@ -59,6 +59,8 @@ export function orbit({icon,labels,still}){
     cards.forEach((c,i)=>{const s=onScreen(seat({place:'hall',n:cards.length,i,focus:lit,shape:width/height,flip}),.667,width,height);c.going?.cancel();c.el.style.setProperty('--card-w',s.w.toFixed(1)+'px');c.el.style.setProperty('--card-h',s.h.toFixed(1)+'px');c.el.classList.toggle('is-lit',i===lit);c.el.classList.toggle('is-near',i===near);c.el.classList.toggle('is-tiny',lit>=0&&i!==lit);put(c,{x:s.x-width/2,y:s.y,z:0,turn:0,fade:1});});
     tellGate('azure:mind-hand',{cards:cards.map(({key,art})=>({key,art})),lit,near});
   }
+  // The cinema and the gallery: the light of the projector and the hanging water are the assistant, and the cards come out of them.
+  const room=()=>['cinema','gallery'].includes(document.documentElement.dataset.world)&&Boolean(document.querySelector('#roomScene.is-ready'));
   document.documentElement.addEventListener('azure:mind-plain',e=>cards.find(c=>c.key===e.detail)?.el.classList.add('is-plain'));
   /** One card goes to its place by way of others, from wherever it is now. */
   function travel(c,seat,ways,ms,wait=0){
@@ -128,7 +130,7 @@ export function orbit({icon,labels,still}){
     const old=new Map(cards.map(c=>[c.key,c])),water=temple(),base=water?wings(next.length,size()):seats(next.length,{...size(),ring:around});
     const made=next.map(c=>{
       const was=old.get(c.key);if(was&&!c.rect){old.delete(c.key);const e=face(c);e.style.cssText=was.el.style.cssText;was.el.replaceWith(e);return {...c,el:e};}
-      const e=face(c),n={...c,el:e,under:water};put(n,water?deep():c.rect?from(c.rect,base,size().width):{x:0,y:size().height*.86,z:-420,turn:-200,fade:0,sx:.3,sy:.3});stage.append(e);return n;
+      const e=face(c),n={...c,el:e,under:water};put(n,water?deep():c.rect?from(c.rect,base,size().width):room()?{x:0,y:size().height*.42,z:-900,turn:0,fade:0,sx:.12,sy:.12}:{x:0,y:size().height*.86,z:-420,turn:-200,fade:0,sx:.3,sy:.3});stage.append(e);return n;
     });
     drop([...old.values()]);cards=made;order=water?[...made]:[];births.forEach(clearTimeout);births=[];ring=around;lit=peek=-1;phase=0;rest=performance.now()+(around?900:2600);stage.classList.remove('is-turning');$('.orbit-tag').textContent=tag;colour('');
     stage.style.setProperty('--card-w',base.w+'px');stage.style.setProperty('--card-h',base.h+'px');void stage.offsetWidth;if(water&&!shutGate)shutGate=setTimeout(rise,60);arrange(still()?0:Math.min(70,520/Math.max(1,made.length)));turn();
@@ -157,7 +159,7 @@ export function orbit({icon,labels,still}){
     const want=mood==='listening'?.12+Math.min(1,level*1.25)*.88:mood==='speaking'?.42+.2*Math.sin(t/140)+.12*Math.sin(t/57):mood==='thinking'||mood==='opening'?.24:.08;
     amp+=(want-amp)*.14;live+=(1-live)*.05;
     // In the Iron Man and temple themes JARVIS or the gate of the page's scene is the assistant; it only needs to know how strong the voice is.
-    if(world==='stark'&&document.getElementById('starkScene')||world==='gate'&&document.getElementById('gateScene')){document.documentElement.dispatchEvent(new CustomEvent('azure:voice-level',{detail:amp}));if(!still())frame=requestAnimationFrame(draw);return;}
+    if(world==='stark'&&document.getElementById('starkScene')||world==='gate'&&document.getElementById('gateScene')||room()){document.documentElement.dispatchEvent(new CustomEvent('azure:voice-level',{detail:amp}));if(!still())frame=requestAnimationFrame(draw);return;}
     const x=W/2,y=H-Number(el.dataset.base||118),R=34+amp*14;
     const halo=g.createRadialGradient(x,y,R*.4,x,y,R*5.5);halo.addColorStop(0,`rgba(${gold},${.3*live})`);halo.addColorStop(1,`rgba(${gold},0)`);g.fillStyle=halo;g.fillRect(x-R*6,y-R*6,R*12,R*12);
     if(quality>0){
