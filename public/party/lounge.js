@@ -33,7 +33,7 @@ const initial=name=>Array.from(String(name).trim())[0]?.toUpperCase()||'؟';
 
 export function lounge({root,video,request,online=false,call=null,film=null,host=null,leave=null,status=null}){
  const box=document.createElement('section');box.className='pr'+(host?' is-host':' is-guest');box.setAttribute('aria-label',say('غرفة المشاهدة','Watch room'));
- box.innerHTML=`<div class="pr-stage"><img class="pr-art" alt="" hidden><div class="pr-frame" aria-hidden="true"></div><div class="pr-shade" aria-hidden="true"></div>
+ box.innerHTML=`<canvas class="pr-air" width="48" height="27" aria-hidden="true"></canvas><div class="pr-stage"><img class="pr-art" alt="" hidden><div class="pr-frame" aria-hidden="true"></div><div class="pr-shade" aria-hidden="true"></div>
  <header class="pr-top"><button type="button" class="pr-home">${svg('home')}<span>${host?say('مكتبتي','My library'):say('مغادرة','Leave')}</span></button><div>
   ${host?`<button type="button" class="pr-round pr-quiet" data-open="more" aria-label="${say('المزيد','More')}" title="${say('المزيد','More')}">${svg('more')}</button>`:''}<button type="button" class="pr-pill pr-quiet pr-chat-toggle"></button>${host?`<button type="button" class="pr-pill pr-white" data-open="door">${say('دعوة','Invite')}</button>`:''}</div></header>
  <div class="pr-mid"><p class="pr-big" role="status"></p><p class="pr-small"></p><div class="pr-mid-acts"></div></div>
@@ -55,7 +55,8 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  if(!host&&video){video.controls=false;stage.prepend(video);}
  const scene=scenery(host?document.body:box);if(host)document.body.insertBefore(scene.el,box);
  const PREF='infinity.party.view',pref={view:'crop',chat:'side',text:'normal',fly:true,door:'ask',send:'high'};try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch{}if(pref.view!=='fill')pref.view='crop';
- const phone=()=>innerWidth<700&&innerHeight>innerWidth;
+ // While somebody types on a phone the keyboard takes half of the window, so the shape of the window says nothing then.
+ const typing=()=>document.activeElement===input,phone=()=>innerWidth<700&&(innerHeight>innerWidth||typing()&&box.classList.contains('is-phone')),lying=()=>!phone()&&innerHeight<=560&&matchMedia('(pointer:coarse)').matches,over=()=>!phone()&&(pref.chat==='over'||lying());
  let state=null,members=[],last=0,serial=0,rendered=0,disposed=false,timer,idle,noteTimer,chat=true,drag=null,frames=0,held=false,answered=0,blocked,voice,seen={},winner=null,waiting=0,opened='',word='';
  /** The room wears the theme of the host. */
  function wear(){
@@ -106,11 +107,21 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(matchMedia('(pointer:coarse)').matches)return;clicks=setTimeout(play,230);
  });
  async function full(){
-  if(phone()&&video&&!host){try{await video.requestFullscreen()}catch{video.webkitEnterFullscreen?.()}return;}
+  if(phone()&&video&&!host){
+   // The whole room turns with the film, so the chat stays on it as glass. Where a page cannot do that, the film goes alone.
+   try{if(document.fullscreenElement)return await document.exitFullscreen();await document.documentElement.requestFullscreen();await screen.orientation?.lock?.('landscape').catch(()=>{});}catch{video.webkitEnterFullscreen?.()}return;}
   const el=host?document.documentElement:box;
   try{if(document.fullscreenElement)await document.exitFullscreen();else if(el.requestFullscreen)await el.requestFullscreen();else video?.webkitEnterFullscreen?.();}catch{video?.webkitEnterFullscreen?.();}
  }
  find('.pr-full').onclick=full;
+
+ /* ---- the air of a phone: the film itself, far out of focus, behind the glass of the chat ---- */
+ const air=find('.pr-air').getContext('2d');let breath=0;
+ function breathe(at=0){
+  if(disposed)return;breath=requestAnimationFrame(breathe);if(at-breathe.last<90||document.hidden||!box.classList.contains('is-phone')||!video?.videoWidth||video.paused&&breathe.done===video.currentTime)return;
+  breathe.last=at;breathe.done=video.currentTime;try{air.globalAlpha=.3;air.drawImage(video,0,0,48,27);}catch{}
+ }
+ breathe.last=0;if(!host&&video)breathe();
 
  /* ---- where the film stands ---- */
  let area=null,spot='';
@@ -125,7 +136,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   }
   area=f;const whole=small?{left:0,right:innerWidth}:{left:0,right:innerWidth};
   scene.set(box.dataset.look,live,f,whole);scene.el.classList.toggle('is-off',!inside);
-  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);box.classList.toggle('chat-over',pref.chat==='over'&&!small);box.classList.toggle('big-text',pref.text==='big');
+  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);box.classList.toggle('chat-over',over());box.classList.toggle('is-lying',lying());box.classList.toggle('is-typing',small&&typing());box.classList.toggle('big-text',pref.text==='big');
   for(const [k,v] of [['--fx',f.left-s.left],['--fy',f.top-s.top],['--fw',f.width],['--fh',f.height]])box.style.setProperty(k,v+'px');
   const key=[f.left,f.top,f.width,f.height,pref.view].map(String).join();if(key!==spot){spot=key;(host?document.documentElement:box).classList.toggle('party-crop',pref.view==='crop');box.dispatchEvent(new CustomEvent('party-frame',{detail:f}));}
  }
@@ -139,7 +150,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  function settings(){
   const pop=find('[data-pop=set]');pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('إعدادات الغرفة','Room settings');pop.append(h);
   choice(pop,say('الفيلم','The film'),'view',[['crop',say('مالي المكان','Fills the space')],['fill',say('الصورة كاملة','Whole picture')]]);
-  if(!phone())choice(pop,say('الشات','Chat'),'chat',[['side',say('جنب الفيلم','Beside')],['over',say('فوق الفيلم','Over the film')]]);
+  if(!phone()&&!lying())choice(pop,say('الشات','Chat'),'chat',[['side',say('جنب الفيلم','Beside')],['over',say('فوق الفيلم','Over the film')]]);
   choice(pop,say('حجم الكلام','Text size'),'text',[['normal',say('عادي','Normal')],['big',say('كبير','Large')]]);
   if(!phone())flip(pop,say('الرسايل تظهر على الفيلم لما الشات مخفي','Show messages over the film when chat is hidden'),'fly');
   if(host){
@@ -365,8 +376,13 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   await send({op:'view',moving,here:!!video&&!video.hidden&&!video.paused});
   if(!disposed)timer=setTimeout(refresh,950);
  }
+ const vv=window.visualViewport;
+ // The keyboard of an iPhone lies over the page: the room is made as tall as what is left, so that the film stays in sight.
+ const fit=()=>{const cut=!host&&typing()&&vv&&vv.scale<1.05&&innerHeight-vv.height>80;box.style.height=cut?vv.height+'px':'';box.style.top=cut?vv.offsetTop+'px':'';box.style.bottom=cut?'auto':'';layout();log.scrollTop=log.scrollHeight;};
+ vv?.addEventListener('resize',fit);input.addEventListener('focus',fit);input.addEventListener('blur',()=>setTimeout(fit,60));
+ addEventListener('resize',fit);
  wear();setChat(true);wake();const clock=setInterval(tick,250),grow=new ResizeObserver(()=>{layout();tick();});grow.observe(stage);grow.observe(find('.pr-low'));addEventListener('resize',layout);layout();
  if(!host){early();refresh();}
  return {el:box,stage,get frame(){layout();return area;},show(on){box.hidden=scene.el.hidden=!on;if(on)layout();},render,note,pop:show,find,offer(w){winner=w;if(state)asks();},art(src){const i=find('.pr-art');i.hidden=!src;if(src&&i.src!==src)i.src=src;},call:speak=>voice?.join(speak),
-  dispose(){disposed=true;tape?.cancel();playing?.pause();ducks?.restore();files.close();scene.remove();document.documentElement.classList.remove('party-crop');removeEventListener('resize',layout);removeEventListener('keydown',keys,true);voice?.dispose();grow.disconnect();clearTimeout(timer);clearTimeout(idle);clearTimeout(noteTimer);clearInterval(clock);clearInterval(counting);if(!host&&video)root.append(video);box.remove();}};
+  dispose(){disposed=true;cancelAnimationFrame(breath);vv?.removeEventListener('resize',fit);removeEventListener('resize',fit);tape?.cancel();playing?.pause();ducks?.restore();files.close();scene.remove();document.documentElement.classList.remove('party-crop');removeEventListener('resize',layout);removeEventListener('keydown',keys,true);voice?.dispose();grow.disconnect();clearTimeout(timer);clearTimeout(idle);clearTimeout(noteTimer);clearInterval(clock);clearInterval(counting);if(!host&&video)root.append(video);box.remove();}};
 }
