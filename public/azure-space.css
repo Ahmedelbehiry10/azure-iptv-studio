@@ -250,6 +250,7 @@ html[data-world=grid] #detailsModal#detailsModal#detailsModal .person-work>b{col
 html[data-world=grid] #detailsModal#detailsModal#detailsModal .person-work>small{color:#92d2e0}
 :where(html[data-world=grid]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #05191d}
 :where(html[data-world=grid]) .day-card{border-radius:3px}
+html[data-world=grid] #mainView#mainView .cloud-form input{border-radius:3px}
 
 /* The space theme by hand. A black city drawn in light: ice blue edges, glass, cut corners, and one warm orange. */
 :root:root:root[data-world=grid]{

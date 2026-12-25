@@ -374,6 +374,8 @@ async function miniRoundTrip(page){
   await page.waitForFunction(()=>!document.body.classList.contains('mini-playback'));
   assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,document.querySelector('#video').currentSrc]),before);
   assert.ok(await page.evaluate(()=>window.__qaVideo===document.querySelector('#video')));
+  // The test film is 12 seconds long, and the controls stay when a film has ended: it starts again before they are timed.
+  await page.evaluate(()=>{const v=document.querySelector('#video');v.currentTime=0;return v.play();});
   await page.mouse.move(100,100);await page.mouse.move(200,180);
   await page.waitForFunction(()=>{const el=document.querySelector('.art-bottom'),v=document.querySelector('#video').getBoundingClientRect(),box=document.querySelector('.art-video-player').getBoundingClientRect();return getComputedStyle(el).visibility==='hidden'&&Math.abs(v.bottom-box.bottom)<2;},null,{timeout:8500});
 }
@@ -386,6 +388,6 @@ async function checkFrameColors(page){
   });
   assert.ok(new Set(points.map(p=>p.expected.join(','))).size>=4,'Expected different colours in decoded H.265 frames');
   const png=(await page.screenshot()).toString('base64');
-  const actual=await page.evaluate(async({png,points})=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(atob(png),s=>s.charCodeAt(0))],{type:'image/png'}));const ctx=new OffscreenCanvas(bmp.width,bmp.height).getContext('2d');ctx.drawImage(bmp,0,0);return points.map(p=>[...ctx.getImageData(p.x,p.y,1,1).data].slice(0,3));},{png,points});
+  const actual=await page.evaluate(async({png,points})=>{const bmp=await createImageBitmap(new Blob([Uint8Array.from(atob(png),s=>s.charCodeAt(0))],{type:'image/png'}));const ctx=new OffscreenCanvas(bmp.width,bmp.height).getContext('2d');ctx.drawImage(bmp,0,0);const k=bmp.width/innerWidth;/* a screen at 125% has more pixels than the page counts */return points.map(p=>[...ctx.getImageData(Math.floor(p.x*k),Math.floor(p.y*k),1,1).data].slice(0,3));},{png,points});
   for(let i=0;i<points.length;i++)assert.ok(actual[i].every((n,c)=>Math.abs(n-points[i].expected[c])<10),'Painted vs decoded RGB '+actual[i]+' / '+points[i].expected);
 }

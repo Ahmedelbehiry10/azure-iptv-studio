@@ -1085,6 +1085,8 @@ async function route(req, res) {
     const body=await readJson(req,900000);
     if(body.action==='networks')return json(res,(await partyNetworks()).map(({name,address})=>({name,address})));
     if(body.action==='cloud')return json(res,await cloud().state());
+    if(body.action==='cloudSave'){try{return json(res,await cloud().save({address:body.address,key:body.key}))}catch(e){return fail(res,e.message,409)}}
+    if(body.action==='cloudForget')return json(res,await cloud().forget());
     if(body.action==='cloudOpen'){try{return json(res,await cloud().open(body.address?{address:body.address,key:body.key}:{}))}catch(e){return fail(res,e.message,409)}}
     if(body.action==='create'){
       if(openingParty||(party&&!party.closed))return fail(res,'غرفة قائمة بالفعل',409);

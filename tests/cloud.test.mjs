@@ -59,6 +59,15 @@ test('the app keeps the key of the host to itself',async t=>{
  assert.deepEqual(await c.state(),{ready:false});await assert.rejects(c.open());
  for(const address of ['http://x.test','https://a:b@x.test','https://x.test/p'])await assert.rejects(c.open({address,key:secret}));
  assert.deepEqual(await c.open({address:'https://x.test',key:secret}),{base:'https://x.test',owner:'o',invite:'i'});
- assert.equal(JSON.parse(await readFile(file,'utf8')).key,secret);assert.deepEqual(await c.state(),{ready:true,used:1,limit:2});assert.ok(!JSON.stringify(await c.open()).includes(secret));
+ assert.equal(JSON.parse(await readFile(file,'utf8')).key,secret);assert.deepEqual(await c.state(),{ready:true,address:'https://x.test',used:1,limit:2});assert.ok(!JSON.stringify(await c.open()).includes(secret));
  assert.deepEqual(asked[0],['https://x.test/create','Bearer '+secret]);
+});
+test('the details of the server are typed by hand, tried, then kept',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'cloud-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=join(dir,'k.json'),asked=[],other='b'.repeat(64);
+ const c=partyCloud(file,async(url,init)=>{asked.push([url,init.headers.Authorization]);return init.headers.Authorization==='Bearer '+secret?Response.json({used:1,limit:2}):new Response('',{status:403});});
+ for(const address of ['','x.test','http://x.test'])await assert.rejects(c.save({address,key:secret}),/HTTPS/);
+ await assert.rejects(c.save({address:'https://x.test',key:other}));assert.deepEqual(await c.state(),{ready:false});
+ const kept={ready:true,address:'https://x.test',used:1,limit:2};assert.deepEqual(await c.save({address:' https://x.test/ ',key:' '+secret+' '}),kept);assert.deepEqual(await c.save({address:'https://x.test',key:''}),kept);
+ const before=asked.length;await assert.rejects(c.save({address:'https://y.test',key:''}));assert.equal(asked.length,before);
+ await assert.rejects(c.save({address:'https://x.test',key:other}));assert.deepEqual(await c.state(),kept);assert.deepEqual(await c.forget(),{ready:false});assert.deepEqual(await c.state(),{ready:false});
 });

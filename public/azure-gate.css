@@ -250,6 +250,7 @@ html[data-world=gate] #detailsModal#detailsModal#detailsModal .person-work>b{col
 html[data-world=gate] #detailsModal#detailsModal#detailsModal .person-work>small{color:#d6c8ae}
 :where(html[data-world=gate]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #130f0a}
 :where(html[data-world=gate]) .day-card{border-radius:3px}
+html[data-world=gate] #mainView#mainView .cloud-form input{border-radius:3px}
 /* The Stargate theme by hand: a black and gold temple by night, and the light of the water. Cream is what the person reads and starts; blue marks what is chosen. */
 :root:root:root[data-world=gate]{
   scrollbar-color:#4a3d2e transparent;--canvas:#03070d;--surface:#08111b;--elevated:#0d1a28;--ink:#f6f2ea;--quiet:#b9c4cd;--border:#1f3040;

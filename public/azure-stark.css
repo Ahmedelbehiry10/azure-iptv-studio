@@ -250,6 +250,7 @@ html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work>b{co
 html[data-world=stark] #detailsModal#detailsModal#detailsModal .person-work>small{color:#e9b66c}
 :where(html[data-world=stark]) #smartOpen.is-waiting::after{box-shadow:0 0 0 2px #0c1618}
 :where(html[data-world=stark]) .day-card{border-radius:3px}
+html[data-world=stark] #mainView#mainView .cloud-form input{border-radius:3px}
 
 /* The Iron Man theme by hand: a dark room that JARVIS runs. Ice blue is what he shows, amber is what the person can start. */
 :root:root:root[data-world=stark]{

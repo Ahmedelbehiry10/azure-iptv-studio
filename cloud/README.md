@@ -15,6 +15,6 @@ Cloudflare gives 1,000 GB a month of the SFU without charge. The room counts wha
 1. Make a Realtime SFU app and a KV namespace, and fill in `wrangler.jsonc`.
 2. Make a host key: `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Only its SHA-256 goes in `KEY_HASH`. Never put the key in this repository.
 3. `wrangler secret put SFU_SECRET`, then `wrangler deploy`.
-4. In the app: watch party, over the internet, then the address and the host key. They are asked for once, and kept in `party-cloud.json` in the data folder.
+4. In the app: Settings, Watching over the internet, then the address and the host key. They are tried, and kept in `party-cloud.json` in the data folder.
 
 Checks: `node --test tests/cloud.test.mjs`

@@ -52,6 +52,7 @@ import {seekTarget, seekSliderValue,bufferFraction,queueFromCatalog,shiftQueue,n
 import {installAssistant,isRequest} from './shared/assistant.js';
 import {dailyCheck,dayWords as newsWords} from './shared/daily-check.js';
 import {assistantSettings} from './shared/assistant-settings.js';
+import {partyCloudSettings} from './shared/party-cloud-settings.js';
 import {backupSettings} from './shared/backup-view.js';
 import {sportsView} from './shared/sports-view.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
@@ -3781,11 +3782,12 @@ function renderSettings() {
     <section class="studio-section"><h2>ترتيب الرئيسية</h2><div id="homeLayout"></div></section>
     ${sports.section()}
     ${assistant.section()}
+    ${partyCloud.section()}
     <section class="studio-section" id="azureRatingsSettings"><div class="studio-section-head"><span class="studio-section-icon">★</span><div><h2>مدير مفاتيح التقييمات</h2><p>تظهر النبذة والتقييمات المتاحة تلقائيًا. إضافة مفاتيح TMDb وOMDb تتيح مصادر إضافية.</p></div></div><p id="coverageState" role="status"></p><button class="btn btn-secondary" data-action="ratings-coverage">تحديث حالة فحص المكتبة</button><button class="btn btn-secondary" data-action="ratings-bulk">تنزيل تقييمات IMDb للاستخدام الشخصي</button><div class="azure-ratings-form">${[['TMDb','tmdbKey','azureTmdbToken','https://www.themoviedb.org/settings/api','القصة والممثلين والتقييم والبوستر'],['OMDb','omdbKey','azureOmdbKey','https://www.omdbapi.com/apikey.aspx','تقييمات IMDb وRotten Tomatoes وMetacritic']].map(([name,key,id,link,about])=>`<div class="rating-key-row" data-key-row="${key}"><header><strong>${name}</strong><span data-key-status></span></header><p>${e(label(about))}</p><dl><div><dt>${e(label('المفتاح'))}</dt><dd data-key-end dir="ltr">—</dd></div><div><dt>${e(label(key==='tmdbKey'?'عناوين اتعرّف عليها':'عناوين ليها رقم IMDb'))}</dt><dd data-key-coverage>—</dd></div><div><dt>${e(label(key==='tmdbKey'?'الاستهلاك':'استهلاك اليوم من التطبيق'))}</dt><dd data-key-usage>—</dd></div></dl><p class="key-result" role="status"></p><div class="key-actions"><button class="btn btn-secondary" data-action="ratings-test" hidden>${e(label('اختبار المفتاح'))}</button><button class="btn btn-secondary" data-action="ratings-edit" data-field="${key}">إضافة أو تعديل</button><button class="btn btn-ghost" data-action="ratings-remove" data-field="${key}" hidden>حذف</button><a href="${link}" target="_blank" rel="noreferrer">${e(label('هات مفتاح'))}</a></div><div class="key-editor" hidden><label>${name}<input type="password" dir="ltr" autocomplete="new-password" id="${id}"></label><button class="btn btn-primary" data-action="ratings-save" data-field="${key}">حفظ</button><button class="btn btn-ghost" data-action="ratings-cancel">إلغاء</button></div></div>`).join('')}<span id="azureRatingsStatus" role="status"></span></div></section>
     <section class="studio-section" id="azureIndexing"><div class="studio-section-head"><span class="studio-section-icon">${icon('search')}</span><div><h2>${e(label('فهرسة المكتبة'))}</h2><p>${e(label('بتجيب القصة والممثلين والتقييم لكل عنوان في اشتراكاتك.'))}</p></div></div></section>
     <section class="studio-section azure-update-section" id="azureUpdates"><div class="studio-section-head"><span class="studio-section-icon">${icon('refresh')}</span><div><h2>التحديثات</h2><p>التطبيق بيتأكد إن كل نسخة جديدة موقّعة من صاحب التطبيق قبل ما يثبّتها.</p></div></div></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Ctrl + Space',smartText('كلّم المساعد','Talk to the assistant')],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
-  configureHome();assistant.mount();backups.mount();sports.mount($('#azureSports'));
+  configureHome();assistant.mount();partyCloud.mount();backups.mount();sports.mount($('#azureSports'));
   const nav=$('.settings-jump');
   for(const [i,section] of [...document.querySelectorAll('.studio-groups > section')].entries()){
     section.id ||= 'control-section-'+i;
@@ -4473,7 +4475,9 @@ const smart=installAssistant({sports,news:daily,control:appControl,accounts:()=>
   episodes:async s=>{const rows=await playableRows({...s,type:'series'});return rows.map(r=>({season:r.season,episode:r.episode,play:()=>{takeSource(s,null);return playRow(r,rows);}}));},
   seasonOf:s=>seasonParts(s.name).number,ordinary:(q,update,signal)=>findEverything(q,update,{signal,mediaOnly:true}),country:code=>libraryName()('region',code),
   enter(){$('#searchInput').value='';hideGlobalResults();$('#mainView').inert=true;$('#searchInput').placeholder=smartText('رد على المساعد…','Answer the assistant…');},leave(){$('#mainView').inert=false;$('#searchInput').value='';$('#searchInput').placeholder=label('ابحث في التطبيق');}});
-smart.settings=async()=>{await setView('settings');await new Promise(done=>setTimeout(done,120));const section=$('#assistantSettings');if(!section)return;const title=section.querySelector('h2').textContent;[...document.querySelectorAll('.settings-jump button')].find(b=>b.textContent.trim()===title)?.click();section.scrollIntoView({block:'start'});};
+const openSettings=async id=>{await setView('settings');await new Promise(done=>setTimeout(done,120));const section=$(id);if(!section)return;const title=section.querySelector('h2').textContent;[...document.querySelectorAll('.settings-jump button')].find(b=>b.textContent.trim()===title)?.click();section.scrollIntoView({block:'start'});};
+smart.settings=()=>openSettings('#assistantSettings');document.addEventListener('party-cloud-settings',()=>void openSettings('#partyCloudSettings'));
+const partyCloud=partyCloudSettings({request,escape:e,icon,label,text:smartText});
 const backups=backupSettings({escape:e,icon,text:smartText,number});
 const assistant=assistantSettings({request,escape:e,icon,label,text:smartText,number,toast,confirm:showPicker,smart});
 $('#smartOpen').addEventListener('click',()=>{const q=$('#searchInput').value.trim();$('#searchInput').value='';if(q)void smart.ask(q);else smart.wake();});

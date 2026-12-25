@@ -14,7 +14,7 @@ panel.innerHTML=`<img class="party-back" alt="" hidden>
 <label><input type="radio" name="partyWay" checked><span><strong>على نفس الشبكة</strong><small>أعلى جودة. استعملها على شبكة بتثق فيها</small></span></label>
 <label><input type="radio" name="partyWay" id="partyInternet"><span><strong>عبر الإنترنت</strong><small>لأي حد في أي مكان، عن طريق حسابك على كلاود فلاير</small></span></label></div>
 <label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label>
-<p class="party-cloud party-note" aria-live="polite" hidden></p><div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://party.example.workers.dev" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
+<p class="party-cloud party-note" aria-live="polite" hidden></p><button type="button" class="party-cloud-edit" hidden>إعدادات كلاود فلاير</button><div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://party.example.workers.dev" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
 <section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة اللي هعرضه في السهرة</span></label>
 <label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ونبدأ كلنا مع بعض بعد عدّ تنازلي</span></label><button id="partyStart" class="party-main">افتح الغرفة</button></section>
 <p class="party-note"><span class="party-how">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.</span> اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></div></div>
@@ -54,8 +54,9 @@ function dress(){
  for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true};if(art&&i.src!==art)i.src=art}
 }
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
-for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=true;cloudLine.hidden=!internet.checked;panel.ownerDocument.querySelector('.party-how').textContent=internet.checked?'ادعي أي عدد. الفيلم بيطلع من جهازك مرة واحدة، وكلاود فلاير بتوصّله لكل الضيوف. كل ضيف بياخد لحد 2.7 جيجا في الساعة من الرصيد المجاني.':'ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.';networkRow.hidden=internet.checked||network.options.length<2;if(internet.checked)cloud()};
+for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=true;cloudLine.hidden=cloudEdit.hidden=!internet.checked;panel.ownerDocument.querySelector('.party-how').textContent=internet.checked?'ادعي أي عدد. الفيلم بيطلع من جهازك مرة واحدة، وكلاود فلاير بتوصّله لكل الضيوف. كل ضيف بياخد لحد 2.7 جيجا في الساعة من الرصيد المجاني.':'ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.';networkRow.hidden=internet.checked||network.options.length<2;if(internet.checked)cloud()};
 /** Is the room on the internet ready, and how much of the free month is used? */
+const cloudEdit=mode.querySelector('.party-cloud-edit');cloudEdit.onclick=()=>{panel.close();document.dispatchEvent(new Event('party-cloud-settings'))};
 const cloudLine=mode.querySelector('.party-cloud'),giga=b=>(b/1e9).toLocaleString('ar-EG',{maximumFractionDigits:b<1e10?1:0});let ready=false;
 async function cloud(){
  cloudLine.textContent='بنتأكد من الاتصال';

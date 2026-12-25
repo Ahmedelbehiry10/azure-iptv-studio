@@ -64,3 +64,4 @@ html[data-theme] :is(#partyPanel,#partyPage) .party-main{min-height:42px;padding
 @media(prefers-reduced-motion:reduce){.hub-radar::after,.party-live::before,#tvRemote .tv-waves i{animation:none!important}}
 #tvHub .hub-tv input[type=text]{box-sizing:border-box;width:100%;min-height:42px;padding:8px 12px;border:1px solid var(--gold-line-2);border-radius:var(--rr);background:var(--canvas);color:var(--ink);font:inherit;font-size:15px}
 html[data-theme=light] :is(#tvRemote,#tvHub,#partyPanel){color-scheme:light}
+.party-cloud-edit{justify-self:start;min-height:36px;padding:0;border:0;background:none;color:var(--control-accent);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:5px;cursor:pointer}
