@@ -126,3 +126,29 @@ test('the clock of the film, a friend who fell behind, asking and the look of th
  room.act({op:'look',look:'nonsense'});assert.equal(room.look,'gold');
  room.act({op:'look',look:'gate'});assert.equal(room.look,'gate');
 });
+
+test('pictures, voice messages, deleting and the limits of the room',()=>{
+ let time=0;const group=new Map(),room=socialRoom(group,()=>time+=2000),a={name:'A'},b={name:'B'},out={name:'C'};
+ group.set('a',a);group.set('b',b);group.set('c',out);room.act({op:'admit',id:'a'});room.act({op:'admit',id:'b'});
+ const file='QUJD'.repeat(40),last=()=>room.view().messages.at(-1);
+ assert.equal(room.act({op:'send',kind:'image',mime:'image/webp',width:800,height:450,file},a).error,undefined);
+ const id=last().media.id;assert.equal(last().media.width,800);assert.ok(!JSON.stringify(room.view()).includes(file));
+ assert.deepEqual(room.act({op:'get',id},b).file,{mime:'image/webp',data:file});
+ assert.equal(room.act({op:'get',id},out).file,undefined);
+ for(const bad of [{kind:'image',mime:'image/svg+xml',file},{kind:'voice',mime:'text/html',length:3,file},{kind:'image',mime:'image/png',file:'<b>'},{kind:'image',mime:'image/png',file:'A'.repeat(900000)},{kind:'voice',mime:'audio/mp4',length:500,file}])assert.ok(room.act({op:'send',...bad},a).error,bad.mime);
+ room.act({op:'send',kind:'voice',mime:'audio/mp4',length:4.23,wave:'0123456789',file},a);assert.equal(last().media.length,4.2);assert.equal(last().media.wave,'0123456789');
+ // Only the one who sent it, or who runs the room, deletes it.
+ const seq=last().seq,voice=last().media.id;room.act({op:'erase',seq},b);assert.equal(last().seq,seq);
+ room.act({op:'erase',seq},a);assert.notEqual(last()?.seq,seq);assert.deepEqual(room.view().erased,[seq]);assert.equal(room.act({op:'get',id:voice},b).file,null);
+ room.act({op:'restrict',number:1,blocked:true});assert.ok(room.act({op:'send',kind:'voice',mime:'audio/mp4',length:2,file},a).error);
+ // A room that fills up lets go of the oldest files.
+ const large='A'.repeat(840000);for(let i=0;i<34;i++)room.act({op:'send',kind:'image',mime:'image/webp',width:9,height:9,file:large},b);
+ assert.equal(room.act({op:'get',id},b).file,null);assert.ok(room.act({op:'get',id:last().media.id},a).file);
+});
+
+test('names in a message',async()=>{
+ const {calling,named}=await import('../public/party/media.js');
+ assert.deepEqual(calling('hi @sa'),{word:'sa',from:3});assert.equal(calling('mail@sa'),null);
+ assert.deepEqual(named('@سارة علي تعالي',['سارة','سارة علي']),[{text:'@سارة علي',name:'سارة علي'},{text:' تعالي'}]);
+ assert.deepEqual(named('@Sam2 hi',['Sam']),[{text:'@Sam2 hi'}]);
+});

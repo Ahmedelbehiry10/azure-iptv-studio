@@ -10,7 +10,7 @@ const PLACES={
  cinema:{live:['cinema-live',1920,1080,94,173,966,589],rest:['cinema-rest',1920,1080,94,130,966,543]},
  gallery:{live:['gallery-live',1920,1080,156,224,958,540],rest:['gallery-rest',1920,1080,154,139,961,539]}};
 export function place(root){
- const el=document.createElement('div');el.className='pr-scene';el.setAttribute('aria-hidden','true');el.innerHTML='<div class="cam"></div><div class="cam"></div><div class="pr-light"></div>';root.prepend(el);
+ const el=document.createElement('div');el.className='pr-scene';el.setAttribute('aria-hidden','true');el.innerHTML='<div class="cam"></div><div class="cam"></div>';root.prepend(el);
  const cams=[...el.querySelectorAll('.cam')];let turn=0,shown='',box='';
  /** `film`: where the film stands on the screen of the viewer; `area`: what the place has to cover. */
  function set(look,live,film,area){
@@ -22,15 +22,4 @@ export function place(root){
   el.style.setProperty('--lx',cx-area.left+'px');el.style.setProperty('--ly',cy-area.top+'px');el.style.setProperty('--lw',film.width+'px');
  }
  return {el,set,remove(){el.remove()}};
-}
-/** The colour that the film throws on the room. */
-export function glow(video,tell){
- const c=document.createElement('canvas');c.width=8;c.height=5;const ctx=c.getContext('2d',{willReadFrequently:true});let off=false;
- return ()=>{
-  if(off||!video?.videoWidth||document.hidden)return;
-  try{
-   ctx.drawImage(video,0,0,8,5);const d=ctx.getImageData(0,0,8,5).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];}
-   const n=d.length/4;tell([r/n,g/n,b/n].map(v=>Math.round(v)).join());
-  }catch{off=true;tell('');}
- };
 }

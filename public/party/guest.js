@@ -7,7 +7,7 @@ const $=s=>document.querySelector(s),video=$('video'),form=$('form'),msg=$('main
 const [invite,seat]=location.hash.slice(1).split('~');history.replaceState(null,'','#'+invite);
 let secure,moved=false,token=seat||invite,pc,timer,done=false;
 const send=async(action,extra={})=>{
- const r=await fetch('/signal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,action,...extra}),keepalive:action==='leave',signal:AbortSignal.timeout(8000)});
+ const r=await fetch('/signal',{method:'POST',headers:{'Content-Type':'application/json','X-Seat':token},body:JSON.stringify({token,action,...extra}),keepalive:action==='leave',signal:AbortSignal.timeout(extra.data?.op==='send'?30000:8000)});
  if(!r.ok)throw Error(r.status===429?'في طلبين من الجهاز ده مستنيين موافقة المضيف':'الدعوة غير متاحة أو انتهت الجلسة');
  return r.json();
 };

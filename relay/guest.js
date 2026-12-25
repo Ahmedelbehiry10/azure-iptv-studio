@@ -14,7 +14,7 @@ function once(target,event){
  });
 }
 function send(path,data={}){
- return fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(9000),keepalive:path==='leave'});
+ return fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(data.data?.op==='send'?30000:9000),keepalive:path==='leave'});
 }
 function close(text){
  if(done)return;

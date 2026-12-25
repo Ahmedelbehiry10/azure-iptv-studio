@@ -72,10 +72,10 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callLive input'),duck=ducking(video),film=loudness(video);
  let kept={};try{kept=JSON.parse(localStorage.getItem('infinity.party.sound')||'{}')||{}}catch{}
  const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
- const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.hidden=true;pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
+ const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
  let gate,device,inside=false,stream,open=false,blocked=false,serial=0,disposed=false;
  function level({level,open:through}){
-  const m=find('.callMeter'),db=20*Math.log10(Math.max(level,1e-5));m.querySelector('i').style.width=Math.min(100,Math.max(0,(db+65)/0.45))+'%';m.classList.toggle('is-open',through&&open);
+  const m=find('.callMeter'),db=20*Math.log10(Math.max(level,1e-5));m.querySelector('i').style.width=Math.min(100,Math.max(0,(db+65)/0.45))+'%';m.classList.toggle('is-open',through&&open);pill?.querySelector('.callMic').classList.toggle('is-heard',through&&open);
  }
  function paint(){
   for(const k of ['chat','film','mic']){const i=slider(k);if(document.activeElement!==i||Number(i.value)!==sound[k])i.value=sound[k];i.nextElementSibling.textContent=sound[k]+'%';}
@@ -92,8 +92,8 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  transport.volume(sound.chat/100);paint();
  function draw(){
   for(const s of ['.callSense','.callMeter','.callSound small'])find(s).hidden=!stream;
-  find('.callIdle').hidden=inside;find('.callLive').hidden=!inside;if(pill)pill.hidden=!inside;
-  for(const b of [mic,pill?.querySelector('.callMic')]){if(!b)continue;b.setAttribute('aria-pressed',String(open));b.disabled=blocked;b.querySelector('span').textContent=blocked?'المشرف كتمك':!stream?'افتح المايك':open?'المايك مفتوح':'المايك مقفول';}
+  find('.callIdle').hidden=inside;find('.callLive').hidden=!inside;if(pill)pill.querySelector('.callEnd').hidden=!inside;
+  for(const b of [mic,pill?.querySelector('.callMic')]){if(!b)continue;b.setAttribute('aria-pressed',String(open));b.disabled=blocked;b.querySelector('span').textContent=blocked?'المشرف كتمك':!stream?'افتح المايك':open?'المايك مفتوح':'المايك مقفول';b.title=b.textContent;b.setAttribute('aria-label',b.title);if(!open)b.classList.remove('is-heard');}
  }
  function toggle(on){open=!!(on&&stream&&!blocked);for(const t of [...stream?.getAudioTracks()||[],...device?.getAudioTracks()||[]])t.enabled=open;draw();}
  function leave(text=''){serial++;transport.stop();gate?.close();gate=null;for(const s of [stream,device])s?.getTracks().forEach(t=>t.stop());stream=device=null;inside=open=false;duck.restore();note.textContent=text;draw();}

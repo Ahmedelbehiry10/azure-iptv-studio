@@ -1,4 +1,5 @@
-import {place as scenery,glow} from './scene.js';
+import {place as scenery} from './scene.js';
+import {picture,recorder,shelf,calling,named,EMOJI} from './media.js';
 /* The room of the watch party. The film fills it, the chat stands beside it, and everybody has a face on the line of the film, at the place
  * that they have reached. The host and the guests see the same room; `film` and `host` are only there for the host. */
 const arabic=()=>(document.documentElement.lang||'ar').startsWith('ar');
@@ -6,6 +7,7 @@ const say=(ar,en)=>arabic()?ar:en;
 const ICON={
  home:'<path d="M5 12h14M13 6l6 6-6 6"/>',play:'<path class="fill" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.4-7.8a.8.8 0 0 0 0-1.4L8.2 3.5A.8.8 0 0 0 7 4.2z"/>',pause:'<path class="fill" d="M6 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>',
  back:'<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/><text x="12" y="15">10</text>',next:'<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 4v4.5h-4.5"/><text x="12" y="15">10</text>',
+ mic:'<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>',image:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.500-4 3 2.500 3.500-3.500 3.500 3.500"/>',smile:'<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14a4.200 4.200 0 0 0 7 0M9 9.800v.2M15 9.800v.2"/>',bin:'<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500"/>',
  send:'<path d="M12 19V5M6 11l6-6 6 6"/>',more:'<path class="fill" d="M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
  call:'<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',people:'<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.500M15.5 6.200a3 3 0 0 1 0 5.600M17 14.800c2 .5 3.2 1.9 3.6 4.2"/>',chat:'<path d="M5 5h14v10h-8l-4.5 4v-4H5z"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',film:'<path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4"/>'
 };
@@ -35,21 +37,24 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  <header class="pr-top"><button type="button" class="pr-home">${svg('home')}<span>${host?say('مكتبتي','My library'):say('مغادرة','Leave')}</span></button><div>
   ${host?`<button type="button" class="pr-round pr-quiet" data-open="more" aria-label="${say('المزيد','More')}" title="${say('المزيد','More')}">${svg('more')}</button>`:''}<button type="button" class="pr-pill pr-quiet pr-chat-toggle"></button>${host?`<button type="button" class="pr-pill pr-white" data-open="door">${say('دعوة','Invite')}</button>`:''}</div></header>
  <div class="pr-mid"><p class="pr-big" role="status"></p><p class="pr-small"></p><div class="pr-mid-acts"></div></div>
- <div class="pr-low"><div class="pr-line"><div class="pr-title"><h1><bdi></bdi></h1><p><bdi></bdi></p></div><div class="pr-asks"></div></div>
-  <div class="pr-time" dir="ltr"><div class="pr-faces"></div><input class="pr-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="${say('مكان الفيلم','Place in the film')}"><div class="pr-track"><i></i></div></div>
-  <div class="pr-keys" dir="ltr"><button type="button" class="pr-play"></button><button type="button" class="pr-round pr-quiet pr-jump" data-jump="-10" aria-label="${say('رجوع 10 ثواني','Back 10 seconds')}">${svg('back')}</button><button type="button" class="pr-round pr-quiet pr-jump" data-jump="10" aria-label="${say('تقديم 10 ثواني','Forward 10 seconds')}">${svg('next')}</button><span class="pr-clock"></span><span class="pr-gap"></span>
-   <span class="pr-mic"></span><button type="button" class="pr-round pr-quiet" data-open="call" aria-label="${say('المكالمة والصوت','Call and sound')}" title="${say('المكالمة والصوت','Call and sound')}">${svg('call')}</button><button type="button" class="pr-pill pr-quiet pr-lock"></button><button type="button" class="pr-round pr-quiet" data-open="set" aria-label="${say('إعدادات الغرفة','Room settings')}" title="${say('إعدادات الغرفة','Room settings')}">${svg('gear')}</button><button type="button" class="pr-round pr-quiet pr-full" aria-label="${say('ملء الشاشة','Full screen')}" title="${say('ملء الشاشة','Full screen')}">${svg('full')}</button></div></div>
+ <div class="pr-low"><div class="pr-line"><div class="pr-asks"></div></div>
+  <div class="pr-way" dir="ltr"><b class="pr-at"></b><div class="pr-time"><div class="pr-faces"></div><input class="pr-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="${say('مكان الفيلم','Place in the film')}"><div class="pr-track"><i></i></div><span class="pr-peek" aria-hidden="true"></span></div><b class="pr-end"></b></div>
+  <div class="pr-keys" dir="ltr"><div class="pr-tools"><span class="pr-mic"></span><button type="button" class="pr-round pr-quiet" data-open="call" aria-label="${say('المكالمة والصوت','Call and sound')}" title="${say('المكالمة والصوت','Call and sound')}">${svg('call')}</button><button type="button" class="pr-pill pr-quiet pr-lock"></button><button type="button" class="pr-round pr-quiet" data-open="set" aria-label="${say('إعدادات الغرفة','Room settings')}" title="${say('إعدادات الغرفة','Room settings')}">${svg('gear')}</button><button type="button" class="pr-round pr-quiet pr-full" aria-label="${say('ملء الشاشة','Full screen')}" title="${say('ملء الشاشة','Full screen')}">${svg('full')}</button></div>
+   <div class="pr-mid-keys"><button type="button" class="pr-round pr-quiet pr-jump" data-jump="-10" aria-label="${say('رجوع 10 ثواني','Back 10 seconds')}">${svg('back')}</button><button type="button" class="pr-play"></button><button type="button" class="pr-round pr-quiet pr-jump" data-jump="10" aria-label="${say('تقديم 10 ثواني','Forward 10 seconds')}">${svg('next')}</button></div>
+   <div class="pr-title"><h1 dir="auto"><bdi></bdi></h1><p dir="auto"><bdi></bdi></p></div></div></div>
  <div class="pr-pop" data-pop="call" hidden><h3>${say('المكالمة والصوت','Call and sound')}</h3><div class="micArea"></div></div>
  ${host?`<div class="pr-pop" data-pop="door" hidden></div><div class="pr-pop pr-menu" data-pop="more" hidden></div>`:''}<div class="pr-pop pr-menu" data-pop="face" hidden></div><div class="pr-pop" data-pop="set" hidden></div><div class="pr-pop pr-menu" data-pop="people" hidden></div>
  <p class="pr-note" role="alert" hidden></p></div>
  <aside class="pr-side" aria-label="${say('الشات','Chat')}"><header><h2 dir="auto"></h2><button type="button" class="pr-count" data-open="people"></button></header><div class="pr-votes"></div><div class="pr-log" role="log" tabindex="0"></div>
- <div class="pr-moods"></div><form><input maxlength="240" autocomplete="off" aria-label="${say('رسالة للغرفة','Message to the room')}" placeholder="${say('اكتب للغرفة','Write to the room')}" required><button aria-label="${say('إرسال','Send')}">${svg('send')}</button></form>
+ <div class="pr-moods"></div><div class="pr-write"><div class="pr-names" role="listbox" aria-label="${say('اختار اسم','Choose a name')}" hidden></div><div class="pr-emoji" hidden></div>
+ <form><button type="button" class="pr-tool" data-do="emoji" aria-expanded="false" aria-label="${say('إيموجي','Emoji')}" title="${say('إيموجي','Emoji')}">${svg('smile')}</button><button type="button" class="pr-tool" data-do="image" aria-label="${say('ابعت صورة','Send a picture')}" title="${say('ابعت صورة','Send a picture')}">${svg('image')}</button><input class="pr-text" maxlength="240" autocomplete="off" aria-label="${say('رسالة للغرفة','Message to the room')}" placeholder="${say('اكتب للغرفة','Write to the room')}"><button class="pr-send"></button><input type="file" accept="image/*" hidden></form>
+ <div class="pr-record" hidden><button type="button" class="pr-tool" data-do="drop" aria-label="${say('امسح التسجيل','Delete the recording')}" title="${say('امسح التسجيل','Delete the recording')}">${svg('bin')}</button><i class="dot"></i><b dir="ltr">0:00</b><span class="wave" aria-hidden="true"></span><button type="button" class="pr-send" data-do="done" aria-label="${say('ابعت الرسالة الصوتية','Send the voice message')}" title="${say('ابعت الرسالة الصوتية','Send the voice message')}">${svg('send')}</button></div></div>
  <nav class="pr-tabs">${[['chat','الشات','Chat'],['people','الناس','People'],['call','الصوت','Sound'],['set','الإعدادات','Settings']].map(([k,a,e])=>`<button type="button" ${k==='chat'?'data-tab':'data-open="'+k+'"'}>${svg(k==='set'?'gear':k)}<span>${say(a,e)}</span></button>`).join('')}</nav></aside>`;
  root.append(box);
- const find=s=>box.querySelector(s),stage=find('.pr-stage'),log=find('.pr-log'),input=find('form input'),mid=find('.pr-mid'),seek=find('.pr-seek');
+ const find=s=>box.querySelector(s),stage=find('.pr-stage'),log=find('.pr-log'),input=find('.pr-text'),mid=find('.pr-mid'),seek=find('.pr-seek');
  if(!host&&video){video.controls=false;stage.prepend(video);}
  const scene=scenery(host?document.body:box);if(host)document.body.insertBefore(scene.el,box);
- const PREF='infinity.party.view',pref={view:'place',chat:'side',text:'normal',light:true,fly:true,door:'ask',send:'high'};try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch{}
+ const PREF='infinity.party.view',pref={view:'crop',chat:'side',text:'normal',fly:true,door:'ask',send:'high'};try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch{}if(pref.view!=='fill')pref.view='crop';
  const phone=()=>innerWidth<700&&innerHeight>innerWidth;
  let state=null,members=[],last=0,serial=0,rendered=0,disposed=false,timer,idle,noteTimer,chat=true,drag=null,frames=0,held=false,answered=0,blocked,voice,seen={},winner=null,waiting=0,opened='',word='';
  /** The room wears the theme of the host. */
@@ -62,7 +67,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const n=++serial;
   try{
    const s=await request(data);if(disposed||n<rendered)return;
-   rendered=n;if(s.error)note(s.error);else if(data.op==='chat'&&input.value===data.text)input.value='';
+   rendered=n;if(s.error)note(s.error);else if(data.op==='chat'&&input.value===data.text){input.value='';key();}
    render(s);
   }catch{if(!disposed)note(say('تعذر تحديث الغرفة','The room could not be updated'));}
  };
@@ -111,7 +116,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  let area=null,spot='';
  function layout(){
   if(disposed||!stage.clientWidth)return;
-  const s=stage.getBoundingClientRect(),small=phone(),live=!!state?.film,inside=pref.view==='place'||!live;let f;
+  const s=stage.getBoundingClientRect(),small=phone(),live=!!state?.film,inside=!live;let f;
   if(small)f={left:s.left,top:s.top,width:s.width,height:s.width*9/16};
   else if(!inside)f={left:s.left,top:s.top,width:s.width,height:s.height};
   else{
@@ -120,11 +125,10 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   }
   area=f;const whole=small?{left:0,right:innerWidth}:{left:0,right:innerWidth};
   scene.set(box.dataset.look,live,f,whole);scene.el.classList.toggle('is-off',!inside);
-  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);box.classList.toggle('chat-over',pref.chat==='over'&&!small);box.classList.toggle('big-text',pref.text==='big');box.classList.toggle('no-light',!pref.light);
+  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);box.classList.toggle('chat-over',pref.chat==='over'&&!small);box.classList.toggle('big-text',pref.text==='big');
   for(const [k,v] of [['--fx',f.left-s.left],['--fy',f.top-s.top],['--fw',f.width],['--fh',f.height]])box.style.setProperty(k,v+'px');
   const key=[f.left,f.top,f.width,f.height,pref.view].map(String).join();if(key!==spot){spot=key;(host?document.documentElement:box).classList.toggle('party-crop',pref.view==='crop');box.dispatchEvent(new CustomEvent('party-frame',{detail:f}));}
  }
- const shine=glow(video,c=>{for(const e of [scene.el,box])c?e.style.setProperty('--glow',c):e.style.removeProperty('--glow');});let beats=0;
  const keep=()=>{try{localStorage.setItem(PREF,JSON.stringify(pref))}catch{}layout();};
  function choice(parent,title,key,rows,note='',go=()=>{}){
   const g=document.createElement('div');g.className='pr-choice';g.setAttribute('role','radiogroup');const h=document.createElement('span');h.textContent=title;g.setAttribute('aria-label',title);const line=document.createElement('div');
@@ -134,10 +138,10 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  function flip(parent,title,key){const l=document.createElement('label');l.className='pr-switch';const s=document.createElement('span'),i=document.createElement('input'),k=document.createElement('i');s.textContent=title;i.type='checkbox';i.setAttribute('role','switch');i.checked=pref[key];i.onchange=()=>{pref[key]=i.checked;keep();};l.append(s,i,k);parent.append(l);}
  function settings(){
   const pop=find('[data-pop=set]');pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('إعدادات الغرفة','Room settings');pop.append(h);
-  choice(pop,say('الفيلم','The film'),'view',phone()?[['place',say('كامل','Whole')],['crop',say('من غير حواف','No bars')]]:[['place',say('جوه المشهد','In the scene')],['fill',say('ملء الغرفة','Fill the room')],['crop',say('من غير حواف','No bars')]]);
+  choice(pop,say('الفيلم','The film'),'view',[['crop',say('مالي المكان','Fills the space')],['fill',say('الصورة كاملة','Whole picture')]]);
   if(!phone())choice(pop,say('الشات','Chat'),'chat',[['side',say('جنب الفيلم','Beside')],['over',say('فوق الفيلم','Over the film')]]);
   choice(pop,say('حجم الكلام','Text size'),'text',[['normal',say('عادي','Normal')],['big',say('كبير','Large')]]);
-  if(!phone())flip(pop,say('نور الفيلم على الغرفة','Light of the film in the room'),'light');if(!phone())flip(pop,say('الرسايل تظهر على الفيلم لما الشات مخفي','Show messages over the film when chat is hidden'),'fly');
+  if(!phone())flip(pop,say('الرسايل تظهر على الفيلم لما الشات مخفي','Show messages over the film when chat is hidden'),'fly');
   if(host){
    const line=document.createElement('h4');line.textContent=say('للمضيف بس','Only for the host');pop.append(line);
    choice(pop,say('باب الغرفة','The door'),'door',[['ask',say('بموافقتي','Ask me')],['open',say('مفتوح','Open')],['shut',say('مقفول','Closed')]],say('«مفتوح» بيدخّل أي حد معاه الدعوة على طول','Open lets in anybody who has the invitation'),asks);
@@ -153,16 +157,18 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   }
  }
 
+ let span=0;const peek=find('.pr-peek');
+ find('.pr-time').addEventListener('pointermove',ev=>{const r=ev.currentTarget.getBoundingClientRect(),k=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));peek.style.left=k*100+'%';peek.textContent=span?clockText(k*span):'';});
  /** The line, the clock and the faces. Runs four times a second. */
  function tick(){
-  if(disposed||!state)return;layout();if(pref.light&&beats++%2===0&&state.film)shine();
+  if(disposed||!state)return;layout();
   const now=place(),part=drag??(now.length?now.t/now.length:0),mine=!film&&!state.control,running=mine?!!video&&!video.paused&&now.playing:now.playing,line=find('.pr-time');
   box.classList.toggle('is-live',!!state.film&&!now.length);box.classList.toggle('is-playing',running&&state.film!==false);
   const key=find('.pr-play'),shape=running?'pause':'play';if(key.dataset.is!==shape){key.dataset.is=shape;key.innerHTML=svg(shape);}
   key.setAttribute('aria-label',mine?running?say('وقّف عندي بس','Pause only for me'):say('كمّل','Continue'):running?say('إيقاف','Pause'):say('تشغيل','Play'));key.title=key.getAttribute('aria-label');
   key.disabled=!state.film||state.phase!=='live';
   if(drag===null)seek.value=Math.round(part*1000);seek.disabled=!state.control||!now.length||state.phase!=='live';for(const b of box.querySelectorAll('.pr-jump'))b.disabled=seek.disabled;
-  find('.pr-track i').style.clipPath=`inset(-12px ${(100-part*100).toFixed(2)}% -12px -12px)`;find('.pr-track').style.setProperty('--at',(part*100).toFixed(2)+'%');find('.pr-clock').textContent=!state.film?'':now.length?clockText(part*now.length)+' / '+clockText(now.length):say('بث مباشر','Live');
+  find('.pr-track i').style.clipPath=`inset(-12px ${(100-part*100).toFixed(2)}% -12px -12px)`;find('.pr-low').style.setProperty('--at',(part*100).toFixed(2)+'%');find('.pr-at').textContent=!state.film?'':now.length?clockText(part*now.length):say('مباشر','Live');find('.pr-end').textContent=now.length?clockText(now.length):'';span=now.length;
   const width=line.clientWidth,size=box.classList.contains("is-phone")?30:34,rows=[...line.querySelectorAll('.pr-face')].map(el=>{const p=person(Number(el.dataset.seat)),l=p?.late;return {id:el,apart:!!l?.away&&now.length>0,part:now.length?(l?.away?l.from:part*now.length)/now.length:0};});
   for(const [el,x] of faceSpots(rows,width,size))el.style.transform=`translateX(${x.toFixed(1)}px)`;
  }
@@ -247,11 +253,12 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const on=!!(big||phase==='countdown');mid.classList.toggle('is-on',on);if(phase!=='countdown')find('.pr-big').textContent=big;find('.pr-small').textContent=small;box.classList.toggle('is-waiting',on);
   const key=JSON.stringify(go.map(g=>g[0]));if(acts.dataset.key!==key){acts.dataset.key=key;acts.replaceChildren();for(const [title,what] of go){const b=document.createElement('button');b.type='button';b.className='pr-pill pr-white';b.textContent=title;b.onclick=()=>typeof what==='function'?what():send(what);acts.append(b);}}
  }
- function message(m){
+ function message(m,first){
   const el=document.createElement('div'),head=document.createElement('p'),name=document.createElement('b'),text=document.createElement('p'),p=person(m.number);
-  const mine=host?!m.number:!!p?.self;name.textContent=mine?say('أنت','You'):m.name;name.dir='auto';head.append(name);el.dataset.tint=p?p.avatar:'x';text.textContent=m.text;text.dir='auto';
+  const mine=host?!m.number:!!p?.self;name.textContent=mine?say('أنت','You'):m.name;name.dir='auto';head.append(name);el.dataset.tint=p?p.avatar:'x';text.dir='auto';el.dataset.seq=m.seq;const me=host?state.host.name:p?.self?p.name:state.people.find(p=>p.self)?.name;
+  if(!m.media&&!m.reaction){for(const part of named(m.text,[state.host.name,...state.people.map(p=>p.name)])){if(!part.name){text.append(part.text);continue;}const to=document.createElement('mark');to.textContent=part.text;text.append(to);if(part.name===me&&!mine){el.dataset.me='';if(!first)note(m.name+say(' بيناديك',' is calling you'));}}}else text.textContent=m.text;
   if(m.at!=null){const at=document.createElement(state.control?'button':'span');at.textContent=clockText(m.at);if(state.control){at.type='button';at.title=say('روحوا للحظة دي','Go to this moment');at.onclick=()=>steer('seek',Math.max(0,m.at-2));}head.append(at);}
-  el.className=m.reaction?'is-mood':'';el.append(head,text);log.append(el);while(log.childElementCount>120)log.firstChild.remove();
+  el.className=m.reaction?'is-mood':'';if(mine||state.manager){const x=document.createElement('button');x.type='button';x.className='pr-erase';x.innerHTML=svg('close');x.title=say('امسح الرسالة','Delete the message');x.setAttribute('aria-label',x.title);x.onclick=()=>send({op:'erase',seq:m.seq});head.append(x);}el.append(head,m.media?m.media.kind==='voice'?voiceNote(m):photo(m):text);log.append(el);while(log.childElementCount>120)log.firstChild.remove();
  }
  /** A reaction rises from the face of the one who sent it. */
  function rise(m){
@@ -259,7 +266,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const r=f.getBoundingClientRect();for(let i=0;i<3;i++){const up=document.createElement('span');up.className='pr-rise';up.textContent=m.text;up.style.left=r.left-s.left+r.width/2+'px';up.style.bottom=s.bottom-r.top+'px';up.style.setProperty('--sway',(Math.random()*90-45).toFixed(0)+'px');up.style.animationDelay=i*140+'ms';up.style.fontSize=[38,26,30][i]+'px';stage.append(up);setTimeout(()=>up.remove(),3400);}
  }
  function bubble(m){
-  const el=document.createElement('div'),name=document.createElement('b');el.dataset.tint=person(m.number)?.avatar??'x';name.textContent=m.name;el.append(name,' ',m.text);layer.append(el);while(layer.childElementCount>3)layer.firstChild.remove();setTimeout(()=>el.remove(),5200);toggle.classList.add('has-new');
+  const el=document.createElement('div'),name=document.createElement('b');el.dataset.tint=person(m.number)?.avatar??'x';name.textContent=m.name;el.append(name,' ',m.media?m.media.kind==='voice'?say('بعت رسالة صوتية','sent a voice message'):say('بعت صورة','sent a picture'):m.text);layer.append(el);while(layer.childElementCount>3)layer.firstChild.remove();setTimeout(()=>el.remove(),5200);toggle.classList.add('has-new');
  }
 
  function render(next,list){
@@ -271,7 +278,8 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   lock.textContent=state.shared?say('الكل بيتحكم','Everybody controls'):host?say('أنت بس بتتحكم','Only you control'):state.control?say('أنت مشرف وبتتحكم','You control as moderator'):say('المضيف بس بيتحكم','Only the host controls');lock.disabled=!host;lock.title=host?say('اضغط عشان تغيّر مين بيتحكم في الفيلم','Press to change who controls the film'):'';
   faces();votes();middle();asks();
   const low=log.scrollHeight-log.scrollTop-log.clientHeight<60;let fresh=false;
-  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m);if(!first){if(m.reaction)rise(m);else if(pref.fly&&(!chat||pref.chat==='over'&&phone()))bubble(m);}}
+  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(!first){if(m.reaction)rise(m);else if(pref.fly&&(!chat||pref.chat==='over'&&phone()))bubble(m);}}
+  for(const seq of state.erased||[]){const el=log.querySelector(`[data-seq="${seq}"]`);if(el){el.querySelector('.pr-voice')?.stop();el.remove();}}
   if(fresh&&low)log.scrollTop=log.scrollHeight;
   if(film){
    for(const a of state.asks||[])if(a.seq>answered){answered=a.seq;if(first)continue;const p=person(a.number);if(a.act==='seek'&&a.t!==null)film.seek(a.t);else if(a.act==='play'||a.act==='pause'){waiting=0;film.toggle(a.act==='play');}else if(a.act==='wait'){const w=person(a.who);if(w?.late)bring(w);}
@@ -289,11 +297,64 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(!box.isConnected||!box.checkVisibility()||ev.ctrlKey||ev.metaKey||ev.altKey||host?.away?.())return;const typing=ev.target.closest?.('input:not([type=range]),textarea,select');
   if(ev.key==='Escape'&&opened){ev.preventDefault();ev.stopImmediatePropagation();return show('');}
   if(typing||ev.target.closest?.('.pr-pop'))return;const pressed=ev.target.closest?.('button');
-  const go={' ':()=>play(),ArrowRight:()=>jump(10),ArrowLeft:()=>jump(-10),f:full,c:()=>setChat(!chat),Enter:()=>{setChat(true);input.focus();}}[ev.key.length===1?ev.key.toLowerCase():ev.key];
+  const go={' ':()=>play(),ArrowRight:()=>jump(10),ArrowLeft:()=>jump(-10),m:()=>find('.pr-mic .callMic')?.click(),f:full,c:()=>setChat(!chat),Enter:()=>{setChat(true);input.focus();}}[ev.key.length===1?ev.key.toLowerCase():ev.key];
   if(!go||pressed&&(ev.key===' '||ev.key==='Enter'))return;ev.preventDefault();ev.stopImmediatePropagation();wake();go();
  };
  addEventListener('keydown',keys,true);
- find('form').onsubmit=ev=>{ev.preventDefault();if(input.value.trim())send({op:'chat',text:input.value});};
+ /* ---- writing: words, names, faces, pictures and voice ---- */
+ const files=shelf(request),emoji=find('.pr-emoji'),names=find('.pr-names'),picker=find('form [type=file]'),bar=find('.pr-record'),faceKey=find('[data-do=emoji]');let tape=null,starting=false,sending=false,ducks=null;
+ function key(){const b=find('form .pr-send'),on=!!input.value.trim(),label=on?say('إرسال','Send'):say('سجّل رسالة صوتية','Record a voice message');b.type=on?'submit':'button';b.innerHTML=svg(on?'send':'mic');b.setAttribute('aria-label',label);b.title=label;b.dataset.is=on?'send':'mic';}
+ function openEmoji(on){emoji.hidden=!on;faceKey.setAttribute('aria-expanded',String(on));}
+ function put(text,from=input.selectionStart??input.value.length,to=input.selectionEnd??from){input.setRangeText(text,from,to,'end');if(input.value.length>240)input.value=input.value.slice(0,240);key();}
+ for(const e of EMOJI){const b=document.createElement('button');b.type='button';b.textContent=e;b.onclick=()=>{put(e);if(!phone())input.focus();};emoji.append(b);}
+ faceKey.onclick=()=>openEmoji(emoji.hidden);
+ function suggest(){
+  const c=calling(input.value,input.selectionStart),self=host?0:state?.people.find(p=>p.self)?.number,rows=!c||!state?[]:[person(0),...state.people].filter(p=>p.number!==self&&p.name.toLowerCase().includes(c.word.toLowerCase())).slice(0,5);
+  names.replaceChildren(...rows.map((p,i)=>{const b=document.createElement('button'),f=document.createElement('i'),n=document.createElement('bdi');b.type='button';b.setAttribute('role','option');b.setAttribute('aria-selected',String(!i));f.dataset.tint=p.avatar;f.textContent=initial(p.name);n.textContent=p.name;b.append(f,n);b.onclick=()=>{put('@'+p.name+' ',c.from,input.selectionStart);names.hidden=true;input.focus();};return b;}));names.hidden=!rows.length;
+ }
+ input.oninput=()=>{key();suggest();};input.onblur=()=>setTimeout(()=>{if(document.activeElement!==input)names.hidden=true;},180);
+ input.onkeydown=ev=>{if(ev.key==='Escape'&&(!names.hidden||!emoji.hidden)){ev.stopPropagation();names.hidden=true;openEmoji(false);}else if((ev.key==='Enter'||ev.key==='Tab')&&!names.hidden){ev.preventDefault();names.firstChild.click();}};
+ find('form').onsubmit=ev=>{ev.preventDefault();if(input.value.trim()){send({op:'chat',text:input.value});openEmoji(false);}};
+ async function post(make){
+  if(sending)return;sending=true;box.classList.add('is-sending');
+  try{const what=await make();if(what&&!disposed)await send({op:'send',...what});}catch{note(say('الصورة دي ما اتبعتتش. جرّب صورة تانية','This picture could not be sent. Try another one'));}
+  finally{sending=false;box.classList.remove('is-sending');}
+ }
+ find('[data-do=image]').onclick=()=>picker.click();picker.onchange=()=>{const f=picker.files[0];picker.value='';if(f)post(()=>picture(f));};
+ const imageOf=t=>[...t?.files||[]].find(f=>f.type.startsWith('image/')),side=find('.pr-side');
+ input.addEventListener('paste',ev=>{const f=imageOf(ev.clipboardData);if(f){ev.preventDefault();post(()=>picture(f));}});
+ side.addEventListener('dragover',ev=>{if([...ev.dataTransfer.items].some(i=>i.kind==='file')){ev.preventDefault();side.classList.add('is-over');}});side.addEventListener('dragleave',ev=>{if(!side.contains(ev.relatedTarget))side.classList.remove('is-over');});
+ side.addEventListener('drop',ev=>{side.classList.remove('is-over');ev.preventDefault();const f=imageOf(ev.dataTransfer);if(f)post(()=>picture(f));});
+ function recording(on){bar.hidden=!on;find('form').hidden=on;if(!on)tape=null;}
+ async function record(){
+  if(tape||starting)return;if(state?.blocked)return note(say('المشرف كتمك','The moderator muted you'));
+  // The browser gives the microphone only to a secure page: the sheet of the call has the way there.
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){if(call?.move){show('call');voice?.join(true);}else note(say('المتصفح ده ما بيفتحش المايك','This browser cannot open the microphone'));return;}
+  starting=true;openEmoji(false);const wave=bar.querySelector('.wave'),time=bar.querySelector('b');wave.replaceChildren();time.textContent='0:00';
+  try{const got=await recorder((s,loud)=>{time.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');const i=document.createElement('i');i.style.height=Math.max(3,loud*26)+'px';wave.append(i);while(wave.childElementCount>60)wave.firstChild.remove();},()=>done());if(disposed)return got.cancel();tape=got;recording(true);}
+  catch{note(say('المايك مش متاح. راجع الإذن','The microphone is not available. Check the permission'));}finally{starting=false;}
+ }
+ function done(){const t=tape;if(!t)return;recording(false);post(()=>t.finish());}
+ find('form .pr-send').addEventListener('click',ev=>{if(ev.currentTarget.type==='button')record();});
+ find('[data-do=done]').onclick=done;find('[data-do=drop]').onclick=()=>{tape?.cancel();recording(false);input.focus();};
+ import('./voice.js').then(v=>{if(video&&!disposed)ducks=v.ducking(video);});key();
+ /** One voice message plays at a time, and the film is lowered under it. */
+ let playing=null;
+ function voiceNote(m){
+  const el=document.createElement('div'),b=document.createElement('button'),line=document.createElement('span'),t=document.createElement('small'),sound=new Audio();el.className='pr-voice';el.dir='ltr';b.type='button';line.className='wave';
+  const length=m.media.length,bars=[...m.media.wave||'3'.repeat(36)].map(h=>{const i=document.createElement('i');i.style.height=4+h*2.400+'px';line.append(i);return i;});
+  const paint=()=>{const on=!sound.paused&&!sound.ended,at=sound.currentTime/length;b.innerHTML=svg(on?'pause':'play');b.setAttribute('aria-label',on?say('إيقاف','Pause'):say('اسمع الرسالة الصوتية','Play the voice message'));bars.forEach((x,i)=>x.classList.toggle('is-on',sound.currentTime>0&&i/bars.length<=at));t.textContent=clockText(sound.currentTime>0?sound.currentTime:length);if(on)ducks?.lower(600);};
+  b.onclick=async()=>{if(!sound.paused)return sound.pause();try{if(!sound.src)sound.src=await files.get(m.media.id);if(playing&&playing!==sound)playing.pause();playing=sound;await sound.play();}catch{note(say('الرسالة الصوتية مش متاحة على الجهاز ده','This voice message is not available on this device'));}};
+  for(const ev of ['play','pause','timeupdate'])sound.addEventListener(ev,paint);sound.onended=()=>{sound.currentTime=0;paint();};
+  line.onclick=ev=>{const r=line.getBoundingClientRect();if(sound.src)sound.currentTime=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))*length;};
+  paint();el.append(b,line,t);el.stop=()=>sound.pause();return el;
+ }
+ function photo(m){
+  const b=document.createElement('button'),img=new Image();b.type='button';b.className='pr-photo';b.style.aspectRatio=Math.min(2.2,Math.max(.6,m.media.width/m.media.height));b.setAttribute('aria-label',say('كبّر الصورة','Open the picture'));img.alt=say('صورة من ','Picture from ')+m.name;
+  files.get(m.media.id).then(u=>{img.src=u;b.append(img);},()=>{b.textContent=say('الصورة مابقتش متاحة','The picture is no longer available');b.disabled=true;});
+  b.onclick=()=>{if(!img.src)return;const big=document.createElement('button'),i=new Image();big.type='button';big.className='pr-view';big.setAttribute('aria-label',say('إغلاق الصورة','Close the picture'));i.src=img.src;i.alt=img.alt;big.append(i);const shut=()=>{big.remove();removeEventListener('keydown',esc,true);if(b.isConnected)b.focus();},esc=ev=>{if(ev.key==='Escape'){ev.preventDefault();ev.stopImmediatePropagation();shut();}};big.onclick=shut;addEventListener('keydown',esc,true);box.append(big);big.focus();};
+  return b;
+ }
  for(const text of ['❤️','😂','👏','🔥','😮']){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=()=>send({op:'react',text});find('.pr-moods').append(b);}
  find('.pr-home').onclick=()=>host?host.home():leave?.();
  if(status){status.classList.add('pr-hidden');word=status.textContent;new MutationObserver(()=>{word=status.textContent;if(state)middle();else early();}).observe(status,{childList:true,characterData:true,subtree:true});}
@@ -307,5 +368,5 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  wear();setChat(true);wake();const clock=setInterval(tick,250),grow=new ResizeObserver(()=>{layout();tick();});grow.observe(stage);grow.observe(find('.pr-low'));addEventListener('resize',layout);layout();
  if(!host){early();refresh();}
  return {el:box,stage,get frame(){layout();return area;},show(on){box.hidden=scene.el.hidden=!on;if(on)layout();},render,note,pop:show,find,offer(w){winner=w;if(state)asks();},art(src){const i=find('.pr-art');i.hidden=!src;if(src&&i.src!==src)i.src=src;},call:speak=>voice?.join(speak),
-  dispose(){disposed=true;scene.remove();document.documentElement.classList.remove('party-crop');removeEventListener('resize',layout);removeEventListener('keydown',keys,true);voice?.dispose();grow.disconnect();clearTimeout(timer);clearTimeout(idle);clearTimeout(noteTimer);clearInterval(clock);clearInterval(counting);if(!host&&video)root.append(video);box.remove();}};
+  dispose(){disposed=true;tape?.cancel();playing?.pause();ducks?.restore();files.close();scene.remove();document.documentElement.classList.remove('party-crop');removeEventListener('resize',layout);removeEventListener('keydown',keys,true);voice?.dispose();grow.disconnect();clearTimeout(timer);clearTimeout(idle);clearTimeout(noteTimer);clearInterval(clock);clearInterval(counting);if(!host&&video)root.append(video);box.remove();}};
 }

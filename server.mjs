@@ -1082,7 +1082,7 @@ async function route(req, res) {
   }
   if (!authenticated(req) || !checkSameOrigin(req)) return fail(res, 'Unauthorized local request', 403);
   if(path==='/api/party'&&req.method==='POST'){
-    const body=await readJson(req,65536);
+    const body=await readJson(req,900000);
     if(body.action==='networks')return json(res,(await partyNetworks()).map(({name,address})=>({name,address})));
     if(body.action==='create'){
       if(openingParty||(party&&!party.closed))return fail(res,'غرفة قائمة بالفعل',409);

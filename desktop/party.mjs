@@ -1,4 +1,4 @@
-import {socialRoom,SCENES} from '../public/party/social.js';
+import {socialRoom,SCENES,MEDIA} from '../public/party/social.js';
 import http from 'node:http';
 import https from 'node:https';
 import dgram from 'node:dgram';
@@ -30,7 +30,7 @@ export function lanIP(){return lanIPs()[0]?.address}
 export async function createParty(ip,certificate){
  if(ip===undefined)ip=(await partyNetworks())[0]?.address;
  if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
- const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','call.js','voice.js','gate.js','lounge.js','lounge.css','scene.js','alexandria.woff2','alexandria-ar.woff2',...SCENES].map(async f=>
+ const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','call.js','voice.js','gate.js','lounge.js','media.js','lounge.css','scene.js','alexandria.woff2','alexandria-ar.woff2',...SCENES].map(async f=>
   [f==='guest.html'?'/':'/'+f,await readFile(new URL('../public/party/'+f,import.meta.url))])));
  const guests=new Map(),invite=key(),owner=key(),expires=Date.now()+4*3600000;
  const social=socialRoom(guests);
@@ -39,7 +39,7 @@ export async function createParty(ip,certificate){
   const reply=(status,data={})=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(data))};
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Referrer-Policy','no-referrer');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
   try{
    const here=req.socket.encrypted?secure:origin;
    if(closed||(req.socket.encrypted?'https://':'http://')+req.headers.host!==here)return reply(403);
@@ -50,9 +50,11 @@ export async function createParty(ip,certificate){
    }
    if(req.method==='GET'&&req.url==='/look')return reply(200,{look:social.look});
    if(req.method!=='POST'||req.url!=='/signal'||req.headers.origin!==here||req.headers['content-type']!=='application/json')return reply(403);
+   // Only somebody who is already in the room may send a picture or a voice message.
+   const seated=guests.get(req.headers['x-seat']),most=seated?.admitted&&seated.ip===req.socket.remoteAddress?MEDIA.body:65536;
    let raw='';
    req.setEncoding('utf8');
-   for await(const chunk of req){raw+=chunk;if(raw.length>65536)return reply(413)}
+   for await(const chunk of req){raw+=chunk;if(raw.length>most)return reply(413)}
    const {token,action,name,sdp,data,avatar}=JSON.parse(raw);
    const ip=req.socket.remoteAddress;
    if(action==='join'&&token===invite){
@@ -83,7 +85,7 @@ export async function createParty(ip,certificate){
   }catch{if(!res.headersSent)reply(400)}
  };
  const server=http.createServer(serve),safe=certificate?https.createServer(certificate,serve):null;
- for(const s of [server,safe])if(s){s.requestTimeout=10000}
+ for(const s of [server,safe])if(s){s.requestTimeout=30000}
  await new Promise((ok,no)=>server.once('error',no).listen(0,ip,ok));
  origin='http://'+ip+':'+server.address().port;
  // Without it the room still works; the guests hear the call but cannot speak.

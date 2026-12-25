@@ -1,11 +1,11 @@
-import {socialRoom,SCENES} from '../public/party/social.js';
+import {socialRoom,SCENES,MEDIA} from '../public/party/social.js';
 import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const key=()=>randomBytes(32).toString('hex');
 const assets=new Map(['guest.html','guest.js'].map(f=>[f==='guest.html'?'/':'/'+f,readFileSync(new URL(f,import.meta.url))]));
-for(const f of ['lounge.js','lounge.css','voice.js','mic.js','gate.js','alexandria.woff2','alexandria-ar.woff2','scene.js',...SCENES])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
+for(const f of ['lounge.js','media.js','lounge.css','voice.js','mic.js','gate.js','alexandria.woff2','alexandria-ar.woff2','scene.js',...SCENES])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
 const maxPart=2*1024*1024;
 export function relay(secret,now=Date.now){
  if(typeof secret!=='string'||secret.trim().length<32)throw Error('Set a random PARTY_KEY of at least 32 characters');
@@ -28,7 +28,7 @@ export function relay(secret,now=Date.now){
   res.setHeader('Cache-Control','no-store');
   res.setHeader('Referrer-Policy','no-referrer');
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'");
   const send=(code,data={})=>{
    if(!req.complete)res.setHeader('Connection','close');
    res.writeHead(code,{'Content-Type':Buffer.isBuffer(data)?'application/octet-stream':'application/json'});
@@ -61,7 +61,7 @@ export function relay(secret,now=Date.now){
    const chunks=[];let size=0;
    for await(const c of req){
     size+=c.length;
-    if(size>(upload?maxPart:path==='/social'?30000:2048))return send(413);
+    if(size>(upload?maxPart:path==='/social'?token===r.owner||guest?.admitted?MEDIA.body:30000:2048))return send(413);
     chunks.push(c);
    }
    sweep();
@@ -110,7 +110,7 @@ export function relay(secret,now=Date.now){
    return send(200,r.chunks.get(body.seq));
   }catch{if(!res.headersSent)send(400)}
  });
- server.requestTimeout=12000;server.headersTimeout=10000;
+ server.requestTimeout=30000;server.headersTimeout=10000;
  server.once('close',()=>clearInterval(timer));
  return server;
 }

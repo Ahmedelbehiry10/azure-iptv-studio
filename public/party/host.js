@@ -57,7 +57,7 @@ const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelec
 for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=!internet.checked;networkRow.hidden=internet.checked||network.options.length<2};
 panel.addEventListener('close',()=>{password.value='';settle()});
 const api=async(action,token,data={})=>{
- const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(8000)});
+ const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(data.data?.op==='send'?30000:8000)});
  if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
  return res.json();
 };

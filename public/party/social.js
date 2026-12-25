@@ -1,9 +1,11 @@
 /** The pictures of the places, for the servers that hand the room to the guests. */
 export const SCENES=['scenes/cinema-live.webp','scenes/cinema-rest.webp','scenes/day.webp','scenes/gallery-live.webp','scenes/gallery-rest.webp','scenes/gate-band.webp','scenes/gate-live.webp','scenes/gate-rest.webp','scenes/gate-ring.webp','scenes/gold.webp','scenes/grid-live.webp','scenes/grid-rest.webp','scenes/stark-live.webp','scenes/stark-rest.webp'];
 const LOOKS=['gold','day','grid','stark','gate','cinema','gallery'],LATE=12,num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<1e7;
+import {MEDIA} from './media.js';
+export {MEDIA};
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
- const host={name:'المضيف'},messages=[];
+ const host={name:'المضيف'},messages=[],media=new Map(),erased=[];let mediaSeq=0;
  let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,moderator=0,paused=false,vote=null,pollId=0;
  function voice(data,person){
   const time=now();person.called=time;
@@ -77,14 +79,19 @@ export function socialRoom(guests,now=Date.now){
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
    people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,late:late(p)})),
-   messages:messages.filter(m=>m.seq>(g?.since||0))
+   erased:[...erased],messages:messages.filter(m=>m.seq>(g?.since||0))
   };
+ }
+ function post(author,what){
+  messages.push({seq:++sequence,number:author.number||0,name:author.name,reaction:false,at:clock?.length?Math.floor(at()):null,...what});
+  while(messages.length>40)media.delete(messages.shift().media?.id);
  }
  function act(data,g){
   tick();
   const {op,id,text}=data;
   if(g&&!g.admitted)return {pending:true};
   const author=g||host;
+  if(op==='get'){const m=messages.find(m=>m.media?.id===id&&m.seq>(g?.since||0));return m&&media.has(id)?{file:media.get(id)}:{file:null};}
   if(op==='voice')return voice(data,author);
   const target=admitted().find(p=>p.number===data.number);
   // On the home network the host mixes the call, and says who is in it and who speaks.
@@ -126,6 +133,17 @@ export function socialRoom(guests,now=Date.now){
    if(op==='start'&&view().canStart){phase='countdown';deadline=now()+5000}
    if(op==='cancel'&&phase==='countdown')phase='lobby';
   }
+  if(op==='erase'){const i=messages.findIndex(m=>m.seq===data.seq);if(i>=0&&(!g||g.number===moderator||messages[i].number===g.number)){media.delete(messages[i].media?.id);messages.splice(i,1);erased.push(data.seq);if(erased.length>60)erased.shift();}}
+  if(op==='send'){
+   const {kind,mime,file}=data,size=typeof file==='string'?file.length*.75:0;
+   if(!['image','voice'].includes(kind)||!MEDIA[kind].includes(mime)||!size||size>MEDIA.bytes||!/^[A-Za-z0-9+\/]+={0,2}$/.test(file)||kind==='voice'&&!(data.length>0&&data.length<=MEDIA.seconds))return {...view(g),error:'الملف غير صالح أو كبير'};
+   if(author.blocked)return {...view(g),error:'المشرف كتمك'};
+   if(now()<(author.next||0))return {...view(g),error:'انتظر لحظة قبل الإرسال'};
+   author.next=now()+1500;const key='m'+(++mediaSeq);media.set(key,{mime,data:file});
+   const about=kind==='voice'?{length:Math.round(data.length*10)/10,wave:/^[0-9]{8,64}$/.test(data.wave)?data.wave:''}:{width:Math.min(4000,Math.max(1,Number(data.width)||1)),height:Math.min(4000,Math.max(1,Number(data.height)||1))};
+   post(author,{text:'',media:{id:key,kind,...about}});
+   let sum=0;for(const f of media.values())sum+=f.data.length*.75;for(const [k,f] of media){if(sum<=MEDIA.all)break;sum-=f.data.length*.75;media.delete(k);}
+  }
   if(op==='vote'&&vote&&!vote.closed&&data.vote===vote.id&&Number.isInteger(data.choice)&&vote.options[data.choice]){
    author.ballot=vote.id;author.choice=data.choice;
   }
@@ -139,8 +157,7 @@ export function socialRoom(guests,now=Date.now){
    if(!value||value.length>240||(op==='react'&&!['❤️','😂','👏','🔥','😮'].includes(value)))return {...view(g),error:'الرسالة غير صالحة'};
    if(now()<(author.next||0))return {...view(g),error:'انتظر لحظة قبل الإرسال'};
    author.next=now()+700;
-   messages.push({seq:++sequence,number:author.number||0,name:author.name,text:value,reaction:op==='react',at:clock?.length?Math.floor(at()):null});
-   if(messages.length>40)messages.shift();
+   post(author,{text:value,reaction:op==='react'});
   }
   return view(g);
  }

@@ -9,7 +9,7 @@ export function onlineParty(address,secret,film,onFailure,onNotice){
   const binary=data instanceof Blob;
   const response=await fetch(base+'/'+action,{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
    headers:{Authorization:'Bearer '+token,'Content-Type':binary?'application/octet-stream':'application/json',...headers},
-   body:binary?data:JSON.stringify(data),keepalive:action==='stop',signal:AbortSignal.timeout(8500)});
+   body:binary?data:JSON.stringify(data),keepalive:action==='stop',signal:AbortSignal.timeout(data?.data?.op==='send'?30000:8500)});
   if(!response.ok)throw Error(response.status===409?'الخادم مشغول أو ترتيب البث غير متاح':'تعذّر الاتصال بخادم المشاهدة');
   return response.json();
  }
