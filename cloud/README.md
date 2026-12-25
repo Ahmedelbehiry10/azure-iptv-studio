@@ -1,0 +1,20 @@
+# Watch party over the internet
+
+The room on your own Cloudflare account. The rooms on the home network do not need it.
+
+- `worker.js` runs on Cloudflare. One Durable Object keeps the room, the chat and the call. `room.js` has all of its rules, and nothing of Cloudflare.
+- The film goes up once from the host to the Realtime SFU, which hands it to every guest that the host let in. It is encrypted on the way, but not from Cloudflare.
+- The pages of the guests come from the one commit of this repository that `SOURCE` names, and are kept in KV.
+
+## The free month
+
+Cloudflare gives 1,000 GB a month of the SFU without charge. The room counts what the guests take, with a tenth added, and closes at 900 GB until the next month (`LIMIT` in `room.js`). The count is an estimate from what the host sends. Other apps on the same account are not in it.
+
+## Setting it up
+
+1. Make a Realtime SFU app and a KV namespace, and fill in `wrangler.jsonc`.
+2. Make a host key: `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Only its SHA-256 goes in `KEY_HASH`. Never put the key in this repository.
+3. `wrangler secret put SFU_SECRET`, then `wrangler deploy`.
+4. In the app: watch party, over the internet, then the address and the host key. They are asked for once, and kept in `party-cloud.json` in the data folder.
+
+Checks: `node --test tests/cloud.test.mjs`

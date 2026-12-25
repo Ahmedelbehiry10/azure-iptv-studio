@@ -1,6 +1,6 @@
 import {lounge} from './lounge.js';
 import {onlineParty} from './online.js';
-import {description} from './rtc.js';
+import {description,preferCard} from './rtc.js';
 import {lanAccessNotice} from '../shared/lan-access.js';
 import {safeTitle} from './ticket.js';
 import {hostCall} from './call.js';
@@ -12,9 +12,9 @@ panel.innerHTML=`<img class="party-back" alt="" hidden>
 <div class="party-setup"><div class="party-hall" aria-hidden="true"><span class="party-screen"><img alt="" hidden><i></i></span><span class="party-seats"><i></i><i></i><i></i><i></i><i></i></span></div>
 <div class="party-form"><label class="party-name">اسمك في الغرفة <input id="partyName" maxlength="32" autocomplete="off" placeholder="المضيف"></label><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
 <label><input type="radio" name="partyWay" checked><span><strong>على نفس الشبكة</strong><small>أعلى جودة. استعملها على شبكة بتثق فيها</small></span></label>
-<label><input type="radio" name="partyWay" id="partyInternet"><span><strong>عبر الإنترنت</strong><small>تجريبي، ومحتاج خادم خاص بيك بتثق فيه</small></span></label></div>
+<label><input type="radio" name="partyWay" id="partyInternet"><span><strong>عبر الإنترنت</strong><small>لأي حد في أي مكان، عن طريق حسابك على كلاود فلاير</small></span></label></div>
 <label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label>
-<div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://relay.example" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
+<p class="party-cloud" role="status" hidden></p><div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://party.example.workers.dev" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
 <section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة اللي هعرضه في السهرة</span></label>
 <label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ونبدأ كلنا مع بعض بعد عدّ تنازلي</span></label><button id="partyStart" class="party-main">افتح الغرفة</button></section>
 <p class="party-note">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز. اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></div></div>
@@ -54,7 +54,15 @@ function dress(){
  for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true};if(art&&i.src!==art)i.src=art}
 }
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
-for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=!internet.checked;networkRow.hidden=internet.checked||network.options.length<2};
+for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=true;cloudLine.hidden=!internet.checked;networkRow.hidden=internet.checked||network.options.length<2;if(internet.checked)cloud()};
+/** Is the room on the internet ready, and how much of the free month is used? */
+const cloudLine=mode.querySelector('.party-cloud'),giga=b=>(b/1e9).toLocaleString('ar-EG',{maximumFractionDigits:b<1e10?1:0});let ready=false;
+async function cloud(){
+ cloudLine.textContent='بنتأكد من الاتصال';
+ let s;try{s=await api('cloud');}catch(e){s={ready:false,error:e.message};}
+ ready=s.ready;mode.querySelector('.party-server').hidden=ready||!internet.checked;
+ cloudLine.textContent=s.error||(ready?`متوصل. استعملت ${giga(s.used)} من ${giga(s.limit)} جيجا مجانية الشهر ده`:'اكتب عنوان الخادم ومفتاحه مرة واحدة');
+}
 panel.addEventListener('close',()=>{password.value='';settle()});
 const api=async(action,token,data={})=>{
  const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(data.data?.op==='send'?30000:8000)});
@@ -101,14 +109,13 @@ function attach(){
  const picture=stream.getVideoTracks()[0];if(!picture)return status('الفيديو غير قابل للمشاركة');
  clearTimeout(r.leaving);r.stream=stream;r.film=true;r.films.add(safeTitle(filmName()));
  for(const pc of r.peers.values())for(const l of pc.lines)l.sender.replaceTrack(track(r,l.kind)).catch(()=>{});
- if(r.online)r.renew=true;
  r.tick='';say(r,{op:'title',title:safeTitle(filmName()),sub:$('#watchContext')?.textContent.trim()||''});say(r,{op:'film',on:true});
  if(r.waiting&&Number.isFinite(video.duration)){r.held=true;video.pause()}
  status(!stream.getAudioTracks().length?'المصدر ده صورة من غير صوت':'');r.chat?.art('');dress();tell();
 }
 const track=(r,kind)=>r.stream?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null,say=(r,data)=>r.api('social',r.owner,{data}).catch(()=>{});
 function detach(){
- const r=room;if(!r?.film)return;r.film=r.held=false;r.online?.halt();
+ const r=room;if(!r?.film)return;r.film=r.held=false;r.online?.sync();
  // Changing the source of the same film takes a moment: that is not told to the guests.
  r.leaving=setTimeout(()=>{if(room===r&&!r.film){say(r,{op:'film',on:false});tell()}},1800);tell();
 }
@@ -117,13 +124,7 @@ for(const ev of ['playing','loadeddata','play'])video.addEventListener(ev,attach
 video.addEventListener('play',()=>{if(room?.onBreak||room?.held)video.pause()});
 window.addEventListener('pagehide',()=>stop());
 new MutationObserver(()=>{if(!watching()&&panel.open)panel.close()}).observe($('#playerModal'),{attributes:true,attributeFilter:['class']});
-// Each guest gets a copy made for him. The graphics card makes H.264 copies, so many guests do not tire the processor.
-function preferCard(pc){
- try{
-  const all=RTCRtpSender.getCapabilities('video').codecs,first=all.filter(c=>/h264/i.test(c.mimeType));
-  if(first.length)for(const t of pc.getTransceivers())if(t.receiver.track.kind==='video')t.setCodecPreferences([...first,...all.filter(c=>!first.includes(c))]);
- }catch{}
-}
+// Each guest on the network gets a copy made for him.
 async function accept(r,id,epoch){
  if(room!==r||r.peers.has(id))return;
  const pc=new RTCPeerConnection();pc.epoch=epoch;r.peers.set(id,pc);
@@ -137,7 +138,7 @@ async function accept(r,id,epoch){
 }
 /** How much of the network the film may take, for every guest. */
 function quality(r,level=r.quality){
- r.quality=level;const [rate,shrink]={high:[0,1],mid:[3500000,1],low:[1200000,2]}[level]||[0,1];
+ r.quality=level;r.online?.quality(level);const [rate,shrink]={high:[0,1],mid:[3500000,1],low:[1200000,2]}[level]||[0,1];
  for(const pc of r.peers.values()){const sender=pc.lines?.find(l=>l.kind==='video')?.sender,p=sender?.getParameters();if(!p?.encodings?.length)continue;if(rate)p.encodings[0].maxBitrate=rate;else delete p.encodings[0].maxBitrate;p.encodings[0].scaleResolutionDownBy=shrink;sender.setParameters(p).catch(()=>{});}
 }
 /** Tells the room where the film is: when it starts, stops or is moved, and now and then between. */
@@ -169,9 +170,9 @@ async function poll(r){
   const badge=document.querySelector('.art-control-azure-party button');if(badge)badge.dataset.guests=String(members.length);
   entry.textContent='● إدارة البث ('+members.length+')';
   
-  for(const {id,answer,approved,admitted,epoch} of members){
+  r.online?.cast(social.phase==='live'&&members.some(m=>m.admitted));
+  if(!r.online)for(const {id,answer,admitted,epoch} of members){
    if(!admitted||social.phase!=='live')continue;
-   if(r.online){if(!r.film&&!approved)continue;if(!approved||r.renew&&r.film){r.renew=false;await r.online.approve(id)}if(room!==r)return;continue}
    if(!r.film&&!r.peers.has(id))continue;
    if(!r.peers.has(id))accept(r,id,epoch);
    const pc=r.peers.get(id);
@@ -188,7 +189,8 @@ start.onclick=async()=>{
  const r=room={peers:new Map(),out:new MediaStream(),films:new Set(),guests:new Map(),since:Date.now()};start.disabled=true;tell();
  try{
   if(internet.checked){
-   r.online=onlineParty(mode.querySelector('[type=url]').value,password.value,()=>r.film?r.stream:null,msg=>{if(room===r)stop(msg)},status);
+   const own=ready?{}:{address:mode.querySelector('[type=url]').value.trim(),key:password.value.trim()};let level;try{level=JSON.parse(localStorage.getItem('infinity.party.view')||'{}').send}catch{}
+   r.online=onlineParty({open:()=>api('cloudOpen',undefined,own),film:()=>r.film?r.stream:null,video,level,failed:msg=>{if(room===r)stop(msg)},notice:status});
    password.value='';
   }
   r.api=r.online?.api||api;

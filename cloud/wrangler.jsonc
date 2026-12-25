@@ -1,0 +1,16 @@
+{
+ // See README.md. SFU_SECRET is a secret: wrangler secret put SFU_SECRET
+ "name": "infinity-party",
+ "main": "worker.js",
+ "compatibility_date": "2026-12-01",
+ "vars": {
+  "REPO": "Ahmedelbehiry10/azure-iptv-studio",
+  "SOURCE": "the commit of the guest pages",
+  "SFU_APP": "the id of your Realtime SFU app",
+  "KEY_HASH": "the SHA-256 of your host key",
+  "PLACE": "me"
+ },
+ "kv_namespaces": [{"binding": "PAGES", "id": "your KV namespace"}],
+ "durable_objects": {"bindings": [{"name": "ROOM", "class_name": "Room"}]},
+ "migrations": [{"tag": "v1", "new_sqlite_classes": ["Room"]}]
+}

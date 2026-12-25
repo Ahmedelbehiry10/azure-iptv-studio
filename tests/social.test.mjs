@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {socialRoom} from '../public/party/social.js';
 import {createParty} from '../desktop/party.mjs';
-import {relay} from '../relay/server.mjs';
+import {cloudServer} from './fixtures/cloud-server.mjs';
 import {randomBytes} from 'node:crypto';
 
 test('lobby readiness, host-only countdown, cancellation and server clock',()=>{
@@ -49,7 +49,7 @@ test('chat limit, throttling, reactions and no history before admission',()=>{
  assert.equal(recent.at(-1).text,'44');
 });
 
-for(const mode of ['LAN','relay'])test(mode+' guest isolation, membership, readiness and media gate over HTTP',async t=>{
+for(const mode of ['LAN','cloud'])test(mode+' guest isolation, membership, readiness and media gate over HTTP',async t=>{
  const local=mode==='LAN',secret=randomBytes(32).toString('hex');
  let host,origin,invite,owner,base;
  if(local){
@@ -58,7 +58,7 @@ for(const mode of ['LAN','relay'])test(mode+' guest isolation, membership, readi
   base=new URL(r.url);origin=base.origin;invite=base.hash.slice(1);owner=r.owner;
   host=async(action,args={})=>r.handle({action,token:owner,...args});
  }else{
-  const s=relay(secret);
+  const s=await cloudServer(secret);
   await new Promise(ok=>s.listen(0,'127.0.0.1',ok));t.after(()=>s.close());
   origin='http://127.0.0.1:'+s.address().port;
   ({owner,invite}=await (await send('create',secret)).json());
@@ -68,7 +68,7 @@ for(const mode of ['LAN','relay'])test(mode+' guest isolation, membership, readi
   const path=local?'signal':action;
   return fetch(origin+'/'+path,{method:'POST',headers:{origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,token,...args})});
  }
- for(const path of ['/lounge.css','/lounge.js']){
+ if(local)for(const path of ['/lounge.css','/lounge.js']){
   const res=await fetch(origin+path);assert.equal(res.status,200);
   assert.match(res.headers.get('content-type'),path.endsWith('css')?/css/:/javascript/);
  }
@@ -95,9 +95,9 @@ for(const mode of ['LAN','relay'])test(mode+' guest isolation, membership, readi
  if(local){
   await host('offer',{id:a,sdp:'early'});
   assert.deepEqual(await (await send('poll',a)).json(),{});
- }else assert.equal((await send('approve',owner,{id:a})).status,409);
+ }else assert.equal((await send('watch',a)).status,409);
  await host('remove',{id:b});
- assert.equal((await send('social',b,{data:{op:'view'}})).status,403);
+ assert.equal((await send('social',b,{data:{op:'view'}})).status,local?403:410);
  assert.equal((await client(a,{op:'view'})).people.length,1);
  await host('remove',{id:a});
  assert.equal((await host('poll')).social.phase,'lobby');

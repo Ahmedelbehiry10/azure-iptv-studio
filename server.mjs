@@ -1,5 +1,5 @@
 import {createParty,partyNetworks} from './desktop/party.mjs';
-import {keptCertificate} from './desktop/self-cert.mjs';
+import {keptCertificate} from './desktop/self-cert.mjs';import {partyCloud} from './desktop/party-cloud.mjs';
 let party, openingParty=false;
 import {decoderTiming} from './desktop/decoder-timing.mjs';
 import {openWorkStore} from './desktop/work-store.mjs';
@@ -72,7 +72,7 @@ const PUBLIC = join(__dirname, 'public');
 const PREFERRED_PORT = Number(process.env.PORT || 4173);
 let PORT = PREFERRED_PORT; // updated after an available port is selected
 const HOST = '127.0.0.1'; // never expose credentials or the stream proxy on the public internet
-const DATA_DIR = process.env.NOVA_DATA_DIR || join(os.homedir(), '.nova-iptv');
+const DATA_DIR = process.env.NOVA_DATA_DIR || join(os.homedir(), '.nova-iptv');const cloud=()=>partyCloud(join(DATA_DIR,'party-cloud.json'));
 // The library index can live beside the app. Accounts and keys stay in DATA_DIR.
 const INDEX_DIR = globalThis.__azureIndexDir || DATA_DIR;
 const episodeIndex=episodeSearch(join(DATA_DIR,'episode-index-v1.json'));
@@ -932,7 +932,7 @@ async function serveStatic(pathname, res) {
     if (pathname === '/' && bundledHls) {
       content = Buffer.from(content.toString('utf8').replace('https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js', '/vendor/hls.min.js'));
     }
-    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https:; img-src 'self' http: https: data: blob:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, ...(ISSUE_COOKIE_OVER_HTTP ? {'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`} : {}) });
+    res.writeHead(200, { 'Content-Type': mime[extname(filepath)] || 'application/octet-stream', 'Cache-Control': 'no-store, max-age=0', 'Pragma':'no-cache', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': `default-src 'self'; connect-src 'self' https: wss:; img-src 'self' http: https: data: blob:; media-src 'self' blob:; worker-src 'self' blob:; script-src 'self'${bundledHls ? '' : ' https://cdn.jsdelivr.net'}; style-src 'self'; font-src 'self' data:; base-uri 'none'; frame-ancestors 'none'`, ...(ISSUE_COOKIE_OVER_HTTP ? {'Set-Cookie': `nova_sid=${sessionToken}; HttpOnly; SameSite=Strict; Path=/`} : {}) });
     res.end(content);
   } catch { fail(res, 'Not found', 404); }
 }
@@ -1084,6 +1084,8 @@ async function route(req, res) {
   if(path==='/api/party'&&req.method==='POST'){
     const body=await readJson(req,900000);
     if(body.action==='networks')return json(res,(await partyNetworks()).map(({name,address})=>({name,address})));
+    if(body.action==='cloud')return json(res,await cloud().state());
+    if(body.action==='cloudOpen'){try{return json(res,await cloud().open(body.address?{address:body.address,key:body.key}:{}))}catch(e){return fail(res,e.message,409)}}
     if(body.action==='create'){
       if(openingParty||(party&&!party.closed))return fail(res,'غرفة قائمة بالفعل',409);
       openingParty=true;

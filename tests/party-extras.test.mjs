@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {socialRoom} from '../public/party/social.js';
 import {ducking} from '../public/party/voice.js';
-import {relay} from '../relay/server.mjs';
+import {cloudServer} from './fixtures/cloud-server.mjs';
 import {createParty} from '../desktop/party.mjs';
 const pcm=Buffer.alloc(6400,1).toString('base64');
 function room(){
@@ -83,8 +83,8 @@ test('ducking restores original volume and respects manual changes',()=>{
  duck.restore();assert.equal(video.volume,0.75);
  duck.lower(500);video.volume=0.5;duck.restore();assert.equal(video.volume,0.5);
 });
-test('voice HTTP relay gates listeners and senders by approval and removal',async t=>{
- const secret=randomBytes(32).toString('hex'),r=relay(secret);
+test('voice over the internet gates listeners and senders by approval and removal',async t=>{
+ const secret=randomBytes(32).toString('hex'),r=await cloudServer(secret);
  await new Promise(ok=>r.listen(0,'127.0.0.1',ok));
  t.after(()=>r.close());
  const origin='http://127.0.0.1:'+r.address().port;
@@ -102,8 +102,7 @@ test('voice HTTP relay gates listeners and senders by approval and removal',asyn
  await act(owner,{op:'restrict',number:1,blocked:true});
  assert.equal((await act(id,push)).blocked,true);
  await send('remove',owner,{id});
- assert.equal((await send('social',id,{data:read})).status,403);
- for(const f of ['mic.js','voice.js'])assert.equal((await fetch(origin+'/'+f)).status,200);
+ assert.equal((await send('social',id,{data:read})).status,410);
 });
 test('LAN mode does not transport microphone packets',async t=>{
  const r=await createParty('127.0.0.1');

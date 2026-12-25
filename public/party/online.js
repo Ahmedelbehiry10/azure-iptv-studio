@@ -1,62 +1,64 @@
-const mime='video/webm;codecs="vp8,opus"';
-export function onlineParty(address,secret,film,onFailure,onNotice){
- const endpoint=new URL(address);
- if(endpoint.protocol!=='https:'||endpoint.username||endpoint.password||endpoint.pathname!=='/'||endpoint.search||endpoint.hash||!secret)throw Error('أدخل عنوان HTTPS ومفتاح الخادم');
- if(!window.MediaRecorder?.isTypeSupported(mime))throw Error('الجهاز ده مش بيدعم البث عبر الإنترنت');
- const base=endpoint.origin;
- let revision=0,recorder,owner,closed=false,busy=false;
- async function request(action,token,data={},headers={}){
-  const binary=data instanceof Blob;
-  const response=await fetch(base+'/'+action,{method:'POST',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-   headers:{Authorization:'Bearer '+token,'Content-Type':binary?'application/octet-stream':'application/json',...headers},
-   body:binary?data:JSON.stringify(data),keepalive:action==='stop',signal:AbortSignal.timeout(data?.data?.op==='send'?30000:8500)});
-  if(!response.ok)throw Error(response.status===409?'الخادم مشغول أو ترتيب البث غير متاح':'تعذّر الاتصال بخادم المشاهدة');
-  return response.json();
- }
- function halt(){
-  const old=recorder;recorder=null;
-  if(old&&old.state!=='inactive')old.stop();
- }
- function begin(generation){
-  halt();
-  const stream=film();if(!stream)return;
-  if(!stream.getAudioTracks().length)return onNotice('الفيديو ده من غير صوت، ومش هيوصل لضيوف الإنترنت');
-  const current=recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:1800000,audioBitsPerSecond:96000});
-  let seq=0,queued=0,chain=Promise.resolve();
-  current.ondataavailable=({data})=>{
-   if(current!==recorder||!data.size)return;
-   if(++queued>6)return onFailure('سرعة الرفع غير كافية، توقف البث');
-   chain=chain.then(async()=>{
-    if(current!==recorder)return;
-    await request('part',owner,data,{'X-Generation':String(generation),'X-Sequence':String(seq++)});
-    queued--;
-   }).catch(()=>{if(current===recorder)onFailure('تعذر رفع البث')});
-  };
-  current.onerror=()=>{if(current===recorder)onFailure('تعذّر ترميز البث')};
-  current.start(1000);
- }
- return {
-  halt,
-  async api(action,token,data){
-   if(action==='create'){
-    const info=await request(action,secret);
-    secret='';owner=info.owner;
-    return {owner,url:base+'/#'+info.invite};
-   }
-   if(action==='stop'){closed=true;halt()}
-   const startRevision=revision;
-   const result=await request(action,token,data);
-   if(action==='poll'&&startRevision===revision&&!busy&&!result.members.some(g=>g.approved))halt();
-   return result;
-  },
-  async approve(id){
-   if(busy||closed)return;
-   busy=true;revision++;halt();
-   try{
-    const {generation}=await request('approve',owner,{id});
-    if(!closed)begin(generation);
-   }catch{if(!closed)onFailure('تعذر بدء البث')}
-   finally{busy=false;revision++}
+import {description,preferCard} from './rtc.js';
+import {wire} from './wire.js';
+const RATE={high:[6000000,1],mid:[3500000,1],low:[1200000,2]};
+export const STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
+/** The host's side of a room on the internet. The film goes up once, whatever the number of guests. `open` opens the room and gives its address. */
+export function onlineParty({open,film,video,level='high',failed,notice}){
+ let line,pc=null,lines=[],closed=false,busy=false,tries=0,counted=0,alone=0,heard=null,source=null,paint;
+ // A track that is silent for half a minute is dropped on the way, so a paused film goes on as a still picture, and the sound as silence.
+ const still=document.createElement('canvas');still.width=1280;still.height=720;const ink=still.getContext('2d');ink.fillRect(0,0,1280,720);const picture=still.captureStream(4).getVideoTracks()[0];
+ const sound=new AudioContext(),out=sound.createMediaStreamDestination();sound.resume().catch(()=>{});
+ const live=(s,kind)=>s?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null;
+ function sync(){
+  if(closed)return;const s=film(),track=live(s,'video'),moving=track&&!video.paused&&!video.ended,want=moving?track:picture;
+  if(moving)track.contentHint='motion';
+  else{
+   if(track&&video.videoWidth){const k=Math.min(1,1280/video.videoWidth),w=Math.round(video.videoWidth*k/2)*2,h=Math.round(video.videoHeight*k/2)*2;if(still.width!==w||still.height!==h){still.width=w;still.height=h;}try{ink.drawImage(video,0,0,w,h);}catch{}}
+   else ink.fillRect(0,0,still.width,still.height);
   }
- };
+  const voice=live(s,'audio');
+  if(voice!==heard){source?.disconnect();heard=voice;source=voice?sound.createMediaStreamSource(new MediaStream([voice])):null;source?.connect(out);}
+  const sender=lines[0]?.sender;if(pc&&sender&&sender.track!==want)sender.replaceTrack(want).catch(()=>{});
+ }
+ function quality(to=level){
+  level=to;const sender=lines[0]?.sender,p=sender?.getParameters();if(!p?.encodings?.length)return;
+  [p.encodings[0].maxBitrate,p.encodings[0].scaleResolutionDownBy]=RATE[level]||RATE.high;sender.setParameters(p).catch(()=>{});
+ }
+ function drop(){const old=pc;pc=null;lines=[];counted=0;old?.close();}
+ async function start(){
+  busy=true;const mine=pc=new RTCPeerConnection({iceServers:STUN,bundlePolicy:'max-bundle'});let slow;
+  const lost=()=>{clearTimeout(slow);if(pc!==mine)return;drop();if(++tries===3)notice('الفيلم مش قادر يطلع من عندك. جرّب شبكة تانية أو اقفل برامج الـVPN');};
+  try{
+   lines=[mine.addTransceiver(picture,{direction:'sendonly'}),mine.addTransceiver(out.stream.getAudioTracks()[0],{direction:'sendonly'})];preferCard(mine);sync();
+   const sdp=await description(mine),{gen,sdp:answer}=await line.ask('publish',{sdp,lines:[{mid:lines[0].mid,kind:'video'},{mid:lines[1].mid,kind:'audio'}]});
+   if(pc!==mine||closed)return mine.close();
+   mine.onconnectionstatechange=()=>{
+    if(mine.connectionState==='connected'){clearTimeout(slow);tries=0;line.ask('live',{gen}).catch(()=>{});}
+    if(['failed','closed'].includes(mine.connectionState))lost();
+   };
+   slow=setTimeout(lost,15000);await mine.setRemoteDescription({type:'answer',sdp:answer});quality();
+  }catch(e){if(e.status===507)failed(FULL);else lost();}
+  finally{busy=false;}
+ }
+ /** Asked every second: is there anybody to send the film to? */
+ function cast(wanted){
+  if(closed)return;sync();
+  if(wanted){alone=0;if(!pc&&!busy&&tries<12)start();}
+  else if(pc&&!alone)alone=Date.now();else if(pc&&Date.now()-alone>20000){alone=0;drop();}
+ }
+ async function sent(){
+  if(!pc)return 0;let sum=0;for(const s of (await pc.getStats()).values())if(s.type==='outbound-rtp')sum+=(s.bytesSent||0)+(s.headerBytesSent||0);
+  const more=sum-counted;counted=sum;return Math.max(0,more);
+ }
+ const turn=()=>sync();for(const e of ['pause','playing','seeked'])video.addEventListener(e,turn);
+ paint=setInterval(sync,500);
+ function close(){if(closed)return;closed=true;clearInterval(paint);for(const e of ['pause','playing','seeked'])video.removeEventListener(e,turn);drop();source?.disconnect();picture.stop();sound.close();line?.close();}
+ return {cast,sync,quality,close,
+  async api(action,token,data={}){
+   if(action==='create'){const r=await open();if(closed)throw Error('closed');line=wire(r.base,r.owner);return {owner:r.owner,url:r.base+'/#'+r.invite};}
+   if(action==='stop'){const done=line?line.ask('stop').catch(()=>{}):null;close();return done;}
+   const r=await line.ask(action,action==='social'?data.data:action==='poll'?{sent:await sent()}:data);
+   if(r.full)failed(FULL);return r;
+  }};
 }
+export const FULL='وصلنا لحد الاستهلاك المجاني على الإنترنت الشهر ده، فالغرفة وقفت عشان ما يتحسبش عليك فلوس. المشاهدة على نفس الشبكة شغالة عادي';

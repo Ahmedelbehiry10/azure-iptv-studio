@@ -169,7 +169,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(host){
    const line=document.createElement('h4');line.textContent=say('للمضيف بس','Only for the host');pop.append(line);
    choice(pop,say('باب الغرفة','The door'),'door',[['ask',say('بموافقتي','Ask me')],['open',say('مفتوح','Open')],['shut',say('مقفول','Closed')]],say('«مفتوح» بيدخّل أي حد معاه الدعوة على طول','Open lets in anybody who has the invitation'),asks);
-   if(!online)choice(pop,say('جودة البث للضيوف','Quality for the guests'),'send',[['high',say('أعلى جودة','Best')],['mid',say('متوازن','Balanced')],['low',say('شبكة ضعيفة','Weak network')]],'',v=>host.quality?.(v));
+   choice(pop,say('جودة البث للضيوف','Quality for the guests'),'send',[['high',say('أعلى جودة','Best')],['mid',say('متوازن','Balanced')],['low',say('شبكة ضعيفة','Weak network')]],'',v=>host.quality?.(v));
   }else if(document.pictureInPictureEnabled&&video){const b=act(pop,say('الفيلم في شباك صغير','Film in a small window'),()=>video.requestPictureInPicture().catch(()=>note(say('المتصفح رفض','The browser refused'))),'pr-pill pr-wide');b.disabled=video.hidden;}
  }
  function people(){
