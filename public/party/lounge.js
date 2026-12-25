@@ -9,7 +9,7 @@ const ICON={
  back:'<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/><text x="12" y="15">10</text>',next:'<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 4v4.5h-4.5"/><text x="12" y="15">10</text>',
  mic:'<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>',image:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.500-4 3 2.500 3.500-3.500 3.500 3.500"/>',smile:'<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14a4.200 4.200 0 0 0 7 0M9 9.800v.2M15 9.800v.2"/>',bin:'<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500"/>',
  send:'<path d="M12 19V5M6 11l6-6 6 6"/>',more:'<path class="fill" d="M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
- call:'<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',people:'<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.500M15.5 6.200a3 3 0 0 1 0 5.600M17 14.800c2 .5 3.2 1.9 3.6 4.2"/>',chat:'<path d="M5 5h14v10h-8l-4.5 4v-4H5z"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',film:'<path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4"/>'
+ call:'<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',people:'<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.500M15.5 6.200a3 3 0 0 1 0 5.600M17 14.800c2 .5 3.2 1.9 3.6 4.2"/>',chat:'<path d="M5 5h14v10h-8l-4.5 4v-4H5z"/>',heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',film:'<path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4"/>'
 };
 const svg=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 export const clockText=s=>{s=Math.max(0,Math.floor(s||0));const p=n=>String(n).padStart(2,'0'),h=Math.floor(s/3600);return (h?h+':'+p(Math.floor(s/60)%60):p(Math.floor(s/60)))+':'+p(s%60)};
@@ -49,7 +49,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  <div class="pr-moods"></div><div class="pr-write"><div class="pr-names" role="listbox" aria-label="${say('اختار اسم','Choose a name')}" hidden></div><div class="pr-emoji" hidden></div>
  <form><button type="button" class="pr-tool" data-do="emoji" aria-expanded="false" aria-label="${say('إيموجي','Emoji')}" title="${say('إيموجي','Emoji')}">${svg('smile')}</button><button type="button" class="pr-tool" data-do="image" aria-label="${say('ابعت صورة','Send a picture')}" title="${say('ابعت صورة','Send a picture')}">${svg('image')}</button><input class="pr-text" maxlength="240" autocomplete="off" aria-label="${say('رسالة للغرفة','Message to the room')}" placeholder="${say('اكتب للغرفة','Write to the room')}"><button class="pr-send"></button><input type="file" accept="image/*" hidden></form>
  <div class="pr-record" hidden><button type="button" class="pr-tool" data-do="drop" aria-label="${say('امسح التسجيل','Delete the recording')}" title="${say('امسح التسجيل','Delete the recording')}">${svg('bin')}</button><i class="dot"></i><b dir="ltr">0:00</b><span class="wave" aria-hidden="true"></span><button type="button" class="pr-send" data-do="done" aria-label="${say('ابعت الرسالة الصوتية','Send the voice message')}" title="${say('ابعت الرسالة الصوتية','Send the voice message')}">${svg('send')}</button></div></div>
- <nav class="pr-tabs">${[['chat','الشات','Chat'],['people','الناس','People'],['call','الصوت','Sound'],['set','الإعدادات','Settings']].map(([k,a,e])=>`<button type="button" ${k==='chat'?'data-tab':'data-open="'+k+'"'}>${svg(k==='set'?'gear':k)}<span>${say(a,e)}</span></button>`).join('')}</nav></aside>`;
+ <nav class="pr-tabs"><button type="button" class="pr-heart" aria-expanded="false">${svg('heart')}<span>${say('تفاعل','React')}</span></button>${[['chat','الشات','Chat'],['people','الناس','People'],['call','الصوت','Sound'],['set','الإعدادات','Settings']].map(([k,a,e])=>`<button type="button" ${k==='chat'?'data-tab':'data-open="'+k+'"'}>${svg(k==='set'?'gear':k)}<span>${say(a,e)}</span></button>`).join('')}</nav></aside>`;
  root.append(box);
  const find=s=>box.querySelector(s),stage=find('.pr-stage'),log=find('.pr-log'),input=find('.pr-text'),mid=find('.pr-mid'),seek=find('.pr-seek');
  if(!host&&video){video.controls=false;stage.prepend(video);}
@@ -100,9 +100,22 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  const jump=d=>{const n=place();if(n.length)steer('seek',Math.min(n.length-1,Math.max(0,n.t+d)));};
  find('.pr-play').onclick=play;for(const b of box.querySelectorAll('[data-jump]'))b.onclick=()=>jump(Number(b.dataset.jump));
  seek.oninput=()=>{drag=seek.value/1000;tick();};seek.onchange=()=>{const n=place(),t=drag*n.length;drag=null;if(n.length)steer('seek',t);};
+ /* A tall screen shows a third of a wide film. A finger moves that third to where the scene is. */
+ let tapped=0,slid=false,pan=50,grip=null;
+ stage.addEventListener('pointerdown',ev=>{slid=false;grip=box.classList.contains('is-reel')&&pref.view==='crop'&&video?.videoWidth&&!opened&&!ev.target.closest('button,input,.pr-pop,.pr-asks')?{x:ev.clientX,pan,id:ev.pointerId}:null;});
+ stage.addEventListener('pointermove',ev=>{
+  if(!grip||grip.id!==ev.pointerId)return;const by=ev.clientX-grip.x;if(!slid&&Math.abs(by)<12)return;slid=true;
+  const spare=video.videoWidth*Math.max(stage.clientHeight/video.videoHeight,stage.clientWidth/video.videoWidth)-stage.clientWidth;if(spare<2)return;
+  pan=Math.max(0,Math.min(100,grip.pan-by/spare*100));video.style.setProperty('--pan',pan+'%');
+ });
+ for(const k of ['pointerup','pointercancel'])stage.addEventListener(k,()=>{grip=null;});
  let clicks;stage.addEventListener('click',ev=>{
   if(opened){if(!ev.target.closest('.pr-pop,[data-open],.pr-face')&&ev.target.isConnected)show('');return;}
   if(ev.target.closest('button,input,a,.pr-pop,.pr-asks')||!state?.film)return;
+  if(phone()&&!host){
+   // Twice on the film of a phone: the whole picture, or a picture as tall as the phone.
+   if(slid){slid=false;return;}const at=performance.now();if(at-tapped<320){tapped=0;pref.view=pref.view==='crop'?'fill':'crop';keep();note(pref.view==='crop'?say('مالي الشاشة','Fills the screen'):say('الصورة كاملة','Whole picture'));}else tapped=at;return;
+  }
   if(ev.detail===2){clearTimeout(clicks);return full();}
   if(matchMedia('(pointer:coarse)').matches)return;clicks=setTimeout(play,230);
  });
@@ -124,11 +137,11 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  breathe.last=0;if(!host&&video)breathe();
 
  /* ---- where the film stands ---- */
- let area=null,spot='';
+ let area=null,spot='',wasReel=false;
  function layout(){
   if(disposed||!stage.clientWidth)return;
-  const s=stage.getBoundingClientRect(),small=phone(),live=!!state?.film,inside=!live;let f;
-  if(small)f={left:s.left,top:s.top,width:s.width,height:s.width*9/16};
+  const s=stage.getBoundingClientRect(),small=phone(),live=!!state?.film,inside=!live,reel=small&&live&&!host;let f;
+  if(small&&!reel)f={left:s.left,top:s.top,width:s.width,height:s.width*9/16};
   else if(!inside)f={left:s.left,top:s.top,width:s.width,height:s.height};
   else{
    const low=find('.pr-low').offsetHeight,top=s.height>640?84:58,room={w:s.width-(s.width>900?96:28),h:Math.max(120,s.height-top-low-(s.height>640?40:16))},ratio=box.dataset.look==='cinema'?966/589:16/9,w=Math.min(room.w,room.h*ratio);
@@ -136,7 +149,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   }
   area=f;const whole=small?{left:0,right:innerWidth}:{left:0,right:innerWidth};
   scene.set(box.dataset.look,live,f,whole);scene.el.classList.toggle('is-off',!inside);
-  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);box.classList.toggle('chat-over',over());box.classList.toggle('is-lying',lying());box.classList.toggle('is-typing',small&&typing());box.classList.toggle('big-text',pref.text==='big');
+  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);if(box.classList.toggle('is-reel',reel)!==wasReel){wasReel=reel;if(!reel&&small&&!chat)setChat(true);log.scrollTop=log.scrollHeight;}box.classList.toggle('chat-over',over());box.classList.toggle('is-lying',lying());box.classList.toggle('is-typing',small&&typing());box.classList.toggle('big-text',pref.text==='big');
   for(const [k,v] of [['--fx',f.left-s.left],['--fy',f.top-s.top],['--fw',f.width],['--fh',f.height]])box.style.setProperty(k,v+'px');
   const key=[f.left,f.top,f.width,f.height,pref.view].map(String).join();if(key!==spot){spot=key;(host?document.documentElement:box).classList.toggle('party-crop',pref.view==='crop');box.dispatchEvent(new CustomEvent('party-frame',{detail:f}));}
  }
@@ -215,7 +228,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(x!==undefined){const p=find('[data-pop=face]');p.style.left=Math.min(stage.clientWidth-p.offsetWidth-12,Math.max(12,x-p.offsetWidth/2))+'px';p.style.bottom=up+'px';}
   box.dispatchEvent(new CustomEvent('party-pop',{detail:opened}));wake();
  }
- find('[data-tab]').onclick=()=>show('');for(const b of box.querySelectorAll('[data-open]'))b.onclick=()=>{if(b.dataset.open==='more')more();if(b.dataset.open==='set')settings();if(b.dataset.open==='people')people();if(b.dataset.open==='door'&&opened!=='door')host.copy().then(ok=>{if(!ok)return;b.textContent=say('اللينك اتنسخ','Link copied');setTimeout(()=>{b.textContent=say('دعوة','Invite')},1800);});show(b.dataset.open);};
+ find('[data-tab]').onclick=()=>{const was=opened;show('');if(!was&&box.classList.contains('is-reel'))setChat(!chat);};find('.pr-heart').onclick=ev=>ev.currentTarget.setAttribute('aria-expanded',String(box.classList.toggle('is-moody')));for(const b of box.querySelectorAll('[data-open]'))b.onclick=()=>{if(b.dataset.open==='more')more();if(b.dataset.open==='set')settings();if(b.dataset.open==='people')people();if(b.dataset.open==='door'&&opened!=='door')host.copy().then(ok=>{if(!ok)return;b.textContent=say('اللينك اتنسخ','Link copied');setTimeout(()=>{b.textContent=say('دعوة','Invite')},1800);});show(b.dataset.open);};
  function more(){
   const pop=find('[data-pop=more]');pop.replaceChildren();
   act(pop,state?.film?say('غيّر الفيلم','Change the film'):say('اختار الفيلم','Choose the film'),()=>host.pick());
@@ -225,7 +238,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  }
  const lock=find('.pr-lock');lock.onclick=()=>{if(host)send({op:'share',all:!state.shared});};
  const toggle=find('.pr-chat-toggle');
- function setChat(on){if(phone())on=true;chat=on;box.classList.toggle('no-chat',!on);toggle.textContent=on?say('إخفاء الشات','Hide chat'):say('إظهار الشات','Show chat');if(on){toggle.classList.remove('has-new');layer.replaceChildren();log.scrollTop=log.scrollHeight;}tick();}
+ function setChat(on){if(phone()&&!box.classList.contains('is-reel'))on=true;chat=on;box.classList.toggle('no-chat',!on);toggle.textContent=on?say('إخفاء الشات','Hide chat'):say('إظهار الشات','Show chat');if(on){toggle.classList.remove('has-new');layer.replaceChildren();log.scrollTop=log.scrollHeight;}tick();}
  toggle.onclick=()=>setChat(!chat);
  const layer=document.createElement('div');layer.className='pr-bubbles';layer.setAttribute('aria-hidden','true');stage.append(layer);
 
