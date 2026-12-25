@@ -31,8 +31,8 @@ export function mountArtPlayer(video, actions, language) {
       controls:[
         control('previous','العنصر السابق','skip',actions.previous,'','left'),
         control('next','العنصر التالي','skip',actions.next,'','left'),
-        control('back','رجوع 10 ثوان','back10',actions.back,'10','left'),
-        control('forward','تقديم 10 ثوان','fwd10',actions.forward,'10','left'),
+        control('back','رجوع 10 ثوان','back10',actions.back,'','left'),
+        control('forward','تقديم 10 ثوان','fwd10',actions.forward,'','left'),
         control('queue','قائمة التشغيل','list',actions.queue),
         control('captions','الصوت والترجمة','captions',actions.captions),
         control('quality','جودة الصورة','',actions.quality,'الجودة'),

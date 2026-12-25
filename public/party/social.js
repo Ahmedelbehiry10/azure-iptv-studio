@@ -1,5 +1,5 @@
 /** The pictures of the places, for the servers that hand the room to the guests. */
-export const SCENES=['scenes/cinema-live.webp','scenes/cinema-rest.webp','scenes/day.webp','scenes/gallery-live.webp','scenes/gallery-rest.webp','scenes/gate-band.webp','scenes/gate-live.webp','scenes/gate-rest.webp','scenes/gate-ring.webp','scenes/gold.webp','scenes/grid-live.webp','scenes/grid-rest.webp','scenes/stark-live.webp','scenes/stark-rest.webp'];
+export const SCENES=['scenes/cinema-live.webp','scenes/cinema-rest.webp','scenes/day.webp','scenes/gallery-live.webp','scenes/gallery-rest.webp','scenes/gate-band.webp','scenes/gate-live.webp','scenes/gate-rest.webp','scenes/gold.webp','scenes/grid-live.webp','scenes/grid-rest.webp','scenes/stark-live.webp','scenes/stark-rest.webp'];
 const LOOKS=['gold','day','grid','stark','gate','cinema','gallery'],LATE=12,num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<1e7;
 import {MEDIA} from './media.js';
 export {MEDIA};

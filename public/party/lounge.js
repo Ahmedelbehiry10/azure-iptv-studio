@@ -54,9 +54,9 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  const find=s=>box.querySelector(s),stage=find('.pr-stage'),log=find('.pr-log'),input=find('.pr-text'),mid=find('.pr-mid'),seek=find('.pr-seek');
  if(!host&&video){video.controls=false;stage.prepend(video);}
  const scene=scenery(host?document.body:box);if(host)document.body.insertBefore(scene.el,box);
- const PREF='infinity.party.view',pref={view:'crop',chat:'side',text:'normal',fly:true,door:'ask',send:'high'};try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch{}if(pref.view!=='fill')pref.view='crop';
+ const PREF='infinity.party.view',pref={view:'crop',seat:'over',text:'normal',fly:true,door:'ask',send:'high'};try{Object.assign(pref,JSON.parse(localStorage.getItem(PREF)||'{}'))}catch{}if(pref.view!=='fill')pref.view='crop';
  // While somebody types on a phone the keyboard takes half of the window, so the shape of the window says nothing then.
- const typing=()=>document.activeElement===input,phone=()=>innerWidth<700&&(innerHeight>innerWidth||typing()&&box.classList.contains('is-phone')),lying=()=>!phone()&&innerHeight<=560&&matchMedia('(pointer:coarse)').matches,over=()=>!phone()&&(pref.chat==='over'||lying());
+ const typing=()=>document.activeElement===input,phone=()=>innerWidth<700&&(innerHeight>innerWidth||typing()&&box.classList.contains('is-phone')),lying=()=>!phone()&&innerHeight<=560&&matchMedia('(pointer:coarse)').matches,over=()=>!phone()&&(pref.seat==='over'||lying());
  let state=null,members=[],last=0,serial=0,rendered=0,disposed=false,timer,idle,noteTimer,chat=true,drag=null,frames=0,held=false,answered=0,blocked,voice,seen={},winner=null,waiting=0,opened='',word='';
  /** The room wears the theme of the host. */
  function wear(){
@@ -149,7 +149,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   }
   area=f;const whole=small?{left:0,right:innerWidth}:{left:0,right:innerWidth};
   scene.set(box.dataset.look,live,f,whole);scene.el.classList.toggle('is-off',!inside);
-  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);if(box.classList.toggle('is-reel',reel)!==wasReel){wasReel=reel;if(!reel&&small&&!chat)setChat(true);log.scrollTop=log.scrollHeight;}box.classList.toggle('chat-over',over());box.classList.toggle('is-lying',lying());box.classList.toggle('is-typing',small&&typing());box.classList.toggle('big-text',pref.text==='big');
+  box.classList.toggle('in-place',inside);box.classList.toggle('is-phone',small);if(box.classList.toggle('is-reel',reel)!==wasReel){wasReel=reel;if(!reel&&small&&!chat)setChat(true);log.scrollTop=log.scrollHeight;}box.classList.toggle('chat-over',over()&&(live||lying()));box.classList.toggle('is-lying',lying());box.classList.toggle('is-typing',small&&typing());box.classList.toggle('big-text',pref.text==='big');
   for(const [k,v] of [['--fx',f.left-s.left],['--fy',f.top-s.top],['--fw',f.width],['--fh',f.height]])box.style.setProperty(k,v+'px');
   const key=[f.left,f.top,f.width,f.height,pref.view].map(String).join();if(key!==spot){spot=key;(host?document.documentElement:box).classList.toggle('party-crop',pref.view==='crop');box.dispatchEvent(new CustomEvent('party-frame',{detail:f}));}
  }
@@ -163,7 +163,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  function settings(){
   const pop=find('[data-pop=set]');pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('إعدادات الغرفة','Room settings');pop.append(h);
   choice(pop,say('الفيلم','The film'),'view',[['crop',say('مالي المكان','Fills the space')],['fill',say('الصورة كاملة','Whole picture')]]);
-  if(!phone()&&!lying())choice(pop,say('الشات','Chat'),'chat',[['side',say('جنب الفيلم','Beside')],['over',say('فوق الفيلم','Over the film')]]);
+  if(!phone()&&!lying())choice(pop,say('الشات','Chat'),'seat',[['over',say('شفاف فوق الفيلم','Clear, over the film')],['side',say('جنب الفيلم','Beside')]]);
   choice(pop,say('حجم الكلام','Text size'),'text',[['normal',say('عادي','Normal')],['big',say('كبير','Large')]]);
   if(!phone())flip(pop,say('الرسايل تظهر على الفيلم لما الشات مخفي','Show messages over the film when chat is hidden'),'fly');
   if(host){
@@ -302,7 +302,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   lock.textContent=state.shared?say('الكل بيتحكم','Everybody controls'):host?say('أنت بس بتتحكم','Only you control'):state.control?say('أنت مشرف وبتتحكم','You control as moderator'):say('المضيف بس بيتحكم','Only the host controls');lock.disabled=!host;lock.title=host?say('اضغط عشان تغيّر مين بيتحكم في الفيلم','Press to change who controls the film'):'';
   faces();votes();middle();asks();
   const low=log.scrollHeight-log.scrollTop-log.clientHeight<60;let fresh=false;
-  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(!first){if(m.reaction)rise(m);else if(pref.fly&&(!chat||pref.chat==='over'&&phone()))bubble(m);}}
+  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(!first){if(m.reaction)rise(m);else if(pref.fly&&(!chat||pref.seat==='over'&&phone()))bubble(m);}}
   for(const seq of state.erased||[]){const el=log.querySelector(`[data-seq="${seq}"]`);if(el){el.querySelector('.pr-voice')?.stop();el.remove();}}
   if(fresh&&low)log.scrollTop=log.scrollHeight;
   if(film){
