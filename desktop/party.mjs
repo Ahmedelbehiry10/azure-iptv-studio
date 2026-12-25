@@ -1,4 +1,4 @@
-import {socialRoom} from '../public/party/social.js';
+import {socialRoom,SCENES} from '../public/party/social.js';
 import http from 'node:http';
 import https from 'node:https';
 import dgram from 'node:dgram';
@@ -30,7 +30,7 @@ export function lanIP(){return lanIPs()[0]?.address}
 export async function createParty(ip,certificate){
  if(ip===undefined)ip=(await partyNetworks())[0]?.address;
  if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
- const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','call.js','voice.js','gate.js','lounge.js','lounge.css'].map(async f=>
+ const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','call.js','voice.js','gate.js','lounge.js','lounge.css','scene.js','alexandria.woff2','alexandria-ar.woff2',...SCENES].map(async f=>
   [f==='guest.html'?'/':'/'+f,await readFile(new URL('../public/party/'+f,import.meta.url))])));
  const guests=new Map(),invite=key(),owner=key(),expires=Date.now()+4*3600000;
  const social=socialRoom(guests);
@@ -44,9 +44,11 @@ export async function createParty(ip,certificate){
    const here=req.socket.encrypted?secure:origin;
    if(closed||(req.socket.encrypted?'https://':'http://')+req.headers.host!==here)return reply(403);
    if(req.method==='GET'&&files.has(req.url)){
-    res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css':'text/javascript; charset=utf-8');
+    res.setHeader('Content-Type',req.url==='/'?'text/html; charset=utf-8':req.url.endsWith('.css')?'text/css':req.url.endsWith('.woff2')?'font/woff2':req.url.endsWith('.webp')?'image/webp':'text/javascript; charset=utf-8');
+    if(/\.(woff2|webp)$/.test(req.url))res.setHeader('Cache-Control','private, max-age=3600');
     return res.end(files.get(req.url));
    }
+   if(req.method==='GET'&&req.url==='/look')return reply(200,{look:social.look});
    if(req.method!=='POST'||req.url!=='/signal'||req.headers.origin!==here||req.headers['content-type']!=='application/json')return reply(403);
    let raw='';
    req.setEncoding('utf8');

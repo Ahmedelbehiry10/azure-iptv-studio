@@ -1,6 +1,6 @@
 import {lounge} from './lounge.js';
 let chat;
-const video=document.querySelector('video'),form=document.querySelector('form'),message=document.querySelector('p'),exit=document.querySelector('#exit');
+const video=document.querySelector('video'),form=document.querySelector('form'),message=document.querySelector('main>p[role=status]'),root=document.querySelector('main');
 const mime='video/webm;codecs="vp8,opus"';
 let token=location.hash.slice(1),generation=0,seq=0,done=false,buffer,url;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -20,9 +20,8 @@ function close(text){
  if(done)return;
  done=true;chat?.dispose();send('leave').catch(()=>{});video.pause();video.removeAttribute('src');video.load();
  if(url)URL.revokeObjectURL(url);
- video.hidden=exit.hidden=true;message.textContent=text;
+ video.hidden=true;root.append(message);message.classList.remove('pr-hidden');message.textContent=text;
 }
-exit.onclick=()=>close('غادرت الغرفة');
 addEventListener('pagehide',()=>{if(form.hidden)close('')});
 async function receive(){
  while(!done){
@@ -42,8 +41,8 @@ async function receive(){
   if(done)return;
   buffer.appendBuffer(bytes);await once(buffer,'updateend');
   if(seq++===0){
-   video.hidden=false;message.textContent='البث عبر الإنترنت';
-   video.play().catch(()=>{message.textContent='اضغط تشغيل لمتابعة العرض'});
+   video.hidden=false;message.textContent='';
+   video.play().catch(()=>chat?.note('دوس تشغيل عشان الفيلم يبدأ عندك'));
   }
   if(buffer.buffered.length){
    const end=buffer.buffered.end(buffer.buffered.length-1);
@@ -62,14 +61,13 @@ form.onsubmit=async e=>{
   const res=await send('join',{avatar:Number(form.querySelector('[name=tint]:checked').value),name:form.querySelector('input').value.trim()});
   if(!res.ok){message.textContent=res.status===409?'في طلبات كتير مستنية الموافقة. جرّب كمان شوية':'الدعوة غير متاحة';button.disabled=false;return}
   token=(await res.json()).id;
-  form.hidden=true;exit.hidden=false;message.textContent='في انتظار موافقة المضيف';
-  chat=lounge(document.querySelector('main'),async data=>{
+  form.hidden=true;message.textContent='مستنيين صاحب الغرفة يدخّلك';
+  chat=lounge({root,video,status:message,online:true,leave:()=>close('غادرت الغرفة'),request:async data=>{
    const state=await (await send('social',{data})).json();
-   if(state.title&&document.querySelector('#film').textContent!==state.title)document.querySelector('#film').textContent=state.title;
-   if(state.phase&&video.hidden)document.querySelector('p').textContent=state.phase==='live'?'جارٍ توصيل البث':'أهلًا بك في صالة الانتظار';
+   if(state.phase){const text=video.hidden&&state.film!==false&&state.phase==='live'?'الفيلم بيوصل عندك':'';if(message.textContent!==text)message.textContent=text;}
+   if(state.title)document.title=state.title;
    return state;
-  },false,true);
-  
+  }});
   await receive();
  }catch{if(form.hidden)close('انقطع الاتصال، افتح الدعوة مجددًا');else{button.disabled=false;message.textContent='تعذّر الاتصال'}}
 };

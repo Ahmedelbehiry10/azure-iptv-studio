@@ -102,3 +102,27 @@ for(const mode of ['LAN','relay'])test(mode+' guest isolation, membership, readi
  await host('remove',{id:a});
  assert.equal((await host('poll')).social.phase,'lobby');
 });
+
+test('the clock of the film, a friend who fell behind, asking and the look of the room',()=>{
+ let time=0;
+ const group=new Map(),room=socialRoom(group,()=>time),a={name:'A'},b={name:'B'};
+ group.set('a',a);group.set('b',b);
+ room.act({op:'admit',id:'a'});room.act({op:'admit',id:'b'});
+ room.act({op:'film',on:true});room.act({op:'clock',t:100,length:6000,playing:true});
+ const seen=(g,moving)=>room.act({op:'view',moving,here:moving},g),of=n=>room.view().people.find(p=>p.name===n);
+ seen(a,true);seen(b,true);
+ for(let i=0;i<20;i++){time+=1000;seen(a,true);seen(b,false);}
+ assert.equal(of('A').late,null);
+ assert.equal(of('B').late.away,true);assert.ok(of('B').late.by>=15&&of('B').late.by<=20);
+ assert.equal(of('B').here,false);seen(b,true);assert.equal(of('B').here,true);
+ // Going back to where the friend stopped forgets the delay.
+ room.act({op:'forget',number:of('B').number});assert.equal(of('B').late,null);
+ // A message remembers the minute of the film.
+ room.act({op:'chat',text:'hello'},a);assert.equal(room.view().messages.at(-1).at,120);
+ // Only the host steers until the room is shared.
+ room.act({op:'ask',act:'pause'},a);assert.equal(room.view().asks.length,0);
+ room.act({op:'share',all:true});room.act({op:'ask',act:'pause'},a);assert.equal(room.view().asks.at(-1).act,'pause');
+ room.act({op:'look',look:'gate'},a);assert.equal(room.look,'gold');
+ room.act({op:'look',look:'nonsense'});assert.equal(room.look,'gold');
+ room.act({op:'look',look:'gate'});assert.equal(room.look,'gate');
+});

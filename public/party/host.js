@@ -8,9 +8,9 @@ const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElem
 panel.id='partyPanel';
 panel.dir='rtl';
 panel.innerHTML=`<img class="party-back" alt="" hidden>
-<header class="party-head"><div><h2>مشاهدة جماعية</h2><p class="party-film" dir="auto"></p></div><span class="party-live" hidden></span><form method="dialog"><button class="party-round" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></header>
+<header class="party-head"><div><h2>مشاهدة جماعية</h2><p class="party-film" dir="auto"></p></div><form method="dialog"><button class="party-round" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></header>
 <div class="party-setup"><div class="party-hall" aria-hidden="true"><span class="party-screen"><img alt="" hidden><i></i></span><span class="party-seats"><i></i><i></i><i></i><i></i><i></i></span></div>
-<div class="party-form"><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
+<div class="party-form"><label class="party-name">اسمك في الغرفة <input id="partyName" maxlength="32" autocomplete="off" placeholder="المضيف"></label><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
 <label><input type="radio" name="partyWay" checked><span><strong>على نفس الشبكة</strong><small>أعلى جودة. استعملها على شبكة بتثق فيها</small></span></label>
 <label><input type="radio" name="partyWay" id="partyInternet"><span><strong>عبر الإنترنت</strong><small>تجريبي، ومحتاج خادم خاص بيك بتثق فيه</small></span></label></div>
 <label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label>
@@ -18,14 +18,15 @@ panel.innerHTML=`<img class="party-back" alt="" hidden>
 <section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة اللي هعرضه في السهرة</span></label>
 <label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ونبدأ كلنا مع بعض بعد عدّ تنازلي</span></label><button id="partyStart" class="party-main">افتح الغرفة</button></section>
 <p class="party-note">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز. اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></div></div>
-<article hidden><div class="party-door"><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالموبايل وادخل على طول</figcaption></figure>
+<div class="party-door" hidden><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالموبايل وادخل على طول</figcaption></figure>
 <div class="party-link"><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy" class="party-main">نسخ الدعوة</button></div>
-<div id="partyMembers"></div><div class="party-ticket"></div><button id="partyStop">إنهاء الغرفة</button></div><div class="party-room"></div></article>
+<div class="party-ticket"></div></div>
 <p role="status"></p>`;
 document.body.append(panel);
 const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[readonly]'),consent=panel.querySelector('#partyConsent input');
-const line=panel.querySelector('[role=status]'),kept=[panel.querySelector('.party-setup'),panel.querySelector('article'),line],live=panel.querySelector('.party-live');
-const status=text=>line.textContent=text;
+const line=panel.querySelector('[role=status]'),kept=[panel.querySelector('.party-setup'),line],door=panel.querySelector('.party-door');
+const status=text=>{line.textContent=text;if(room?.chat&&text)room.chat.note(text)};
+const myName=$('#partyName');myName.value=localStorage.getItem('infinity.party.name')||'';myName.onchange=()=>localStorage.setItem('infinity.party.name',myName.value.trim());
 let room,poster='',spot=null,over=null;
 video.addEventListener('azure-party-art',e=>{poster=e.detail;tell()});
 const watching=()=>!$('#playerModal').classList.contains('hidden');
@@ -39,8 +40,13 @@ export const party={
  place(el){spot=el;dress();settle();if(el){loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)}},
  dress(art,name){hall={art,name};dress()},
  say:data=>room?.owner?room.api('social',room.owner,{data}):Promise.reject(Error('الغرفة غير متاحة')),
- stop:()=>stop()
+ stop:()=>stop(),
+ /** What the page around the room does: the film on the player, and the ways out of the room. */
+ connect(h){page=h},
+ offer:w=>room?.chat?.offer(w),
+ get room(){return room?.chat||null}
 };
+let page={now:()=>({t:0,length:0,playing:false})};
 let hall={};
 function dress(){
  const art=watching()?poster:hall.art||'';
@@ -68,22 +74,20 @@ async function loadNetworks(){
   if(!rows.length)status('اتصل بشبكة Wi-Fi أو كابل محلي لدعوة الضيوف');
  }catch{networkRow.hidden=true}
 }
-entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();dress();panel.showModal();settle();loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)};
+entry.onclick=()=>{entry.closest(':popover-open')?.hidePopover();if(room?.owner)return page.show?.();dress();panel.showModal();settle();loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)};
 panel.addEventListener('keydown',e=>e.stopPropagation());
 function stop(message='تم إنهاء الغرفة'){
  const r=room;if(!r)return;
  room=null;r.ticket?.();r.chat?.dispose();r.call?.dispose();clearTimeout(r.timer);
  for(const pc of r.peers.values())pc.close();
- r.stream?.getTracks().forEach(t=>t.stop());
+ r.stream?.getTracks().forEach(t=>t.stop());door.hidden=true;panel.append(door);
  if(r.owner&&r.guests.size)over={at:r.since,minutes:Math.max(1,Math.round((Date.now()-r.since)/60000)),guests:[...r.guests.values()],films:[...r.films]};
  if(r.owner)r.api('stop',r.owner).catch(()=>{});
- kept[1].hidden=true;
- consent.checked=false;start.disabled=false;link.value='';$('#partyMembers').replaceChildren();
+ consent.checked=false;start.disabled=false;link.value='';
  const badge=document.querySelector('.art-control-azure-party button');if(badge)delete badge.dataset.guests;
- panel.classList.remove('is-open');live.hidden=true;kept[0].hidden=false;
+ kept[0].hidden=false;
  entry.textContent='مشاهدة جماعية';status(message);tell();over=null;
 }
-$('#partyStop').onclick=()=>stop();
 $('#partyCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText(link.value);status('تم نسخ الدعوة')}
  catch{link.select();status('انسخ الرابط المحدد')}
@@ -98,9 +102,9 @@ function attach(){
  clearTimeout(r.leaving);r.stream=stream;r.film=true;r.films.add(safeTitle(filmName()));
  for(const pc of r.peers.values())for(const l of pc.lines)l.sender.replaceTrack(track(r,l.kind)).catch(()=>{});
  if(r.online)r.renew=true;
- say(r,{op:'title',title:safeTitle(filmName())});say(r,{op:'film',on:true});
+ r.tick='';say(r,{op:'title',title:safeTitle(filmName()),sub:$('#watchContext')?.textContent.trim()||''});say(r,{op:'film',on:true});
  if(r.waiting&&Number.isFinite(video.duration)){r.held=true;video.pause()}
- status(!stream.getAudioTracks().length?'هذا المصدر يرسل صورة فقط':r.waiting?'الفيلم جاهز. دوس «ابدأ» لما تتجمعوا':'');dress();tell();
+ status(!stream.getAudioTracks().length?'المصدر ده صورة من غير صوت':'');r.chat?.art('');dress();tell();
 }
 const track=(r,kind)=>r.stream?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null,say=(r,data)=>r.api('social',r.owner,{data}).catch(()=>{});
 function detach(){
@@ -131,12 +135,25 @@ async function accept(r,id,epoch){
   if(room===r&&r.peers.has(id))await api('offer',r.owner,{id,sdp});
  }catch{pc.close();r.peers.delete(id);status('تعذر توصيل الضيف')}
 }
+/** How much of the network the film may take, for every guest. */
+function quality(r,level=r.quality){
+ r.quality=level;const [rate,shrink]={high:[0,1],mid:[3500000,1],low:[1200000,2]}[level]||[0,1];
+ for(const pc of r.peers.values()){const sender=pc.lines?.find(l=>l.kind==='video')?.sender,p=sender?.getParameters();if(!p?.encodings?.length)continue;if(rate)p.encodings[0].maxBitrate=rate;else delete p.encodings[0].maxBitrate;p.encodings[0].scaleResolutionDownBy=shrink;sender.setParameters(p).catch(()=>{});}
+}
+/** Tells the room where the film is: when it starts, stops or is moved, and now and then between. */
+async function clock(r){
+ if(!r.film)return;const n=page.now(),at=performance.now(),k=[n.playing,Math.round(n.length)].join();
+ const due=r.said&&n.playing?r.said.t+(at-r.said.at)/1000:r.said?.t;
+ if(r.tick===k&&Math.abs(due-n.t)<1.5&&at-r.said.at<15000)return;
+ r.tick=k;r.said={t:n.t,at};await r.api('social',r.owner,{data:{op:'clock',t:n.t,length:n.length,playing:n.playing}});
+}
 async function poll(r){
  try{
+  await clock(r);if(r!==room)return;
   const {members,social}=await r.api('poll',r.owner);
   if(r!==room)return;
   r.social=social;r.members=members;for(const p of social.people)r.guests.set(p.number,p.name);
-  r.chat.render(social);r.call?.sync(members,social.people);tell();
+  r.chat.render(social,members);r.call?.sync(members,social.people);tell();
   if(social.paused&&!r.onBreak){
    r.onBreak=true;r.resume=!video.paused;video.pause();
   }else if(!social.paused&&r.onBreak){
@@ -149,46 +166,19 @@ async function poll(r){
    if(held)video.play().catch(()=>status('اضغط تشغيل لبدء الفيديو'));
   }
   for(const [id,pc] of r.peers)if(!members.some(g=>g.id===id&&g.epoch===pc.epoch)){pc.close();r.peers.delete(id)}
-  const box=$('#partyMembers');
-  for(const el of [...box.children])if(!members.some(g=>g.id===el.dataset.id))el.remove();
   const badge=document.querySelector('.art-control-azure-party button');if(badge)badge.dataset.guests=String(members.length);
   entry.textContent='● إدارة البث ('+members.length+')';
-  live.hidden=false;live.textContent=members.length?members.length+' معاك':'مستنيين الضيوف';
-  for(const {id,name,answer,approved,admitted,epoch} of members){
-   let row=[...box.children].find(el=>el.dataset.id===id);
-   if(!row){
-    row=document.createElement('div');row.dataset.id=id;
-    row.innerHTML='<bdi></bdi><button class="party-main">قبول</button><button>إزالة</button>';
-    row.firstChild.textContent=name;
-    row.children[1].onclick=()=>r.api('social',r.owner,{data:{op:'admit',id}}).catch(()=>status('تعذر قبول الضيف'));
-    row.lastChild.onclick=()=>{
-     r.peers.get(id)?.close();r.peers.delete(id);
-     r.api('remove',r.owner,{id}).catch(()=>status('تعذرت الإزالة'));
-    };
-    box.append(row);
-   }
-   row.classList.toggle('is-waiting',!admitted);
-   if(!admitted||social.phase!=='live'){
-    row.children[1].disabled=!!admitted||social.phase==='countdown';
-    row.children[1].textContent=admitted?'في الصالة':'قبول';
-    continue;
-   }
-   if(!r.film&&(r.online?!approved:!r.peers.has(id))){row.children[1].disabled=true;row.children[1].textContent='مستني الفيلم';continue}
-   if(!r.online&&!r.peers.has(id))accept(r,id,epoch);
-   if(r.online){
-    if(!approved||r.renew&&r.film){r.renew=false;await r.online.approve(id)}
-    if(room!==r)return;
-    row.children[1].disabled=true;
-    row.children[1].textContent=approved?'مقبول':'جارٍ الربط';
-    continue;
-   }
+  
+  for(const {id,answer,approved,admitted,epoch} of members){
+   if(!admitted||social.phase!=='live')continue;
+   if(r.online){if(!r.film&&!approved)continue;if(!approved||r.renew&&r.film){r.renew=false;await r.online.approve(id)}if(room!==r)return;continue}
+   if(!r.film&&!r.peers.has(id))continue;
+   if(!r.peers.has(id))accept(r,id,epoch);
    const pc=r.peers.get(id);
    if(answer&&pc&&!pc.remoteDescription){
-    try{await pc.setRemoteDescription({type:'answer',sdp:answer})}
-    catch{pc.close();r.peers.delete(id);await r.api('remove',r.owner,{id});continue}
+    try{await pc.setRemoteDescription({type:'answer',sdp:answer});if(r.quality)quality(r)}
+    catch{pc.close();r.peers.delete(id);await r.api('remove',r.owner,{id})}
    }
-   const btn=row.children[1];btn.disabled=!!pc;
-   btn.textContent=!pc?'قبول':pc.connectionState==='connected'?'متصل':pc.connectionState==='failed'?'تعذر الاتصال':'جارٍ الربط';
   }
   if(room===r)r.timer=setTimeout(()=>poll(r),1000);
  }catch{if(room===r)stop('انتهت الغرفة أو انقطع الاتصال')}
@@ -213,14 +203,21 @@ start.onclick=async()=>{
   await r.api('social',owner,{data:{op:'film',on:false}});
   if(room!==r)return;
   if(!r.online)r.call=hostCall({answer:(id,n,sdp)=>r.api('voiceAnswer',owner,{id,n,sdp}),tell:data=>r.api('social',owner,{data:{op:'call',...data}}).catch(()=>{})});
-  r.chat=lounge(kept[1].querySelector('.party-room'),data=>r.api('social',owner,{data}),true,!!r.online,r.call&&{transport:r.call});
+  await r.api('social',owner,{data:{op:'me',name:myName.value.trim()}});await r.api('social',owner,{data:{op:'place',name:page.place?.()||''}});
+  if(room!==r)return;
+  r.chat=lounge({root:document.body,video,online:!!r.online,call:r.call&&{transport:r.call},request:data=>r.api('social',owner,{data}),film:{now:()=>page.now(),toggle:on=>page.toggle(on),seek:t=>page.seek(t)},host:{
+   copy:async()=>{try{await navigator.clipboard.writeText(url);return true}catch{return false}},
+   remove:id=>{r.peers.get(id)?.close();r.peers.delete(id);r.api('remove',owner,{id}).catch(()=>status('تعذرت الإزالة'))},
+   quality:level=>quality(r,level),stop:()=>stop(),home:()=>page.home(),pick:()=>page.pick(),player:()=>page.player(),away:()=>page.away?.()}});
+  try{r.quality=JSON.parse(localStorage.getItem('infinity.party.view')||'{}').send}catch{}
+  r.chat.art(hall.art||'');r.chat.find('[data-pop=door]').append(door);door.hidden=false;
   import('./ticket.js').then(({ticket,drawCode})=>{
    if(room!==r)return;
-   drawCode(kept[1].querySelector('.party-code canvas').getContext('2d'),url,0,0,440);
-   r.ticket=ticket(kept[1].querySelector('.party-ticket'),url,filmName()||hall.name,watching()?poster:hall.art||'',!!r.online);
+   drawCode(door.querySelector('.party-code canvas').getContext('2d'),url,0,0,440);
+   r.ticket=ticket(door.querySelector('.party-ticket'),url,filmName()||hall.name,watching()?poster:hall.art||'',!!r.online);
   }).catch(()=>{if(room===r)status('تعذر إنشاء البطاقة، رابط الدعوة متاح')});
-  if(!r.online)lanAccessNotice(kept[1].querySelector('.party-door'));
-  link.value=url;kept[1].hidden=false;kept[0].hidden=true;panel.classList.add('is-open');
-  status('في انتظار الضيوف');attach();tell();poll(r);
+  if(!r.online)lanAccessNotice(door);
+  link.value=url;kept[0].hidden=true;if(panel.open)panel.close();
+  status('');attach();tell();poll(r);
  }catch(err){if(room===r)stop(err.message)}
 };

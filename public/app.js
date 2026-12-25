@@ -2987,7 +2987,7 @@ function profileFormMode(id=''){
 }
 let profileReturnTo=null;
 function syncWindowFocus(){
-  $('.app-shell').inert=['#profileModal','#detailsModal'].some(selector=>!$(selector).classList.contains('hidden'))||(!document.body.classList.contains('mini-playback')&&!$('#playerModal').classList.contains('hidden'));
+  $('.app-shell').inert=document.documentElement.classList.contains('party-theatre')||['#profileModal','#detailsModal'].some(selector=>!$(selector).classList.contains('hidden'))||(!document.body.classList.contains('mini-playback')&&!$('#playerModal').classList.contains('hidden'));
 }
 window.novaDesktop?.openSubscriptions?.(()=>openProfiles());
 function openProfiles(){
@@ -4523,7 +4523,8 @@ const lists=createPlaylists({e,icon,label,toast,number,request,getCatalog,getCat
  episodes:async row=>flattenEpisodes((await request(makeUrl('/api/info',{profile:row.profile,type:'series',id:row.id}))).episodes||{}),download:text=>enqueueStudioList({text})});
 const evening=createPartyPage({e,icon,label,toast,number,party,getCatalog,load:loadLocal,save:saveLocal,active:()=>app.activeProfile,lang:()=>settings.language,picture:item=>settings.images?historyArt(item):'',play:playList,
  search:(items,type,query)=>compileSearch(query).search(items,type).map(hit=>hit.row),translate:el=>el&&translateInterface(el,settings.language),open:()=>setView('party'),
- small:()=>{if(cinemaOpen()&&!miniMode)miniState(true);},full:()=>{if(cinemaOpen()&&miniMode)miniState(false);},
+ small:()=>{if(cinemaOpen()&&!miniMode)miniState(true);},focus:syncWindowFocus,home:()=>void setView('home'),covered:()=>cinemaOpen()&&!miniMode||!$('#profileModal').classList.contains('hidden')||!$('#detailsModal').classList.contains('hidden')||!!document.querySelector('dialog[open]'),
+ now:()=>({t:cinemaPosition(),length:cinemaSeekable()?cinemaDuration():0,playing:cinemaOpen()&&cinemaPlaying()}),toggle:on=>{if(cinemaOpen()&&cinemaPlaying()!==on)toggleCinemaPlay();},seek:seekCinemaTo,full:()=>{if(cinemaOpen()&&miniMode)miniState(false);},
  familiar:type=>{const seen=new Set();return [...app.recent,...Object.values(app.favorites)].filter(r=>r?.item&&r.type===type&&r.profile===app.activeProfile&&!seen.has(String(r.item.id))&&seen.add(String(r.item.id))).slice(0,12).map(r=>({...r.item,type,profile:r.profile}));},
  remind:p=>{const box=$('#toast');toast(label('السهرة قربت')+': '+p.name+' · '+p.when);box.addEventListener('click',p.open,{once:true});}});
 function openQueuePicker(){

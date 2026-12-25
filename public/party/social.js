@@ -1,7 +1,10 @@
+/** The pictures of the places, for the servers that hand the room to the guests. */
+export const SCENES=['scenes/cinema-live.webp','scenes/cinema-rest.webp','scenes/day.webp','scenes/gallery-live.webp','scenes/gallery-rest.webp','scenes/gate-band.webp','scenes/gate-live.webp','scenes/gate-rest.webp','scenes/gate-ring.webp','scenes/gold.webp','scenes/grid-live.webp','scenes/grid-rest.webp','scenes/stark-live.webp','scenes/stark-rest.webp'];
+const LOOKS=['gold','day','grid','stark','gate','cinema','gallery'],LATE=12,num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<1e7;
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[];
- let audioSeq=0,title='',moderator=0,paused=false,vote=null,pollId=0;
+ let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,moderator=0,paused=false,vote=null,pollId=0;
  function voice(data,person){
   const time=now();person.called=time;
   const users=[host,...admitted()];
@@ -22,6 +25,28 @@ export function socialRoom(guests,now=Date.now){
   return {frames,after:audioSeq,blocked:!!person.blocked};
  }
  let film=true,phase='live',deadline=0,sequence=0,serial=0;
+ /** Where the film is now. The host says it when it changes, and between two sayings it runs by itself. */
+ function at(){
+  if(!clock)return null;
+  const t=clock.t+(clock.playing?(now()-clock.at)/1000:0);
+  return clock.length?Math.min(t,clock.length):t;
+ }
+ /** Somebody whose picture stopped, or who went away, stays where they stopped until the picture moves again. */
+ function follow(g,data){
+  const t=at();if(typeof data.moving!=='boolean')return;
+  g.told=now();g.here=data.here===true;
+  if(t===null||!clock.length)return void (g.stop=null);
+  if(!clock.playing){if(g.stop!=null&&t-g.stop<=LATE&&g.here)g.stop=null;return;}
+  if(data.moving){if(g.stop!=null&&t-g.stop>LATE)g.missed={from:g.stop,until:t+90};g.stop=null;}
+  else g.stop??=t;
+ }
+ function late(g){
+  const t=at();if(t===null||!clock.length||g.told===undefined)return null;
+  if(g.stop==null&&clock.playing&&now()-g.told>6000)g.stop=Math.max(0,t-(now()-g.told)/1000);
+  if(g.stop!=null&&t-g.stop>LATE)return {from:g.stop,by:Math.round(t-g.stop),away:true};
+  if(g.missed&&t<g.missed.until&&t>g.missed.from+LATE)return {from:g.missed.from,by:Math.round(t-g.missed.from),away:false};
+  return null;
+ }
  function admitted(){
   return [...guests.values()].filter(g=>g.admitted);
  }
@@ -45,12 +70,13 @@ export function socialRoom(guests,now=Date.now){
    text,count:vote.totals?.[index]??[host,...people].filter(p=>p.ballot===vote.id&&p.choice===index).length,
    mine:self.ballot===vote.id&&self.choice===index
   }))};
-  return {title,inside:[host,...people].filter(p=>p.called!==undefined&&now()-p.called<3000).map(p=>p.number||0),
+  const film_=clock&&{t:at(),length:clock.length,playing:clock.playing};
+  return {title,sub,place,look,clock:film_,shared,control:!g||shared||g.number===moderator,...(g?{}:{asks}),host:{name:host.name},inside:[host,...people].filter(p=>p.called!==undefined&&now()-p.called<3000).map(p=>p.number||0),
    speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
    moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
-   people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,blocked:!!p.blocked,ready:p.ready,self:p===g})),
+   people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,late:late(p)})),
    messages:messages.filter(m=>m.seq>(g?.since||0))
   };
  }
@@ -66,8 +92,23 @@ export function socialRoom(guests,now=Date.now){
    if(data.inside.includes(p.number||0))p.called=now();else delete p.called;
    if(data.talking.includes(p.number||0))p.spoke=now();
   }
-  if(!g&&op==='film')film=data.on===true;
-  if(!g&&op==='title')title=String(data.title||'').slice(0,80);
+  if(g)follow(g,data);
+  if(!g&&op==='film'){film=data.on===true;if(!film)clock=null;}
+  if(!g&&op==='clock'&&num(data.t)){
+   const was=at(),jump=was===null||Math.abs(was-data.t)>3;
+   clock={t:data.t,length:num(data.length)?data.length:0,playing:data.playing===true,at:now()};
+   if(jump)for(const p of admitted()){p.stop=p.stop==null?null:data.t;p.missed=null;}
+  }
+  if(!g&&op==='look'&&LOOKS.includes(data.look))look=data.look;
+  if(!g&&op==='share')shared=data.all===true;
+  if(!g&&op==='me')host.name=String(data.name||'').trim().slice(0,32)||'المضيف';
+  if(op==='forget'&&target&&(!g||g.number===moderator)){target.missed=null;}
+  // A guest who may steer asks, and the host does it.
+  if(g&&op==='ask'&&(shared||g.number===moderator)&&film&&phase==='live'&&['play','pause','seek','wait'].includes(data.act)&&now()>=(g.nextAsk||0)){
+   g.nextAsk=now()+250;asks.push({seq:++askSerial,number:g.number,act:data.act,t:num(data.t)?data.t:null,who:Number.isInteger(data.who)?data.who:0});if(asks.length>10)asks.shift();
+  }
+  if(!g&&op==='title'){title=String(data.title||'').slice(0,80);if('sub' in data)sub=String(data.sub||'').slice(0,80);}
+  if(!g&&op==='place')place=String(data.name||'').slice(0,80);
   if(!g&&op==='delegate')moderator=target?.number||0;
   if(!g||g.number===moderator){
    if(op==='restrict'&&target&&target!==g){
@@ -98,10 +139,10 @@ export function socialRoom(guests,now=Date.now){
    if(!value||value.length>240||(op==='react'&&!['❤️','😂','👏','🔥','😮'].includes(value)))return {...view(g),error:'الرسالة غير صالحة'};
    if(now()<(author.next||0))return {...view(g),error:'انتظر لحظة قبل الإرسال'};
    author.next=now()+700;
-   messages.push({seq:++sequence,number:author.number||0,name:author.name,text:value,reaction:op==='react'});
+   messages.push({seq:++sequence,number:author.number||0,name:author.name,text:value,reaction:op==='react',at:clock?.length?Math.floor(at()):null});
    if(messages.length>40)messages.shift();
   }
   return view(g);
  }
- return {act,view,admit,live(){tick();return phase==='live'}};
+ return {act,view,admit,get look(){return look},live(){tick();return phase==='live'}};
 }

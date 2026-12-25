@@ -2,23 +2,22 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0a0908">
+<meta name="theme-color" content="#17151F">
 <link rel="stylesheet" href="/lounge.css">
 <title>Infinity • سهرة خاصة</title>
 </head>
 <body class="partyGuest">
 <main>
-<nav><strong dir="ltr">INFINITY <span> / WATCH PARTY</span></strong><b id="film" dir="auto"></b><button hidden id="exit">مغادرة</button></nav>
 <form class="seat">
- <div class="reel" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div>
- <small>دعوة خاصة</small>
- <h1>مكانك مستنيك</h1>
+ <p class="seat-word" dir="ltr">Infinity Studio</p>
+ <h1>مكانك محجوز في السهرة</h1>
+ <p class="seat-word">اكتب اسمك واختار لونك، وصاحب الغرفة هيدخّلك</p>
  <label>اسمك في الغرفة<input placeholder="اكتب اسمك" required maxlength="32" autocomplete="nickname"></label>
  <fieldset aria-label="لونك في الغرفة"><legend>لونك في الغرفة</legend><label title="ذهبي"><input type="radio" name="tint" value="0" checked aria-label="ذهبي"><i data-tint="0"></i></label><label title="أزرق"><input type="radio" name="tint" value="1" aria-label="أزرق"><i data-tint="1"></i></label><label title="وردي"><input type="radio" name="tint" value="2" aria-label="وردي"><i data-tint="2"></i></label><label title="أخضر"><input type="radio" name="tint" value="3" aria-label="أخضر"><i data-tint="3"></i></label><label title="بنفسجي"><input type="radio" name="tint" value="4" aria-label="بنفسجي"><i data-tint="4"></i></label><label title="برتقالي"><input type="radio" name="tint" value="5" aria-label="برتقالي"><i data-tint="5"></i></label></fieldset>
- <button>طلب الانضمام</button>
+ <button>ادخل السهرة</button>
 </form>
 <p role="status"></p>
-<div class="partyStage"><video hidden controls autoplay playsinline></video></div>
+<video hidden autoplay playsinline></video>
 </main>
 <script type="module" src="/guest.js"></script>
 </body></html>

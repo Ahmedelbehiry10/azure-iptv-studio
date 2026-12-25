@@ -12,3 +12,8 @@
 !public/party/voice.js
 !public/party/mic.js
 !public/party/gate.js
+!public/party/alexandria.woff2
+!public/party/alexandria-ar.woff2
+!public/party/scene.js
+!public/party/scenes/
+!public/party/scenes/*.webp

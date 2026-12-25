@@ -1,11 +1,11 @@
-import {socialRoom} from '../public/party/social.js';
+import {socialRoom,SCENES} from '../public/party/social.js';
 import http from 'node:http';
 import {randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 const key=()=>randomBytes(32).toString('hex');
 const assets=new Map(['guest.html','guest.js'].map(f=>[f==='guest.html'?'/':'/'+f,readFileSync(new URL(f,import.meta.url))]));
-for(const f of ['lounge.js','lounge.css','voice.js','mic.js','gate.js'])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
+for(const f of ['lounge.js','lounge.css','voice.js','mic.js','gate.js','alexandria.woff2','alexandria-ar.woff2','scene.js',...SCENES])assets.set('/'+f,readFileSync(new URL('../public/party/'+f,import.meta.url)));
 const maxPart=2*1024*1024;
 export function relay(secret,now=Date.now){
  if(typeof secret!=='string'||secret.trim().length<32)throw Error('Set a random PARTY_KEY of at least 32 characters');
@@ -38,7 +38,7 @@ export function relay(secret,now=Date.now){
    if(req.method==='OPTIONS'&&local)return send(204);
    if(req.method==='GET'&&path==='/health')return send(200,{ok:true});
    if(req.method==='GET'&&assets.has(path)){
-    res.setHeader('Content-Type',path==='/'?'text/html; charset=utf-8':path.endsWith('.css')?'text/css':'text/javascript; charset=utf-8');
+    res.setHeader('Content-Type',path==='/'?'text/html; charset=utf-8':path.endsWith('.css')?'text/css':path.endsWith('.woff2')?'font/woff2':path.endsWith('.webp')?'image/webp':'text/javascript; charset=utf-8');
     return res.end(assets.get(path));
    }
    if(req.method!=='POST')return send(404);
