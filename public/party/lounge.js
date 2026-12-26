@@ -83,7 +83,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   try{
    const s=await request(data);if(disposed||n<rendered)return;
    rendered=n;if(s.error)note(s.error);else if(data.op==='chat'&&input.value===data.text){input.value='';key();}
-   render(s);
+   render(s);return s;
   }catch{if(!disposed)note(say('تعذر تحديث الغرفة','The room could not be updated'));}
  };
  function note(text){const el=find('.pr-note');clearTimeout(noteTimer);el.hidden=!text;el.textContent=text||'';if(text){wake();noteTimer=setTimeout(()=>{el.hidden=true},4200);}}
@@ -280,8 +280,15 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   tile('globe',say('الخريطة','The map'),say('كل واحد فاتح منين','Where each one is'),()=>map());
   tile('hand',say('التحكم في الفيلم','Who controls the film'),state?.shared?say('الكل بيتحكم','Everybody controls'):host?say('أنت بس بتتحكم','Only you control'):state?.control?say('أنت مشرف وبتتحكم','You control as moderator'):say('المضيف بس بيتحكم','Only the host controls'),()=>send({op:'share',all:!state.shared}),!host);
   tile('gear',say('إعدادات الغرفة','Room settings'),'',()=>{settings();show('set');});
-  if(!host)return;
+  if(!host){wish(pop);return;}
   act(pop,say('إنهاء الغرفة','End the room'),()=>{pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('تقفل الغرفة على الكل؟','Close the room for everybody?');pop.append(h);act(pop,say('أيوه، اقفلها','Yes, close it'),()=>host.stop(),'pr-end-room is-bad');act(pop,say('لأ، كمّل','No, go on'),()=>{},'pr-end-room');setTimeout(()=>show('more'));},'pr-end-room is-bad');
+ }
+ /** A guest names a film for later, or asks for a vote. */
+ function wish(pop){
+  const h=document.createElement('h4'),form=document.createElement('form'),input=document.createElement('input'),b=document.createElement('button'),told=text=>r=>{show('');if(r&&!r.error)note(text);};
+  h.textContent=say('نفسك في إيه بعده؟','What would you like next?');form.className='pr-wish';input.maxLength=80;input.dir='auto';input.placeholder=say('اسم فيلم أو مسلسل','Name of a film or a series');input.setAttribute('aria-label',input.placeholder);b.className='pr-pill';b.textContent=say('اطلبه','Ask');form.append(input,b);
+  form.onsubmit=ev=>{ev.preventDefault();const text=input.value.trim();if(!text)return input.focus();Promise.resolve(send({op:'wish',text})).then(told(say('طلبك وصل لصاحب السهرة','The host got your request')));};pop.append(h,form);
+  act(pop,say('اطلب تصويت على الفيلم الجاي','Ask for a vote on the next film'),()=>{Promise.resolve(send({op:'wish',text:''})).then(told(say('طلب التصويت وصل لصاحب السهرة','The host got your request for a vote')));},'pr-pill pr-wide');
  }
  const toggle=find('.pr-chat-toggle');
  function setChat(on){if(phone()&&!box.classList.contains('is-reel'))on=true;chat=on;box.classList.toggle('no-chat',!on);toggle.title=on?say('إخفاء الشات','Hide chat'):say('إظهار الشات','Show chat');toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-pressed',String(on));if(on){toggle.classList.remove('has-new');queue=[];lanes=[];clearTimeout(passing);layer.replaceChildren();log.scrollTop=log.scrollHeight;}tick();}
@@ -295,6 +302,8 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(host&&pref.door==='ask')for(const m of members.filter(m=>!m.admitted).slice(0,3))rows.push({id:'in'+m.id,text:say('طلب دخول: ','Wants to come in: ')+m.name,go:[[say('قبول','Let in'),()=>send({op:'admit',id:m.id}),'is-yes'],[say('رفض','No'),()=>host.remove(m.id),'']]});
   if(waiting&&host){const p=person(waiting);rows.push({id:'wait',text:say('مستنيين ','Waiting for ')+(p?.name||''),go:[[say('كمّل من غيره','Go on'),()=>{waiting=0;film.toggle(true);},'']]});}
   else if(state.control&&state.film)for(const p of state.people.filter(p=>p.late&&p.late.by>=15&&!p.self).slice(0,2))rows.push({id:'late'+p.number,text:p.name+' '+say('متأخر ','is behind by ')+lateText(p.late.by,arabic()),go:[[p.late.away?say('استنّوه','Wait'):say('ارجعوا له','Go back'),()=>bring(p),'is-yes']]});
+  // What the guests would like next stands with the host until it is seen to.
+  if(host)for(const w of (state.wishes||[]).slice(0,2))rows.push({id:'wish'+w.id,text:w.name+' '+(w.text?say('نفسه في: ','would like: ')+w.text:say('عايز تصويت على الفيلم الجاي','wants a vote on the next film')),go:[[w.text?say('دوّر عليه','Find it'):say('اعمل تصويت','Make a vote'),()=>{send({op:'granted',wish:w.id});if(w.text)host.pick(w.text);else host.vote?.();},'is-yes'],[say('مش دلوقتي','Not now'),()=>send({op:'granted',wish:w.id}),'']]});
   if(winner)rows.push({id:'win',text:say('اختيار الضيوف: ','The guests chose: ')+winner.name,go:[[say('شغّله للكل','Play for all'),()=>{const w=winner;winner=null;w.play();},'is-yes'],[say('مش دلوقتي','Not now'),()=>{winner.skip();winner=null;asks();},'']]});
   const have=new Map([...area.children].map(el=>[el.dataset.id,el]));
   for(const r of rows){let el=have.get(r.id);have.delete(r.id);if(!el){el=document.createElement('div');el.dataset.id=r.id;el.innerHTML='<span dir="auto"></span>';for(const [title,go,cls] of r.go){const b=document.createElement('button');b.type='button';b.textContent=title;b.className='pr-pill '+cls;b.dataset.go='';b.go=go;b.onclick=()=>{b.disabled=true;b.go();setTimeout(()=>{b.disabled=false},1500);};el.append(b);}area.append(el);}

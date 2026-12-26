@@ -128,7 +128,18 @@ export function talker({api,language,history,now,answer,run,on}){
     const r=await api.talk('start',{history:history(),now:now()}).catch(()=>({ok:false,reason:'service'}));if(s!==t)return false;
     if(!r.ok){t.why=r.reason;t.off();t.off=null;return false;}
     if(!await opened){t.off?.();t.off=null;return false;}
+    // A phone holds its loudspeaker beside its microphone, and nothing there takes the one out of the other. While it talks, it sends
+    // silence: its own words would count as an interruption. Somebody who is clearly louder than it is heard, from the first word on.
+    let own=0,over=0,since=0;const kept=[];
+    const near=(pcm,level)=>{
+      const busy=t.out.busy&&!t.held;if(busy){if(!since){since=Date.now();own=over=0;kept.length=0;}}else if(since&&Date.now()-since>0){since=0;t.quietAt=Date.now()+250;}
+      if(!busy&&!(t.quietAt>Date.now())){if(kept.length)kept.length=0;return api.talkAudio(pcm);}
+      kept.push(pcm);if(kept.length>6)kept.shift();const loud=level>Math.max(.03,own*2.2);if(loud&&Date.now()-since>500)over++;else{over=0;own=Math.max(own*.97,level);}
+      if(busy&&over>=3){for(const p of kept.splice(0))api.talkAudio(p);over=0;since=0;t.quietAt=0;t.cut();return;}
+      api.talkAudio(new Uint8Array(pcm.byteLength));
+    };
     t.feed=({pcm,level,voice,film})=>{
+      if(on.beside)return near(pcm,level),lower(t,voice,film);
       api.talkAudio(pcm);lower(t,voice,film);if(!t.script||!t.out.busy&&!t.held)return;
       // It speaks lower at the first sound of a voice, waits when it goes on, and stops when words were heard. If none were, it goes on where it was.
       const now=barge.push(level);if(now)voiceAt=Date.now();

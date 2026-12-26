@@ -2,6 +2,7 @@
 import {TYPES,cutter,front,playlist,row,shelf,shelves} from './catalog.js';
 import {open,answer} from './read.js';
 import {genresOf} from './desktop/smart-search.mjs';
+import {readyName,spellings} from './shared/person-names.js';
 import {channelsFor,sortChannels} from './shared/sports-channels.js';
 const base=new Promise((ok,no)=>{const q=indexedDB.open('infinity-library',1);q.onupgradeneeded=()=>q.result.createObjectStore('parts');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});
 const db=async(mode,go)=>{const d=await base;return new Promise((ok,no)=>{const t=d.transaction('parts',mode),q=go(t.objectStore('parts'));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error);});};
@@ -46,18 +47,33 @@ const ops={
  list:({type,ask})=>parts[type]?.list(ask)||{total:0,rows:[]},
  cats:({type})=>parts[type]?.counts()||[],
  front:({day})=>front(parts,day),
- find:({text})=>Object.fromEntries(TYPES.map(t=>[t,parts[t]?.list({text,n:t==='live'?30:40})||{total:0,rows:[]}])),
+ find({text}){
+  const out=Object.fromEntries(TYPES.map(t=>[t,parts[t]?.list({text,n:t==='live'?30:40})||{total:0,rows:[]}]));
+  if(!TYPES.some(t=>out[t].total))for(const t of TYPES){const rows=parts[t]?.guess(text,12)||[];out[t]={total:rows.length,rows,near:true};}return out;
+ },
  match:({works})=>['movie','series'].flatMap(t=>parts[t]?.match(works.filter(w=>w.type===t))||[]),
  /** What the assistant looks for. It names works that would fit, and hears which of them are here; conditions alone go through the whole library. */
- seek({type,titles=[],genres=[],from=0,to=0,rating=0,sort='',n=12}){
-  const kinds=type==='live'?['live']:type==='all'?titles.length?['movie','series','live']:['movie','series']:[type],year=/\s*[([]((?:19|20)\d\d)[)\]]\s*$/,ok=r=>(!rating||r.r>=rating)&&(!from&&!to||r.y&&(!from||+r.y>=from)&&(!to||+r.y<=to)),rows=[],seen=new Set(),lack=[];
+ seek({land='',type,titles=[],people=[],works=[],genres=[],from=0,to=0,rating=0,sort='',n=12}){
+  const kinds=type==='live'?['live']:type==='all'?titles.length?['movie','series','live']:['movie','series']:[type],year=/\s*[([]?((?:19|20)\d\d)[)\]]?\s*$/,ok=r=>(!rating||r.r>=rating)&&(!from&&!to||r.y&&(!from||+r.y>=from)&&(!to||+r.y<=to)),rows=[],seen=new Set(),lack=[];
   const add=r=>{const k=r.k+r.i;if(!seen.has(k)&&ok(r)){seen.add(k);rows.push(r);}};
-  if(titles.length){
-   for(const t of titles){const y=year.exec(t)?.[1],name=t.replace(year,'').trim();let hits=kinds.filter(k=>k!=='live').flatMap(k=>parts[k]?.match([{name,year:+y||0}])||[]);
-    if(!hits.length&&(titles.length<4||type==='live'))hits=kinds.flatMap(k=>parts[k]?.list({text:name,n:k==='live'?6:4}).rows||[]);hits.forEach(add);if(!hits.length)lack.push(t);}
-   return {total:rows.length,rows:rows.slice(0,Math.max(n,14)),lack};
+  // The works of a person: the ones that the internet knows, and the ones where the seller wrote the name down.
+  if(people.length){
+   for(const k of kinds)(parts[k]?.match(works.filter(w=>w.type===k))||[]).forEach(add);
+   for(const k of kinds){const p=parts[k];if(!p)continue;const of=people.map(readyName),cast=new Map();p.some(r=>{if(r.w&&!cast.has(r.w))cast.set(r.w,r.w.split(/\s*[,،|/]\s*/).filter(x=>x.length>2));return false;},{n:0});
+    if(cast.size){const good=spellings(of,new Set([...cast.values()].flat()));if(good.size)p.some(r=>!!r.w&&cast.get(r.w).some(x=>good.has(x)),{sort:'new',n:80}).rows.forEach(add);}}
+   if(!rows.length)for(const t of titles)for(const k of kinds)(parts[k]?.match([{name:t.replace(year,'').trim()||t,year:0}])||[]).forEach(add);
+   rows.sort(sort==='best'?(a,b)=>b.r-a.r:sort==='new'||!sort?(a,b)=>(+b.y||0)-(+a.y||0):()=>0);return {total:rows.length,rows:rows.slice(0,Math.max(n,20)),lack:[]};
   }
-  let total=0;const each=[];for(const k of kinds){const p=parts[k];if(!p)continue;const of=new Map(p.cats.map(c=>[c.id,genresOf(c.name)])),fits=r=>!genres.length||genres.some(g=>(r.g?genresOf(r.g):of.get(r.c)||[]).includes(g)),got=p.some((r,name)=>fits(r)&&(!rating||r.r>=rating&&r.r<10)&&(!from&&!to||(y=>y&&(!from||y>=from)&&(!to||y<=to))(+(r.y||name.match(/(?<!\d)(?:19|20)\d\d(?!\d)/g)?.at(-1)||0))),{sort:sort||(k==='live'?'':'best'),n});total+=got.total;each.push(got.rows);}
+  if(titles.length){
+   let near=true;for(const t of titles){const y=year.exec(t)?.[1],name=t.replace(year,'').trim()||t,of=kinds.filter(k=>k!=='live');let hits=of.flatMap(k=>parts[k]?.match([{name,year:+y||0}])||[]);
+    // A year that is told wrong does not hide a film whose name is right, and neither does a name that is written a little otherwise.
+    if(!hits.length&&y&&titles.length<4)hits=of.flatMap(k=>parts[k]?.match([{name,year:0}])||[]);
+    if(!hits.length&&(titles.length<4||type==='live'))hits=kinds.flatMap(k=>parts[k]?.list({text:name,n:k==='live'?6:4}).rows||[]);
+    if(hits.length)near=false;if(!hits.length&&(titles.length<4||name.includes(' ')))hits=kinds.flatMap(k=>parts[k]?.guess(name,titles.length<4?4:1)||[]);
+    hits.forEach(add);if(!hits.length)lack.push(t);}
+   return {total:rows.length,rows:rows.slice(0,Math.max(n,14)),lack,...(near&&rows.length?{near}:{})};
+  }
+  const LANDS={tr:/ترك|turk/i,eg:/مصر|egypt/i,ar:/عرب|مصر|خليج|سور|لبنان|arab|egypt/i,in:/هند|بوليو|india|bollywood|hindi/i,kr:/كور|korea/i,en:/جنب|مريك|english|\bEN\b|hollywood|foreign|\bUS\b/i,fr:/فرنس|french|français|\bFR\b/i,es:/سبان|spanish|español|\bES\b/i,gulf:/خليج|gulf/i,sy:/سور|syria/i};let total=0;const each=[];for(const k of kinds){const p=parts[k];if(!p)continue;const of=new Map(p.cats.map(c=>[c.id,genresOf(c.name)])),there=land&&new Set(p.cats.filter(c=>LANDS[land]?.test(c.name)).map(c=>c.id)),fits=r=>(!there||there.has(r.c)||r.cs?.some(c=>there.has(c)))&&(!genres.length||genres.some(g=>(r.g?genresOf(r.g):of.get(r.c)||[]).includes(g))),got=p.some((r,name)=>fits(r)&&(!rating||r.r>=rating&&r.r<10)&&(!from&&!to||(y=>y&&(!from||y>=from)&&(!to||y<=to))(+(r.y||name.match(/(?<!\d)(?:19|20)\d\d(?!\d)/g)?.at(-1)||0))),{sort:sort||(k==='live'?'':'best'),n});total+=got.total;each.push(got.rows);}
   for(let k=0;rows.length<n&&each.some(l=>l[k]);k++)for(const l of each)if(l[k])rows.push(l[k]);return {total,rows:rows.slice(0,n),lack};
  },
  copies:({type,i})=>parts[type]?.copies(i)||[],episodes:({i})=>parts.series?.episodes(i)||null,one:({type,i})=>parts[type]?.one(i)||null,

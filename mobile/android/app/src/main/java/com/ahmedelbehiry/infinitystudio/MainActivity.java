@@ -70,7 +70,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
     private static final String STEPS = "https://github.com/Ahmedelbehiry10/azure-iptv-studio/blob/design/royal-gold/cloud/README.md";
-    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3;
+    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3, ASK_EAR = 4;
     private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
     private final ExecutorService work = Executors.newFixedThreadPool(4);
@@ -79,8 +79,13 @@ public final class MainActivity extends Activity {
     private Accounts accounts;
     private Library library;
     private Player player;
+    private Studio studio;
     private Tv tv;
     private Cloud cloud;
+    private Voice voice;
+    private Saves saves;
+    /** What waits until the person has allowed the microphone. */
+    private Runnable listening;
     /** Hands the film of an evening to the page, on this phone only. */
     private volatile Relay near;
     private int turn;
@@ -116,8 +121,12 @@ public final class MainActivity extends Activity {
         frame.setBackgroundColor(Color.rgb(11, 8, 6));
         accounts = new Accounts(this);
         cloud = new Cloud(this);
+        voice = new Voice(this, this::tell);
+        saves = Saves.of(this);
+        saves.hear(list -> runOnUiThread(() -> tell("saves", list)));
         library = new Library(this, accounts);
         player = new Player(this, work, this::tell);
+        studio = new Studio(this, this::tell);
         tv = new Tv(name -> {
             try (InputStream in = getAssets().open("tv/" + name)) {
                 return all(in);
@@ -157,6 +166,8 @@ public final class MainActivity extends Activity {
     private void open() {
         line = null;
         // A page that starts again knows nothing of a film that still runs.
+        voice.deaf();
+        voice.hush();
         player.stop();
         quit();
         unshare();
@@ -308,6 +319,57 @@ public final class MainActivity extends Activity {
                     say(to, back);
                 });
                 return;
+            case "listen": {
+                String tongue = ask.optString("tongue").matches("[a-z]{2}-[A-Z]{2}") ? ask.getString("tongue") : "ar-EG";
+                Runnable go = () -> voice.listen(tongue, (text, why) -> {
+                    try {
+                        back.put("text", text).put("why", why);
+                    } catch (JSONException impossible) {
+                        throw new IllegalStateException(impossible);
+                    }
+                    say(to, back);
+                });
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go.run();
+                else {
+                    listening = go;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, ASK_EAR);
+                }
+                return;
+            }
+            case "deaf":
+                listening = null;
+                voice.deaf();
+                break;
+            case "speak":
+                voice.speak(ask.getString("text"), ask.optString("tongue").matches("[a-z]{2}-[A-Z]{2}") ? ask.getString("tongue") : "ar-EG", () -> say(to, back));
+                return;
+            case "hush":
+                voice.hush();
+                break;
+            case "save":
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && hasWindowFocus()) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, ASK_NEWS);
+                work.execute(() -> {
+                    try {
+                        saves.add(ask);
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        fail(back, "address");
+                    }
+                    say(to, back);
+                });
+                return;
+            case "saves":
+                back.put("list", saves.shown());
+                break;
+            case "save-do":
+                work.execute(() -> {
+                    try {
+                        saves.act(ask.getString("save"), ask.getString("cmd"));
+                    } catch (JSONException | RuntimeException e) {
+                        fail(back, "gone");
+                    }
+                    say(to, back);
+                });
+                return;
             case "mirror":
                 back.put("ok", mirror());
                 break;
@@ -335,6 +397,17 @@ public final class MainActivity extends Activity {
                     fail(back, "gone");
                     break;
                 }
+                // The page could not take this film apart, so the player of the app does it.
+                studio.stop();
+                if (ask.has("studio")) {
+                    synchronized (this) {
+                        if (near != null) near.close();
+                        near = null;
+                    }
+                    studio.play(ask.getString("studio"), ways, headers, ask.optBoolean("live"), ask.optDouble("at", 0));
+                    back.put("url", "studio/" + ask.getString("studio").replaceAll("[^0-9a-z]", ""));
+                    break;
+                }
                 work.execute(() -> {
                     try {
                         Relay.Source found = Relay.find(ways, ask.optBoolean("live"), headers, accounts.hosts());
@@ -356,6 +429,9 @@ public final class MainActivity extends Activity {
                 });
                 return;
             }
+            case "studio":
+                studio.act(ask.getString("cmd"), ask.optDouble("t", 0));
+                break;
             case "share-stop":
                 unshare();
                 break;
@@ -424,7 +500,9 @@ public final class MainActivity extends Activity {
     /** With the number of a television the film goes there, and this phone lets go of it: many subscriptions allow one line. */
     private void play(JSONObject ask, String screen) throws JSONException, IOException {
         Map<String, String> headers = new HashMap<>();
-        List<String> ways = ways(ask, headers);
+        // A film that lies on the phone needs neither the internet nor the line of the subscription.
+        String here = screen.isEmpty() ? saves.place(ask.optString("save")) : "";
+        List<String> ways = here.isEmpty() ? ways(ask, headers) : List.of(here);
         if (screen.isEmpty()) {
             quit();
             player.play(ask, ways, headers, accounts.hosts());
@@ -437,6 +515,7 @@ public final class MainActivity extends Activity {
     }
 
     private synchronized void unshare() {
+        studio.stop();
         turn++;
         if (near != null) near.close();
         near = null;
@@ -592,7 +671,7 @@ public final class MainActivity extends Activity {
     }
 
     private boolean leaves() {
-        return film.optBoolean("on") && asked == null && picking == null;
+        return film.optBoolean("on") && asked == null && listening == null && picking == null;
     }
 
     private RemoteAction key(String name, int code, int icon, String title) {
@@ -675,7 +754,7 @@ public final class MainActivity extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest from) {
             Uri url = from.getUrl();
             String path = url.getPath();
-            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost()) && path != null && path.matches("/(?:party/(?:scenes/)?|shared/|desktop/|node/)?[a-z-]+\\.[a-z0-9]+")) {
+            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost()) && path != null && path.matches("/(?:party/(?:scenes/)?|shared/|desktop/|node/)?[a-z0-9-]+\\.[a-z0-9]+")) {
                 String type = TYPES.get(path.substring(path.lastIndexOf('.') + 1));
                 if (type != null) try {
                     return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", Map.of("Cache-Control", "no-cache", "X-Content-Type-Options", "nosniff"), getAssets().open("www" + path));
@@ -686,6 +765,7 @@ public final class MainActivity extends Activity {
             if ("https".equals(url.getScheme()) && HOST.equals(url.getHost())) {
                 Relay film = near;
                 if (film != null && path != null && path.startsWith("/near/")) return part(film, path.substring(5), from.getRequestHeaders());
+                if (path != null && path.startsWith("/studio/") && studio.on()) return new WebResourceResponse("application/octet-stream", null, 200, "OK", Map.of("Cache-Control", "no-store"), studio.read());
                 WebResourceResponse of = library.answer(url);
                 if (of != null) return of;
             }
@@ -829,6 +909,12 @@ public final class MainActivity extends Activity {
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
         dressWindow();
+        if (code == ASK_EAR && listening != null) {
+            Runnable go = listening;
+            listening = null;
+            go.run();
+            return;
+        }
         if (code != ASK_DEVICES) return;
         PermissionRequest ask = asked;
         asked = null;
@@ -848,6 +934,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         unregisterReceiver(keys);
+        saves.hear(null);
+        voice.close();
         player.stop();
         quit();
         unshare();

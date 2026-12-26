@@ -1,0 +1,682 @@
+/* The words of the phone that the Windows app does not have, a line each: Arabic | English | French | Italian | Spanish. {} stands for any words. */
+export const WORDS=`
+السينما|Cinema|Cinéma|Cinema|Cine
+الليلي|Night|Nuit|Notte|Noche
+ستارك|Stark|Stark|Stark|Stark
+البوابة|Gate|Porte|Portale|Portal
+الفضائي|Space|Espace|Spazio|Espacio
+المعرض|Gallery|Galerie|Galleria|Galería
+النهاري|Day|Jour|Giorno|Día
+السهرة|Party|Soirée|Serata|Velada
+أقسام التطبيق|App sections|Sections de l'app|Sezioni dell'app|Secciones de la app
+أنا|Me|Moi|Io|Yo
+امسح الكود|Scan the code|Scanner le code|Scansiona il codice|Escanear el código
+من شاشة صاحبك|From your friend's screen|Depuis l'écran d'un ami|Dallo schermo di un amico|Desde la pantalla de un amigo
+الصق الرابط|Paste the link|Coller le lien|Incolla il link|Pegar el enlace
+لو وصلك في رسالة|If it came in a message|S'il est arrivé par message|Se ti è arrivato in un messaggio|Si te llegó en un mensaje
+السهرة تجمعنا|Movie night, together|Une soirée tous ensemble|Una serata insieme|Una velada juntos
+شغّل فيلم من اشتراكك وصحابك يتفرجوا معاك، أو ادخل سهرة وصلتك دعوتها|Play a film from your subscription and your friends watch with you, or join a party you were invited to|Lancez un film de votre abonnement et vos amis le regardent avec vous, ou rejoignez une soirée|Avvia un film dal tuo abbonamento e guardalo con gli amici, o entra in una serata|Pon una película de tu suscripción y tus amigos la ven contigo, o entra en una velada
+ابدأ سهرة|Start a party|Lancer une soirée|Inizia una serata|Empezar una velada
+سيرفر السهرة|Party server|Serveur des soirées|Server delle serate|Servidor de veladas
+سهراتي|My parties|Mes soirées|Le mie serate|Mis veladas
+رجوع|Back|Retour|Indietro|Atrás
+امسح كود الدعوة|Scan the invitation|Scanner l'invitation|Scansiona l'invito|Escanear la invitación
+وجّه الكاميرا على الكود اللي في شاشة السهرة|Point the camera at the code on the party screen|Visez le code affiché sur l'écran de la soirée|Inquadra il codice sullo schermo della serata|Apunta la cámara al código de la pantalla
+الصق رابط بدل الكود|Paste a link instead|Coller plutôt un lien|Incolla un link invece|Pegar un enlace en su lugar
+الصق رابط الدعوة|Paste the invitation link|Coller le lien d'invitation|Incolla il link d'invito|Pegar el enlace de invitación
+رابط الدعوة|Invitation link|Lien d'invitation|Link d'invito|Enlace de invitación
+افتح الدعوة|Open the invitation|Ouvrir l'invitation|Apri l'invito|Abrir la invitación
+ده مش رابط دعوة. انسخه كله من الرسالة|That is not an invitation link. Copy all of it from the message|Ce n'est pas un lien d'invitation. Copiez-le en entier|Non è un link d'invito. Copialo tutto dal messaggio|Eso no es un enlace de invitación. Cópialo entero
+انسخ الرابط كله من الرسالة اللي وصلتك|Copy the whole link from the message you got|Copiez le lien entier depuis le message reçu|Copia tutto il link dal messaggio ricevuto|Copia el enlace entero del mensaje
+الكاميرا مش متاحة. اسمح بيها، أو الصق الرابط|The camera is not available. Allow it, or paste the link|Caméra indisponible. Autorisez-la ou collez le lien|Fotocamera non disponibile. Consentila o incolla il link|La cámara no está disponible. Permítela o pega el enlace
+الكود ده مش دعوة سهرة|This code is not a party invitation|Ce code n'est pas une invitation|Questo codice non è un invito|Este código no es una invitación
+مالقيناش «{}» بالظبط، ودي أقرب حاجة|“{}” was not found exactly; this is the closest|« {} » introuvable ; voici le plus proche|“{}” non trovato; ecco il più simile|No está «{}» exactamente; esto es lo más parecido
+«{}» مش موجود في اشتراكك|“{}” is not in your subscription|« {} » n'est pas dans votre abonnement|“{}” non è nel tuo abbonamento|«{}» no está en tu suscripción
+اخرج من السهرة الأول، وبعدين افتح اللينك|Leave the party first, then open the link|Quittez d'abord la soirée, puis ouvrez le lien|Esci prima dalla serata, poi apri il link|Sal primero de la velada y abre el enlace
+انهي سهرتك الأول|End your party first|Terminez d'abord votre soirée|Termina prima la tua serata|Termina primero tu velada
+امسح كود|Scan a code|Scanner un code|Scansiona un codice|Escanear un código
+مش واصلين للسهرة|Can't reach the party|Soirée injoignable|Serata non raggiungibile|No se llega a la velada
+الدعوة دي على شبكة صاحبها. وصّل الموبايل على نفس الواي فاي وجرّب تاني|This invitation works on the host's own network. Join the same Wi-Fi and try again|Cette invitation fonctionne sur le réseau de l'hôte. Rejoignez le même Wi-Fi et réessayez|L'invito vale sulla rete di chi ospita. Entra nello stesso Wi-Fi e riprova|La invitación es de la red del anfitrión. Conéctate al mismo Wi-Fi e inténtalo de nuevo
+راجع الإنترنت، أو اتأكد إن السهرة لسه مفتوحة|Check your internet, or make sure the party is still open|Vérifiez Internet, ou que la soirée est encore ouverte|Controlla internet, o che la serata sia ancora aperta|Revisa internet, o que la velada siga abierta
+السهرة قفلت|The party has closed|La soirée est fermée|La serata è chiusa|La velada se cerró
+صاحبها أنهاها، أو النت قطع عندك|The host ended it, or your internet dropped|L'hôte l'a terminée, ou votre connexion a coupé|Chi ospita l'ha chiusa, o è caduta la rete|El anfitrión la terminó o se cortó tu internet
+ارجع للسهرة|Back to the party|Retour à la soirée|Torna alla serata|Volver a la velada
+السهرة شغالة دلوقتي|The party is on now|La soirée est en cours|La serata è in corso|La velada está en marcha
+معاك دعوة|You are invited|Vous êtes invité|Sei invitato|Tienes una invitación
+سهرة {}|{}'s party|La soirée de {}|La serata di {}|La velada de {}
+بيدعوك تتفرج على|invites you to watch|vous invite à regarder|ti invita a guardare|te invita a ver
+{} بيدعوك تتفرج على|{} invites you to watch|{} vous invite à regarder|{} ti invita a guardare|{} te invita a ver
+مستنيك في الغرفة|is waiting for you in the room|vous attend dans la salle|ti aspetta nella stanza|te espera en la sala
+{} مستنيك في الغرفة|{} is waiting for you in the room|{} vous attend dans la salle|{} ti aspetta nella stanza|{} te espera en la sala
+اختار اسمك وكرسيك، وصاحب السهرة هيدخّلك|Pick your name and seat, and the host will let you in|Choisissez nom et fauteuil, l'hôte vous fera entrer|Scegli nome e poltrona, chi ospita ti farà entrare|Elige nombre y butaca, y el anfitrión te dejará entrar
+اقطع تذكرتك|Get your ticket|Prendre mon ticket|Prendi il biglietto|Coge tu entrada
+سهرات حضرتها|Parties you joined|Soirées passées|Serate passate|Veladas pasadas
+سهرة خاصة|Private party|Soirée privée|Serata privata|Velada privada
+صاحب السهرة|Host|Hôte|Ospitante|Anfitrión
+اللي دعاك|Your friend|Votre ami|Il tuo amico|Tu amigo
+الغرفة|Room|Salle|Stanza|Sala
+موجودين|Present|Présents|Presenti|Presentes
+اكتب اسمك|Type your name|Votre nom|Scrivi il tuo nome|Escribe tu nombre
+اسمك في الغرفة|Your name in the room|Votre nom dans la salle|Il tuo nome nella stanza|Tu nombre en la sala
+اختار كرسيك|Pick your seat|Choisissez votre fauteuil|Scegli la poltrona|Elige tu butaca
+ادخل السهرة|Join the party|Rejoindre la soirée|Entra nella serata|Entrar en la velada
+اكتب اسمك الأول|Type your name first|Écrivez d'abord votre nom|Scrivi prima il tuo nome|Escribe primero tu nombre
+طلبك مستني الموافقة. جرّب كمان شوية|Your request is waiting for approval. Try again shortly|Votre demande attend l'accord. Réessayez bientôt|La richiesta attende l'approvazione. Riprova tra poco|Tu solicitud espera aprobación. Inténtalo en un momento
+الدعوة مش متاحة، أو السهرة خلصت|The invitation is not available, or the party has ended|Invitation indisponible, ou soirée terminée|Invito non disponibile, o serata finita|La invitación no está disponible o la velada terminó
+تذكرتك|Your ticket|Votre ticket|Il tuo biglietto|Tu entrada
+استعملت {} من {} جيجا مجانية الشهر ده|{} of {} free GB used this month|{} Go gratuits utilisés sur {} ce mois-ci|Usati {} GB gratuiti su {} questo mese|Usados {} de {} GB gratis este mes
+بنتأكد من الاتصال|Checking the connection|Vérification de la connexion|Controllo della connessione|Comprobando la conexión
+عنوان السيرفر|Server address|Adresse du serveur|Indirizzo del server|Dirección del servidor
+مفتاح السيرفر|Server key|Clé du serveur|Chiave del server|Clave del servidor
+٦٤ حرف ورقم|64 letters and digits|64 lettres et chiffres|64 lettere e cifre|64 letras y cifras
+الصق المفتاح|Paste the key|Coller la clé|Incolla la chiave|Pegar la clave
+جرّب واحفظ|Test and save|Tester et enregistrer|Prova e salva|Probar y guardar
+اللي نسخته مش مفتاح سيرفر|What you copied is not a server key|Ce que vous avez copié n'est pas une clé|Quello copiato non è una chiave|Lo copiado no es una clave
+امسح البيانات|Delete the details|Effacer les données|Cancella i dati|Borrar los datos
+تمسح بيانات السيرفر؟|Delete the server details?|Effacer les données du serveur ?|Cancellare i dati del server?|¿Borrar los datos del servidor?
+هتتمسح من الموبايل ده بس|Only from this phone|Seulement de ce téléphone|Solo da questo telefono|Solo de este móvil
+أيوه، امسحها|Yes, delete|Oui, effacer|Sì, cancella|Sí, borrar
+لأ، سيبها|No, keep|Non, garder|No, tieni|No, dejar
+لسه ما اتكتبتش بيانات|No details yet|Aucune donnée pour l'instant|Ancora nessun dato|Aún no hay datos
+متوصل. {}|Connected. {}|Connecté. {}|Connesso. {}|Conectado. {}
+محفوظ|Saved|Enregistré|Salvato|Guardado
+بنجرّب…|Testing…|Test en cours…|Prova in corso…|Probando…
+اشتغل، والبيانات اتحفظت|It works, and is saved|Ça marche, c'est enregistré|Funziona, dati salvati|Funciona, datos guardados
+المفتاح بيتحفظ مقفول على الموبايل ده، ومش بيظهر تاني. نفس السيرفر اللي بتستعمله في تطبيق الويندوز ينفع هنا|The key is kept locked on this phone and is never shown again. The server you use in the Windows app works here too|La clé reste chiffrée sur ce téléphone et n'est plus affichée. Le serveur de l'app Windows convient aussi|La chiave resta cifrata su questo telefono e non viene più mostrata. Va bene anche il server dell'app Windows|La clave queda cifrada en este móvil y no se vuelve a mostrar. Sirve el mismo servidor de la app de Windows
+إزاي أجهّز السيرفر؟|How do I set up the server?|Comment préparer le serveur ?|Come preparo il server?|¿Cómo preparo el servidor?
+هتختاره من جوا الغرفة|You choose it inside the room|À choisir dans la salle|Lo scegli nella stanza|Se elige dentro de la sala
+فيلم السهرة|Tonight's film|Le film du soir|Il film della serata|La película de hoy
+باب الغرفة|Room door|Porte de la salle|Porta della stanza|Puerta de la sala
+بموافقتي|I approve|Avec mon accord|Con il mio ok|Con mi permiso
+مفتوح|Open|Ouverte|Aperta|Abierta
+الفيلم يبدأ|The film starts|Le film démarre|Il film inizia|La película empieza
+على طول|Right away|Tout de suite|Subito|Enseguida
+لما الكل يجهز|When all are ready|Quand tous sont prêts|Quando tutti sono pronti|Cuando todos estén listos
+جودة الفيلم عند صحابك|Picture quality for friends|Qualité pour vos amis|Qualità per gli amici|Calidad para tus amigos
+توفير|Saver|Éco|Risparmio|Ahorro
+عالية|High|Haute|Alta|Alta
+أعلى|Highest|Maximale|Massima|Máxima
+افتح الغرفة|Open the room|Ouvrir la salle|Apri la stanza|Abrir la sala
+الفيلم بيطلع من موبايلك مرة واحدة مهما كان عدد صحابك. الأفضل تكون على واي فاي. اعرض اللي عندك إذن تشاركه بس|The film leaves your phone once, however many friends watch. Wi-Fi is best. Share only what you are allowed to|Le film ne part qu'une fois de votre téléphone, quel que soit le nombre d'amis. Préférez le Wi-Fi. Ne partagez que ce que vous avez le droit de partager|Il film parte una volta sola dal telefono, anche con molti amici. Meglio il Wi-Fi. Condividi solo ciò che ti è permesso|La película sale una sola vez de tu móvil, sean cuantos sean. Mejor con Wi-Fi. Comparte solo lo que tengas permiso de compartir
+بنتأكد من السيرفر|Checking the server|Vérification du serveur|Controllo del server|Comprobando el servidor
+اكتب بيانات سيرفر السهرة|Enter the party server details|Saisir les données du serveur|Inserisci i dati del server|Introduce los datos del servidor
+بنفتح الغرفة…|Opening the room…|Ouverture de la salle…|Apertura della stanza…|Abriendo la sala…
+جهّز السهرة|Set up the party|Préparer la soirée|Prepara la serata|Preparar la velada
+{} عايز يدخل السهرة|{} wants to join|{} veut entrer|{} vuole entrare|{} quiere entrar
+عايز يدخل السهرة|wants to join|veut entrer|vuole entrare|quiere entrar
+تعالى نتفرج سوا على {}|Let's watch {} together|Regardons {} ensemble|Guardiamo insieme {}|Veamos {} juntos
+تعالى نتفرج سوا|Let's watch together|Regardons ensemble|Guardiamo insieme|Veámosla juntos
+ادعي صحابك|Invite friends|Inviter des amis|Invita gli amici|Invitar amigos
+كود الدعوة|Invitation code|Code d'invitation|Codice d'invito|Código de invitación
+يمسحوا الكود من شاشتك، أو يفتحوا الرابط من أي مكان|They scan the code on your screen, or open the link from anywhere|Ils scannent le code, ou ouvrent le lien où qu'ils soient|Scansionano il codice o aprono il link da ovunque|Escanean el código o abren el enlace desde donde estén
+ابعت الدعوة|Send the invitation|Envoyer l'invitation|Invia l'invito|Enviar la invitación
+انسخ الرابط|Copy the link|Copier le lien|Copia il link|Copiar el enlace
+الرابط اتنسخ|Link copied|Lien copié|Link copiato|Enlace copiado
+نتفرج على إيه بعده؟|What do we watch next?|On regarde quoi ensuite ?|Cosa guardiamo dopo?|¿Qué vemos después?
+ابدأ التصويت|Start the vote|Lancer le vote|Avvia il voto|Empezar la votación
+اختار من ٢ لـ ٥|Pick 2 to 5|Choisissez de 2 à 5|Scegline da 2 a 5|Elige de 2 a 5
+في تصويت مفتوح. اقفله الأول|A vote is open. Close it first|Un vote est ouvert. Fermez-le d'abord|C'è un voto aperto. Chiudilo prima|Hay una votación abierta. Ciérrala primero
+ارجع للسهرة · {}|Back to the party · {}|Retour à la soirée · {}|Torna alla serata · {}|Volver a la velada · {}
+اختار اللي هتتفرجوا عليه|Choose what to watch|Choisissez quoi regarder|Scegli cosa guardare|Elige qué ver
+المس الشاشة عشان الصوت يشتغل|Tap the screen for sound|Touchez l'écran pour le son|Tocca lo schermo per l'audio|Toca la pantalla para el sonido
+مالقيناش «{}» في اشتراكك|“{}” was not found in your subscription|« {} » introuvable dans votre abonnement|“{}” non trovato nel tuo abbonamento|No se encontró «{}» en tu suscripción
+اختار من مكتبتك|Choose from your library|Choisir dans votre bibliothèque|Scegli dalla tua libreria|Elige de tu biblioteca
+السهرة وقفت. افتح التطبيق|The party stopped. Open the app|La soirée s'est arrêtée. Ouvrez l'app|La serata si è fermata. Apri l'app|La velada se paró. Abre la app
+مستنيين الفيلم|Waiting for the film|En attente du film|In attesa del film|Esperando la película
+النافذة الصغيرة مقفولة. اسمح بيها من إعدادات الموبايل|The small window is off. Allow it in the phone settings|La petite fenêtre est bloquée. Autorisez-la dans les réglages|La finestra piccola è disattivata. Consentila nelle impostazioni|La ventana pequeña está bloqueada. Permítela en los ajustes
+بعت رسالة صوتية|sent a voice message|a envoyé un message vocal|ha inviato un vocale|envió un mensaje de voz
+بعت صورة|sent a picture|a envoyé une image|ha inviato un'immagine|envió una imagen
+قفلنا المايك لما قفلت النافذة الصغيرة|The microphone was turned off with the small window|Micro coupé avec la petite fenêtre|Microfono spento con la finestra piccola|Se apagó el micrófono al cerrar la ventana
+النت قطع لحظة. السهرة لسه شغالة|The internet dropped for a moment. The party is still on|Coupure passagère. La soirée continue|La rete è caduta un attimo. La serata continua|Internet se cortó un momento. La velada sigue
+كل سهرة تحضرها هتلاقيها هنا بصورة منها|Every party you join is kept here with a picture|Chaque soirée est gardée ici avec une image|Ogni serata resta qui con un'immagine|Cada velada queda aquí con una imagen
+مع|with|avec|con|con
+مع {}|with {}|avec {}|con {}|con {}
+السهرة دي خلصت|This party has ended|Cette soirée est terminée|Questa serata è finita|Esta velada terminó
+امسحها من القايمة|Remove from the list|Retirer de la liste|Rimuovi dalla lista|Quitar de la lista
+اسمك في السهرات|Your party name|Votre nom en soirée|Il tuo nome nelle serate|Tu nombre en las veladas
+كرسيك|Your seat|Votre fauteuil|La tua poltrona|Tu butaca
+كرسي {}|Seat {}|Fauteuil {}|Poltrona {}|Butaca {}
+شكل التطبيق|App look|Apparence|Aspetto|Aspecto
+تنزيلاتي|My downloads|Mes téléchargements|I miei download|Mis descargas
+لغة التطبيق|App language|Langue de l'app|Lingua dell'app|Idioma de la app
+جوا السهرة بتشوف شكل صاحبها|In a party you see the host's look|En soirée, l'apparence est celle de l'hôte|In una serata vedi l'aspetto di chi ospita|En una velada ves el aspecto del anfitrión
+الفيلم في الشاشة الكبيرة|Film on the full screen|Film en plein écran|Film a schermo intero|Película a pantalla completa
+مالي الشاشة|Fills the screen|Remplit l'écran|Riempie lo schermo|Llena la pantalla
+الصورة كاملة|Whole picture|Image entière|Immagine intera|Imagen completa
+حجم الكلام|Text size|Taille du texte|Dimensione del testo|Tamaño del texto
+عادي|Normal|Normal|Normale|Normal
+كبير|Large|Grand|Grande|Grande
+لما تخرج من التطبيق والفيلم شغال|When you leave the app during a film|Si vous quittez l'app pendant un film|Se esci dall'app durante un film|Al salir de la app con una película
+نافذة صغيرة|Small window|Petite fenêtre|Finestra piccola|Ventana pequeña
+من غيرها|None|Aucune|Nessuna|Ninguna
+الرابط ده مش من Infinity Studio|This link is not from Infinity Studio|Ce lien ne vient pas d'Infinity Studio|Questo link non è di Infinity Studio|Este enlace no es de Infinity Studio
+الرابط ده مش دعوة سهرة|This link is not an invitation|Ce lien n'est pas une invitation|Questo link non è un invito|Este enlace no es una invitación
+النت قطع. هنكمّل لما يرجع|Offline. It goes on when the internet is back|Hors ligne. Reprise au retour d'Internet|Senza rete. Riprende quando torna|Sin internet. Seguirá cuando vuelva
+الملف مش موجود|The file is not there|Fichier introuvable|File non trovato|El archivo no está
+السيرفر رفض. ممكن الاشتراك شغال على جهاز تاني|The server refused. The subscription may be in use on another device|Refus du serveur. L'abonnement est peut-être utilisé ailleurs|Il server ha rifiutato. Forse l'abbonamento è in uso altrove|El servidor lo rechazó. Quizá la suscripción se usa en otro dispositivo
+السيرفر عنده مشكلة|The server has a problem|Le serveur a un problème|Il server ha un problema|El servidor tiene un problema
+النوع ده مش بيتنزّل|This kind can't be downloaded|Ce format ne se télécharge pas|Questo formato non si scarica|Este formato no se descarga
+مساحة الموبايل خلصت|The phone is full|Téléphone plein|Memoria piena|El móvil está lleno
+الفيلم ده مش بيتنزّل|This film can't be downloaded|Ce film ne se télécharge pas|Questo film non si scarica|Esta película no se descarga
+{} جيجا|{} GB|{} Go|{} GB|{} GB
+{} ميجا|{} MB|{} Mo|{} MB|{} MB
+نزّله على الموبايل|Download|Télécharger|Scarica|Descargar
+بدأ التنزيل. هتلاقيه في «تنزيلاتي»|Download started. Find it in “My downloads”|Téléchargement lancé. À voir dans « Mes téléchargements »|Download avviato. È in “I miei download”|Descarga iniciada. Está en «Mis descargas»
+ما قدرناش نبدأ التنزيل|The download could not start|Téléchargement impossible|Impossibile avviare il download|No se pudo iniciar la descarga
+متنزّل على الموبايل|On this phone|Sur ce téléphone|Su questo telefono|En este móvil
+بيتنزّل {}%|Downloading {}%|Téléchargement {} %|Download {}%|Descargando {} %
+شغّله من الموبايل|Play from the phone|Lire depuis le téléphone|Guarda dal telefono|Ver desde el móvil
+وقّف شوية|Pause|Pause|Pausa|Pausar
+كمّل التنزيل|Resume|Reprendre|Riprendi|Reanudar
+كل تنزيلاتي|All my downloads|Tous mes téléchargements|Tutti i download|Todas mis descargas
+امسحه من الموبايل|Delete from the phone|Effacer du téléphone|Elimina dal telefono|Borrar del móvil
+الغي التنزيل|Cancel the download|Annuler|Annulla il download|Cancelar la descarga
+{} من {}|{} of {}|{} sur {}|{} di {}|{} de {}
+{} في الثانية|{} per second|{} par seconde|{} al secondo|{} por segundo
+مستني دوره|Waiting its turn|En attente|In coda|En cola
+واقف عند {}%|Paused at {}%|En pause à {} %|In pausa al {}%|En pausa al {} %
+التنزيل وقف|The download stopped|Téléchargement arrêté|Download interrotto|La descarga se detuvo
+مفيش حاجة متنزّلة. افتح أي فيلم أو حلقة ودوس على زرار التنزيل، وتتفرج عليه من غير نت|Nothing downloaded yet. Open a film or an episode, press download, and watch it offline|Rien de téléchargé. Ouvrez un film ou un épisode, touchez télécharger, et regardez hors ligne|Ancora nessun download. Apri un film o un episodio, premi scarica e guardalo offline|Nada descargado aún. Abre una película o episodio, pulsa descargar y míralo sin internet
+عمل واحد|One title|Un titre|Un titolo|Un título
+عملين|2 titles|2 titres|2 titoli|2 títulos
+{} أعمال|{} titles|{} titres|{} titoli|{} títulos
+{} عمل|{} titles|{} titres|{} titoli|{} títulos
+{} على الموبايل · {}|{} on the phone · {}|{} sur le téléphone · {}|{} sul telefono · {}|{} en el móvil · {}
+{} على الموبايل|{} on the phone|{} sur le téléphone|{} sul telefono|{} en el móvil
+تمسحه من الموبايل؟|Delete it from the phone?|L'effacer du téléphone ?|Eliminarlo dal telefono?|¿Borrarlo del móvil?
+أيوه، امسحه|Yes, delete|Oui, effacer|Sì, elimina|Sí, borrar
+لأ، سيبه|No, keep it|Non, garder|No, tienilo|No, dejarlo
+محتاج مفتاح Gemini الأول|A Gemini key is needed first|Il faut d'abord une clé Gemini|Serve prima una chiave Gemini|Primero hace falta una clave de Gemini
+جوجل رفض المفتاح. راجعه في صفحة «أنا»|Google refused the key. Check it on the “Me” page|Google a refusé la clé. Vérifiez-la dans « Moi »|Google ha rifiutato la chiave. Controllala in “Io”|Google rechazó la clave. Revísala en «Yo»
+الحد المجاني بتاع النهارده خلص عند جوجل. جرّب كمان شوية|Today's free limit at Google is used up. Try again later|La limite gratuite du jour chez Google est atteinte. Réessayez plus tard|Il limite gratuito di oggi di Google è finito. Riprova più tardi|Se agotó el límite gratis de hoy en Google. Inténtalo más tarde
+رصيد المفتاح خلص عند جوجل|The key has no credit left at Google|La clé n'a plus de crédit chez Google|La chiave non ha più credito da Google|La clave no tiene saldo en Google
+المفتاح ده مالوش موديل مناسب|This key has no suitable model|Cette clé n'a pas de modèle adapté|Questa chiave non ha un modello adatto|Esta clave no tiene un modelo adecuado
+مفيش إنترنت دلوقتي|No internet right now|Pas d'Internet pour l'instant|Niente internet ora|Sin internet ahora
+خدمة جوجل مش بترد دلوقتي. جرّب تاني|Google is not answering. Try again|Google ne répond pas. Réessayez|Google non risponde. Riprova|Google no responde. Inténtalo de nuevo
+اسمح بالمايك من إعدادات الموبايل، أو اكتبلي|Allow the microphone in the phone settings, or type to me|Autorisez le micro dans les réglages, ou écrivez-moi|Consenti il microfono nelle impostazioni, o scrivimi|Permite el micrófono en los ajustes, o escríbeme
+المايك مش شغال. اكتبلي|The microphone is not working. Type to me|Le micro ne marche pas. Écrivez-moi|Il microfono non va. Scrivimi|El micrófono no funciona. Escríbeme
+قفلت لما سكتنا. ناديني وقت ما تحب|I closed when it went quiet. Call me any time|Je me suis tu dans le silence. Appelez-moi quand vous voulez|Mi sono chiuso nel silenzio. Chiamami quando vuoi|Me cerré al quedar en silencio. Llámame cuando quieras
+الموبايل ده مفيهوش خدمة تسمع الكلام. اكتبلي|This phone has no speech service. Type to me|Pas de service vocal ici. Écrivez-moi|Qui manca il servizio vocale. Scrivimi|Este móvil no tiene servicio de voz. Escríbeme
+مسمعتش حاجة. دوس على المايك واتكلم|I heard nothing. Press the microphone and speak|Je n'ai rien entendu. Touchez le micro et parlez|Non ho sentito nulla. Premi il microfono e parla|No oí nada. Pulsa el micrófono y habla
+رشّحلي فيلم لليلة|Suggest a film for tonight|Conseille-moi un film pour ce soir|Consigliami un film per stasera|Recomiéndame una película para hoy
+ماتشات النهارده|Today's matches|Matchs du jour|Partite di oggi|Partidos de hoy
+كمّل اللي كنت بتفرج عليه|Continue what I was watching|Reprendre ce que je regardais|Riprendi quello che guardavo|Seguir con lo que veía
+عندك إيه كوميدي حلو؟|Any good comedies?|Une bonne comédie ?|Qualche bella commedia?|¿Alguna buena comedia?
+نادي المساعد|Call the assistant|Appeler l'assistant|Chiama l'assistente|Llamar al asistente
+اقفل المايك|Turn the microphone off|Couper le micro|Spegni il microfono|Apagar el micrófono
+اتكلم|Speak|Parler|Parla|Hablar
+لحظة واحدة|One moment|Un instant|Un attimo|Un momento
+سامعك|Listening|Je vous écoute|Ti ascolto|Te escucho
+بفكّر|Thinking|Je réfléchis|Sto pensando|Pensando
+اختار القناة من صفحة الماتش|Choose the channel on the match page|Choisissez la chaîne sur la page du match|Scegli il canale nella pagina della partita|Elige el canal en la página del partido
+مش متاح دلوقتي|Not available now|Indisponible pour l'instant|Non disponibile ora|No disponible ahora
+باقة جوجل خلصت دلوقتي. هكمّل معاك بصوت الموبايل|Google's allowance is used up. I'll go on with the phone's voice|Le quota Google est épuisé. Je continue avec la voix du téléphone|La quota Google è finita. Continuo con la voce del telefono|Se acabó el cupo de Google. Sigo con la voz del móvil
+لقيت واحد|Found one|Un résultat|Trovato uno|Encontré uno
+لقيت اتنين|Found two|Deux résultats|Trovati due|Encontré dos
+لقيت {} عمل|Found {} titles|{} titres trouvés|Trovati {} titoli|Encontré {} títulos
+لقيت {}|Found {}|Trouvé : {}|Trovati {}|Encontré {}
+وقّفته|Paused|En pause|In pausa|En pausa
+كمّلنا|Going on|On reprend|Si riprende|Seguimos
+قدّمت شوية|Skipped forward|Avancé un peu|Un po' avanti|Adelanté un poco
+رجّعت شوية|Went back a little|Reculé un peu|Un po' indietro|Retrocedí un poco
+عليت الصوت|Volume up|Son augmenté|Volume alzato|Subí el volumen
+وطّيت الصوت|Volume down|Son baissé|Volume abbassato|Bajé el volumen
+الحلقة اللي بعدها|Next episode|Épisode suivant|Episodio successivo|Siguiente episodio
+قفلته|Closed it|Fermé|Chiuso|Cerrado
+مخطط|bracket|tableau|tabellone|cuadro
+ترتيب|table|classement|classifica|clasificación
+ده {} {}|Here is the {} of {}|Voici le {} : {}|Ecco {}: {}|Aquí está: {} de {}
+مش لاقي جدول بالاسم ده. قول اسم البطولة كامل|No table by that name. Say the full name of the competition|Aucun classement à ce nom. Dites le nom complet|Nessuna classifica con quel nome. Di' il nome completo|No hay tabla con ese nombre. Di el nombre completo
+الماتش أهو|Here is the match|Voici le match|Ecco la partita|Aquí está el partido
+{} ماتشات، قلّب فيهم|{} matches, look through them|{} matchs à parcourir|{} partite da scorrere|{} partidos para ver
+مش لاقي ماتشات بالوصف ده|No matches like that|Aucun match de ce genre|Nessuna partita così|No hay partidos así
+قولي اسم فيلم أو مسلسل أو ممثل، أو نوع زي كوميدي وأكشن، وأنا أجيبه|Name a film, a series or an actor, or a genre like comedy or action, and I'll find it|Dites un film, une série, un acteur ou un genre comme comédie ou action|Dimmi un film, una serie, un attore o un genere come commedia o azione|Dime una película, serie o actor, o un género como comedia o acción
+أهلًا بيك! نفسك تتفرج على إيه؟|Hello! What would you like to watch?|Bonjour ! Qu'avez-vous envie de voir ?|Ciao! Cosa vuoi guardare?|¡Hola! ¿Qué te apetece ver?
+العفو، تحت أمرك|You're welcome|Avec plaisir|Prego|De nada
+أنا مساعدك. قولي اسم فيلم أو ممثل أو نوع، أو ماتش النهارده، وأنا أجيبه وأشغّله|I'm your assistant. Name a film, an actor, a genre or today's match, and I'll find and play it|Je suis votre assistant. Dites un film, un acteur, un genre ou le match du jour, je le trouve et le lance|Sono il tuo assistente. Dimmi un film, un attore, un genere o la partita di oggi e te lo avvio|Soy tu asistente. Dime una película, actor, género o el partido de hoy y lo pongo
+مفيش حاجة شغالة دلوقتي|Nothing is playing|Rien en lecture|Niente in riproduzione|No hay nada en marcha
+حاضر|Sure|D'accord|Va bene|Claro
+دي آخر حاجات كنت بتتفرج عليها|What you watched last|Vos dernières lectures|Le ultime cose viste|Lo último que viste
+لسه ما بدأتش حاجة تكمّلها|Nothing to continue yet|Rien à reprendre pour l'instant|Ancora niente da riprendere|Aún no hay nada que continuar
+المكتبة لسه بتتحمّل. ثواني وجرّب تاني|The library is still loading. Try again in a moment|La bibliothèque charge encore. Réessayez dans un instant|La libreria si sta caricando. Riprova tra poco|La biblioteca aún carga. Inténtalo en un momento
+ضيف اشتراكك الأول عشان أدوّر فيه|Add your subscription first so I can search it|Ajoutez d'abord votre abonnement|Aggiungi prima il tuo abbonamento|Añade primero tu suscripción
+مالقيتش «{}» عشان أجيب زيه|I couldn't find “{}” to look for similar ones|« {} » introuvable, impossible de chercher semblable|Non trovo “{}” per cercare simili|No encontré «{}» para buscar parecidos
+ده {}. مش لاقي نوعه مكتوب عشان أجيب زيه|This is {}. Its genre is not written, so I can't find similar ones|Voici {}. Son genre n'est pas indiqué|Ecco {}. Il genere non è indicato|Es {}. No tiene género para buscar parecidos
+زي {}: {}، أولهم {}|Like {}: {}, first {}|Comme {} : {}, d'abord {}|Come {}: {}, primo {}|Como {}: {}, primero {}
+مالقيتش حاجة زي {}|Nothing like {} found|Rien de semblable à {}|Niente di simile a {}|Nada parecido a {}
+دوّرت على «{}» ومالقيتوش في اشتراكك|I looked for “{}” and it is not in your subscription|« {} » n'est pas dans votre abonnement|Ho cercato “{}”: non è nel tuo abbonamento|Busqué «{}» y no está en tu suscripción
+مفيش حاجة بالوصف ده في اشتراكك|Nothing like that in your subscription|Rien de tel dans votre abonnement|Niente di simile nel tuo abbonamento|Nada así en tu suscripción
+بشغّل {}|Playing {}|Lecture de {}|Avvio {}|Poniendo {}
+مالقيتش «{}» بالظبط. تقصد حاجة من دول؟|“{}” not found exactly. Did you mean one of these?|« {} » introuvable. Peut-être l'un de ceux-ci ?|“{}” non trovato. Intendevi uno di questi?|No está «{}» exactamente. ¿Quizá uno de estos?
+لقيته: {}|Found it: {}|Trouvé : {}|Trovato: {}|Encontrado: {}
+{}، أولهم {}|{}, first {}|{}, d'abord {}|{}, primo {}|{}, primero {}
+حصلت مشكلة وأنا بدوّر. جرّب تاني|Something went wrong while searching. Try again|Un problème pendant la recherche. Réessayez|Problema durante la ricerca. Riprova|Hubo un problema al buscar. Inténtalo de nuevo
+مفتاح Gemini|Gemini key|Clé Gemini|Chiave Gemini|Clave de Gemini
+اللي نسخته مش مفتاح|What you copied is not a key|Ce n'est pas une clé|Quello copiato non è una chiave|Lo copiado no es una clave
+هات مفتاح مجاني من جوجل|Get a free key from Google|Obtenir une clé gratuite chez Google|Ottieni una chiave gratis da Google|Consigue una clave gratis de Google
+الصق المفتاح كله|Paste the whole key|Collez la clé entière|Incolla tutta la chiave|Pega la clave entera
+المساعد جاهز|The assistant is ready|L'assistant est prêt|L'assistente è pronto|El asistente está listo
+المساعد|Assistant|Assistant|Assistente|Asistente
+المفتاح محفوظ مقفول على الموبايل ده، وبيروح لجوجل بس|The key is kept locked on this phone and goes to Google only|La clé reste chiffrée ici et ne va qu'à Google|La chiave resta cifrata qui e va solo a Google|La clave queda cifrada aquí y solo va a Google
+اتكلم معاه|Talk to it|Lui parler|Parlagli|Háblale
+بيسمعك ويرد عليك بصوته، ويدوّر ويشغّل. محتاج مفتاح مجاني من حسابك في جوجل، ونفس مفتاح تطبيق الويندوز ينفع|It hears you, answers aloud, finds and plays. It needs a free key from your Google account; the one from the Windows app works|Il écoute, répond, cherche et lance. Il faut une clé gratuite de votre compte Google ; celle de l'app Windows convient|Ti ascolta, risponde, cerca e avvia. Serve una chiave gratuita del tuo account Google; va bene quella dell'app Windows|Te oye, responde, busca y reproduce. Necesita una clave gratis de tu cuenta de Google; sirve la de la app de Windows
+صوته|Its voice|Sa voix|La sua voce|Su voz
+بنت|Woman|Femme|Donna|Mujer
+راجل|Man|Homme|Uomo|Hombre
+امسح المفتاح|Delete the key|Effacer la clé|Cancella la chiave|Borrar la clave
+شغّل المساعد|Start the assistant|Activer l'assistant|Attiva l'assistente|Activar el asistente
+أو اكتبلي|Or type to me|Ou écrivez-moi|O scrivimi|O escríbeme
+اكتب للمساعد|Type to the assistant|Écrire à l'assistant|Scrivi all'assistente|Escribe al asistente
+اقفل المساعد|Close the assistant|Fermer l'assistant|Chiudi l'assistente|Cerrar el asistente
+المساعد بيسمعك ويرد عليك|The assistant hears and answers you|L'assistant vous écoute et vous répond|L'assistente ti ascolta e risponde|El asistente te oye y responde
+عشان الكلام يبقى طبيعي محتاج مفتاح Gemini مجاني من حسابك في جوجل. من غيره بيدوّر ويشغّل بصوت الموبايل|For natural talk it needs a free Gemini key from your Google account. Without it, it still finds and plays, with the phone's voice|Pour parler naturellement, il faut une clé Gemini gratuite de votre compte Google. Sans elle, il cherche et lance avec la voix du téléphone|Per parlare in modo naturale serve una chiave Gemini gratuita del tuo account Google. Senza, cerca e avvia con la voce del telefono|Para hablar con naturalidad hace falta una clave Gemini gratis de tu cuenta de Google. Sin ella busca y reproduce con la voz del móvil
+كمّل من غير مفتاح|Continue without a key|Continuer sans clé|Continua senza chiave|Seguir sin clave
+النت قطع أو السيرفر مش بيرد|The internet dropped or the server is not answering|Internet coupé ou serveur muet|Rete caduta o server muto|Se cortó internet o el servidor no responde
+السيرفر رفض التشغيل. ممكن الاشتراك شغال على جهاز تاني|The server refused to play. The subscription may be in use on another device|Lecture refusée. L'abonnement est peut-être utilisé ailleurs|Riproduzione rifiutata. Forse l'abbonamento è in uso altrove|El servidor se negó. Quizá la suscripción se usa en otro dispositivo
+الملف ده مش موجود على السيرفر|This file is not on the server|Ce fichier n'est pas sur le serveur|Il file non è sul server|El archivo no está en el servidor
+السيرفر عنده مشكلة دلوقتي|The server has a problem now|Le serveur a un problème|Il server ha un problema|El servidor tiene un problema
+النوع ده مش بيتشارك من الموبايل. جرّب نسخة تانية|This format can't be shared from the phone. Try another copy|Ce format ne se partage pas du téléphone. Essayez une autre copie|Questo formato non si condivide dal telefono. Prova un'altra copia|Este formato no se comparte desde el móvil. Prueba otra copia
+الفيديو ده محمي ومش بيتشارك|This video is protected and can't be shared|Vidéo protégée, partage impossible|Video protetto, non condivisibile|Vídeo protegido, no se comparte
+مفتاح السيرفر مش مظبوط|The server key is not right|La clé du serveur est incorrecte|La chiave del server non è giusta|La clave del servidor no es correcta
+في غرفة مفتوحة بالفعل. استنى ثواني وجرّب تاني|A room is already open. Wait a few seconds and try again|Une salle est déjà ouverte. Patientez et réessayez|C'è già una stanza aperta. Aspetta e riprova|Ya hay una sala abierta. Espera e inténtalo de nuevo
+خلص الاستهلاك المجاني للشهر ده|This month's free allowance is used up|Quota gratuit du mois épuisé|Quota gratuita del mese finita|Se acabó el cupo gratis del mes
+سيرفر السهرة مش بيرد دلوقتي|The party server is not answering|Le serveur ne répond pas|Il server non risponde|El servidor no responde
+مش واصلين للسيرفر. راجع الإنترنت والعنوان|Can't reach the server. Check the internet and the address|Serveur injoignable. Vérifiez Internet et l'adresse|Server non raggiungibile. Controlla rete e indirizzo|No se llega al servidor. Revisa internet y la dirección
+العنوان لازم يبدأ بـ https ومن غير حاجة بعده|The address must begin with https and have nothing after it|L'adresse commence par https, sans rien après|L'indirizzo inizia con https, senza altro dopo|La dirección empieza por https y sin nada después
+المفتاح ٦٤ حرف ورقم. انسخه كله|The key is 64 letters and digits. Copy all of it|La clé a 64 caractères. Copiez-la en entier|La chiave ha 64 caratteri. Copiala tutta|La clave tiene 64 caracteres. Cópiala entera
+اكتب بيانات السيرفر الأول|Enter the server details first|Saisissez d'abord les données du serveur|Inserisci prima i dati del server|Introduce primero los datos del servidor
+الموبايل مقدرش يحفظ البيانات|The phone could not save the details|Enregistrement impossible|Salvataggio non riuscito|No se pudieron guardar los datos
+المس زرار التشغيل عشان الفيلم يبدأ|Press play to start the film|Touchez lecture pour démarrer|Premi play per iniziare|Pulsa reproducir para empezar
+الموسم {} · الحلقة {}|Season {} · Episode {}|Saison {} · Épisode {}|Stagione {} · Episodio {}|Temporada {} · Episodio {}
+بث مباشر|Live|En direct|In diretta|En directo
+شغّل الفيلم|Play the film|Lire le film|Guarda il film|Ver la película
+وقّف الفيلم|paused the film|a mis en pause|ha messo in pausa|pausó la película
+طلب تستنوا|asked you to wait|demande d'attendre|chiede di aspettare|pidió esperar
+حرّك الفيلم|moved the film|a déplacé le film|ha spostato il film|movió la película
+بنجهّز صوت الفيلم|Preparing the film's sound|Préparation du son|Preparazione dell'audio|Preparando el sonido
+صوت النسخة دي نوع الموبايل مش بيعرفه. جرّب نسخة تانية|The phone does not know this copy's sound. Try another copy|Son non pris en charge. Essayez une autre copie|Audio non supportato. Prova un'altra copia|El móvil no conoce este sonido. Prueba otra copia
+السهرة قفلت. النت قطع عندك فترة|The party closed. Your internet was off for a while|Soirée fermée. Internet coupé trop longtemps|Serata chiusa. Sei rimasto senza rete|La velada se cerró. Estuviste sin internet
+السيرفر رفض الاسم أو كلمة السر|The server refused the name or password|Nom ou mot de passe refusé|Nome o password rifiutati|Usuario o contraseña rechazados
+الاشتراك ده خلصت مدته. جدّده مع البايع|This subscription has expired. Renew it with the seller|Abonnement expiré. Renouvelez-le|Abbonamento scaduto. Rinnovalo|La suscripción caducó. Renuévala
+العنوان ده مش مظبوط|This address is not right|Adresse incorrecte|Indirizzo non valido|Dirección incorrecta
+الرابط ده مش قايمة M3U|This link is not an M3U list|Ce lien n'est pas une liste M3U|Questo link non è una lista M3U|Este enlace no es una lista M3U
+السيرفر رد بكلام مش مفهوم. راجع العنوان|The server's answer makes no sense. Check the address|Réponse incompréhensible. Vérifiez l'adresse|Risposta incomprensibile. Controlla l'indirizzo|Respuesta incomprensible. Revisa la dirección
+الموبايل مقدرش يحفظ الاشتراك|The phone could not save the subscription|Impossible d'enregistrer l'abonnement|Impossibile salvare l'abbonamento|No se pudo guardar la suscripción
+حلقة جديدة|New episode|Nouvel épisode|Nuovo episodio|Episodio nuevo
+حلقتين جداد|2 new episodes|2 nouveaux épisodes|2 nuovi episodi|2 episodios nuevos
+{} حلقات جديدة|{} new episodes|{} nouveaux épisodes|{} nuovi episodi|{} episodios nuevos
+{} حلقة جديدة|{} new episodes|{} nouveaux épisodes|{} nuovi episodi|{} episodios nuevos
+باقي {} دقيقة|{} min left|{} min restantes|{} min rimasti|Quedan {} min
+شيله من «كمّل»|Remove from “Continue”|Retirer de « Reprendre »|Togli da “Riprendi”|Quitar de «Seguir»
+ابحث|Search|Rechercher|Cerca|Buscar
+كل اللي بتحبه في إيدك|All you love, in your hand|Tout ce que vous aimez, en main|Tutto ciò che ami, in mano|Todo lo que te gusta, en tu mano
+ضيف اشتراكك، وأفلامك ومسلسلاتك وقنواتك هتبقى هنا|Add your subscription, and your films, series and channels will be here|Ajoutez votre abonnement : films, séries et chaînes seront ici|Aggiungi l'abbonamento: film, serie e canali saranno qui|Añade tu suscripción y aquí estarán tus películas, series y canales
+ضيف اشتراكك|Add your subscription|Ajouter mon abonnement|Aggiungi abbonamento|Añadir suscripción
+رابط أو اسم وكلمة سر|A link, or a name and password|Un lien, ou nom et mot de passe|Un link, o nome e password|Un enlace, o usuario y contraseña
+معايا دعوة سهرة|I have an invitation|J'ai une invitation|Ho un invito|Tengo una invitación
+اتفرج مع صحابك|Watch with friends|Regarder entre amis|Guarda con gli amici|Ver con amigos
+المكتبة ما فتحتش|The library did not open|La bibliothèque ne s'est pas ouverte|La libreria non si è aperta|La biblioteca no se abrió
+بنجهّز مكتبتك|Preparing your library|Préparation de votre bibliothèque|Preparo la tua libreria|Preparando tu biblioteca
+وصلنا لـ {} عنوان|{} titles so far|{} titres jusqu'ici|{} titoli finora|{} títulos hasta ahora
+أول مرة بس بتاخد شوية|Only the first time takes a while|Seule la première fois est longue|Solo la prima volta è lenta|Solo la primera vez tarda
+كمّل اللي بدأته|Continue watching|Reprendre|Continua a guardare|Seguir viendo
+قنواتك|Your channels|Vos chaînes|I tuoi canali|Tus canales
+بتتابعهم|Following|Suivis|Seguiti|Siguiendo
+قايمتك|My list|Ma liste|La mia lista|Mi lista
+ماتشاتك|Your matches|Vos matchs|Le tue partite|Tus partidos
+في قايمتك|In my list|Dans ma liste|Nella mia lista|En mi lista
+بقى في قايمتك|Added to your list|Ajouté à votre liste|Aggiunto alla lista|Añadido a tu lista
+اتشال من قايمتك|Removed from your list|Retiré de votre liste|Tolto dalla lista|Quitado de tu lista
+كمّل|Continue|Reprendre|Riprendi|Seguir
+افتح المسلسل|Open the series|Ouvrir la série|Apri la serie|Abrir la serie
+الأحدث|Newest|Récents|Più recenti|Más nuevos
+كل الأقسام|All categories|Toutes les catégories|Tutte le categorie|Todas las categorías
+دوّر على قسم|Find a category|Chercher une catégorie|Cerca una categoria|Buscar una categoría
+لسه مفيش حاجة هنا|Nothing here yet|Rien ici pour l'instant|Ancora niente qui|Aún no hay nada
+ضيف اشتراكك الأول|Add your subscription first|Ajoutez d'abord votre abonnement|Aggiungi prima l'abbonamento|Añade primero tu suscripción
+بنقرا المكتبة دلوقتي|Reading the library|Lecture de la bibliothèque|Lettura della libreria|Leyendo la biblioteca
+اشتراكك مفيهوش القسم ده|Your subscription does not have this section|Votre abonnement n'a pas cette section|Il tuo abbonamento non ha questa sezione|Tu suscripción no tiene esta sección
+وكل اللي فيه هيظهر هنا|and all it holds will be here|et tout son contenu sera ici|e tutto comparirà qui|y todo aparecerá aquí
+رتّب حسب|Sort by|Trier par|Ordina per|Ordenar por
+رتّب|Sort|Trier|Ordina|Ordenar
+في قنواتك|In your channels|Dans vos chaînes|Nei tuoi canali|En tus canales
+ابعت لينك القناة|Share the channel|Partager la chaîne|Condividi il canale|Compartir el canal
+دلوقتي: {}|Now: {}|Maintenant : {}|Ora: {}|Ahora: {}
+القنوات|Channels|Chaînes|Canali|Canales
+قنوات|Channels|Chaînes|Canali|Canales
+املى الشاشة|Fill the screen|Remplir l'écran|Riempi lo schermo|Llenar la pantalla
+اقفل القناة|Close the channel|Fermer la chaîne|Chiudi il canale|Cerrar el canal
+فيلم أو مسلسل أو قناة|Film, series or channel|Film, série ou chaîne|Film, serie o canale|Película, serie o canal
+دوّر في {} عنوان|Search {} titles|Chercher dans {} titres|Cerca tra {} titoli|Buscar en {} títulos
+مفيش حاجة بالاسم ده. جرّب كلمة واحدة، أو الاسم بالإنجليزي|Nothing by that name. Try one word, or the English name|Rien à ce nom. Essayez un seul mot, ou le nom anglais|Niente con quel nome. Prova una parola, o il nome inglese|Nada con ese nombre. Prueba una palabra o el nombre en inglés
+هات الباقي|Show the rest|Voir le reste|Mostra il resto|Mostrar el resto
+بنفتح الحلقة|Opening the episode|Ouverture de l'épisode|Apro l'episodio|Abriendo el episodio
+لسه بنقرا الحلقات|Still reading the episodes|Lecture des épisodes|Leggo gli episodi|Leyendo los episodios
+شغّله للسهرة|Play for the party|Lancer pour la soirée|Avvia per la serata|Poner en la velada
+كمّل من {}|Continue from {}|Reprendre à {}|Riprendi da {}|Seguir desde {}
+كمّل الحلقة {}|Continue episode {}|Reprendre l'épisode {}|Riprendi l'episodio {}|Seguir episodio {}
+ابدأ الفرجة|Start watching|Commencer|Inizia a guardare|Empezar a ver
+ابعت لينك|Share a link|Partager un lien|Condividi link|Compartir enlace
+تابع المسلسل|Follow the series|Suivre la série|Segui la serie|Seguir la serie
+هنقولك أول ما تنزل حلقة جديدة|We'll tell you when a new episode comes|Vous serez prévenu des nouveaux épisodes|Ti avviseremo dei nuovi episodi|Te avisaremos de episodios nuevos
+وقفت متابعة المسلسل|No longer following|Série plus suivie|Non segui più la serie|Dejaste de seguirla
+من الأول|From the start|Depuis le début|Dall'inizio|Desde el principio
+النسخ|Copies|Copies|Copie|Copias
+اختار النسخة|Choose a copy|Choisir une copie|Scegli la copia|Elegir copia
+نسخة|Copy|Copie|Copia|Copia
+نسخة {}|Copy {}|Copie {}|Copia {}|Copia {}
+{} دقيقة|{} min|{} min|{} min|{} min
+{} مواسم|{} seasons|{} saisons|{} stagioni|{} temporadas
+التمثيل|Cast|Distribution|Cast|Reparto
+ويكيبيديا|Wikipedia|Wikipédia|Wikipedia|Wikipedia
+ترجمة آلية|Machine translation|Traduction automatique|Traduzione automatica|Traducción automática
+مفيش حلقات وصلت من السيرفر|No episodes came from the server|Aucun épisode reçu du serveur|Nessun episodio dal server|No llegaron episodios del servidor
+الحلقة {}|Episode {}|Épisode {}|Episodio {}|Episodio {}
+{} د|{} min|{} min|{} min|{} min
+ابعت لينك الحلقة|Share the episode|Partager l'épisode|Condividi l'episodio|Compartir el episodio
+الموسم {}|Season {}|Saison {}|Stagione {}|Temporada {}
+المواسم|Seasons|Saisons|Stagioni|Temporadas
+الإخراج|Directed by|Réalisation|Regia|Dirección
+الإخراج {}|Directed by {}|Réalisation {}|Regia {}|Dirección {}
+الإخراج: {}|Directed by {}|Réalisation : {}|Regia: {}|Dirección: {}
+بندوّر على أعماله في مكتبتك|Looking for their work in your library|Recherche de ses œuvres|Cerco le sue opere|Buscando sus obras
+{} من أعماله عندك|You have {} of their works|{} de ses œuvres chez vous|Hai {} sue opere|Tienes {} de sus obras
+مفيش حاجة من أعماله في اشتراكك|None of their work is in your subscription|Aucune de ses œuvres dans votre abonnement|Nessuna sua opera nel tuo abbonamento|Ninguna obra suya en tu suscripción
+ملقيناش قايمة بأعماله|No list of their work was found|Aucune liste de ses œuvres|Nessun elenco delle opere|No hay lista de sus obras
+النت قطع. جرّب تاني|The internet dropped. Try again|Internet coupé. Réessayez|Rete caduta. Riprova|Se cortó internet. Inténtalo de nuevo
+بياناتك عبارة عن إيه؟|What do you have?|Qu'avez-vous reçu ?|Che dati hai?|¿Qué datos tienes?
+رابط واحد|One link|Un lien|Un link|Un enlace
+اسم وكلمة سر|Name and password|Nom et mot de passe|Nome e password|Usuario y contraseña
+الصق الرابط كله|Paste the whole link|Collez le lien entier|Incolla tutto il link|Pega el enlace entero
+انسخ الرابط كله من رسالة البايع|Copy the whole link from the seller's message|Copiez le lien entier du message du vendeur|Copia tutto il link dal messaggio del venditore|Copia el enlace entero del mensaje del vendedor
+الصق|Paste|Coller|Incolla|Pegar
+الصق اللي نسخته|Paste what you copied|Coller le contenu copié|Incolla il copiato|Pegar lo copiado
+ينفع رابط Xtream أو قايمة M3U، من أي شركة|An Xtream link or an M3U list from any provider works|Lien Xtream ou liste M3U, de tout fournisseur|Va bene un link Xtream o una lista M3U, di qualsiasi fornitore|Sirve un enlace Xtream o lista M3U de cualquier proveedor
+الاسم|Name|Nom|Nome|Usuario
+كلمة السر|Password|Mot de passe|Password|Contraseña
+اكتب العنوان والاسم وكلمة السر|Type the address, name and password|Saisissez adresse, nom et mot de passe|Scrivi indirizzo, nome e password|Escribe dirección, usuario y contraseña
+اسم للاشتراك، لو تحب|A name for it, if you like|Un nom, si vous voulez|Un nome, se vuoi|Un nombre, si quieres
+اشتراكي|My subscription|Mon abonnement|Il mio abbonamento|Mi suscripción
+ضيف الاشتراك|Add the subscription|Ajouter l'abonnement|Aggiungi l'abbonamento|Añadir la suscripción
+بنسأل السيرفر…|Asking the server…|Interrogation du serveur…|Chiedo al server…|Preguntando al servidor…
+بياناتك بتتحفظ مقفولة على الموبايل ده بس|Your details stay locked on this phone only|Vos données restent chiffrées sur ce téléphone|I tuoi dati restano cifrati solo qui|Tus datos quedan cifrados solo en este móvil
+اشتراكاتي|My subscriptions|Mes abonnements|I miei abbonamenti|Mis suscripciones
+قايمة M3U|M3U list|Liste M3U|Lista M3U|Lista M3U
+خلص|Expired|Expiré|Scaduto|Caducada
+باقي {} يوم|{} days left|{} jours restants|{} giorni rimasti|Quedan {} días
+لحد {}|Until {}|Jusqu'au {}|Fino al {}|Hasta el {}
+شغال دلوقتي|Playing now|En cours|In corso|En marcha
+{} فيلم · {} مسلسل · {} قناة|{} films · {} series · {} channels|{} films · {} séries · {} chaînes|{} film · {} serie · {} canali|{} películas · {} series · {} canales
+حدّث المكتبة دلوقتي|Refresh the library now|Actualiser la bibliothèque|Aggiorna la libreria|Actualizar la biblioteca
+بنحدّث المكتبة|Refreshing the library|Actualisation en cours|Aggiornamento in corso|Actualizando la biblioteca
+استخدم الاشتراك ده|Use this subscription|Utiliser cet abonnement|Usa questo abbonamento|Usar esta suscripción
+شيل الاشتراك|Remove the subscription|Retirer l'abonnement|Rimuovi l'abbonamento|Quitar la suscripción
+تشيل الاشتراك؟|Remove the subscription?|Retirer l'abonnement ?|Rimuovere l'abbonamento?|¿Quitar la suscripción?
+هيتمسح من الموبايل ده هو وقايمتك وأماكن وقوفك فيه. الاشتراك نفسه مع البايع مش هيتأثر|It goes from this phone with your list and your places. The subscription itself is not touched|Il sera effacé de ce téléphone, avec votre liste et vos positions. L'abonnement lui-même ne change pas|Sarà tolto da questo telefono con lista e posizioni. L'abbonamento in sé non cambia|Se borra de este móvil con tu lista y tus avances. La suscripción en sí no cambia
+أيوه، شيله|Yes, remove|Oui, retirer|Sì, rimuovi|Sí, quitar
+ضيف اشتراك|Add a subscription|Ajouter un abonnement|Aggiungi un abbonamento|Añadir una suscripción
+المكتبة ما اتحدثتش.|The library was not refreshed.|Bibliothèque non actualisée.|Libreria non aggiornata.|La biblioteca no se actualizó.
+المكتبة ما اتحدثتش. {}|The library was not refreshed. {}|Bibliothèque non actualisée. {}|Libreria non aggiornata. {}|La biblioteca no se actualizó. {}
+المكالمة|Call|Appel|Chiamata|Llamada
+مستنيين صاحب السهرة يدخّلك|Waiting for the host to let you in|L'hôte va vous faire entrer|In attesa che chi ospita ti faccia entrare|Esperando a que el anfitrión te deje entrar
+اخرج من السهرة|Leave the party|Quitter la soirée|Esci dalla serata|Salir de la velada
+ادعي حد|Invite someone|Inviter quelqu'un|Invita qualcuno|Invitar a alguien
+اكتب للغرفة|Write to the room|Écrire à la salle|Scrivi alla stanza|Escribe a la sala
+شاشة كاملة|Full screen|Plein écran|Schermo intero|Pantalla completa
+رجوع 10 ثواني|Back 10 seconds|Reculer de 10 s|Indietro 10 s|Retroceder 10 s
+تقديم 10 ثواني|Forward 10 seconds|Avancer de 10 s|Avanti 10 s|Avanzar 10 s
+التصويت والطلبات|Votes and requests|Votes et demandes|Voti e richieste|Votos y peticiones
+اللي في الغرفة|People in the room|Dans la salle|Chi è nella stanza|Quién está en la sala
+الصوت والمايك|Sound and microphone|Son et micro|Audio e microfono|Sonido y micrófono
+إيموجي|Emoji|Émojis|Emoji|Emojis
+ابعت صورة|Send a picture|Envoyer une image|Invia un'immagine|Enviar una imagen
+امسح التسجيل|Delete the recording|Effacer l'enregistrement|Elimina la registrazione|Borrar la grabación
+ما اتبعتتش. جرّب تاني|Not sent. Try again|Non envoyé. Réessayez|Non inviato. Riprova|No se envió. Inténtalo de nuevo
+وقّف عندي بس|Pause only for me|Pause pour moi seul|Pausa solo per me|Pausar solo para mí
+في المكالمة|In the call|En appel|In chiamata|En la llamada
+الفيلم هيبدأ عند الكل مع بعض|The film starts for everyone together|Le film démarre pour tous ensemble|Il film parte per tutti insieme|La película empieza para todos a la vez
+إلغاء العد|Cancel the countdown|Annuler le décompte|Annulla il conto|Cancelar la cuenta
+ما اشتغلش|It did not play|Lecture impossible|Non è partito|No se reprodujo
+اختار غيره|Choose another|En choisir un autre|Scegline un altro|Elegir otra
+اختار هتتفرجوا على إيه|Choose what you will watch|Choisissez quoi regarder|Scegli cosa guarderete|Elige qué veréis
+الغرفة جاهزة|The room is ready|La salle est prête|La stanza è pronta|La sala está lista
+ادعي صحابك واختار الفيلم|Invite friends and choose the film|Invitez des amis et choisissez le film|Invita gli amici e scegli il film|Invita amigos y elige la película
+بيختار الفيلم|is choosing the film|choisit le film|sta scegliendo il film|está eligiendo la película
+{} بيختار الفيلم|{} is choosing the film|{} choisit le film|{} sta scegliendo il film|{} está eligiendo la película
+في الغرفة: {}|In the room: {}|Dans la salle : {}|Nella stanza: {}|En la sala: {}
+الكل جاهز|Everyone is ready|Tout le monde est prêt|Tutti pronti|Todos listos
+{} جاهزين من {}|{} of {} ready|{} prêts sur {}|{} pronti su {}|{} listos de {}
+استنى، لسه|Wait, not yet|Attendez, pas encore|Aspetta, non ancora|Espera, aún no
+أنا جاهز|I'm ready|Je suis prêt|Sono pronto|Estoy listo
+ابدأوا الفيلم|Start the film|Lancer le film|Avvia il film|Empezar la película
+الفيلم مستنيكم|The film is waiting for you|Le film vous attend|Il film vi aspetta|La película os espera
+كمّلوا|Go on|Reprendre|Riprendete|Seguir
+الفيلم بيوصل عندك|The film is on its way|Le film arrive|Il film sta arrivando|La película está llegando
+عايز يدخل|wants to come in|veut entrer|vuole entrare|quiere entrar
+{} عايز يدخل|{} wants to come in|{} veut entrer|{} vuole entrare|{} quiere entrar
+دخّله|Let in|Faire entrer|Fai entrare|Dejar entrar
+{} متأخر {}|{} is {} behind|{} a {} de retard|{} è indietro di {}|{} va {} por detrás
+استنّوه|Wait for them|Attendre|Aspettatelo|Esperar
+ارجعوا له|Go back to them|Revenir à lui|Tornate a lui|Volver atrás
+ارفض|Decline|Refuser|Rifiuta|Rechazar
+نفسه في: {}|Wishes for: {}|Aimerait : {}|Vorrebbe: {}|Le apetece: {}
+{} نفسه في: {}|{} wishes for: {}|{} aimerait : {}|{} vorrebbe: {}|A {} le apetece: {}
+عايز تصويت على اللي جاي|wants a vote on what comes next|veut un vote pour la suite|vuole un voto sul prossimo|quiere votar lo siguiente
+{} عايز تصويت على اللي جاي|{} wants a vote on what comes next|{} veut un vote pour la suite|{} vuole un voto sul prossimo|{} quiere votar lo siguiente
+شوفه|See it|Voir|Vedi|Ver
+اعمله|Do it|Lancer|Fallo|Hacerlo
+تمام|OK|OK|OK|Vale
+مش دلوقتي|Not now|Pas maintenant|Non ora|Ahora no
+نتيجة التصويت|Vote result|Résultat du vote|Esito del voto|Resultado
+شغّل «{}»|Play “{}”|Lire « {} »|Avvia “{}”|Poner «{}»
+اقفل التصويت|Close the vote|Fermer le vote|Chiudi il voto|Cerrar la votación
+بيناديك|is calling you|vous appelle|ti chiama|te llama
+{} بيناديك|{} is calling you|{} vous appelle|{} ti chiama|{} te llama
+روحوا للحظة دي|Go to this moment|Aller à ce moment|Vai a questo momento|Ir a este momento
+امسح الرسالة|Delete the message|Supprimer le message|Elimina il messaggio|Borrar el mensaje
+رسالتك|Your message|Votre message|Il tuo messaggio|Tu mensaje
+اسمع الرسالة الصوتية|Play the voice message|Écouter le message vocal|Ascolta il vocale|Oír el mensaje de voz
+الرسالة الصوتية مش متاحة|The voice message is gone|Message vocal indisponible|Vocale non disponibile|Mensaje de voz no disponible
+كبّر الصورة|Enlarge the picture|Agrandir l'image|Ingrandisci|Ampliar la imagen
+صورة من|Picture from|Image de|Immagine di|Imagen de
+صورة من {}|Picture from {}|Image de {}|Immagine di {}|Imagen de {}
+الصورة مابقتش متاحة|The picture is gone|Image indisponible|Immagine non disponibile|Imagen no disponible
+إغلاق الصورة|Close the picture|Fermer l'image|Chiudi l'immagine|Cerrar la imagen
+سجّل رسالة صوتية|Record a voice message|Enregistrer un vocal|Registra un vocale|Grabar un mensaje de voz
+إرسال|Send|Envoyer|Invia|Enviar
+رد فعل|Reaction|Réaction|Reazione|Reacción
+ما اتبعتتش. جرّب حاجة تانية|Not sent. Try something else|Non envoyé. Essayez autre chose|Non inviato. Prova altro|No se envió. Prueba otra cosa
+المايك مقفول على التطبيق. افتحه من إعدادات الموبايل|The app may not use the microphone. Allow it in the phone settings|Micro bloqué pour l'app. Autorisez-le dans les réglages|Microfono bloccato. Consentilo nelle impostazioni|El micrófono está bloqueado. Permítelo en los ajustes
+المايك مش متاح. ممكن برنامج تاني ماسكه|The microphone is not available. Another app may be using it|Micro indisponible, peut-être pris par une autre app|Microfono occupato da un'altra app|Micrófono no disponible, quizá lo usa otra app
+التسجيل قصير أوي. دوس على المايك، اتكلم، وبعدين دوس إرسال|Too short. Press the microphone, speak, then press send|Trop court. Touchez le micro, parlez, puis envoyez|Troppo breve. Premi il microfono, parla, poi invia|Muy corto. Pulsa el micrófono, habla y envía
+المكالمة والصوت|Call and sound|Appel et son|Chiamata e audio|Llamada y sonido
+{} في السهرة|{} in the party|{} dans la soirée|{} nella serata|{} en la velada
+مشرف|Moderator|Modérateur|Moderatore|Moderador
+أنت|You|Vous|Tu|Tú
+مكتوم|Muted|Muet|Silenziato|Silenciado
+متأخر|Behind|En retard|Indietro|Retrasado
+اسمح لـ {} بالكلام|Let {} speak|Laisser parler {}|Fai parlare {}|Dejar hablar a {}
+اكتم {}|Mute {}|Couper {}|Silenzia {}|Silenciar a {}
+يقدر يتكلم|may speak|peut parler|può parlare|puede hablar
+{} يقدر يتكلم|{} may speak|{} peut parler|{} può parlare|{} puede hablar
+اتكتم|was muted|est muet|silenziato|silenciado
+{} اتكتم|{} was muted|{} est muet|{} silenziato|{} silenciado
+خرّج {}|Remove {}|Exclure {}|Fai uscire {}|Sacar a {}
+تخرّج {}؟|Remove {}?|Exclure {} ?|Far uscire {}?|¿Sacar a {}?
+هيخرج من السهرة فورًا. يقدر يطلب يدخل تاني بنفس الدعوة|They leave at once. They can ask to join again with the same invitation|Sortie immédiate. Retour possible avec la même invitation|Esce subito. Può chiedere di rientrare con lo stesso invito|Sale al momento. Puede pedir entrar otra vez con la misma invitación
+أيوه، خرّجه|Yes, remove|Oui, exclure|Sì, fai uscire|Sí, sacar
+الفيلم اللي جاي|The next film|Le prochain film|Il prossimo film|La próxima película
+اعمل تصويت|Start a vote|Lancer un vote|Crea un voto|Crear una votación
+اختار الفيلم بنفسي|I choose the film|Je choisis le film|Scelgo io il film|Elijo yo la película
+نفسك في إيه بعده؟|What would you like next?|Une envie pour la suite ?|Cosa vorresti dopo?|¿Qué te apetece después?
+اطلبه من صاحب السهرة|Ask the host for it|Demander à l'hôte|Chiedilo a chi ospita|Pedirlo al anfitrión
+اسم فيلم أو مسلسل|Name of a film or series|Nom d'un film ou d'une série|Nome di un film o serie|Nombre de película o serie
+اسم الفيلم|Film name|Nom du film|Nome del film|Nombre de la película
+نفسي نتفرج على: {}|I'd like us to watch: {}|J'aimerais voir : {}|Vorrei vedere: {}|Me gustaría ver: {}
+نفسي نتفرج على:|I'd like us to watch:|J'aimerais voir :|Vorrei vedere:|Me gustaría ver:
+ممكن نعمل تصويت على الفيلم اللي جاي؟|Can we vote on the next film?|On vote pour le prochain film ?|Votiamo il prossimo film?|¿Votamos la próxima película?
+طلبك وصل لصاحب السهرة|The host got your request|L'hôte a reçu votre demande|Richiesta ricevuta|El anfitrión recibió tu petición
+طلب التصويت وصل لصاحب السهرة|The host got your request for a vote|L'hôte a reçu la demande de vote|Richiesta di voto ricevuta|El anfitrión recibió la petición de votar
+اطلب تصويت|Ask for a vote|Demander un vote|Chiedi un voto|Pedir una votación
+اللي في الغرفة · {}|People in the room · {}|Dans la salle · {}|Nella stanza · {}|En la sala · {}
+المكالمة والصوت والمايك|Call, sound and microphone|Appel, son et micro|Chiamata, audio e microfono|Llamada, sonido y micrófono
+التصويت على اللي جاي|Vote on what comes next|Vote pour la suite|Voto sul prossimo|Votar lo siguiente
+كمّلوا الفيلم|Go on with the film|Reprendre le film|Riprendete il film|Seguir la película
+خدوا استراحة|Take a break|Faire une pause|Fate una pausa|Tomar un descanso
+مين يتحكم في الفيلم|Who controls the film|Qui contrôle le film|Chi controlla il film|Quién controla la película
+أنا بس|Only me|Moi seul|Solo io|Solo yo
+اطلب فيلم أو تصويت|Ask for a film or a vote|Demander un film ou un vote|Chiedi un film o un voto|Pedir película o votación
+رجّع الشات تحت الفيلم|Chat under the film|Chat sous le film|Chat sotto il film|Chat bajo la película
+الشات فوق الفيلم بالطول|Chat over the film, upright|Chat sur le film, vertical|Chat sul film, in verticale|Chat sobre la película, vertical
+الصورة|Picture|Image|Immagine|Imagen
+كاملة من غير قص|Whole, not cut|Entière, sans coupe|Intera, senza tagli|Entera, sin recortar
+تملى الشاشة|Fills the screen|Remplit l'écran|Riempie lo schermo|Llena la pantalla
+ارجعوا لمكانه|Go back to their place|Revenir à sa position|Torna alla sua posizione|Volver a su punto
+شيله من الإشراف|Remove as moderator|Retirer la modération|Togli da moderatore|Quitar de moderador
+خليه مشرف معاك|Make moderator|Nommer modérateur|Rendi moderatore|Hacer moderador
+خرّجه من السهرة|Remove from the party|Exclure de la soirée|Fai uscire dalla serata|Sacar de la velada
+السماح بالكلام|Allow to speak|Autoriser à parler|Consenti di parlare|Permitir hablar
+بيتفرج معاك|Watching with you|Regarde avec vous|Guarda con te|Viendo contigo
+في الغرفة|In the room|Dans la salle|Nella stanza|En la sala
+{} في الغرفة|{} in the room|{} dans la salle|{} nella stanza|{} en la sala
+تنهي السهرة؟|End the party?|Terminer la soirée ?|Chiudere la serata?|¿Terminar la velada?
+تخرج من السهرة؟|Leave the party?|Quitter la soirée ?|Uscire dalla serata?|¿Salir de la velada?
+الغرفة هتقفل عند الكل|The room closes for everyone|La salle ferme pour tous|La stanza si chiude per tutti|La sala se cierra para todos
+كمّل السهرة|Stay|Rester|Resta|Quedarse
+سيبها شغالة وارجع للتطبيق|Leave it on and go back to the app|La laisser active et revenir à l'app|Lasciala attiva e torna all'app|Dejarla y volver a la app
+كمّل في نافذة صغيرة|Go on in a small window|Continuer en petite fenêtre|Continua in finestra piccola|Seguir en ventana pequeña
+انهي السهرة|End the party|Terminer la soirée|Chiudi la serata|Terminar la velada
+اخرج|Leave|Quitter|Esci|Salir
+بيتفرجوا|watching|regardent|guardano|viendo
+{} بيتفرجوا|{} watching|{} regardent|{} guardano|{} viendo
+{} · الموسم {} الحلقة {}|{} · Season {} Episode {}|{} · Saison {} Épisode {}|{} · Stagione {} Episodio {}|{} · Temporada {} Episodio {}
+اتفرج على قناة {} على Infinity Studio|Watch the channel {} on Infinity Studio|Regarde la chaîne {} sur Infinity Studio|Guarda il canale {} su Infinity Studio|Mira el canal {} en Infinity Studio
+شوف {} على Infinity Studio|Watch {} on Infinity Studio|Regarde {} sur Infinity Studio|Guarda {} su Infinity Studio|Mira {} en Infinity Studio
+أول امبارح|Two days ago|Avant-hier|L'altro ieri|Anteayer
+امبارح|Yesterday|Hier|Ieri|Ayer
+النهارده|Today|Aujourd'hui|Oggi|Hoy
+بكرة|Tomorrow|Demain|Domani|Mañana
+بعد بكرة|In two days|Après-demain|Dopodomani|Pasado mañana
+ماتش واحد|One match|Un match|Una partita|Un partido
+ماتشين|2 matches|2 matchs|2 partite|2 partidos
+{} ماتشات|{} matches|{} matchs|{} partite|{} partidos
+{} ماتش|{} matches|{} matchs|{} partite|{} partidos
+ماتشات|matches|matchs|partite|partidos
+ماتش|match|match|partita|partido
+الدقيقة {}|Minute {}|Minute {}|Minuto {}|Minuto {}
+اتأجلت|Postponed|Reporté|Rinviata|Aplazado
+الميعاد مش مؤكد|Time not confirmed|Heure à confirmer|Orario da confermare|Hora sin confirmar
+فكّرني بالماتش|Remind me|Me le rappeler|Ricordamelo|Recordármelo
+هنفكّرك قبلها بـ {}|We'll remind you {} before|Rappel {} avant|Ti avvisiamo {} prima|Te avisamos {} antes
+مش هنفكّرك بالماتش ده|No reminder for this match|Pas de rappel pour ce match|Nessun promemoria|Sin aviso para este partido
+الماتش ده اتغيّر. افتح القسم تاني|This match has changed. Open the section again|Ce match a changé. Rouvrez la section|La partita è cambiata. Riapri la sezione|Este partido cambió. Abre la sección otra vez
+أفلام وصلت جديد|Just added films|Films ajoutés|Film appena arrivati|Películas nuevas
+مسلسلات اتحدثت|Updated series|Séries mises à jour|Serie aggiornate|Series actualizadas
+أعلى تقييم|Top rated|Les mieux notés|I più votati|Mejor valoradas
+من غير اسم|No name|Sans nom|Senza nome|Sin nombre
+الأقسام|Categories|Catégories|Categorie|Categorías
+بنجيب الماتشات|Getting the matches|Chargement des matchs|Carico le partite|Cargando los partidos
+مقدرناش نجيب الماتشات|The matches could not be loaded|Matchs indisponibles|Impossibile caricare le partite|No se pudieron cargar los partidos
+كل ماتشاتك في مكان واحد|All your matches in one place|Tous vos matchs au même endroit|Tutte le tue partite in un posto|Todos tus partidos en un sitio
+اختار بطولاتك وفرقك، ونجيبلك مواعيدها ونتايجها لحظة بلحظة والقناة اللي عندك|Choose your competitions and teams, and get their times, live scores and your channel|Choisissez compétitions et équipes : horaires, scores en direct et votre chaîne|Scegli competizioni e squadre: orari, risultati in diretta e il tuo canale|Elige competiciones y equipos: horarios, resultados en vivo y tu canal
+اختار اللي تتابعه|Choose what to follow|Choisir quoi suivre|Scegli cosa seguire|Elegir qué seguir
+التنبيهات|Reminders|Rappels|Promemoria|Avisos
+القسم|Section|Section|Sezione|Sección
+الماتشات|Matches|Matchs|Partite|Partidos
+الجداول والمخططات|Tables and brackets|Classements et tableaux|Classifiche e tabelloni|Tablas y cuadros
+فيه شغال|Live now|En direct|In corso|En vivo
+عرض|Show|Afficher|Mostra|Mostrar
+اللي بتابعه|What I follow|Mes suivis|Quello che seguo|Lo que sigo
+كل الماتشات|All matches|Tous les matchs|Tutte le partite|Todos los partidos
+بنجيب مواعيد الشهر|Getting the month's matches|Chargement du mois|Carico il mese|Cargando el mes
+مفيش ماتشات في اليوم ده|No matches on this day|Aucun match ce jour|Nessuna partita in questo giorno|No hay partidos este día
+مفيش ماتشات للي بتتابعهم في اليوم ده|None of those you follow play on this day|Aucun de vos suivis ce jour|Nessuno dei tuoi gioca oggi|Ninguno de los tuyos juega este día
+أقرب ماتش|Nearest match|Prochain match|Prossima partita|Próximo partido
+بنجيب باقي الشهر|Getting the rest of the month|Chargement du reste du mois|Carico il resto del mese|Cargando el resto del mes
+مش واصلين لمواقع الماتشات. راجع الإنترنت|Can't reach the match sites. Check your internet|Sites des matchs injoignables. Vérifiez Internet|Siti delle partite non raggiungibili. Controlla la rete|No se llega a las webs de partidos. Revisa internet
+هيبدأ حالاً|Starting now|Commence maintenant|Sta per iniziare|Empieza ya
+الماتش|Match|Match|Partita|Partido
+اختار رقم القناة|Choose the channel number|Choisir le numéro|Scegli il numero|Elige el número
+مش في اشتراكك|Not in your subscription|Pas dans votre abonnement|Non nel tuo abbonamento|No está en tu suscripción
+القناة المتوقعة|Likely channel|Chaîne probable|Canale probabile|Canal probable
+مش هي؟ اختار القناة بنفسك|Not it? Choose the channel yourself|Pas la bonne ? Choisissez-la|Non è lui? Scegli tu il canale|¿No es? Elige tú el canal
+اختار القناة بنفسك|Choose the channel yourself|Choisir la chaîne|Scegli tu il canale|Elige tú el canal
+اتفرج عليه مع صحابك|Watch it with friends|Regarder entre amis|Guardala con gli amici|Verlo con amigos
+نقطة|points|points|punti|puntos
+{} نقطة|{} points|{} points|{} punti|{} puntos
+بنجيب الترتيب|Getting the table|Chargement du classement|Carico la classifica|Cargando la tabla
+افتح جدول الترتيب|Open the table|Ouvrir le classement|Apri la classifica|Abrir la tabla
+متفكّرنيش بالماتش|Don't remind me|Ne pas me rappeler|Non ricordarmelo|No recordármelo
+فكّرني قبل الماتش|Remind me before the match|Me rappeler avant le match|Avvisami prima|Avisarme antes del partido
+القناة اللي بتجيبه|The channel that shows it|La chaîne qui le diffuse|Il canale che la trasmette|El canal que lo emite
+اسم القناة أو رقمها|Channel name or number|Nom ou numéro de chaîne|Nome o numero del canale|Nombre o número del canal
+دوّر على القناة|Find the channel|Chercher la chaîne|Cerca il canale|Buscar el canal
+هنفتكرها المرة الجاية|We'll remember it next time|Mémorisée pour la prochaine fois|La ricorderemo|Lo recordaremos
+تنبيهات الماتشات|Match reminders|Rappels de matchs|Promemoria partite|Avisos de partidos
+فكّرني بـ|Remind me of|Me rappeler|Ricordami|Avisarme de
+فرقي|My teams|Mes équipes|Le mie squadre|Mis equipos
+كل بطولاتي|All my competitions|Toutes mes compétitions|Tutte le mie competizioni|Todas mis competiciones
+اللي أختاره|Those I pick|Ceux que je choisis|Quelle che scelgo|Los que elija
+قبلها بـ|Before by|Avant de|Prima di|Antes por
+د|min|min|min|min
+{} دقايق|{} minutes|{} minutes|{} minuti|{} minutos
+دقايق|minutes|minutes|minuti|minutos
+الأجوان وأنا فاتح التطبيق|Goals while the app is open|Buts quand l'app est ouverte|Gol con l'app aperta|Goles con la app abierta
+قولي عليها|Tell me|Me les dire|Dimmeli|Avisarme
+لأ|No|Non|No|No
+التنبيه بييجي حتى والتطبيق مقفول. الأجوان لحظة بلحظة محتاجة التطبيق يكون مفتوح|Reminders come even when the app is closed. Live goals need the app open|Les rappels arrivent même app fermée. Les buts en direct demandent l'app ouverte|I promemoria arrivano anche ad app chiusa. Per i gol serve l'app aperta|Los avisos llegan con la app cerrada. Los goles en vivo necesitan la app abierta
+رياضات تانية|Other sports|Autres sports|Altri sport|Otros deportes
+بتتابع إيه؟|What do you follow?|Que suivez-vous ?|Cosa segui?|¿Qué sigues?
+بنجيب البطولات|Getting the competitions|Chargement des compétitions|Carico le competizioni|Cargando las competiciones
+بطولة أو فريق|Competition or team|Compétition ou équipe|Competizione o squadra|Competición o equipo
+دوّر على بطولة أو فريق|Find a competition or a team|Chercher compétition ou équipe|Cerca competizione o squadra|Buscar competición o equipo
+النوع|Kind|Type|Tipo|Tipo
+بتبدأ {}|Starts {}|Débute {}|Inizia {}|Empieza {}
+مفيش ماتشات الشهر ده|No matches this month|Aucun match ce mois-ci|Nessuna partita questo mese|Sin partidos este mes
+لسه بنجيب البطولات والفرق|Still getting competitions and teams|Chargement des compétitions et équipes|Carico competizioni e squadre|Cargando competiciones y equipos
+مفيش حاجة بالاسم ده|Nothing by that name|Rien à ce nom|Niente con quel nome|Nada con ese nombre
+بنجيب مواعيد الشهر: {}٪|Getting the month: {}%|Chargement du mois : {} %|Carico il mese: {}%|Cargando el mes: {} %
+الموبايل ده مش بيعرف يشغّل النوع ده|This phone can't play this format|Format non pris en charge ici|Formato non supportato|Este móvil no reproduce este formato
+التليفزيون ده مش بيعرف النوع ده. جرّب «مرآة الشاشة» أو طريقة تانية|This TV does not know this format. Try “Screen mirroring” or another way|La télé ne lit pas ce format. Essayez la recopie d'écran|La TV non supporta il formato. Prova il mirroring|La TV no admite este formato. Prueba a duplicar la pantalla
+التليفزيون مش ظاهر على الشبكة. اتأكد إنه شغال|The TV is not on the network. Make sure it is on|Télé introuvable. Vérifiez qu'elle est allumée|TV non trovata. Controlla che sia accesa|La TV no aparece. Comprueba que esté encendida
+التليفزيون ما فتحش الفيلم. اتأكد إن الموبايل والتليفزيون على نفس الواي فاي|The TV did not open the film. Make sure both are on the same Wi-Fi|La télé n'a pas ouvert le film. Même Wi-Fi pour les deux ?|La TV non ha aperto il film. Usate lo stesso Wi-Fi?|La TV no abrió la película. ¿Mismo Wi-Fi en ambos?
+التليفزيون ما ردش. جرّب تقفله وتفتحه|The TV did not answer. Turn it off and on|La télé ne répond pas. Éteignez et rallumez-la|La TV non risponde. Spegnila e riaccendila|La TV no respondió. Apágala y enciéndela
+الاتصال بالتليفزيون قطع|Lost the TV|Connexion à la télé perdue|Connessione alla TV persa|Se perdió la TV
+ما قدرناش نوصل للتليفزيون|Could not reach the TV|Télé injoignable|TV non raggiungibile|No se llegó a la TV
+التليفزيون ده مش بيدعم الأمر ده|This TV does not support that|Non pris en charge par cette télé|Non supportato da questa TV|Esta TV no admite eso
+الموبايل ده مش بيعرف صوت النسخة دي. جرّب نسخة تانية|This phone can't play this copy's sound. Try another copy|Son non pris en charge. Essayez une autre copie|Audio non supportato. Prova un'altra copia|El móvil no admite este sonido. Prueba otra copia
+اعرض على التليفزيون|Show on the TV|Afficher sur la télé|Mostra sulla TV|Ver en la TV
+ارجع ١٠ ثواني|Back 10 seconds|Reculer de 10 s|Indietro 10 s|Retroceder 10 s
+القناة اللي قبلها|Previous channel|Chaîne précédente|Canale precedente|Canal anterior
+القناة اللي بعدها|Next channel|Chaîne suivante|Canale successivo|Canal siguiente
+قدّم ١٠ ثواني|Forward 10 seconds|Avancer de 10 s|Avanti 10 s|Avanzar 10 s
+مكان الفيلم|Film position|Position dans le film|Posizione nel film|Posición
+ارجع للموبايل|Back to the phone|Retour au téléphone|Torna al telefono|Volver al móvil
+شغّله على الموبايل|Play on the phone|Lire sur le téléphone|Guarda sul telefono|Ver en el móvil
+الصورة بمقاسها|Original size|Taille d'origine|Formato originale|Tamaño original
+افتح المتصفح في التليفزيون واكتب العنوان ده|Open the TV's browser and type this address|Ouvrez le navigateur de la télé et tapez cette adresse|Apri il browser della TV e scrivi questo indirizzo|Abre el navegador de la TV y escribe esta dirección
+شغال على {}|Playing on {}|En lecture sur {}|In riproduzione su {}|Reproduciendo en {}
+بنوصّل {}|Connecting {}|Connexion à {}|Collego {}|Conectando {}
+وبعدين الكود|Then the code|Puis le code|Poi il codice|Luego el código
+العرض وقف على التليفزيون|Stopped on the TV|Arrêté sur la télé|Interrotto sulla TV|Se detuvo en la TV
+بندوّر على التليفزيونات في البيت|Looking for TVs at home|Recherche des télés|Cerco le TV in casa|Buscando las TV de casa
+اختار التليفزيون|Choose the TV|Choisir la télé|Scegli la TV|Elige la TV
+ما لقيناش تليفزيون بيستقبل لوحده. اتأكد إنه شغال وعلى نفس الواي فاي، أو جرّب طريقة من دول|No TV was found. Make sure it is on and on the same Wi-Fi, or try one of these|Aucune télé trouvée. Vérifiez qu'elle est allumée et sur le même Wi-Fi, ou essayez ceci|Nessuna TV trovata. Controlla che sia accesa e sullo stesso Wi-Fi, o prova così|No se encontró TV. Comprueba que esté encendida y en el mismo Wi-Fi, o prueba esto
+وصّل الموبايل على الواي فاي بتاع التليفزيون الأول|Join the TV's Wi-Fi first|Rejoignez d'abord le Wi-Fi de la télé|Collegati prima al Wi-Fi della TV|Conéctate primero al Wi-Fi de la TV
+متصفح التليفزيون|TV browser|Navigateur de la télé|Browser della TV|Navegador de la TV
+لأي تليفزيون فيه إنترنت: تكتب عنوان قصير وكود|For any TV with internet: type a short address and a code|Pour toute télé connectée : une courte adresse et un code|Per ogni TV con internet: un breve indirizzo e un codice|Para cualquier TV con internet: una dirección corta y un código
+مرآة الشاشة|Screen mirroring|Recopie d'écran|Mirroring dello schermo|Duplicar pantalla
+ميراكاست أو سمارت فيو: شاشة الموبايل كلها تظهر هناك|Miracast or Smart View: the whole phone screen shows there|Miracast ou Smart View : tout l'écran y apparaît|Miracast o Smart View: si vede tutto lo schermo|Miracast o Smart View: se ve toda la pantalla
+الموبايل ده مفيهوش مرآة الشاشة|This phone has no screen mirroring|Pas de recopie d'écran ici|Mirroring non disponibile|Este móvil no duplica pantalla
+رجّعه للموبايل|Bring it back to the phone|Le ramener au téléphone|Riportalo sul telefono|Traerlo al móvil
+دوّر تاني|Look again|Chercher encore|Cerca ancora|Buscar otra vez
+مش مدعوم هنا|Not supported here|Non pris en charge ici|Non supportato qui|No compatible aquí
+لغة الصوت|Audio language|Langue audio|Lingua audio|Idioma del audio
+صوت|Audio|Audio|Audio|Audio
+صوت {}|Audio {}|Audio {}|Audio {}|Audio {}
+من غير ترجمة|No subtitles|Sans sous-titres|Senza sottotitoli|Sin subtítulos
+ترجمة|Subtitles|Sous-titres|Sottotitoli|Subtítulos
+ترجمة {}|Subtitles {}|Sous-titres {}|Sottotitoli {}|Subtítulos {}
+النسخة دي مفيهاش ترجمة منفصلة|This copy has no separate subtitles|Pas de sous-titres séparés|Nessun sottotitolo separato|Esta copia no tiene subtítulos aparte
+عادية|Normal|Normale|Normale|Normal
+`.trim().split('\n').map(line=>line.split('|'));

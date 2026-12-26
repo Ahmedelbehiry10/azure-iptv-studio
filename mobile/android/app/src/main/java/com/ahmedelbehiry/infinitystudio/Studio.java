@@ -1,0 +1,585 @@
+package com.ahmedelbehiry.infinitystudio;
+
+import android.content.Context;
+import android.graphics.SurfaceTexture;
+import android.media.MediaCodec;
+import android.media.MediaCodecInfo;
+import android.media.MediaFormat;
+import android.net.Uri;
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLExt;
+import android.opengl.EGLSurface;
+import android.opengl.GLES11Ext;
+import android.opengl.GLES20;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.view.Surface;
+
+import androidx.annotation.OptIn;
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Tracks;
+import androidx.media3.common.VideoSize;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.DefaultLoadControl;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * A film for the friends that the page cannot take apart itself: Dolby and DTS sound, old boxes such as AVI, HEVC on phones whose
+ * page has none. The player of the app plays it out of sight and gives the page a picture and a sound that every page knows.
+ * What the page reads is a row of parcels: kind (1), whether a picture stands alone (1), length (4), time of the film (8), time that
+ * plays now (8), and then H.264, or the rate of the sound (4) and its two ears in 16 bits.
+ */
+@OptIn(markerClass = UnstableApi.class)
+final class Studio implements androidx.media3.common.Player.Listener {
+    private static final int HEAD = 22, MOST = 900;
+    /** The player counts the time of its parts from here. */
+    private static final long FROM = 1_000_000_000_000L;
+    private final Context app;
+    private final Player.Ear ear;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final LinkedBlockingQueue<byte[]> out = new LinkedBlockingQueue<>();
+    private ExoPlayer exo;
+    private Painter painter;
+    private List<String> ways = List.of();
+    private int way;
+    private boolean live;
+    private long from;
+    private String token = "", error = "";
+    private volatile boolean closed = true, moving, needKey = true;
+    private volatile long place, placeAt;
+
+    Studio(Context app, Player.Ear ear) {
+        this.app = app;
+        this.ear = ear;
+    }
+
+    boolean on() {
+        return !closed;
+    }
+
+    void play(String token, List<String> ways, Map<String, String> headers, boolean live, double at) {
+        stop();
+        closed = false;
+        this.token = token;
+        this.ways = ways;
+        this.live = live;
+        from = Math.max(0, Math.round(at * 1000));
+        way = 0;
+        error = "";
+        needKey = true;
+        place = from;
+        out.clear();
+        painter = new Painter();
+        DefaultHttpDataSource.Factory line = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(12000).setReadTimeoutMs(20000).setUserAgent(headers.getOrDefault("User-Agent", Net.AGENT));
+        if (headers.containsKey("Referer")) line.setDefaultRequestProperties(Map.of("Referer", headers.get("Referer")));
+        DefaultExtractorsFactory boxes = new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS | DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES);
+        DefaultRenderersFactory parts = new DefaultRenderersFactory(app) {
+            @Override
+            protected AudioSink buildAudioSink(Context context, boolean asFloat, boolean withSpeed) {
+                AudioSink real = super.buildAudioSink(context, false, withSpeed);
+                return real == null ? null : new Listener(real);
+            }
+        };
+        exo = new ExoPlayer.Builder(app, parts.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, line), boxes))
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(20000, 60000, 1500, 3000).build())
+                .setWakeMode(C.WAKE_MODE_NETWORK).build();
+        exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+        exo.addListener(this);
+        // The page gives the sound to this phone too, together with the picture.
+        exo.setVolume(0);
+        exo.setPlayWhenReady(true);
+        ExoPlayer mine = exo;
+        painter.begin(surface -> main.post(() -> {
+            if (exo == mine) mine.setVideoSurface(surface);
+        }), why -> main.post(() -> {
+            if (exo == mine) fail("format");
+        }));
+        load();
+        main.post(this::beat);
+    }
+
+    private void load() {
+        String address = ways.get(way), path = String.valueOf(Uri.parse(address).getPath()).toLowerCase(Locale.ROOT);
+        MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(address));
+        if (path.endsWith(".m3u8") || path.endsWith(".m3u")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
+        exo.setMediaItem(item.build(), live ? C.TIME_UNSET : from);
+        exo.prepare();
+    }
+
+    void act(String what, double t) {
+        if (exo == null) return;
+        if ("play".equals(what)) {
+            if (exo.getPlaybackState() == ExoPlayer.STATE_IDLE) exo.prepare();
+            exo.play();
+        }
+        if ("pause".equals(what)) exo.pause();
+        if ("seek".equals(what)) exo.seekTo(Math.max(0, Math.round(t * 1000)));
+        tell();
+    }
+
+    void stop() {
+        closed = true;
+        main.removeCallbacksAndMessages(null);
+        if (exo != null) exo.release();
+        exo = null;
+        if (painter != null) painter.close();
+        painter = null;
+        out.clear();
+        out.add(new byte[0]);
+    }
+
+    @Override
+    public void onVideoSizeChanged(VideoSize size) {
+        if (painter != null && size.width > 0 && size.height > 0) painter.size(size.width * size.pixelWidthHeightRatio / size.height, size.height);
+    }
+
+    @Override
+    public void onTracksChanged(Tracks now) {
+        if (now.containsType(C.TRACK_TYPE_VIDEO) && !now.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) fail("format");
+    }
+
+    @Override
+    public void onPositionDiscontinuity(androidx.media3.common.Player.PositionInfo was, androidx.media3.common.Player.PositionInfo is, int why) {
+        needKey = true;
+        if (painter != null) painter.key();
+        now();
+    }
+
+    @Override
+    public void onIsPlayingChanged(boolean playing) {
+        tell();
+    }
+
+    @Override
+    public void onPlaybackStateChanged(int state) {
+        if (state == ExoPlayer.STATE_ENDED && live && exo != null) {
+            exo.seekToDefaultPosition();
+            exo.prepare();
+        }
+        tell();
+    }
+
+    @Override
+    public void onPlayerError(PlaybackException e) {
+        if (exo == null) return;
+        if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            exo.seekToDefaultPosition();
+            exo.prepare();
+            return;
+        }
+        if (place <= from && ++way < ways.size()) {
+            load();
+            return;
+        }
+        String why = "line";
+        for (Throwable t = e; t != null; t = t.getCause())
+            if (t instanceof HttpDataSource.InvalidResponseCodeException) {
+                int code = ((HttpDataSource.InvalidResponseCodeException) t).responseCode;
+                why = code == 404 || code == 410 ? "gone" : code == 401 || code == 403 || code == 456 || code == 458 || code == 429 ? "refused" : "server";
+            }
+        fail(e.errorCode >= 3000 && e.errorCode < 5000 ? "format" : why);
+    }
+
+    private void fail(String why) {
+        error = why;
+        tell();
+    }
+
+    private void now() {
+        if (exo == null) return;
+        place = exo.getCurrentPosition();
+        placeAt = System.nanoTime();
+        moving = exo.isPlaying();
+    }
+
+    /** Where the film is, as told to other threads. */
+    private double at() {
+        return place + (moving ? (System.nanoTime() - placeAt) / 1e6 : 0);
+    }
+
+    private void beat() {
+        if (exo == null) return;
+        now();
+        tell();
+        main.postDelayed(this::beat, 400);
+    }
+
+    private void tell() {
+        if (exo == null) return;
+        now();
+        try {
+            long whole = exo.getDuration();
+            ear.tell("studio", new JSONObject().put("token", token).put("t", place / 1000.0).put("d", whole == C.TIME_UNSET || live ? 0 : whole / 1000.0).put("playing", moving).put("want", exo.getPlayWhenReady()).put("ended", exo.getPlaybackState() == ExoPlayer.STATE_ENDED && !live).put("error", error).toString());
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    /* ---- the parcels ---- */
+
+    static byte[] parcel(int kind, boolean key, double time, double now, byte[] front, ByteBuffer body) {
+        ByteBuffer b = ByteBuffer.allocate(HEAD + front.length + body.remaining());
+        b.put((byte) kind).put((byte) (key ? 1 : 0)).putInt(front.length + body.remaining()).putDouble(time).putDouble(now).put(front).put(body);
+        return b.array();
+    }
+
+    private void send(byte[] parcel, boolean picture, boolean key) {
+        if (closed) return;
+        // The page is slow or away: what waits is let go, and the picture goes on from one that stands alone.
+        if (out.size() > MOST) {
+            out.clear();
+            needKey = true;
+        }
+        if (picture) {
+            if (needKey && !key) {
+                if (painter != null) painter.key();
+                return;
+            }
+            needKey = false;
+        }
+        out.add(parcel);
+    }
+
+    /** What the page reads, for as long as the film is on. */
+    InputStream read() {
+        return new InputStream() {
+            private byte[] now = new byte[0];
+            private int at;
+            private boolean shut;
+
+            @Override
+            public int read() throws IOException {
+                byte[] one = new byte[1];
+                return read(one, 0, 1) < 0 ? -1 : one[0] & 0xff;
+            }
+
+            @Override
+            public int read(byte[] to, int off, int size) throws IOException {
+                if (size == 0) return 0;
+                while (at >= now.length) {
+                    if (shut) return -1;
+                    try {
+                        byte[] next = out.poll(1, TimeUnit.SECONDS);
+                        if (next == null) {
+                            if (closed) return -1;
+                            continue;
+                        }
+                        if (next.length == 0) return -1;
+                        now = next;
+                        at = 0;
+                    } catch (InterruptedException e) {
+                        throw new IOException("closed");
+                    }
+                }
+                int n = Math.min(size, now.length - at);
+                System.arraycopy(now, at, to, off, n);
+                at += n;
+                return n;
+            }
+
+            @Override
+            public int available() {
+                return 0;
+            }
+
+            @Override
+            public void close() {
+                shut = true;
+            }
+        };
+    }
+
+    /** Hears the sound on its way to the loudspeaker. */
+    private final class Listener extends ForwardingAudioSink {
+        private int rate, ears, code;
+        private long last = C.TIME_UNSET;
+
+        Listener(AudioSink real) {
+            super(real);
+        }
+
+        @Override
+        public void configure(AudioSink.AudioSinkConfig how) throws ConfigurationException {
+            Format f = how.format;
+            rate = f.sampleRate;
+            ears = f.channelCount;
+            code = f.pcmEncoding;
+            super.configure(how);
+        }
+
+        @Override
+        public boolean handleBuffer(ByteBuffer sound, long time, int count) throws InitializationException, WriteException {
+            // A part that the sink could not take whole comes again with the same time.
+            if (time != last && code == C.ENCODING_PCM_16BIT && ears > 0 && sound.remaining() > 0) {
+                last = time;
+                send(parcel(2, true, (time >= FROM ? time - FROM : time) / 1000.0, at(), rateOf(rate), two(sound.duplicate().order(ByteOrder.LITTLE_ENDIAN), ears)), false, true);
+            }
+            return super.handleBuffer(sound, time, count);
+        }
+
+        @Override
+        public void flush() {
+            last = C.TIME_UNSET;
+            super.flush();
+        }
+    }
+
+    private static byte[] rateOf(int rate) {
+        return ByteBuffer.allocate(4).putInt(rate).array();
+    }
+
+    /** Any number of loudspeakers for two ears: the middle and the sides go to both, softer. */
+    static ByteBuffer two(ByteBuffer in, int ears) {
+        int n = in.remaining() / 2 / ears;
+        ByteBuffer to = ByteBuffer.allocate(n * 4).order(ByteOrder.LITTLE_ENDIAN);
+        int[] s = new int[ears];
+        for (int i = 0; i < n; i++) {
+            for (int k = 0; k < ears; k++) s[k] = in.getShort();
+            double l = s[0], r = ears > 1 ? s[1] : s[0];
+            if (ears >= 6) {
+                l = (l + .707 * s[2] + .707 * s[4]) * .6;
+                r = (r + .707 * s[2] + .707 * s[5]) * .6;
+            } else if (ears == 3) {
+                l = (l + .707 * s[2]) * .7;
+                r = (r + .707 * s[2]) * .7;
+            }
+            to.putShort((short) Math.max(-32768, Math.min(32767, l))).putShort((short) Math.max(-32768, Math.min(32767, r)));
+        }
+        to.flip();
+        return to;
+    }
+
+    /* ---- the picture ---- */
+
+    private interface Give<T> {
+        void take(T what);
+    }
+
+    /** Takes each picture of the film, makes it small enough to travel, and writes it as H.264. */
+    private final class Painter {
+        private static final String POINT = "attribute vec4 p;attribute vec4 q;uniform mat4 m;varying vec2 v;void main(){gl_Position=p;v=(m*q).xy;}";
+        private static final String COLOUR = "#extension GL_OES_EGL_image_external : require\nprecision mediump float;varying vec2 v;uniform samplerExternalOES s;void main(){gl_FragColor=texture2D(s,v);}";
+        private final HandlerThread thread = new HandlerThread("studio");
+        private Handler hand;
+        private EGLDisplay display = EGL14.EGL_NO_DISPLAY;
+        private EGLContext context = EGL14.EGL_NO_CONTEXT;
+        private EGLSurface small = EGL14.EGL_NO_SURFACE, wide = EGL14.EGL_NO_SURFACE;
+        private EGLConfig config;
+        private SurfaceTexture film;
+        private Surface door, paper;
+        private MediaCodec pen;
+        private byte[] front = new byte[0];
+        private int program, texture, w, h;
+        private long drawn;
+        private final float[] turn = new float[16];
+        private final FloatBuffer corners = floats(-1, -1, 1, -1, -1, 1, 1, 1), sides = floats(0, 0, 1, 0, 0, 1, 1, 1);
+        private Give<String> lost;
+
+        void begin(Give<Surface> ready, Give<String> lost) {
+            this.lost = lost;
+            thread.start();
+            hand = new Handler(thread.getLooper());
+            run(() -> {
+                display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+                int[] v = new int[2];
+                if (!EGL14.eglInitialize(display, v, 0, v, 1)) throw new IllegalStateException("egl");
+                EGLConfig[] all = new EGLConfig[1];
+                int[] n = new int[1];
+                EGL14.eglChooseConfig(display, new int[]{EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT | EGL14.EGL_PBUFFER_BIT, 0x3142, 1, EGL14.EGL_NONE}, 0, all, 0, 1, n, 0);
+                if (n[0] < 1) throw new IllegalStateException("config");
+                config = all[0];
+                context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+                small = EGL14.eglCreatePbufferSurface(display, config, new int[]{EGL14.EGL_WIDTH, 16, EGL14.EGL_HEIGHT, 16, EGL14.EGL_NONE}, 0);
+                EGL14.eglMakeCurrent(display, small, small, context);
+                int[] t = new int[1];
+                GLES20.glGenTextures(1, t, 0);
+                texture = t[0];
+                GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
+                GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                program = GLES20.glCreateProgram();
+                for (int k = 0; k < 2; k++) {
+                    int one = GLES20.glCreateShader(k == 0 ? GLES20.GL_VERTEX_SHADER : GLES20.GL_FRAGMENT_SHADER);
+                    GLES20.glShaderSource(one, k == 0 ? POINT : COLOUR);
+                    GLES20.glCompileShader(one);
+                    GLES20.glAttachShader(program, one);
+                }
+                GLES20.glLinkProgram(program);
+                film = new SurfaceTexture(texture);
+                film.setOnFrameAvailableListener(x -> run(this::draw), hand);
+                door = new Surface(film);
+                ready.take(door);
+            });
+        }
+
+        /** The film told its shape. The paper is cut once: later sizes of a channel are drawn on the same one. */
+        void size(float shape, int height) {
+            run(() -> {
+                if (pen != null) return;
+                h = Math.min(720, Math.max(240, height)) / 2 * 2;
+                w = Math.round(h * shape / 2) * 2;
+                if (w > 1280) {
+                    w = 1280;
+                    h = Math.max(2, Math.round(w / shape / 2) * 2);
+                }
+                MediaFormat how = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
+                how.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                how.setInteger(MediaFormat.KEY_BIT_RATE, h > 500 ? 5_000_000 : 2_500_000);
+                how.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
+                how.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
+                pen = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+                pen.setCallback(new MediaCodec.Callback() {
+                    @Override
+                    public void onInputBufferAvailable(MediaCodec c, int k) {
+                        // The picture comes over the surface.
+                    }
+
+                    @Override
+                    public void onOutputBufferAvailable(MediaCodec c, int k, MediaCodec.BufferInfo i) {
+                        try {
+                            ByteBuffer b = c.getOutputBuffer(k);
+                            if (b != null && i.size > 0) {
+                                b.position(i.offset).limit(i.offset + i.size);
+                                if ((i.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                                    front = new byte[i.size];
+                                    b.get(front);
+                                } else {
+                                    boolean key = (i.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
+                                    send(parcel(1, key, i.presentationTimeUs / 1000.0, at(), key ? front : new byte[0], b), true, key);
+                                }
+                            }
+                            c.releaseOutputBuffer(k, false);
+                        } catch (IllegalStateException closed) {
+                            // The film was changed meanwhile.
+                        }
+                    }
+
+                    @Override
+                    public void onError(MediaCodec c, MediaCodec.CodecException e) {
+                        lost.take("pen");
+                    }
+
+                    @Override
+                    public void onOutputFormatChanged(MediaCodec c, MediaFormat f) {
+                        // The page finds the size in the picture itself.
+                    }
+                }, hand);
+                pen.configure(how, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                paper = pen.createInputSurface();
+                wide = EGL14.eglCreateWindowSurface(display, config, paper, new int[]{EGL14.EGL_NONE}, 0);
+                pen.start();
+            });
+        }
+
+        private void draw() {
+            if (film == null) return;
+            EGL14.eglMakeCurrent(display, wide == EGL14.EGL_NO_SURFACE ? small : wide, wide == EGL14.EGL_NO_SURFACE ? small : wide, context);
+            film.updateTexImage();
+            if (wide == EGL14.EGL_NO_SURFACE) return;
+            long now = System.nanoTime();
+            // Sport of 50 pictures a second goes out as 25 to 30.
+            if (now - drawn < 24_000_000L) return;
+            drawn = now;
+            film.getTransformMatrix(turn);
+            GLES20.glViewport(0, 0, w, h);
+            GLES20.glUseProgram(program);
+            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "m"), 1, false, turn, 0);
+            int p = GLES20.glGetAttribLocation(program, "p"), q = GLES20.glGetAttribLocation(program, "q");
+            GLES20.glEnableVertexAttribArray(p);
+            GLES20.glVertexAttribPointer(p, 2, GLES20.GL_FLOAT, false, 0, corners);
+            GLES20.glEnableVertexAttribArray(q);
+            GLES20.glVertexAttribPointer(q, 2, GLES20.GL_FLOAT, false, 0, sides);
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+            EGLExt.eglPresentationTimeANDROID(display, wide, now);
+            EGL14.eglSwapBuffers(display, wide);
+        }
+
+        /** The next picture stands alone. */
+        void key() {
+            run(() -> {
+                if (pen == null) return;
+                android.os.Bundle ask = new android.os.Bundle();
+                ask.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
+                pen.setParameters(ask);
+            });
+        }
+
+        private interface Job {
+            void go() throws IOException;
+        }
+
+        private void run(Job job) {
+            hand.post(() -> {
+                try {
+                    job.go();
+                } catch (IOException | RuntimeException e) {
+                    lost.take("paint");
+                }
+            });
+        }
+
+        void close() {
+            hand.post(() -> {
+                if (film != null) film.setOnFrameAvailableListener(null);
+                if (pen != null) try {
+                    pen.stop();
+                } catch (IllegalStateException never) {
+                    // It had not begun.
+                }
+                if (pen != null) pen.release();
+                pen = null;
+                if (display != EGL14.EGL_NO_DISPLAY) {
+                    EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+                    if (wide != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, wide);
+                    if (small != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, small);
+                    if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context);
+                }
+                wide = EGL14.EGL_NO_SURFACE;
+                if (paper != null) paper.release();
+                if (door != null) door.release();
+                if (film != null) film.release();
+                film = null;
+                thread.quitSafely();
+            });
+        }
+    }
+
+    private static FloatBuffer floats(float... all) {
+        FloatBuffer b = ByteBuffer.allocateDirect(all.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        b.put(all).position(0);
+        return b;
+    }
+}

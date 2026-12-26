@@ -19,7 +19,7 @@ export function treeOf(rounds){
 // A match and the leg of a tie are the same when they are less than a day and a half apart.
 const NEAR=36*36e5;
 const COLS=[['played','لعب'],['won','فاز'],['drawn','تعادل'],['lost','خسر'],['goals','له'],['against','عليه'],['diff','الفارق'],['points','النقاط']];
-export function sportsTablesView({call,L,icon,e,lang,badge,who,name,fmt,clock,toast,leagues,every=()=>[],followed,matches,redraw,arrive=()=>{}}){
+export function sportsTablesView({call,L,icon,e,lang,badge,who,name,fmt,clock,toast,leagues,every=()=>[],followed,matches,redraw,arrive=()=>{},bring=(top)=>scrollTo({top:scrollY+top,behavior:'instant'})}){
   const kept=new Map(),results=new Map(),loading=new Set();let league='',tab='',open='',sort='place',find='',path='',places=null,failed='',guest='',aim=null,needing=false;
   const ar=()=>lang()==='ar',bdi=n=>`<bdi>${n}</bdi>`,signed=n=>n>0?'+'+n:String(n),key=r=>r.id||r.name;
   const minute=x=>x.minute?`<bdi>${x.minute}′</bdi>`:e(/استراحة/.test(x.said||'')?L('استراحة'):L('مباشر'));
@@ -145,7 +145,7 @@ export function sportsTablesView({call,L,icon,e,lang,badge,who,name,fmt,clock,to
       const x=aim.m&&placeOf(aim.m).tie,turned=x&&!same(x.teams[0],aim.m.home),b=[...li.querySelectorAll('[data-sp=path] .sp-badge')];arrive(turned?b.reverse():b,li);return true;
     }
     const rows=(aim.keys||[]).map(row).filter(Boolean);if(!rows.length)return false;const a=rows[0].getBoundingClientRect(),b=rows.at(-1).getBoundingClientRect(),top=Math.min(a.top,b.top),end=Math.max(a.bottom,b.bottom),tall=end-top>innerHeight*.7;
-    scrollTo({top:scrollY+(tall?a.top+a.height/2:(top+end)/2)-innerHeight*(aim.keys.length===1?.32:.5),behavior:'instant'});for(const r of rows)r.classList.add('is-arrived');
+    bring((tall?a.top+a.height/2:(top+end)/2)-innerHeight*(aim.keys.length===1?.32:.5));for(const r of rows)r.classList.add('is-arrived');
     arrive((aim.order||aim.keys).map(k=>aim.keys.includes(k)?row(k)?.querySelector('.sp-badge'):null),rows[0]);return true;
   }
   return {need,get,rank,about,goto,goRow,goPath,placeOf,kept:id=>kept.get(id),state:()=>({league,tab,open,sort,find,path,guest,aim:aim&&{...aim,done:true}}),restore(s){({league,tab,open,sort,find,path,guest,aim}=s);fresh();},

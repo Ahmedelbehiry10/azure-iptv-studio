@@ -5,6 +5,7 @@ if(!globalThis.InfinityShell){
  const back=x=>port.onmessage?.({data:JSON.stringify(x)}),tell=(event,o)=>back({event,text:typeof o==='string'?o:JSON.stringify(o)});
  const state=()=>{if(token)tell('film',{token,t:video.currentTime,d:live?0:video.duration||0,b:video.buffered.length?video.buffered.end(video.buffered.length-1):0,playing:!video.paused&&!video.ended&&video.readyState>2,want:!video.paused,wait:!video.error&&video.readyState<3,ended:video.ended&&!live,started:video.readyState>1,w:video.videoWidth,h:video.videoHeight,error:video.error?'line':''});};
  for(const e of ['play','pause','playing','waiting','ended','error','loadedmetadata','seeked'])video.addEventListener(e,state);
+ const kept=[];let coming=0;const bring=()=>{tell('saves',kept);clearInterval(coming);coming=setInterval(()=>{const s=kept.find(s=>s.state==='run')||kept.find(s=>s.state==='wait');if(!s)return clearInterval(coming);s.state='run';s.speed=9e6;s.got=Math.min(s.size,s.got+s.size/12);if(s.got>=s.size){s.state='done';s.speed=0;}tell('saves',kept);},400);};
  const local={
   ready:()=>({link:'',small:true}),
   async play(m){token='';live=!!m.live;video.loop=live;const r=await (await fetch('/__shell',{method:'POST',body:JSON.stringify(m)})).json();if(r.error)return r;token=m.token;video.src='/__film?u='+encodeURIComponent(r.address);video.style.display='block';video.currentTime=m.at||0;video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});clearInterval(beat);beat=setInterval(state,500);
@@ -17,7 +18,13 @@ if(!globalThis.InfinityShell){
   tv(m){local.stop();far={token:m.token,t:m.at,d:m.live?0:m.whole||5400,v:30,playing:false,want:true,wait:true,started:false,error:m.tv==='dlna:2'&&m.live?'format':'',ended:false};if(m.tv.startsWith('browser'))tell('tv-code',{token:m.token,at:'http://192.168.1.7:8080',code:'482913'});else setTimeout(()=>{if(far&&!far.error)Object.assign(far,{playing:true,wait:false,started:true});},800);clearInterval(beat);beat=setInterval(()=>{if(far){if(far.playing)far.t+=.5;tell('tv',far);}},500);return {};},
   'tv-do'(m){if(m.cmd==='seek')far.t=m.v;if(m.cmd==='louder')far.v=Math.max(0,Math.min(100,far.v+m.v));if(m.cmd==='play'||m.cmd==='pause'){far.want=far.playing=m.cmd==='play';}tell('tv',far);return {};},'tv-stop'(){far=null;return {};},mirror:()=>({ok:false}),
   mind(m){if('key' in m)sessionStorage.setItem('mind',m.key);return {key:sessionStorage.getItem('mind')||''};},
+  // Ears that hear what a trial wrote down for them, and a voice that takes its time.
+  async listen(){const text=(port.words||[]).shift();if(text===undefined)return {text:'',why:'quiet'};tell('heard',text.split(' ')[0]);await new Promise(ok=>setTimeout(ok,300));return {text,why:''};},
+  speak:m=>new Promise(ok=>{(port.spoken||=[]).push(m.text);setTimeout(()=>ok({}),250);}),
+  // Films that come down in a few steps, and hold only a number.
+  saves:()=>({list:kept}),save(m){const id=(m.account+m.type+m.i).toLowerCase();let s=kept.find(s=>s.id===id);if(!s)kept.push(s={id,title:m.title,row:m.row,at:Date.now(),got:0,size:1.4e9,speed:0,why:''});s.state='wait';bring();return {};},
+  'save-do'(m){const s=kept.find(s=>s.id===m.save);if(m.cmd==='remove')kept.splice(kept.indexOf(s),1);else if(s&&s.state!=='done'){s.state=m.cmd==='rest'?'rest':'wait';s.speed=0;}bring();return {};},
   level:m=>({v:Math.max(0,Math.min(1,.5+m.by))}),shrink:()=>({ok:false})
  };
- (port.sent=[]);port.postMessage=async raw=>{const m=JSON.parse(raw);port.sent.push(m);let r={};try{r=local[m.op]?await local[m.op](m):['signal','accounts','join','part','cloud','share-film'].includes(m.op)?await (await fetch('/__shell',{method:'POST',body:raw})).json():{};}catch(e){r={error:'line'};}back({...r,id:m.id});};
+ (port.sent=[]);port.postMessage=async raw=>{const m=JSON.parse(raw);port.sent.push(m);let r={};try{r=local[m.op]?await local[m.op](m):['signal','accounts','join','part','cloud','share-film','studio'].includes(m.op)?await (await fetch('/__shell',{method:'POST',body:raw})).json():{};if(m.op==='share-film'&&m.studio){clearInterval(port.deck);port.deck=setInterval(async()=>{const d=await (await fetch('/__deck')).json();if(d.token)tell('studio',d);},400);}if(m.op==='share-stop')clearInterval(port.deck);}catch(e){r={error:'line'};}back({...r,id:m.id});};
 }

@@ -3,7 +3,7 @@
  *  files and swapped in at the next start, before anything is open; if a swap fails, everything goes back. */
 const fs = require('node:fs'), path = require('node:path');
 const { FILES: INDEX } = require('./index-folder.cjs');
-const CACHES = ['title-aliases-v1.json', 'stories-v1.json', 'public-metadata-v1.json', 'cast-photos-v3.json', 'title-art-v1.json', 'episode-index-v1.json', 'sports-v1.json', 'sports-tables-v1.json'];
+const CACHES = ['title-aliases-v1.json', 'stories-v1.json', 'public-metadata-v1.json', 'cast-photos-v3.json', 'actor-names-v1.json', 'title-art-v1.json', 'episode-index-v1.json', 'sports-v1.json', 'sports-tables-v1.json'];
 const STATE = 'azure-ui-state-v1.json', WATCHED = 'azure-watch-progress-v1.json', CHOICES = ['assistant-v1.json', 'sports-interests-v1.json', 'sports-reminders-v1.json', 'televisions-v1.json'];
 const PRIVATE = ['profiles.enc.json', 'ratings.enc.json', 'assistant-keys.enc.json', 'speech.enc.json', 'party-cloud.json'];
 const READY = 'restore-ready.json', STAGE = 'restore-pending', BEFORE = 'before-restore';

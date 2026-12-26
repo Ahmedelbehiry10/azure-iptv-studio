@@ -1318,7 +1318,10 @@ rows.push(
  ["بطولة", "Cast", "Distribution", "Cast", "Reparto"],
  ["تنزيل", "Download", "Télécharger", "Scarica", "Descargar"],
  ["للقائمة", "Add to list", "Ajouter à la liste", "Aggiungi all’elenco", "Añadir a la lista"],
- ["حفظ ملف M3U", "Save M3U file", "Enregistrer un fichier M3U", "Salva file M3U", "Guardar archivo M3U"],
+["انسخ لينك للمشاركة","Copy a link to share","Copier un lien à partager","Copia un link da condividere","Copiar enlace para compartir"],
+ ["انسخ لينك الحلقة","Copy the episode link","Copier le lien de l'épisode","Copia il link dell'episodio","Copiar enlace del episodio"],
+ ["اللينك اتنسخ. ابعته لصاحبك وهيلاقيه في اشتراكه","Link copied. Send it to a friend, who will find it in their own subscription","Lien copié. Envoyez-le à un ami, il le trouvera dans son abonnement","Link copiato. Invialo a un amico, lo troverà nel suo abbonamento","Enlace copiado. Envíaselo a un amigo y lo encontrará en su suscripción"],
+  ["حفظ ملف M3U", "Save M3U file", "Enregistrer un fichier M3U", "Salva file M3U", "Guardar archivo M3U"],
  ["تصحيح بيانات العمل", "Correct details", "Corriger les informations", "Correggi i dati", "Corregir datos"]
 );
 // The playlists page.

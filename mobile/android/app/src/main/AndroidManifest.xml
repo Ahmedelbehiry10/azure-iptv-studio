@@ -9,10 +9,21 @@
     <!-- A film on a television comes through this phone, also while its screen is dark. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Films that are kept on the phone go on coming down behind other apps. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- The ears and the voice of the phone itself, for when the line to Google's assistant is not there. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
     <!-- A room on the home network speaks plain HTTP. Room.java asks only a private address.
          Many sellers of subscriptions have no other line either: Net.java and Player.java speak it to them. The page itself speaks to neither. -->
     <application
@@ -51,6 +62,10 @@
             android:name=".TvService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <service
+            android:name=".SaveService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- A few times a day it looks for new episodes of the shows that the person follows. -->
         <service
             android:name=".Follow"

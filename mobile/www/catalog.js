@@ -39,7 +39,7 @@ export function row(o,type){
  if(type==='movie'){const e=word(o.container_extension,5).toLowerCase();out.e=/^[a-z0-9]{2,5}$/.test(e)?e:'mp4';}
  if(type==='live'&&num(o.tv_archive))out.p=num(o.tv_archive_duration)||1;
  if(type==='live'&&/^https?:/i.test(word(o.direct_source)))out.u=word(o.direct_source,2000);
- const g=type!=='live'&&word(o.genre,90);if(g)out.g=g;return out;
+ const g=type!=='live'&&word(o.genre,90);if(g)out.g=g;const w=type!=='live'&&word(o.cast||o.actors||o.director,160);if(w)out.w=w;return out;
 }
 export const shelves=list=>(Array.isArray(list)?list:Object.values(list||{})).filter(c=>c&&c.category_id!==undefined).map(c=>({id:String(c.category_id),name:word(c.category_name,120)||'من غير اسم'}));
 /** A short name for an address, so that the address itself is no key anywhere. */
@@ -68,12 +68,30 @@ export function playlist(){
  return {add(chunk){const all=(rest+chunk).split(/\r\n|\n|\r/);rest=all.pop();if(rest.length>200000)rest='';all.forEach(line);},end(){line(rest);rest='';return {opened:opened||rows.movie.length+rows.series.length+rows.live.length>0,rows,cats:Object.fromEntries(TYPES.map(t=>[t,[...cats[t].values()]]))};}};
 }
 
+/** The words of a name as the ear has them: without the article, and with letters that people mix up written alike. */
+const ear=w=>w.replace(/^(?:وال|بال|لل|ال)(?=.{3})/,'').replace(/ء/g,'').replace(/ظ/g,'ض').replace(/ذ/g,'ز').replace(/ث/g,'س').replace(/(.)\1+/g,'$1');
+const slip=(a,b)=>{if(Math.min(a.length,b.length)<4||Math.abs(a.length-b.length)>1)return false;if(a.length>b.length)return slip(b,a);let i=0;while(i<a.length&&a[i]===b[i])i++;return i===a.length||(a.length===b.length?a.slice(i+1)===b.slice(i+1)||a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2):a.slice(i)===b.slice(i+1));};
+/** How near a name is to the words that were asked for, from 0 to 1. */
+export function nearness(asked,name){
+ let sum=0;for(const w of asked){let best=0;for(const n of name){const v=n===w?1:w.length>2&&n.startsWith(w)?.85:n.length>2&&w.length>4&&w.startsWith(n)&&w.length-n.length<3?.7:slip(w,n)?.75:0;if(v>best)best=v;if(best===1)break;}sum+=best;}
+ return sum/asked.length*(.8+.2*Math.min(1,asked.length/Math.max(1,name.length)));
+}
+export const heardWords=text=>plain(text).split(' ').map(ear).filter(w=>w&&!/^(?:19|20)\d\d$/.test(w));
+
+const BONES={ب:'b',پ:'b',ت:'t',ط:'t',ث:'s',س:'s',ص:'s',ج:'g',غ:'g',چ:'g',خ:'k',ك:'k',ق:'k',د:'d',ض:'d',ذ:'z',ز:'z',ظ:'z',ر:'r',ش:'x',ف:'f',ڤ:'f',ل:'l',م:'m',ن:'n'};
+/** The sounds that stay when a name is written in other letters: انسبشن and Inception, صايع باهر and صايع بحر. */
+export function bones(text){
+ // Digits inside a word are the Arabic letters of a phone's keyboard: 7arb, sa3a.
+ const s=plain(text).replace(/[a-z0-9]+/g,w=>/[a-z]/.test(w)&&/[2-9]/.test(w)&&!/^\d+(?:st|nd|rd|th|d|k)$/.test(w)?w.replace(/[23]/g,'').replace(/5/g,'k').replace(/8/g,'g').replace(/7/g,'').replace(/4/g,'x').replace(/6/g,'t').replace(/9/g,'s'):w).replace(/(?:^| )el(?: |-)/g,' ').replace(/\b(?:the|a|an)\b/g,' ').replace(/(?:^| )ال/g,' ').replace(/[ts]ion|cion/g,'xn').replace(/sh|ch/g,'x').replace(/ph/g,'f').replace(/kn/g,'n').replace(/gh/g,'').replace(/c(?=[eiy])/g,'s').replace(/[cq]/g,'k').replace(/p/g,'b').replace(/v/g,'f').replace(/j/g,'g').replace(/[aeiouyhw]/g,'');
+ return [...s].map(c=>BONES[c]||(/[a-z0-9]/.test(c)?c:'')).join('').replace(/(.)\1+/g,'$1');
+}
+
 /** One part of the library with its search. Copies of one film stand behind the first of them. */
 export function shelf(type,rows,cats){
- const names=new Array(rows.length),keys=new Array(rows.length),kept=new Map(),byId=new Map();let ready=0,titles=null;
+ const names=new Array(rows.length),keys=new Array(rows.length),kept=new Map(),byId=new Map();let ready=0,titles=null,heard=null,bare=null;
  const learn=k=>{const r=rows[k],m=neat(r.n),y=r.y||m.year;names[k]=plain(r.n);keys[k]=type!=='live'&&y?plain(m.title)+'|'+y:'';byId.set(r.i,k);};
  const all=()=>{for(;ready<rows.length;ready++)learn(ready);};
- const show=k=>{const r=rows[k],m=neat(r.n),{eps,cs,...o}=r;return {...o,k:type,t:type==='live'?r.n.replace(/\s+/g,' ').trim():m.title,y:r.y||m.year||'',h:m.height};};
+ const show=k=>{const r=rows[k],m=neat(r.n),{eps,cs,w,...o}=r;return {...o,k:type,t:type==='live'?r.n.replace(/\s+/g,' ').trim():m.title,y:r.y||m.year||'',h:m.height};};
  function order({cat='',sort='',text=''}={}){
   const q=plain(text),id=[cat,sort,q].join('\n');if(kept.has(id))return kept.get(id);all();
   const words=q.split(' ').filter(Boolean),seen=new Set(),out=[];
@@ -90,8 +108,15 @@ export function shelf(type,rows,cats){
   copies(i){all();const k=byId.get(i);if(k===undefined)return [];const key=keys[k];return (key?[...rows.keys()].filter(x=>keys[x]===key):[k]).map(x=>({...show(x),raw:rows[x].n.trim(),dub:neat(rows[x].n).dub}));},
   episodes(i){all();return rows[byId.get(i)]?.eps||null;},
   /** The rows of these works, each known by one of its names and its year. */
-  match(list){all();if(!titles){titles=new Map();for(let k=0;k<rows.length;k++){const m=neat(rows[k].n),t=plain(m.title),x=[k,Number(rows[k].y||m.year)||0];if(titles.has(t))titles.get(t).push(x);else titles.set(t,[x]);}}
+  match(list){all();if(!titles){titles=new Map();for(let k=0;k<rows.length;k++){const m=neat(rows[k].n),own=plain(m.title),last=/^(.+) ((?:19|20)\d\d)$/.exec(own),x=[k,Number(rows[k].y||m.year||last?.[2])||0],put=t=>{if(titles.has(t))titles.get(t).push(x);else titles.set(t,[x]);};put(own);if(last)put(last[1]);
+    // Many sellers write a name twice, in Arabic and in Latin letters.
+    const two=m.title.split(/\s*[-–|:/]\s*/).filter(p=>p.length>1);if(two.length===2&&/[\u0621-\u064a]/.test(two[0])!==/[\u0621-\u064a]/.test(two[1]))two.map(plain).forEach(put);}}
    const out=[],seen=new Set();for(const w of list)for(const n of [w.name,...w.aliases||[]]){const hit=(titles.get(plain(n||''))||[]).find(([k,y])=>!w.year||!y||Math.abs(y-w.year)<=1);if(!hit)continue;if(!seen.has(hit[0])){seen.add(hit[0]);out.push(show(hit[0]));}break;}return out;},
+  /** The names that come nearest to what was heard or typed, when none is just so. */
+  guess(text,n=6){all();const asked=heardWords(text);if(!asked.length)return [];heard||=names.map(x=>heardWords(x));const hits=[],seen=new Set();
+   for(let k=0;k<rows.length;k++){const v=nearness(asked,heard[k]);if(v>=(asked.length>2?.62:.74))hits.push([v,k]);}
+   if(!hits.length){const b=bones(text);if(b.length>2){bare||=rows.map(r=>bones(neat(r.n).title));for(let k=0;k<rows.length;k++)if(bare[k]===b||b.length>4&&bare[k].includes(b))hits.push([bare[k]===b?1:.5,k]);}}
+   return hits.sort((a,b)=>b[0]-a[0]||(rows[b[1]].a||0)-(rows[a[1]].a||0)).filter(([,k])=>{const key=keys[k]||names[k];return !seen.has(key)&&seen.add(key);}).slice(0,n).map(([,k])=>show(k));},
   /** Those that pass, each film once, in the order that was asked for. */
   some(test,{sort='',n=40}={}){const out=[];let total=0;for(const k of order({sort}))if(test(rows[k],names[k])){total++;if(out.length<n)out.push(show(k));}return {total,rows:out};},
   one(i){all();const k=byId.get(i);return k===undefined?null:show(k);},

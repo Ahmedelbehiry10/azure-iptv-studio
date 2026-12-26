@@ -53,6 +53,7 @@ import {installAssistant,isRequest} from './shared/assistant.js';
 import {dailyCheck,dayWords as newsWords} from './shared/daily-check.js';
 import {assistantSettings} from './shared/assistant-settings.js';
 import {partyCloudSettings} from './shared/party-cloud-settings.js';
+import {linkOf,unpack} from './shared/share-link.js';
 import {backupSettings} from './shared/backup-view.js';
 import {sportsView} from './shared/sports-view.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
@@ -1682,7 +1683,7 @@ function detailButtons(item,type,canDownload=true) {
   const round=(action,glyph,text)=>`<button type="button" class="royal-round" data-action="${action}" data-royal-tip="${e(label(text))}">${icon(glyph)}<span class="royal-sr">${e(label(text))}</span></button>`;
   return `<div class="detail-actions nova-detail-actions">
    <button type="button" class="btn btn-primary" data-action="${isShow&&resume?'resume-series':'play-detail'}" data-resume="${resume}">${icon('play')} ${e(primary)}</button>
-   ${canDownload?round('download-detail','download','تنزيل'):''}${isShow?round('download-all','download','تنزيل المسلسل'):''}${round('detail-to-list','listadd','للقائمة')}${round('quick-playlist-all','filelist','حفظ ملف M3U')}${round('wrong-work','sliders','البيانات دي غلط')}</div>`;
+   ${canDownload?round('download-detail','download','تنزيل'):''}${isShow?round('download-all','download','تنزيل المسلسل'):''}${round('detail-to-list','listadd','للقائمة')}${round('share-detail','share','انسخ لينك للمشاركة')}${round('quick-playlist-all','filelist','حفظ ملف M3U')}${round('wrong-work','sliders','البيانات دي غلط')}</div>`;
 }
 function detailFavorite(item,type){
   const fav=saved(type,item.id),text=label(fav?'في المفضلة':'أضف للمفضلة');
@@ -1691,7 +1692,7 @@ function detailFavorite(item,type){
 function episodeMarkup(ep,i,selectedSeason) {
   const provider=providerScore(ep.info)||providerScore(ep),score=provider||app.currentDetail?.episodeRatings?.[Number(selectedSeason)+':'+Number(ep.episode_num)];
   const rating=score?`<span class="episode-score" dir="ltr" title="${e(provider?label('تقييم المزود'):'TVmaze')}">★ ${Number(score).toFixed(1)}/10</span>`:`<span class="episode-score unrated">${e(label('غير مُقيّم'))}</span>`;
-  const progress=app.progressMeta[watchKey(app.activeProfile,'series',ep.id)]; const visual=progressVisual(progress); const labelText=ep.title||`الحلقة ${i+1}`; const progressText=visual.complete?'تمت المشاهدة':`${visual.percent}%`; return `<div class="episode nova-episode ${visual.complete?'episode-complete':''}"><div class="episode-number">${String(ep.episode_num||i+1).padStart(2,'0')}</div><div class="episode-label"><strong dir="auto">${e(labelText)}</strong>${rating}<small>الموسم ${e(selectedSeason)} • الحلقة ${e(ep.episode_num||i+1)} ${ep.container_extension?`• ${e(ep.container_extension).toUpperCase()}`:''}</small>${visual.visible?`<div class="episode-progress-row" title="${e(progressText)}"><div class="episode-watch-progress ${visual.complete?'complete':''}" role="progressbar" aria-label="${e(progressText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${visual.percent}"><progress class="azure-watch" value="${visual.percent}" max="100" aria-hidden="true"></progress></div><span class="episode-progress-text">${e(progressText)}</span></div>`:''}${visual.visible&&!visual.complete?`<div class="cinema-episode-resume"><span class="cinema-resume-badge">استكمال ${e(formatResume(progress.position,progress.duration))}</span></div>`:''}</div><div class="episode-buttons"><button class="icon-btn" aria-label="${e(label('تشغيل الآن')+' · '+labelText)}" title="تشغيل" data-action="episode" data-id="${e(ep.id)}" data-ext="${e(ep.container_extension||'mp4')}">${icon('play')}</button><button class="icon-btn" aria-label="${e(label('تنزيل الحلقة')+' · '+labelText)}" title="تنزيل الحلقة" data-action="download-episode" data-id="${e(ep.id)}" data-ext="${e(ep.container_extension||'mp4')}" data-name="${e(ep.title||'حلقة')}">${icon('download')}</button></div></div>`;
+  const progress=app.progressMeta[watchKey(app.activeProfile,'series',ep.id)]; const visual=progressVisual(progress); const labelText=ep.title||`الحلقة ${i+1}`; const progressText=visual.complete?'تمت المشاهدة':`${visual.percent}%`; return `<div class="episode nova-episode ${visual.complete?'episode-complete':''}"><div class="episode-number">${String(ep.episode_num||i+1).padStart(2,'0')}</div><div class="episode-label"><strong dir="auto">${e(labelText)}</strong>${rating}<small>الموسم ${e(selectedSeason)} • الحلقة ${e(ep.episode_num||i+1)} ${ep.container_extension?`• ${e(ep.container_extension).toUpperCase()}`:''}</small>${visual.visible?`<div class="episode-progress-row" title="${e(progressText)}"><div class="episode-watch-progress ${visual.complete?'complete':''}" role="progressbar" aria-label="${e(progressText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${visual.percent}"><progress class="azure-watch" value="${visual.percent}" max="100" aria-hidden="true"></progress></div><span class="episode-progress-text">${e(progressText)}</span></div>`:''}${visual.visible&&!visual.complete?`<div class="cinema-episode-resume"><span class="cinema-resume-badge">استكمال ${e(formatResume(progress.position,progress.duration))}</span></div>`:''}</div><div class="episode-buttons"><button class="icon-btn" aria-label="${e(label('تشغيل الآن')+' · '+labelText)}" title="تشغيل" data-action="episode" data-id="${e(ep.id)}" data-ext="${e(ep.container_extension||'mp4')}">${icon('play')}</button><button class="icon-btn" aria-label="${e(label('تنزيل الحلقة')+' · '+labelText)}" title="${e(label('انسخ لينك الحلقة'))}" data-action="share-episode" data-number="${e(ep.episode_num||i+1)}">${icon('share')}</button><button class="icon-btn" aria-label="${e(label('تنزيل الحلقة')+' · '+labelText)}" title="تنزيل الحلقة" data-action="download-episode" data-id="${e(ep.id)}" data-ext="${e(ep.container_extension||'mp4')}" data-name="${e(ep.title||'حلقة')}">${icon('download')}</button></div></div>`;
 }
 function episodeListMarkup(){
   const detail=app.currentDetail;if(!detail)return '';
@@ -1725,6 +1726,21 @@ function foldStory(content,detail){
   const button=document.createElement('button');button.type='button';button.className='story-more';button.dataset.action='story-more';
   button.setAttribute('aria-expanded',String(Boolean(detail.expanded)));button.textContent=label(detail.expanded?'عرض أقل':'قراءة المزيد');text.after(button);
 }
+/** Arab actors in Arabic, the others in Latin letters. The searches still go by the name that the subscription gave. */
+function loadActorNames(detail,names){
+  const list=names.slice(0,40),key=list.join('|');if(!list.length||detail.namesKey===key)return;detail.namesKey=key;
+  request('/api/actor-names?'+new URLSearchParams([...list.map(name=>['name',name]),['title',String(detail.item.name||'').slice(0,150)]])).then(data=>{
+    if(app.currentDetail===detail&&detail.namesKey===key&&Object.keys(data.names||{}).length){detail.called={...detail.called,...data.names};renderDetails();}
+  }).catch(()=>{if(detail.namesKey===key)detail.namesKey='';});
+}
+const called=name=>app.currentDetail?.called?.[name]||name;
+/** Copies a link of what is open. It holds the name of the work, and nothing of the subscription. */
+async function shareWork(what){
+  if(!what?.name)return;
+  const server=await request('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'cloud'})}).catch(()=>null);
+  try{await navigator.clipboard.writeText(linkOf(what,server?.ready?server.address:''));toast(label('اللينك اتنسخ. ابعته لصاحبك وهيلاقيه في اشتراكه'));}catch{toast(label('تعذر النسخ'),true);}
+}
+const yearOf=item=>Number(/(?:19|20)\d{2}/.exec(String(item?.year||app.currentInfo?.info?.releaseDate||''))?.[0])||0;
 // Photos arrive after the page is drawn; people step onto the stage as theirs do.
 function loadCastPhotos(detail,names){
   const list=names.slice(0,40),key=list.join('|');if(!settings.images||!list.length||detail.photoKey===key)return;
@@ -1746,12 +1762,12 @@ function photoCredit(names,photos){
 /** The people who are not on the stage, by name. */
 function castLine(names){
   if(!names.length)return '';
-  return '<p class="film-names"><span>'+e(label('بطولة'))+'</span>'+names.slice(0,14).map(name=>'<button type="button" data-action="cast-search" data-name="'+e(name)+'" dir="auto">'+e(name)+'</button>').join('')+(names.length>14?'<button type="button" data-action="cast-all">'+e(label('عرض الكل'))+'</button>':'')+'</p>';
+  return '<p class="film-names"><span>'+e(label('بطولة'))+'</span>'+names.slice(0,14).map(name=>'<button type="button" data-action="cast-search" data-name="'+e(name)+'" dir="auto">'+e(called(name))+'</button>').join('')+(names.length>14?'<button type="button" data-action="cast-all">'+e(label('عرض الكل'))+'</button>':'')+'</p>';
 }
 function castMarkup(names,all,photos={}){
   if(!names.length)return '';
   const shown=all?names:names.slice(0,12);
-  return '<section class="cast-chips"><h3>'+e(label('بطولة'))+'</h3><div>'+shown.map(name=>'<button type="button" data-action="cast-search" data-name="'+e(name)+'" title="'+e(name)+'"><i aria-hidden="true">'+icon('user')+(safeImage(photos[name]?.url)?'<img src="'+e(safeImage(photos[name].url))+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">':'')+'</i><span dir="auto">'+e(name)+'</span></button>').join('')+
+  return '<section class="cast-chips"><h3>'+e(label('بطولة'))+'</h3><div>'+shown.map(name=>'<button type="button" data-action="cast-search" data-name="'+e(name)+'" title="'+e(called(name))+'"><i aria-hidden="true">'+icon('user')+(safeImage(photos[name]?.url)?'<img src="'+e(safeImage(photos[name].url))+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">':'')+'</i><span dir="auto">'+e(called(name))+'</span></button>').join('')+
     (names.length>shown.length?'<button type="button" data-action="cast-all"><i aria-hidden="true">+'+(names.length-shown.length)+'</i><span>'+e(label('عرض الكل'))+'</span></button>':'')+'</div>'+photoCredit(shown,photos)+'</section>';
 }
 function renderDetails() {
@@ -1786,7 +1802,7 @@ function renderDetails() {
     return `<button type="button" data-season-jump="${e(k)}" aria-pressed="${String(selectedSeason)===k}"><strong>${e(label('الموسم'))} ${e(k)}</strong><small>${e(homeWords()[2])} <bdi>${number(done)} / ${number(total)}</bdi></small><progress value="${done}" max="${total||1}"></progress></button>`;
   }).join('');
   const metaList=[[director,'الإخراج']].filter(([v])=>v);
-  loadCastPhotos(selected,cast);
+  loadCastPhotos(selected,cast);loadActorNames(selected,cast);
   // A wide picture that is already there stays; the clean one is used when it comes first.
   const drawn=selected.art||{};selected.wide||=drawn.wide||wideOf(meta)||wideOf(item);
   const poster=drawn.poster||(settings.images?bigger(historyArt(item)||cover):'');
@@ -2261,7 +2277,7 @@ async function play(item, type, id = item.id, ext = item.extension, options = {}
     try {
       artPlayer = mountArtPlayer(video, {
         previous:()=>playCinemaQueueOffset(-1),next: () => playCinemaQueueOffset(1), queue: () => showNovaSidebar('queue'),
-        sources: () => {openChoiceMenu('sourceChoices');}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen, pip:togglePip, cast:()=>openTelevisions(),
+        sources: () => {openChoiceMenu('sourceChoices');}, back:()=>seekInVideo(-10), forward:()=>seekInVideo(10), fullscreen: toggleCinemaFullscreen, pip:togglePip, cast:()=>openTelevisions(), share:()=>{const p=app.currentPlayback,now=nowPlaying();if(p?.item)void shareWork({type:p.type,name:p.type==='live'?p.item.name:plainTitle(p.item.name),year:yearOf(p.item),season:now?.season,episode:now?.episode});},
         captions: () => cinemaOpenAdvancedAt('#novaCaptionSelect'), quality: () => cinemaOpenAdvancedAt('#qualitySelect'),
         volume: setCinemaVolume, mute: toggleCinemaMute
       }, settings.language);
@@ -3440,6 +3456,7 @@ document.addEventListener('click', async ev => {
 
     if (action === 'unified-more') {await searchUnifiedLibrary(true);return;}
     if(action==='wrong-work'){matchWork();return;}
+    if(action==='share-detail'||action==='share-episode'){const {item,type}=app.currentDetail||{};if(item)await shareWork({type,name:plainTitle(item.name),year:yearOf(item),...(action==='share-episode'?{season:Number(app.activeSeason)||1,episode:Number(node.dataset.number)}:{})});return;}
     if(action==='ratings-edit'||action==='ratings-cancel'){
       const editor=node.closest('[data-key-row]').querySelector('.key-editor');
       editor.hidden=action==='ratings-cancel';editor.querySelector('input').value='';
@@ -4158,7 +4175,7 @@ function refineSearch(query){
 }
 async function showGlobalResults(exclude=[],onResults=null){
  const excluded=new Set((Array.isArray(exclude)?exclude:[]).map(aliasKey));
- const input=$('#searchInput'),q=input.value.trim();if(!q){hideGlobalResults();return;}smart.close();
+ const input=$('#searchInput'),sent=unpack(input.value);if(sent)input.value=sent.name;const q=input.value.trim();if(!q){hideGlobalResults();return;}smart.close();
  searchAbort?.abort();searchAbort=new AbortController();const rev=++globalRevision;globalCursor=-1;globalChoices=[];globalShown=100;redrawResults=null;
  const box=$('#globalResults');box.setAttribute('aria-busy','true');box.hidden=false;$('#mainView').hidden=true;
  const narrowed=refineSearch(q);

@@ -8,7 +8,7 @@ export {MEDIA};
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[],media=new Map(),erased=[];let mediaSeq=0;
- let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,pollId=0;
+ let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,pollId=0,wishes=[],wishId=0;
  function voice(data,person){
   const time=now();person.called=time;
   const users=[host,...admitted()];
@@ -77,7 +77,7 @@ export function socialRoom(guests,now=Date.now){
   const film_=clock&&{t:at(),length:clock.length,playing:clock.playing};
   return {title,sub,place,look,clock:film_,shared,control:!g||shared||g.number===moderator,...(g?{}:{asks}),host:{name:host.name,country:host.country||''},inside:[host,...people].filter(p=>p.called!==undefined&&now()-p.called<3000).map(p=>p.number||0),
    speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
-   moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,
+   moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,wishes:wishes.map(w=>({...w})),
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
    people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,country:p.country||'',blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,late:late(p)})),
@@ -141,6 +141,12 @@ export function socialRoom(guests,now=Date.now){
    if(op==='start'&&view().canStart){phase='countdown';deadline=now()+5000}
    if(op==='cancel'&&phase==='countdown')phase='lobby';
   }
+  // What a guest would like to see next, or only that a vote is opened: one wish of each, until the host has seen to it.
+  if(op==='wish'&&g){
+   const value=typeof text==='string'?text.trim().slice(0,80):'';if(now()<(g.nextWish||0))return {...view(g),error:'انتظر لحظة قبل الإرسال'};g.nextWish=now()+2500;
+   wishes=[...wishes.filter(w=>w.number!==g.number),{id:++wishId,number:g.number,name:g.name,text:value}].slice(-12);
+  }
+  if(op==='granted'&&(!g||g.number===moderator))wishes=wishes.filter(w=>w.id!==data.wish);
   if(op==='erase'){const i=messages.findIndex(m=>m.seq===data.seq);if(i>=0&&(!g||g.number===moderator||messages[i].number===g.number)){media.delete(messages[i].media?.id);messages.splice(i,1);erased.push(data.seq);if(erased.length>60)erased.shift();}}
   if(op==='send'){
    const {kind,mime,file}=data,size=typeof file==='string'?file.length*.75:0;

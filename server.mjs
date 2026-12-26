@@ -15,6 +15,7 @@ import {normalizeSearchText} from './public/shared/nova-search.js';
 import {episodeSearch} from './desktop/episode-search.mjs';
 import {publicMetadata} from './desktop/public-metadata.mjs';
 import {castPhotos,workTitle} from './desktop/cast-photos.mjs';
+import {actorNames} from './desktop/actor-names.mjs';
 import {titleArt} from './desktop/title-art.mjs';
 import {createLivePlayer} from './desktop/live-stream.mjs';
 import {driveLibrary} from './desktop/drive-library.mjs';
@@ -123,6 +124,7 @@ export const matchNews={
   async times(){return await sports.wanted()?remind.times():[];},renew:()=>renewSports(true)
 };
 const artwork=titleArt({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'title-art-v1.json')});
+const written=actorNames({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'actor-names-v1.json')});
 const faces=castPhotos({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'cast-photos-v3.json'),identify:({title,type,year})=>identityIndex.resolve(title,{type,year,exact:true,lang:/[\u0600-\u06ff]/.test(title)?'ar':'en'})});
 const stories=localizedStories({fetchImpl:(...args)=>metadataFetch(...args),file:join(DATA_DIR,'stories-v1.json')});
 let library;
@@ -1287,6 +1289,11 @@ async function route(req, res) {
     const type=reqUrl.searchParams.get('type')==='series'?'series':'movie',given=reqUrl.searchParams.get('imdb')||'';
     const work=given?null:await knownWork({profile:reqUrl.searchParams.get('profile'),id:reqUrl.searchParams.get('id'),type});
     return json(res,{...await artwork.find(given||(work&&!work.unknown?work.imdb:'')).catch(()=>({})),fixed:work?.state==='fixed',later:!given&&!work});
+  }
+  // Arab actors are written in Arabic and the others in Latin letters, whatever the seller wrote.
+  if(req.method==='GET'&&path==='/api/actor-names'){
+    const names=reqUrl.searchParams.getAll('name').slice(0,40).map(n=>n.slice(0,100));
+    return json(res,{names:names.length?await written(names,{arab:/[\u0600-\u06ff]/.test(reqUrl.searchParams.get('title')||'')}).catch(()=>({})):{}});
   }
   if(req.method==='GET'&&path==='/api/cast-photos'){
     const names=reqUrl.searchParams.getAll('name').slice(0,40).map(n=>n.slice(0,100));

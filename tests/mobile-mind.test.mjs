@@ -17,7 +17,7 @@ test('each tool of the phone has a name of its own, and a typed step knows the s
 });
 test('what the model asks for is held within bounds',()=>{
  const s=m.stepOf('find',{type:'game',titles:['Dark (2017)',7,'<b>x','',null],genres:['comedy','nothing'],year_from:3000,rating_min:99,sort:'newest'});
- assert.deepEqual(s.find,{type:'all',titles:['Dark (2017)','7','b x'],genres:['comedy'],from:0,to:0,rating:0,sort:'new'});
+ assert.deepEqual(s.find,{type:'all',titles:['Dark (2017)','7','b x'],people:[],genres:['comedy'],from:0,to:0,rating:0,sort:'new'});
  assert.equal(m.stepOf('page',{page:'settings'}).page,'home');assert.equal(m.stepOf('app',{action:'delete_all'}).action,'');assert.equal(m.stepOf('theme',{look:'x'}).look,'');assert.equal(m.stepOf('play',{ref:2}).ref,2);
  assert.equal(m.stepIn({say:'أهو',do:{tool:'page',page:'sports'}}).page,'sports');assert.equal(m.stepIn({say:'x'}).tool,'none');
 });
@@ -34,4 +34,20 @@ test('the works that the model names are looked for in the library, and the miss
  const src=file('mobile/www/store.js'),a=src.indexOf(' seek({'),b=src.indexOf('\n copies:',a),seek=(await import(data(`export default (parts,genresOf)=>({${src.slice(a,b)}}).seek`))).default({movie:s},()=>[]);
  const r=seek({type:'movie',titles:['Inception (2010)','The Matrix (1999)','الفيل الأزرق (2014)','Interstellar (2014)','Heat (1995)']});assert.deepEqual(r.rows.map(x=>x.i),['1','3','2']);assert.deepEqual(r.lack,['The Matrix (1999)','Heat (1995)']);
  assert.deepEqual(seek({type:'movie',from:2000,rating:8.5,sort:'best'}).rows.map(x=>x.i),['1','2']);assert.equal(seek({type:'movie',titles:['Old One'],from:2000}).rows.length,0);
+});
+test('what a person wants is understood without any model',async()=>{
+ const {sense:s}=await import(page('sense.js'));assert.deepEqual([s('هات أفلام عادل امام').words,s('هات أفلام عادل امام').as[0],s('هات أفلام عادل امام').find.type],['عادل امام','people','movie']);
+ assert.deepEqual([s('عاوز فيلم صايع بحر').words,s('عاوز فيلم صايع بحر').as[0]],['صايع بحر','titles']);assert.equal(s('ازيك').hello,true);assert.equal(s('وقف').player,'pause');assert.equal(s('افتح التنزيلات').page,'downloads');assert.equal(s('كمل اللي كنت بتفرج عليه').recent,true);assert.equal(s(''),null);
+});
+test('Arabic, English, both together and Arabic in Latin letters are understood alike',async()=>{
+ const {sense:s}=await import(page('sense.js')),wish=t=>{const w=s(t);return [w.words,w.as[0],w.find.type,w.find.genres[0],w.find.land].filter(Boolean).join('|');};
+ for(const t of ['3ayez film Inception','find me the movie Inception','عاوز فيلم Inception','do you have the movie Inception'])assert.equal(wish(t),'inception|titles|movie',t);
+ for(const t of ['3awez aflam adel emam','movies with Adel Emam','هات movies لـ Adel Emam'])assert.equal(wish(t),'adel emam|people|movie',t);
+ for(const t of ['show me comedy movies','hat aflam comedy','what are the best comedy movies','عاوز أفلام تضحك'])assert.equal(wish(t),'movie|comedy',t);
+ for(const t of ['turkish series','وريني المسلسلات التركي','hat mosalsalat turkish'])assert.equal(wish(t),'series|tr',t);
+ assert.equal(s('series like Breaking Bad').like,'breaking bad');assert.equal(s('رشحلي فيلم زي Inception').like,'inception');assert.equal(s('turn it up').player,'louder');assert.equal(wish('sha8al film el gezira'),'el gezira|titles|movie');assert.equal(wish('حب البنات'),'حب البنات|titles|all');
+});
+test('a name that is written as it sounds finds its film',async()=>{
+ const c=await import(page('catalog.js'));assert.equal(c.bones('انسبشن'),c.bones('Inception'));assert.equal(c.bones('el gezira'),c.bones('الجزيرة'));assert.equal(c.bones('3omar we salma'),c.bones('عمر وسلمى'));assert.equal(c.bones('صايع باهر'),c.bones('صايع بحر'));assert.notEqual(c.bones('ليل المدينة'),c.bones('حكاية شارع'));
+ const s=c.shelf('movie',[{i:'1',n:'Inception (2010)',c:'1',l:'',r:8,a:1},{i:'2',n:'صايع بحر (2004)',c:'1',l:'',r:7,a:2}],[{id:'1',name:'x'}]);assert.equal(s.guess('انسبشن')[0]?.i,'1');assert.equal(s.guess('صايع باهر')[0]?.i,'2');assert.equal(s.guess('بتنجان').length,0);
 });

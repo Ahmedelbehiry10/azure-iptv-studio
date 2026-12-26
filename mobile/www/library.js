@@ -20,7 +20,13 @@ export const lib={
  async refresh(){if(!this.now||this.busy===this.now.id)return;const a=this.now;this.busy=a.id;this.failed='';try{const r=await ask('refresh');if(this.now===a){this.sizes=r.sizes;this.at=r.at;}}catch(e){if(this.now!==a)return;this.failed=e.message;throw e;}finally{if(this.busy===a.id)this.busy=false;}},
  async join(x){const a=await shell.join(x);this.accounts=[...this.accounts.filter(o=>o.id!==a.id),a];await this.use(a);return a;},
  async part(id){await shell.part(id);await ask('forget',{account:id}).catch(()=>{});this.accounts=this.accounts.filter(a=>a.id!==id);for(const k of Object.keys(seen))if(k.startsWith(id+':'))delete seen[k];save('seen',seen);loved=loved.filter(r=>r.acc!==id);save('loved',loved);for(const k of Object.keys(follows))if(k.startsWith(id+':'))delete follows[k];keepFollows();if(this.now?.id===id){this.now=null;this.sizes={movie:0,series:0,live:0};if(this.accounts[0])await this.use(this.accounts[0]);}},
- list:(type,q)=>ask('list',{type,ask:q}),cats:type=>ask('cats',{type}),front:()=>ask('front',{day:Math.floor(Date.now()/864e5)}),find:text=>ask('find',{text}),copies:(type,i)=>ask('copies',{type,i}),one:(type,i)=>ask('one',{type,i}),match:works=>ask('match',{works}),tv:x=>ask('tv',x),seek:x=>ask('seek',x),
+ list:(type,q)=>ask('list',{type,ask:q}),cats:type=>ask('cats',{type}),front:()=>ask('front',{day:Math.floor(Date.now()/864e5)}),find:text=>ask('find',{text}),copies:(type,i)=>ask('copies',{type,i}),one:(type,i)=>ask('one',{type,i}),match:works=>ask('match',{works}),tv:x=>ask('tv',x),
+ /** What the assistant looks for. The works of a person are asked of the internet first, by each spelling of the name. */
+ async seek(x){
+  if(!x.people?.length)return ask('seek',x);const {played}=await import('./knowing.js'),late=new Promise(ok=>setTimeout(()=>ok([]),9000));
+  const all=(await Promise.all(x.people.slice(0,4).map(n=>Promise.race([played(n).catch(()=>[]),late])))).flat(),seen=new Set(),works=all.filter(w=>{const k=w.type+w.name+w.year;return !seen.has(k)&&seen.add(k);});
+  const r=await ask('seek',{...x,works});return r.rows.length||x.type==='all'?r:ask('seek',{...x,type:'all',works});
+ },
 
  /* ---- one title ---- */
  async about(r){

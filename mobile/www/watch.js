@@ -1,6 +1,8 @@
 /* The player. The phone plays the film under the page; here are the keys over it, and what they do. */
 import {shell} from './shell.js';
 import {lib,pic} from './library.js';
+import {saves} from './downloads.js';
+import {send} from './share.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
 const WHY={line:'النت قطع أو السيرفر مش بيرد',refused:'السيرفر رفض التشغيل. ممكن الاشتراك شغال على جهاز تاني',gone:'الملف ده مش موجود على السيرفر',server:'السيرفر عنده مشكلة دلوقتي',format:'الموبايل ده مش بيعرف يشغّل النوع ده'},
  FAR={...WHY,format:'التليفزيون ده مش بيعرف النوع ده. جرّب «مرآة الشاشة» أو طريقة تانية',away:'التليفزيون مش ظاهر على الشبكة. اتأكد إنه شغال',unasked:'التليفزيون ما فتحش الفيلم. اتأكد إن الموبايل والتليفزيون على نفس الواي فاي',noanswer:'التليفزيون ما ردش. جرّب تقفله وتفتحه',lost:'الاتصال بالتليفزيون قطع',screen:'ما قدرناش نوصل للتليفزيون'};
@@ -14,7 +16,7 @@ const does=(cmd,x={})=>tv?shell.tvDo(cmd,x.t??0):shell.film(cmd,x);
 
 function start(at){
  token=String(++serial);f={wait:true,t:at||0,d:0,whole:0};tracks={};saved=Date.now();want=null;said='';
- const x=ep||row,what={account:lib.now.id,token,type:row.k,i:ep?ep.i:row.i,e:ep?ep.x||'':row.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live,at:Math.round(at||0)};
+ const x=ep||row,what={account:lib.now.id,token,type:row.k,i:ep?ep.i:row.i,e:ep?ep.x||'':row.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live,at:Math.round(at||0),...(live?{}:{save:saves.done(row,ep)})};
  if(tv){const known=ep?(ep.m||0)*60:lib.seen(row)?.d||0;return shell.tv({...what,tv:tv.id,title:ep?`${row.t} · ${ep.s}×${ep.e}`:row.t,whole:known}).catch(()=>{f={error:'line'};paint();});}
  return shell.play(what).then(()=>{if(fast!==1&&!live)shell.film('speed',{v:fast});fit();shell.film('words',{v:app.pref.words||1});},()=>{f={error:'line'};paint();});
 }
@@ -71,11 +73,11 @@ function seek(t){want=t;hold={at:Date.now()};f.t=t;does('seek',{t});paint();}
 /* ---- the keys ---- */
 function build(){
  const s=S.watch,head=el('div','head'),line=el('div','line'),track=el('div','track'),range=el('input'),low=el('div','low');head.append(el('h2'),el('small'));
- const bar=app.bar(round('home','رجوع',()=>watch.leave()),head,el('span','ends'));bar.lastChild.append(round('cast','اعرض على التليفزيون',()=>screens()),round('small','نافذة صغيرة',()=>app.shrink()),round('gear','الصوت والترجمة',()=>options()));
+ const bar=app.bar(round('home','رجوع',()=>watch.leave()),head,el('span','ends'));bar.lastChild.append(round('cast','اعرض على التليفزيون',()=>screens()),round('small','نافذة صغيرة',()=>app.shrink()),round('share','ابعت لينك',()=>{if(row)void send(row,ep);}),round('gear','الصوت والترجمة',()=>options()));
  const keys=el('div','keys');keys.append(button('round jump back10','ارجع ١٠ ثواني','back',()=>jump(-10)),button('round jump zap','القناة اللي قبلها','prevch',()=>{step?.(-1);wakeKeys();}),button('round g play','تشغيل','play',()=>watch.toggle()),button('round jump zap','القناة اللي بعدها','nextch',()=>{step?.(1);wakeKeys();}),button('round jump next10','قدّم ١٠ ثواني','next',()=>jump(10)));
  Object.assign(range,{type:'range',min:0,step:1,value:0});range.setAttribute('aria-label','مكان الفيلم');range.oninput=()=>{hold=true;f.t=+range.value;paint();wakeKeys();};range.onchange=()=>{hold=false;seek(+range.value);};
  track.append(range,el('i'));line.dir='ltr';line.append(el('span','at'),track,el('span','all'));low.append(line,el('div','more'));low.lastChild.append(button('pill','الحلقة اللي بعدها','',()=>next()),button('pill fit','','',()=>{fill=!fill;app.pref.film=fill?'fill':'whole';app.savePref();if(fill&&!wide())lie(true);fit();paint();}),button('pill home','ارجع للموبايل','',()=>home()),round('full','شاشة كاملة',()=>lie(!lying),'turn'));
- const say=el('div','say');say.append(el('strong'),el('p'),button('main','جرّب تاني','',()=>start(live?0:f.t)),button('pill other','شغّله على الموبايل','',()=>home()));const where=el('div','where');where.append(el('i'),el('p'),el('div','type'));
+ const say=el('div','trouble');say.append(el('strong'),el('p'),button('main','جرّب تاني','',()=>start(live?0:f.t)),button('pill other','شغّله على الموبايل','',()=>home()));const where=el('div','where');where.append(el('i'),el('p'),el('div','type'));
  s.replaceChildren(el('div','feel'),el('i','spin'),say,where,keys,bar,low,el('div','gauge g'));feel(s.firstChild);
  pill.type='button';pill.innerHTML=icon('cast');pill.append(el('span'));pill.onclick=()=>{came=app.now();app.go('watch');wakeKeys();};document.body.append(pill);
 }
@@ -86,7 +88,7 @@ function paint(){
  const r=$('.track input');if(!live){r.max=Math.round(f.d||1);if(hold!==true)r.value=f.t;$('.track>i').style.setProperty('--at',(f.d?f.t/f.d*100:0)+'%');$('.track>i').style.setProperty('--buffer',(f.d?Math.min(100,(f.b||0)/f.d*100):0)+'%');$('.at').textContent=clock(f.t);$('.all').textContent=clock(f.d);}
  const [nextKey,fit]=$('.more').children;nextKey.hidden=!eps||eps.indexOf(ep)>=eps.length-1;s.classList.toggle('is-ending',!nextKey.hidden&&f.d>120&&f.d-f.t<40);fit.textContent=fill?'الصورة بمقاسها':'املى الشاشة';
  s.classList.toggle('is-tv',!!tv);S.live.classList.toggle('is-tv',!!tv);if(tv){const w=$('.where'),typed=tv.code&&!f.started&&!f.error;s.classList.toggle('is-typing',!!typed);w.children[1].textContent=typed?'افتح المتصفح في التليفزيون واكتب العنوان ده':f.started?`شغال على ${tv.name}`:`بنوصّل ${tv.name}`;w.lastChild.replaceChildren(...(typed?[el('b','',tv.at),el('span','','وبعدين الكود'),el('b','',tv.code)]:[]));pill.lastChild.textContent=`${row.t} · ${tv.name}`;const hole=S.live.querySelector('.tv-hole');if(hole)hole.dataset.tv=w.children[1].textContent;}else s.classList.remove('is-typing');
- if(f.error){$('.say strong').textContent='ما اشتغلش';const why=(tv?FAR:WHY)[f.error]||WHY.line;$('.say p').textContent=why;const box=S.live.querySelector('.tv-said small');if(box)box.textContent=why;}
+ if(f.error){$('.trouble strong').textContent='ما اشتغلش';const why=(tv?FAR:WHY)[f.error]||WHY.line;$('.trouble p').textContent=why;const box=S.live.querySelector('.tv-said small');if(box)box.textContent=why;}
 }
 export function wakeKeys(){const s=S.watch;s.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(tv)return;if(f.playing&&!document.querySelector('.back')&&hold!==true)s.classList.add('is-idle');else if(row&&app.now()==='watch')wakeKeys();},3600);}
 /** One tap shows the keys, two at a side jump, and a finger up or down changes the light or the sound. */
@@ -99,7 +101,7 @@ function feel(at){
  };
  at.onpointerup=e=>{
   if(!from)return;from=null;if(moved)return;const side=e.clientX/innerWidth,now=Date.now();
-  if(!live&&now-last<320&&Math.abs(e.clientX-lastX)<90&&(side<.36||side>.64)){clearTimeout(single);const d=side>.5?10:-10;jump(d);last=now;const w=el('i','wave '+(d>0?'is-right':''),(d>0?'+':'−')+'10');S.watch.append(w);setTimeout(()=>w.remove(),600);return;}
+  if(!live&&now-last<320&&Math.abs(e.clientX-lastX)<90&&(side<.36||side>.64)){clearTimeout(single);const d=side>.5?10:-10;jump(d);last=now;const w=el('i','ripple '+(d>0?'is-right':''),(d>0?'+':'−')+'10');S.watch.append(w);setTimeout(()=>w.remove(),600);return;}
   last=now;lastX=e.clientX;const s=S.watch,idleNow=s.classList.contains('is-idle');clearTimeout(single);single=setTimeout(()=>{if(idleNow)wakeKeys();else if(f.playing&&!tv)s.classList.add('is-idle');},live?0:230);
  };at.onpointercancel=()=>{from=null;};
 }

@@ -2,8 +2,9 @@
 import './node/buffer.js';
 import {net} from './net.js';
 import {sportsBoard} from './desktop/sports-board.mjs';
+import {sportsTables} from './desktop/sports-tables.mjs';
 import {matchReminders,wordsOf} from './desktop/sports-remind.mjs';
-const board=sportsBoard({dir:'sports',fetchImpl:net,books:'mine',pause:350}),remind=matchReminders({dir:'sports',board}),HOUR=36e5,MIN=6e4;
+const board=sportsBoard({dir:'sports',fetchImpl:net,books:'mine',pause:350}),remind=matchReminders({dir:'sports',board}),tables=sportsTables({dir:'sports',board,fetchImpl:net}),HOUR=36e5,MIN=6e4;
 let at=0;
 /** Brings what is due, and says when it is there. The page of a day is not asked for again before its time. */
 async function renew(force){
@@ -14,7 +15,8 @@ const later=force=>void renew(force).catch(()=>{});
 const ops={
  async menu(){const m=await board.menu();if(!m.busy)later(true);return {...m,remind:await remind.view()};},
  async matches({everything=false}){const got=await board.matches({everything,from:Date.now()-48*HOUR});return {...got,matches:await remind.mark(got.matches),remind:await remind.view()};},
- async live(){return board.live();},
+ async live({league}={}){return board.live(league?m=>board.follows(m)||m.league===league:undefined);},
+ table:({league})=>tables.table(league),team:({league,team})=>tables.results(league,team),
  async choose({leagues,teams}){const mine=await board.choose({leagues,teams});at=0;later(true);return mine;},
  fix:x=>board.fix(x),bell:({change})=>remind.set(change),
  async renew(){later(false);return board.wanted();},

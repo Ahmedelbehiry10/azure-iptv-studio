@@ -9,7 +9,10 @@ import {el,button,round,sheet,closeSheet,note,icon} from './ui.js';
 import {talker} from './shared/talk.js';
 import {spots} from './shared/speech-script.js';
 import {appHands} from './shared/app-hands.js';
-const REASONS={'no-key':'محتاج مفتاح Gemini الأول',denied:'جوجل رفض المفتاح. راجعه في صفحة «أنا»',limit:'الحد المجاني بتاع النهارده خلص عند جوجل. جرّب كمان شوية',credit:'رصيد المفتاح خلص عند جوجل','none-listed':'المفتاح ده مالوش موديل مناسب',offline:'مفيش إنترنت دلوقتي',service:'خدمة جوجل مش بترد دلوقتي. جرّب تاني',permission:'اسمح بالمايك من إعدادات الموبايل، أو اكتبلي',microphone:'المايك مش شغال. اكتبلي',quiet:'قفلت لما سكتنا. ناديني وقت ما تحب'};
+import {sense} from './sense.js';
+import {genresOf} from './desktop/smart-search.mjs';
+import {tongue,say} from './tongue.js';
+const REASONS={'no-key':'محتاج مفتاح Gemini الأول',denied:'جوجل رفض المفتاح. راجعه في صفحة «أنا»',limit:'الحد المجاني بتاع النهارده خلص عند جوجل. جرّب كمان شوية',credit:'رصيد المفتاح خلص عند جوجل','none-listed':'المفتاح ده مالوش موديل مناسب',offline:'مفيش إنترنت دلوقتي',service:'خدمة جوجل مش بترد دلوقتي. جرّب تاني',permission:'اسمح بالمايك من إعدادات الموبايل، أو اكتبلي',microphone:'المايك مش شغال. اكتبلي',quiet:'قفلت لما سكتنا. ناديني وقت ما تحب',deaf:'الموبايل ده مفيهوش خدمة تسمع الكلام. اكتبلي',silent:'مسمعتش حاجة. دوس على المايك واتكلم'};
 const why=r=>REASONS[r]||REASONS.service,KIND={movie:'فيلم',series:'مسلسل',live:'قناة'},BYE=/^(?:سلام|باي|خلاص|شكرا|شكرًا|اقفل|اسكت|مع السلامه|مع السلامة|bye|goodbye|stop)(?:\s+(?:خلاص|باي|سلام|يا\s+\S+|you))?[.!؟\s]*$/i,START=[['رشّحلي فيلم لليلة','find'],['ماتشات النهارده','ball'],['كمّل اللي كنت بتفرج عليه','play'],['عندك إيه كوميدي حلو؟','smile']];
 let app,worker=null,serial=0,ear=null,key='',ready=null;const waits=new Map();
 const line=()=>{if(!worker){worker=new Worker('mind.js',{type:'module'});worker.onmessage=({data})=>{if(data.talk)return ear?.(data.talk);const w=waits.get(data.id);waits.delete(data.id);w?.(data.ok);};worker.onerror=()=>{for(const w of waits.values())w({ok:false,reason:'service'});waits.clear();};}return worker;};
@@ -18,19 +21,21 @@ const speaker=()=>localStorage.getItem('infinity.speaker')||'Kore';
 const armed=()=>ready||=shell.mind().catch(()=>'').then(async k=>{key=k;if(k)await ask('key',{key:k});return !!k;});
 
 /* ---- what it shows ---- */
-const box=el('div','mind'),veil=el('i','veil'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),form=el('form','talk-line'),input=el('input','seek'),call=button('call g','نادي المساعد','',()=>open());
-const ball=orb(canvas);let on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',beat=0,turns=0,lastHeard='';
+const box=el('div','mind'),veil=el('i','veil'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),form=el('form','talk-line'),input=el('input','seek'),call=button('summon g','نادي المساعد','',()=>open());
+const ball=orb(canvas);let on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',asked=false,phone=null,spent=0,turns=0,lastHeard='';
 const nameOf=r=>r.type==='match'?helpSports.nameOf(r.match):r.t,ways=r=>r.type==='match'?[r.match.home?.name,r.match.away?.name,r.match.title].filter(Boolean):[r.t],keyOf=r=>r.type==='match'?'m'+r.match.id:r.k+r.i;
 /** Numbers the titles. One that was found before keeps its number. */
 const keep=rows=>rows.map(row=>{let k=found.findIndex(f=>keyOf(f)===keyOf(row));if(k<0)k=found.push(row)-1;else found[k]=row;return {ref:k+1,row};});
 const at=ref=>ref?found[ref-1]||null:shelf.length&&on&&!small?shelf[lit]?.row:app.now()==='title'?openNow():helpSports.front()?{type:'match',match:helpSports.front()}:watch.row;
-function open(){if(on&&small){small=false;paint();return;}if(on)return;on=true;small=false;document.activeElement?.blur?.();app.look=document.documentElement.dataset.look;ball.look(app.look);paint();ball.on();armed().then(k=>{if(!on)return;if(k)talk.start();else paint();});}
+function open(){if(on&&small){small=false;paint();return;}if(on)return;on=true;small=false;document.activeElement?.blur?.();app.look=document.documentElement.dataset.look;ball.look(app.look);paint();ball.on();armed().then(k=>{if(!on)return;if(k)start();else paint();});}
+/** Google's own line when there is a key with something left in it, and the ears of the phone when there is not. */
+function start(){asked=true;if(key&&Date.now()>spent)void talk.start();else void byPhone();}
 function paint(){
  document.body.classList.toggle('has-mind',on&&!small);box.classList.toggle('is-on',on);box.classList.toggle('is-small',small);box.classList.toggle('has-cards',!small&&shelf.length>0);box.dataset.now=now;box.inert=!on;call.classList.toggle('is-on',!on&&['home','movies','series','live','sports','title','find'].includes(app.now())&&!app.hosting);
- ball.think(now==='thinking'||now==='opening');starts.hidden=small||!!shelf.length||messages.length>0||!!said.textContent||!key;setup.hidden=small||ready===null||!!key||!on;form.hidden=!key;const live=['listening','speaking','thinking','opening'].includes(now)&&talk.on;mic.classList.toggle('is-live',live&&!talk.muted);mic.setAttribute('aria-pressed',String(live&&!talk.muted));mic.setAttribute('aria-label',live?talk.muted?'افتح المايك':'اقفل المايك':'اتكلم');
+ ball.think(now==='thinking'||now==='opening');starts.hidden=small||!!shelf.length||messages.length>0||!!said.textContent||!key&&!asked;setup.hidden=small||ready===null||!!key||!on||asked;form.hidden=ready===null;const live=['listening','speaking','thinking','opening'].includes(now)&&(talk.on||!!phone);mic.classList.toggle('is-live',live&&!talk.muted);mic.setAttribute('aria-pressed',String(live&&!talk.muted));mic.setAttribute('aria-label',live?talk.muted?'افتح المايك':'اقفل المايك':'اتكلم');
  const st=hint||({opening:'لحظة واحدة',listening:talk.muted?'المايك مقفول':'سامعك',thinking:'بفكّر',speaking:''})[now]||'';if(state.textContent!==st)state.textContent=st;
 }
-const state=el('p','state-word soft'),mic=button('round mic g','اتكلم','mic',()=>{if(!talk.on)return void talk.start();talk.mute(!talk.muted);paint();}),setup=el('div','setup');
+const state=el('p','state-word soft'),mic=button('round mic g','اتكلم','mic',()=>{if(phone)return quietPhone();if(!talk.on)return start();talk.mute(!talk.muted);paint();}),setup=el('div','setup');
 /** The words that were heard so far. Long talk scrolls away upwards. */
 function caption(words,me=false){if(me){mine.textContent=words;if(words)said.textContent='';}else{said.textContent=words.slice(-260).replace(/([.!؟?])(?=[^\s.!؟?\d…])/g,'$1 ');said.dir='auto';said.scrollTop=said.scrollHeight;}starts.hidden=true;}
 
@@ -68,15 +73,16 @@ const heardDone=()=>{const w=heard.trim();heard='';if(w){lastHeard=w;turns++;mes
 
 /* ---- what it does ---- */
 const brief=(row,ref)=>row.type==='match'?{ref,...helpSports.brief(row.match)}:{ref,name:row.t,type:row.k,...(row.y?{year:+row.y}:{}),...(row.r?{rating:row.r}:{}),...(row.g?{genres:row.g}:{}),...(lib.loves(row)?{in_favorites:true}:{})};
-const hands=appHands({over:()=>{const s=document.querySelector('.back .sheet');if(s)return [s];const p=app.S[app.now()==='fill'?'room':app.now()];return [p,document.querySelector('.dock')].filter(Boolean);},hidden:x=>['url','password'].includes(x.type)||!!x.closest('.s-join,.s-server,.setup,.mind-key'),accounts:()=>lib.accounts.map(a=>a.name),talkUi:'.mind,.call',lastWords:()=>({turn:turns,words:lastHeard})});
+const hands=appHands({over:()=>{const s=document.querySelector('.back .sheet');if(s)return [s];const p=app.S[app.now()==='fill'?'room':app.now()];return [p,document.querySelector('.dock')].filter(Boolean);},hidden:x=>['url','password'].includes(x.type)||!!x.closest('.s-join,.s-server,.setup,.mind-key'),accounts:()=>lib.accounts.map(a=>a.name),talkUi:'.mind,.summon',lastWords:()=>({turn:turns,words:lastHeard})});
 const PAGE={evening:'empty',search:'find'};
 async function run(step,_,stage=go=>go()){
  const t=step.tool,row=['play','details','favorite','show'].includes(t)?at(step.ref):null;if(['play','details','favorite','show'].includes(t)&&!row)return {ok:false,error:'There is no title with that number. Use find first, or matches for sports.'};
  if(t==='find'){
-  if(!lib.full)return {ok:false,error:'The library is empty: the person has to add their subscription first, or it is still being read.'};const r=await lib.seek(step.find),kept=keep(r.rows.slice(0,12));if(kept.length)stage(()=>show(kept));
-  return {ok:true,total:r.total,titles:kept.map(({ref,row})=>brief(row,ref)),...(r.lack?.length?{not_here:r.lack}:{})};
+  if(!lib.full)return {ok:false,error:'The library is empty: the person has to add their subscription first, or it is still being read.'};const r=await lib.seek(step.find),kept=keep(r.rows.slice(0,step.find.people?.length?20:12));if(kept.length)stage(()=>show(kept));
+  return {ok:true,total:r.total,titles:kept.map(({ref,row})=>brief(row,ref)),...(r.lack?.length?{not_here:r.lack}:{}),...(r.near?{note:'No title has exactly that name. These sound like it: ask whether one of them was meant.'}:{})};
  }
  if(t==='matches'){const {rows=[],...r}=await helpSports.look({when:step.when,text:step.text}),kept=keep(rows.map(match=>({type:'match',match})));if(kept.length)stage(()=>show(kept));return {...r,...(r.ok?{matches:kept.map(({ref,row})=>brief(row,ref))}:{})};}
+ if(t==='standings'){const m=step.ref?found[step.ref-1]:null;if(step.ref&&m?.type!=='match')return {ok:false,error:'There is no match with that number. Use matches first.'};const r=await helpSports.standings({view:step.view,text:step.text,by:step.by,match:m?.match});if(r.ok&&r.on_screen)shrink();return r;}
  if(t==='recent'){const kept=keep(lib.going().slice(0,8).map(s=>s.row));if(kept.length)stage(()=>show(kept));return {ok:true,titles:kept.map(({ref,row})=>{const s=lib.seen(row);return {...brief(row,ref),...(s?.ep?{season:s.ep.s,episode:s.ep.e}:{}),stopped_at_minute:Math.floor((s?.t||0)/60)};})};}
  if(t==='show'){
   const ref=found.indexOf(row)+1;stage(()=>{byHand=false;led={ref,at:reached};bring(ref);});let about='';if(row.type!=='match'&&row.k!=='live')about=(await Promise.race([lib.about(row).catch(()=>null),new Promise(ok=>setTimeout(ok,2500))]))?.plot||'';return {ok:true,...brief(row,ref),...(about?{about:about.slice(0,700)}:{})};
@@ -92,42 +98,85 @@ async function run(step,_,stage=go=>go()){
  if(t==='app'){
   const a=step.action;if(a==='back'){if(!small)shrink();else app.back();return {ok:true};}if(a==='follow_sport'||a==='unfollow_sport')return helpSports.follow(step.text,a==='follow_sport');
   if(a==='remind_match'||a==='forget_match'){const m=at(step.ref);return m?.type==='match'?helpSports.remind(m.match,a==='remind_match'):{ok:false,error:'There is no match with that number. Use matches first.'};}
+  if(a==='download'||a==='share'){const r=at(step.ref);if(!r||r.type==='match')return {ok:false,error:'Name the title first with find, and give its ref.'};const [,s,e]=/(\d+)\D+(\d+)/.exec(step.text||'')||[];return app[a==='share'?'shareLink':a](r,+s||0,+e||0);}
   if(a==='follow'||a==='unfollow'){const r=at(step.ref);if(r?.k!=='series')return {ok:false,error:'Only a series can be followed.'};if(lib.now.kind!=='xtream')return {ok:false,error:'This subscription does not tell of new episodes.'};if(!!lib.follows(r)!==(a==='follow'))await lib.follow(r);return {ok:true,following:!!lib.follows(r)};}
   if(['scroll_down','scroll_up','top','bottom'].includes(a)){shrink();return hands.scroll(a);}return {ok:false,error:'Unknown action.'};
  }
  if(t==='end'){soon();return {ok:true};}return {ok:true};
 }
-const context=()=>{const look=document.documentElement.dataset.look,manner={stark:'butler',gate:'guide'}[look],out={page:app.now()};if(manner)out.manner=manner;if(watch.on)out.playing=watch.row.t;if(on&&!small&&shelf[lit])out.pointed_at={ref:shelf[lit].ref,name:nameOf(shelf[lit].row)};else if(app.now()==='title'&&openNow())out.open_page={ref:0,name:openNow().t,type:openNow().k};return out;};
+const context=()=>{const look=document.documentElement.dataset.look,manner={stark:'butler',gate:'guide'}[look],out={page:app.now()};if(tongue.now!=='ar')out.language=tongue.now;if(manner)out.manner=manner;if(watch.on)out.playing=watch.row.t;if(on&&!small&&shelf[lit])out.pointed_at={ref:shelf[lit].ref,name:nameOf(shelf[lit].row)};else if(app.now()==='title'&&openNow())out.open_page={ref:0,name:openNow().t,type:openNow().k};return out;};
 
 /* ---- speaking ---- */
-const talk=talker({language:()=>'ar',history:()=>messages,now:context,answer:async()=>{},run,
+const talk=talker({language:()=>tongue.now,history:()=>messages,now:context,answer:async()=>{},run,
  api:{talk(op,x){if(op==='arm')return armed().then(k=>({mode:'gemini',reason:k?'':'no-key'}));if(op==='start')return ask('start',{...x,speaker:speaker()});if(op==='result'){tell('result',{call:x.id,name:x.name,response:x.response});return Promise.resolve();}if(op==='text'){tell('text',{text:x});return Promise.resolve();}if(op==='stop'){if(worker)tell('stop');return Promise.resolve();}return Promise.resolve();},onTalk(go){ear=go;return()=>{if(ear===go)ear=null;};},talkAudio(pcm){tell('audio',{pcm},[pcm.buffer]);},voiceTranscribe:async()=>''},
- on:{film:()=>watch.on&&!watch.tv,aloud:()=>true,duck:low=>watch.duck(low),level:v=>{if(now==='listening')ball.level(Math.min(1,v*7));},goodbye:()=>false,heardAll(){},failed(){},
+ on:{beside:true,film:()=>watch.on&&!watch.tv,aloud:()=>true,duck:low=>watch.duck(low),level:v=>{if(now==='listening')ball.level(Math.min(1,v*7));},goodbye:()=>false,heardAll(){},failed(){},
   heard(words,late){if(late){heard+=words;return;}saidDone();heard+=words;byHand=false;caption(heard.trim(),true);clearTimeout(bye);const w=heard.trim();if(BYE.test(w))bye=setTimeout(()=>{if(heard.trim()===w||!heard)finish();},900);},spoken:follow,turn(){heardDone();saidDone();led={ref:0,at:0};pointed='';},cut(words){answer=words;saidDone();},
   state(name,{reason='',mode=''}={}){
-   // There is no voice of its own on the phone: without the line, the person types.
-   if(mode==='local'){hint=why(reason);talk.end();now='asleep';paint();return;}
+   // Without the line the phone itself hears and speaks, and the person need not know the difference.
+   if(mode==='local'){talk.end();now='asleep';if(['limit','credit','cap'].includes(reason))spent=Date.now()+600000;if(on)void byPhone(reason);else paint();return;}
+   if(name==='asleep'&&on&&['limit','credit','service','offline'].includes(reason)){if(reason==='limit'||reason==='credit')spent=Date.now()+600000;now='asleep';return void byPhone(reason);}
    now=name;if(name==='asleep'){if(reason&&reason!=='ended'){hint=why(reason);if(reason==='quiet'){finish();note(why(reason));return;}}}else hint='';paint();
   }}});
 let bye=0;
 /** The last words are still heard, then everything is as it was. */
 function soon(){let spoke=false;const t0=Date.now();clearInterval(ending);ending=setInterval(()=>{if(now==='speaking'){spoke=true;return;}if(spoke||Date.now()-t0>(talk.on?4500:1900))finish();},300);}
-function finish(){clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();veil.replaceChildren();hung='';},450);}
+/* ---- the ears and the voice of the phone ---- */
+function quietPhone(){phone=null;shell.deaf();shell.hush();now='asleep';paint();}
+async function byPhone(reason=''){
+ if(phone)return;const me=phone={};let silent=0;if(reason==='limit'||reason==='credit')note('باقة جوجل خلصت دلوقتي. هكمّل معاك بصوت الموبايل');
+ while(phone===me&&on){
+  now='listening';hint='';paint();const {text='',why:w=''}=await shell.listen(tongue.voice).catch(()=>({why:'none'}));if(phone!==me||!on)return;
+  if(!text){if(w==='quiet'&&silent++<1)continue;phone=null;now='asleep';hint=REASONS[{permission:'permission',microphone:'microphone',line:'offline',quiet:'silent',ended:'silent'}[w]||'deaf'];paint();return;}
+  silent=0;if(BYE.test(text))return finish();const told=await type(text);if(phone!==me||!on)return;
+  // Something was opened: the ears close, so that the film is not taken for a wish.
+  if(small||watch.on){if(told)void shell.speak(told,tongue.voice);phone=null;now='asleep';paint();return;}
+  if(told){now='speaking';paint();ball.level(.7);await shell.speak(told,tongue.voice).catch(()=>{});}
+ }
+}
+shell.on('heard',m=>{if(phone&&m.text){byHand=false;caption(m.text,true);}});shell.on('loudness',m=>{if(phone&&now==='listening')ball.level(+m.text||0);});
+shell.on('saying',m=>{if(phone&&said.textContent){const at_=+m.text||0,hit=spots(said.textContent,names()).filter(h=>h.at<=at_+2).at(-1);if(hit&&!byHand&&!small)bring(hit.ref);ball.level(.35+Math.random()*.5);}});
+function finish(){if(phone)quietPhone();asked=false;clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();veil.replaceChildren();hung='';},450);}
 
 /* ---- typing ---- */
+/** Gives back what was said in answer, so that the phone can speak it. No message is left without a word. */
 async function type(words){
- words=words.trim();if(!words)return;hint='';byHand=false;caption(words,true);messages.push({role:'user',content:words});lastHeard=words;turns++;if(talk.type(words))return;
- typing?.abort();const stop=typing=new AbortController(),me=busy={};now='thinking';paint();
- try{for(let k=0;k<12;k++){
-  const r=await ask('step',{messages,now:context(),speaker:speaker()});if(stop.signal.aborted||busy!==me)return;
-  if(!r.ok){messages.pop();hint=why(r.reason);if(r.reason!=='no-key')await plain(words);return;}
-  const {step}=r;messages.push({role:'assistant',content:r.wrote});if(step.say){said.textContent=step.say;ball.level(.8);const hits=spots(step.say,names()),refs=[...new Set(hits.map(h=>h.ref))];refs.slice(0,5).forEach((ref,n)=>setTimeout(()=>{if(busy===me||!busy)if(!byHand&&on&&!small)bring(ref);},300+n*2300));}
-  if(step.tool==='none')return;const result=await run(step).catch(e=>({ok:false,error:String(e.message||e).slice(0,200)}));if(busy!==me)return;messages.push({role:'user',content:'[app] '+JSON.stringify(result).slice(0,6000)});
-  if(step.tool==='end'||result.ok&&step.say&&['play','details','page','player','favorite','theme','app'].includes(step.tool)&&step.player!=='status')return;
- }}finally{if(busy===me){busy=null;now='asleep';paint();}}
+ words=words.trim();if(!words)return '';asked=true;hint='';byHand=false;caption(words,true);messages.push({role:'user',content:words});lastHeard=words;turns++;if(talk.type(words))return '';
+ typing?.abort();const stop=typing=new AbortController(),me=busy={};now='thinking';paint();let told='';
+ try{
+  if(!key)return await plain(words);
+  for(let k=0;k<12;k++){
+   const r=await ask('step',{messages,now:context(),speaker:speaker()});if(stop.signal.aborted||busy!==me)return '';
+   if(!r.ok)return told||await plain(words,r.reason);
+   const {step}=r;messages.push({role:'assistant',content:r.wrote});if(step.say){told=said.textContent=step.say;ball.level(.8);const hits=phone?[]:spots(step.say,names()),refs=[...new Set(hits.map(h=>h.ref))];refs.slice(0,5).forEach((ref,n)=>setTimeout(()=>{if(busy===me||!busy)if(!byHand&&on&&!small)bring(ref);},300+n*2300));}
+   if(step.tool==='none')return told||await plain(words);const result=await run(step).catch(e=>({ok:false,error:String(e.message||e).slice(0,200)}));if(busy!==me)return '';messages.push({role:'user',content:'[app] '+JSON.stringify(result).slice(0,6000)});
+   if(step.tool==='end'||result.ok&&step.say&&(['play','details','page','player','favorite','theme','app'].includes(step.tool)&&step.player!=='status'||step.tool==='standings'&&step.view!=='read'))return told;
+  }return told;
+ }finally{if(busy===me){busy=null;now='asleep';paint();}}
 }
-/** Without the model, what was typed is looked for as it stands. */
-async function plain(words){const m=helpSports.asked(words);if(m){const r=await helpSports.look({when:m.when||'today',text:m.text}).catch(()=>({}));if(r.rows?.length)return show(keep(r.rows.map(match=>({type:'match',match}))));}const r=await lib.seek({type:'all',titles:[words]}).catch(()=>null);if(r?.rows.length)show(keep(r.rows.slice(0,12)));}
+const COUNT=n=>n===1?'لقيت واحد':n===2?'لقيت اتنين':n<11?`لقيت ${n}`:`لقيت ${n} عمل`,DID={pause:'وقّفته',resume:'كمّلنا',forward:'قدّمت شوية',back:'رجّعت شوية',louder:'عليت الصوت',quieter:'وطّيت الصوت',next:'الحلقة اللي بعدها',close:'قفلته'};
+/** Without the model the phone finds out by itself what was meant, does it, and says so. */
+async function plain(words,reason=''){
+ const tell=text=>{text=say(text);said.textContent=text;said.dir='auto';messages.push({role:'assistant',content:text});paint();return text;},put=(rows,text)=>{show(keep(rows));return tell(text);};
+ try{
+  const t=helpSports.askedTable(words);if(t){const r=await helpSports.standings(t);if(r.ok){shrink();return tell(`ده ${t.view==='tree'?'مخطط':'ترتيب'} ${r.competition}`);}return tell('مش لاقي جدول بالاسم ده. قول اسم البطولة كامل');}
+  const m=helpSports.asked(words);if(m){const r=await helpSports.look({when:m.when||'today',text:m.text}).catch(()=>({}));if(r.rows?.length)return put(r.rows.map(match=>({type:'match',match})),r.rows.length===1?'الماتش أهو':`${r.rows.length} ماتشات، قلّب فيهم`);return tell('مش لاقي ماتشات بالوصف ده');}
+  const w=sense(words);if(!w)return tell(reason&&!['no-key','unclear'].includes(reason)?why(reason):'قولي اسم فيلم أو مسلسل أو ممثل، أو نوع زي كوميدي وأكشن، وأنا أجيبه');
+  if(w.hello)return tell('أهلًا بيك! نفسك تتفرج على إيه؟');if(w.thanks)return tell('العفو، تحت أمرك');
+  if(w.who)return tell('أنا مساعدك. قولي اسم فيلم أو ممثل أو نوع، أو ماتش النهارده، وأنا أجيبه وأشغّله');
+  if(w.player){if(!watch.on)return tell('مفيش حاجة شغالة دلوقتي');const r=await watch.act(w.player,0,'');return tell(r.ok?DID[w.player]||'حاضر':'مش متاح دلوقتي');}
+  if(w.page){await run({tool:'page',page:w.page});return tell('حاضر');}
+  if(w.recent){const rows=lib.going().slice(0,8).map(s=>s.row);return rows.length?put(rows,'دي آخر حاجات كنت بتتفرج عليها'):tell('لسه ما بدأتش حاجة تكمّلها');}
+  if(!lib.full)return tell(lib.now?'المكتبة لسه بتتحمّل. ثواني وجرّب تاني':'ضيف اشتراكك الأول عشان أدوّر فيه');
+  // "زي Inception": the kinds of that work, best first, without the work itself.
+  if(w.like){const it=(await lib.seek({type:w.type==='all'?'all':w.type,titles:[w.like],n:3}).catch(()=>null))?.rows[0]||null,kinds=it?.g?genresOf(it.g):[];if(!it)return tell(`مالقيتش «${w.like}» عشان أجيب زيه`);if(!kinds.length)return put([it],`ده ${it.t}. مش لاقي نوعه مكتوب عشان أجيب زيه`);const got=await lib.seek({type:it.k,genres:kinds.slice(0,2),sort:'best',n:20}),rows=got.rows.filter(x=>x.i!==it.i);return rows.length?put(rows,`زي ${it.t}: ${COUNT(rows.length)}، أولهم ${rows[0].t}`):tell(`مالقيتش حاجة زي ${it.t}`);}
+  let r=null,near=null;if(!w.as.length)r=await lib.seek(w.find);else for(const way of w.as){const got=await lib.seek({...w.find,[way]:[way==='people'?w.words.replace(/^ل(?:ل|ال)?(?=\S{3})/,''):w.words]}).catch(()=>null);if(!got?.rows.length)continue;if(got.near){near||=got;continue;}r=got;break;}
+  // A word that was taken for a filler may belong to the name: "What We Do", "Something New".
+  if(!r&&!near&&w.whole&&w.whole!==w.words){const got=await lib.seek({...w.find,type:'all',titles:[w.whole]}).catch(()=>null);if(got?.rows.length)got.near?near=got:r=got;}
+  const close=!r&&!!near;r||=near;if(!r?.rows.length){shelf=[];return tell(w.words?`دوّرت على «${w.words}» ومالقيتوش في اشتراكك`:'مفيش حاجة بالوصف ده في اشتراكك');}
+  if(w.play&&!close&&(r.rows.length===1||w.as[0]==='titles')){await play(r.rows[0]);return tell(`بشغّل ${r.rows[0].t}`);}
+  return put(r.rows.slice(0,20),close?`مالقيتش «${w.words}» بالظبط. تقصد حاجة من دول؟`:r.rows.length===1?`لقيته: ${r.rows[0].t}`:`${COUNT(Math.max(r.total,r.rows.length))}، أولهم ${r.rows[0].t}`);
+ }catch{return tell('حصلت مشكلة وأنا بدوّر. جرّب تاني');}
+}
 
 /* ---- the key ---- */
 function keyForm(done){
@@ -146,9 +195,9 @@ function part(){
 export function helper(x){
  app=x;box.setAttribute('role','dialog');box.setAttribute('aria-label','المساعد');said.setAttribute('aria-live','polite');canvas.className='orb';canvas.setAttribute('aria-hidden','true');
  Object.assign(input,{type:'text',placeholder:'أو اكتبلي',enterKeyHint:'send',autocomplete:'off'});input.setAttribute('aria-label','اكتب للمساعد');form.append(round('close','اقفل المساعد',()=>finish()),input,mic);form.onsubmit=e=>{e.preventDefault();const w=input.value;input.value='';input.blur();void type(w);};
- starts.append(...START.map(([t,i])=>{const b=button('start-of g',t,'',()=>void type(t));b.insertAdjacentHTML('afterbegin',icon(i));return b;}));setup.append(el('h2','','المساعد بيسمعك ويرد عليك'),el('p','soft','محتاج مفتاح Gemini مجاني من حسابك في جوجل. نفس مفتاح تطبيق الويندوز ينفع هنا'),keyForm(()=>{paint();talk.start();}),button('row','مش دلوقتي','',()=>finish()));
- canvas.onclick=()=>{if(small){small=false;paint();}else if(talk.on)talk.hush();else if(key)talk.start();};
+ starts.append(...START.map(([t,i])=>{const b=button('start-of g',t,'',()=>void type(t));b.insertAdjacentHTML('afterbegin',icon(i));return b;}));setup.append(el('h2','','المساعد بيسمعك ويرد عليك'),el('p','soft','عشان الكلام يبقى طبيعي محتاج مفتاح Gemini مجاني من حسابك في جوجل. من غيره بيدوّر ويشغّل بصوت الموبايل'),keyForm(()=>{paint();start();}),button('row','كمّل من غير مفتاح','',()=>start()));
+ canvas.onclick=()=>{if(small){small=false;paint();}else if(phone)shell.hush();else if(talk.on)talk.hush();else start();};
  const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
- return {open,back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
+ return {open,back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
 }

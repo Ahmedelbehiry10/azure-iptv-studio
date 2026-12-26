@@ -1,23 +1,25 @@
 /* The room in the hand. The rules are those of public/party/social.js, and this is only how a phone and a tablet show them. */
 import {picture,recorder,shelf,calling,named,EMOJI} from './party/media.js';
 import {voiceControls,ducking} from './party/voice.js';
-import {clockText,lateText,faceSpots} from './party/lounge.js';
+import {clockText,lateText,faceSpots,crossTime,laneFor} from './party/lounge.js';
 import {icon,el,button,round,face,tint,letter,choice,sheet,closeSheet,note} from './ui.js';
+import {say as tr} from './tongue.js';
 import {shell} from './shell.js';
 const MOODS=['❤️','😂','👏','🔥','😮'];
 export function room({root,video,line,pref,keep,change,left,boss=null}){
  root.replaceChildren();root.innerHTML=`<div class="bar"><span class="ends"></span><button type="button" class="head"><h2 dir="auto"></h2><small></small></button><span class="ends"></span></div>
  <div class="keys" dir="ltr"></div><div class="mid" role="status"><strong></strong><p></p><div></div></div>
  <div class="under"><div class="asks"></div><div class="line" dir="ltr"><span class="at"></span><div class="track"><div class="on"></div><input type="range" min="0" max="1000" value="0" aria-label="مكان الفيلم"><i></i></div><span class="end"></span></div>
- <div class="call g"><button type="button" class="open"><span class="faces"></span><span class="word">المكالمة</span></button><span class="slot"></span></div></div>
- <div class="talk" role="log" tabindex="0"></div><div class="moods g"></div><div class="float" aria-hidden="true"></div>
+ <div class="call g"><button type="button" class="open"><span class="faces"></span><span class="word">المكالمة</span></button><span class="hand"></span><span class="slot"></span></div></div>
+ <div class="talk" role="log" tabindex="0"></div><div class="moods g"></div><div class="float" aria-hidden="true"></div><div class="fly" aria-hidden="true"></div>
  <div class="write"><div class="names g" hidden></div><div class="emoji g" hidden></div><form class="box g"><input type="text" maxlength="240" autocomplete="off" enterkeyhint="send" aria-label="رسالة للغرفة" placeholder="اكتب للغرفة"></form>
  <div class="tape g" hidden><i></i><b dir="ltr">0:00</b><span class="wave" dir="ltr"></span></div><button type="button" class="round mic"></button><input type="file" accept="image/*" hidden></div>`;
  const $=s=>root.querySelector(s),body=document.body,log=$('.talk'),input=$('form input'),mid=$('.mid'),seek=$('.track input'),send_=$('.mic'),form=$('form'),tapeBox=$('.tape'),picker=$('[type=file]'),names=$('.names'),emoji=$('.emoji');
  let state=null,base=0,last=0,serial=0,drawn=0,over=false,timer,idle,drag=null,frames=0,word='مستنيين صاحب السهرة يدخّلك',blocked,tape=null,starting=false,sending=false,counting,ends=0,playing=null,ducks=ducking(video),hideVote=0,votesKey='',phase='';
- const [lead,tail]=root.querySelectorAll('.ends');lead.append(round('home','اخرج من السهرة',()=>ask()));if(boss)tail.append(round('link','ادعي حد',()=>change('invite')));tail.append(round('turn','لف الشاشة',()=>change('turn')),round('full','املى الشاشة',()=>change('full')));
+ const [lead,tail]=root.querySelectorAll('.ends');lead.append(round('home','اخرج من السهرة',()=>ask()));if(boss)tail.append(round('link','ادعي حد',()=>change('invite')));tail.append(round('chat','اكتب للغرفة',()=>change('full'),'g talkback'),round('full','شاشة كاملة',()=>change('full')));
  const keys=$('.keys'),play=round('play','تشغيل',()=>toggle(),'g play');keys.append(round('back','رجوع 10 ثواني',()=>jump(-10),'jump'),play,round('next','تقديم 10 ثواني',()=>jump(10),'jump'));
  for(const m of MOODS)$('.moods').append(button('',m,'',()=>send({op:'react',text:m})));
+ const hand=$('.hand'),need=n=>()=>state?n():null,pollKey=button('tool','التصويت والطلبات','vote',need(()=>polls())),crowdKey=button('tool','اللي في الغرفة','people',need(()=>crew()));hand.append(pollKey,crowdKey,button('tool','الصوت والمايك','sound',need(()=>openCall())));
  const smile=button('tool','إيموجي','smile',()=>openEmoji(emoji.hidden)),image=button('tool','ابعت صورة','image',()=>picker.click());form.append(image,smile);
  const drop=button('tool','امسح التسجيل','bin',()=>{tape?.cancel();recording(false);});tapeBox.append(drop);
 
@@ -78,10 +80,12 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  function asks(){
   const rows=[];if(boss)for(const m of boss.asking.slice(0,3))rows.push([m.name+' عايز يدخل','دخّله',()=>boss.admit(m.id),()=>boss.refuse(m.id)]);
   if(steers())for(const p of state.people.filter(p=>p.late&&p.late.by>=15&&!p.self).slice(0,1))rows.push([`${p.name} متأخر ${lateText(p.late.by)}`,p.late.away?'استنّوه':'ارجعوا له',()=>bring(p)]);
-  const v=state.votes,key=JSON.stringify([rows.map(r=>r[0]+r[1]),v&&v.id!==hideVote?v:0,state.manager]),area=$('.asks');if(key===votesKey)return;votesKey=key;area.replaceChildren();
-  for(const [text,title,go,no] of rows){const r=el('div','ask g'),w=el('span','',text);w.dir='auto';r.append(w,button('',title,'',go));if(no)r.append(button('no','ارفض','close',no));area.append(r);}
+  const v=state.votes,key=JSON.stringify([rows.map(r=>r[0]+r[1]),v&&v.id!==hideVote?v:0,state.manager,state.wishes]),area=$('.asks');if(key===votesKey)return;votesKey=key;area.replaceChildren();
+  for(const [text,title,go,no] of rows){const r=el('div','ask g'),w=el('span','',tr(text));w.dir='auto';r.append(w,button('',title,'',go));if(no)r.append(button('no','ارفض','close',no));area.append(r);}
+  if(state.manager)for(const w of (state.wishes||[]).filter(w=>!person(w.number)?.self).slice(0,2)){const r=el('div','ask g'),t=el('span','',tr(w.name+(w.text?` نفسه في: ${w.text}`:' عايز تصويت على اللي جاي')));t.dir='auto';r.append(t,button('',boss?w.text?'شوفه':'اعمله':'تمام','',()=>{send({op:'granted',wish:w.id});if(boss)change(w.text?'wanted':'vote',w.text);}),button('no','مش دلوقتي','close',()=>send({op:'granted',wish:w.id})));area.append(r);}
   if(!v||v.id===hideVote)return;const box=el('div','vote g'),all=v.options.reduce((n,o)=>n+o.count,0);box.append(el('h3','',v.closed?'نتيجة التصويت':'نتفرج على إيه بعده؟'));
   v.options.forEach((o,n)=>{const b=el('button',o.mine?'is-mine':'');b.type='button';b.disabled=v.closed;b.style.setProperty('--part',all?o.count/all:0);const s=el('span','',o.text);s.dir='auto';b.append(s,el('b','',o.count));b.setAttribute('aria-pressed',String(o.mine));b.onclick=()=>send({op:'vote',vote:v.id,choice:n});box.append(b);});
+  const top=v.closed&&all?[...v.options].sort((a,b)=>b.count-a.count)[0]:null;if(boss&&top)box.append(button('win',`شغّل «${top.text}»`,'',()=>{hideVote=v.id;change('wanted',top.text);}));
   if(v.closed)box.append(button('quiet','إخفاء','',()=>{hideVote=v.id;votesKey='';asks();}));else if(state.manager)box.append(button('quiet','اقفل التصويت','',()=>send({op:'closeVote',vote:v.id})));area.append(box);
  }
  const bring=p=>{send({op:'ask',act:'wait',who:p.number});send({op:'forget',number:p.number});};
@@ -99,6 +103,13 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
   sheet(mine?'رسالتك':m.name,box=>{for(const [t,go,c] of rows)box.append(button('row '+(c||''),t,'',()=>{closeSheet();go();}));});
  }
  function rise(m){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<4;i++){const b=el('b','',m.text);b.style.setProperty('--x',(Math.random()*70-35).toFixed(0)+'px');b.style.animationDelay=i*150+'ms';b.style.fontSize=[36,26,32,24][i]+'px';$('.float').append(b);setTimeout(()=>b.remove(),3600);}}
+ /** With the chat out of sight each message goes over the film once, from left to right, at the pace of its length. */
+ const lanes=[];
+ function cross(m){
+  if(!body.classList.contains('is-bare')||m.reaction||document.hidden)return;const layer=$('.fly'),b=el('p','g'),who=el('b','',m.name);who.dir=b.dir='auto';who.style.setProperty('--c',tint(person(m.number)?.avatar));b.append(who,document.createTextNode(' '+(m.media?tr(m.media.kind==='voice'?'بعت رسالة صوتية':'بعت صورة'):m.text)));layer.append(b);
+  const W=layer.clientWidth,last=crossTime((m.text||'').length+m.name.length,W),turn=laneFor(lanes,{now:performance.now(),last});b.style.top=turn.lane*50+'px';{const from=performance.now()+(turn.wait||0),w=b.offsetWidth;lanes[turn.lane]={clear:from+last*(w+40)/(W+w),end:from+last};}
+  const go=b.animate([{transform:`translateX(${-b.offsetWidth-20}px)`},{transform:`translateX(${W+20}px)`}],{duration:last,delay:turn.wait||0,fill:'both',easing:'linear'});go.onfinish=()=>b.remove();
+ }
  const files=shelf(line.social);
  function spoken(m){
   const box=el('div','voice'),b=el('button'),wave=el('span','wave'),t=el('small'),sound=new Audio();b.type='button';box.dir=wave.dir='ltr';
@@ -122,27 +133,49 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  form.onsubmit=e=>{e.preventDefault();say();};
  input.onfocus=()=>{body.classList.add('is-typing');setTimeout(()=>{log.scrollTop=log.scrollHeight;},300);};input.onblur=()=>{body.classList.remove('is-typing');setTimeout(()=>{names.hidden=true;},180);};
  send_.onpointerdown=e=>e.preventDefault();send_.onclick=()=>tape?finish():input.value.trim()?say():record();
- async function post(make){if(sending)return;sending=true;root.classList.add('is-sending');try{const what=await make();if(what&&!over)await send({op:'send',...what});}catch{note('ما اتبعتتش. جرّب حاجة تانية');}finally{sending=false;root.classList.remove('is-sending');}}
+ async function post(make,short){if(sending)return;sending=true;root.classList.add('is-sending');try{const what=await make();if(what&&!over)await send({op:'send',...what});else if(short&&!over)note(short);}catch{note('ما اتبعتتش. جرّب حاجة تانية');}finally{sending=false;root.classList.remove('is-sending');}}
  picker.onchange=()=>{const f=picker.files[0];picker.value='';if(f)post(()=>picture(f));};
  function recording(on){if(!on)tape=null;tapeBox.hidden=!on;form.hidden=on;key();}
  async function record(){
   if(tape||starting||!state)return;if(state.blocked)return note('المشرف كتمك');starting=true;openEmoji(false);const wave=tapeBox.querySelector('.wave'),time=tapeBox.querySelector('b');wave.replaceChildren();time.textContent='0:00';
   try{const got=await recorder((s,loud)=>{time.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');const i=el('i');i.style.height=Math.max(4,loud*28)+'px';wave.append(i);while(wave.childElementCount>40)wave.firstChild.remove();},()=>finish());if(over)return got.cancel();tape=got;recording(true);}
-  catch{note('المايك مش متاح. راجع إذن التطبيق');}finally{starting=false;}
+  catch(e){note(e?.name==='NotAllowedError'?'المايك مقفول على التطبيق. افتحه من إعدادات الموبايل':'المايك مش متاح. ممكن برنامج تاني ماسكه');}finally{starting=false;}
  }
- function finish(){const t=tape;if(!t)return;recording(false);post(()=>t.finish());}
+ function finish(){const t=tape;if(!t)return;recording(false);post(()=>t.finish(),'التسجيل قصير أوي. دوس على المايك، اتكلم، وبعدين دوس إرسال');}
 
  /* ---- the call, and the sheets ---- */
  const sound=el('div','sound');sound.dataset.kept='';const voice=voiceControls(sound,line.call(),video,{stage:$('.slot')});
  const openCall=()=>sheet('المكالمة والصوت',b=>b.append(sound));$('.open').onclick=openCall;
- $('.head').onclick=()=>state&&sheet(`${state.people.length+1} في السهرة`,box=>{
-  for(const p of [person(0),...state.people]){const b=el('button','row who');b.type='button';const t=el('span');t.append(el('strong','',p.name),el('small','',[!p.number?'صاحب السهرة':state.moderator===p.number?'مشرف':'',own(p.number)?'أنت':'',state.inside?.includes(p.number)?'في المكالمة':'',p.late?'متأخر '+lateText(p.late.by):''].filter(Boolean).join(' · ')));b.append(face(p),t);b.onclick=()=>about(p.number);box.append(b);}
-  if(boss)box.append(button('row','ادعي حد','',()=>change('invite')),button('row','غيّر الفيلم','',()=>{closeSheet();change('pick');}),button('row','اعمل تصويت على اللي جاي','',()=>change('vote')),button('row',state.paused?'كمّلوا الفيلم':'خدوا استراحة','',()=>{send({op:'break',paused:!state.paused});closeSheet();}),choice('مين يتحكم في الفيلم',[[false,'أنا بس'],[true,'الكل']],!!state.shared,v=>send({op:'share',all:v})),choice('باب الغرفة',[['ask','بموافقتي'],['open','مفتوح']],boss.door,v=>{boss.door=v;}),choice('جودة الفيلم عند صحابك',[['low','توفير'],['mid','عالية'],['high','أعلى']],boss.level,v=>{boss.quality(v);keep('send',v);}));
-  box.append(choice('الفيلم',[['crop','مالي الشاشة'],['whole','الصورة كاملة']],pref.fit,v=>keep('fit',v)),choice('حجم الكلام',[['normal','عادي'],['big','كبير']],pref.text,v=>keep('text',v)),button('row','المكالمة والصوت','',openCall));
+ /** Who is here. The host silences or takes out from the row itself. */
+ function crew(){
+  sheet(`${state.people.length+1} في السهرة`,box=>{
+   for(const p of [person(0),...state.people]){
+    const line=el('div','seat-row'),b=el('button','row who');b.type='button';const t=el('span');t.append(el('strong','',p.name),el('small','',[!p.number?'صاحب السهرة':state.moderator===p.number?'مشرف':'',own(p.number)?'أنت':'',state.inside?.includes(p.number)?'في المكالمة':'',p.blocked?'مكتوم':'',p.late?'متأخر '+lateText(p.late.by):''].filter(Boolean).join(' · ')));b.append(face(p),t);b.onclick=()=>about(p.number);line.append(b);
+    if(p.number&&state.manager&&!p.self){const m=round(p.blocked?'mic':'mute',p.blocked?`اسمح لـ ${p.name} بالكلام`:`اكتم ${p.name}`,()=>{send({op:'restrict',number:p.number,blocked:!p.blocked});note(p.blocked?p.name+' يقدر يتكلم':p.name+' اتكتم');closeSheet();});m.setAttribute('aria-pressed',String(p.blocked));line.append(m);if(boss)line.append(round('out',`خرّج ${p.name}`,()=>evict(p)));}
+    box.append(line);
+   }
+   if(boss)box.append(button('row','ادعي حد','',()=>change('invite')));
+  });
+ }
+ const evict=p=>sheet(`تخرّج ${p.name}؟`,box=>box.append(el('p','soft','هيخرج من السهرة فورًا. يقدر يطلب يدخل تاني بنفس الدعوة'),button('row is-bad','أيوه، خرّجه','',()=>{closeSheet();boss.refuse(boss.id(p.number));}),button('row','لأ، سيبه','',()=>closeSheet())));
+ /** The next film: the host opens a vote, a guest asks for a film or for a vote. */
+ function polls(){
+  const v=state.votes,open=v&&!v.closed;
+  if(boss)return sheet('الفيلم اللي جاي',box=>{if(open)box.append(button('row','اقفل التصويت','',()=>{closeSheet();send({op:'closeVote',vote:v.id});}));else box.append(button('main','اعمل تصويت','',()=>change('vote')));for(const w of state.wishes||[])if(w.text)box.append(button('row',`${w.name}: ${w.text}`,'',()=>{closeSheet();send({op:'granted',wish:w.id});change('wanted',w.text);}));box.append(button('row','اختار الفيلم بنفسي','',()=>{closeSheet();change('pick');}));});
+  sheet('نفسك في إيه بعده؟',box=>{const f=el('form','ask-link'),i=el('input'),b=button('main','اطلبه من صاحب السهرة','',()=>{});i.maxLength=80;i.placeholder='اسم فيلم أو مسلسل';i.setAttribute('aria-label','اسم الفيلم');i.dir='auto';b.type='submit';f.noValidate=true;f.append(i,b);
+   const wish=text=>{closeSheet();if(!('wishes' in state))send({op:'chat',text:text?'نفسي نتفرج على: '+text:'ممكن نعمل تصويت على الفيلم اللي جاي؟'});else{send({op:'wish',text});note(text?'طلبك وصل لصاحب السهرة':'طلب التصويت وصل لصاحب السهرة');}};
+   f.onsubmit=e=>{e.preventDefault();const text=i.value.trim();if(text)wish(text);else i.focus();};box.append(f);if(!open)box.append(button('row','اطلب تصويت','',()=>wish('')));});
+ }
+ $('.head').onclick=()=>state&&sheet('السهرة',box=>{
+  box.append(button('row',`اللي في الغرفة · ${state.people.length+1}`,'',crew),button('row','المكالمة والصوت والمايك','',openCall));
+  if(boss)box.append(button('row','غيّر الفيلم','',()=>{closeSheet();change('pick');}),button('row','التصويت على اللي جاي','',polls),button('row',state.paused?'كمّلوا الفيلم':'خدوا استراحة','',()=>{send({op:'break',paused:!state.paused});closeSheet();}),choice('مين يتحكم في الفيلم',[[false,'أنا بس'],[true,'الكل']],!!state.shared,v=>send({op:'share',all:v})),choice('باب الغرفة',[['ask','بموافقتي'],['open','مفتوح']],boss.door,v=>{boss.door=v;}),choice('جودة الفيلم عند صحابك',[['low','توفير'],['mid','عالية'],['high','أعلى']],boss.level,v=>{boss.quality(v);keep('send',v);}));
+  else box.append(button('row','اطلب فيلم أو تصويت','',polls));
+  if(innerHeight>innerWidth)box.append(button('row',body.dataset.s==='fill'?'رجّع الشات تحت الفيلم':'الشات فوق الفيلم بالطول','',()=>{closeSheet();change('tall');}));
+  box.append(choice('الصورة',[['whole','كاملة من غير قص'],['crop','تملى الشاشة']],pref.fit,v=>keep('fit',v)),choice('حجم الكلام',[['normal','عادي'],['big','كبير']],pref.text,v=>keep('text',v)));
  });
  function about(n){
   const p=person(n);if(!p)return;const rows=[];
-  if(p.late&&steers())rows.push(['ارجعوا لمكانه',()=>bring(p)]);if(boss&&n)rows.push([state.moderator===n?'شيله من الإشراف':'خليه مشرف معاك',()=>send({op:'delegate',number:state.moderator===n?0:n})],['خرّجه من السهرة',()=>boss.refuse(boss.id(n))]);if(n&&state.manager&&!p.self)rows.push([p.blocked?'السماح بالكلام':'كتم الصوت',()=>send({op:'restrict',number:n,blocked:!p.blocked})]);
+  if(p.late&&steers())rows.push(['ارجعوا لمكانه',()=>bring(p)]);if(boss&&n)rows.push([state.moderator===n?'شيله من الإشراف':'خليه مشرف معاك',()=>send({op:'delegate',number:state.moderator===n?0:n})],['خرّجه من السهرة',()=>evict(p)]);if(n&&state.manager&&!p.self)rows.push([p.blocked?'السماح بالكلام':'كتم الصوت',()=>send({op:'restrict',number:n,blocked:!p.blocked})]);
   sheet(p.name,box=>{const s=el('p','soft',p.late?'متأخر '+lateText(p.late.by):!n?'صاحب السهرة':state.film?'بيتفرج معاك':'في الغرفة');box.append(s);for(const [t,go] of rows)box.append(button('row',t,'',()=>{closeSheet();go();}));});
  }
  const ask=()=>sheet(boss?'تنهي السهرة؟':'تخرج من السهرة؟',box=>box.append(...(boss?[el('p','soft','الغرفة هتقفل عند الكل')]:[]),button('main','كمّل السهرة','',()=>closeSheet()),...(boss?[button('row','سيبها شغالة وارجع للتطبيق','',()=>{closeSheet();change('pick');})]:[]),...(shell.small&&!video.hidden?[button('row','كمّل في نافذة صغيرة','',()=>change('small'))]:[]),button('row is-bad',boss?'انهي السهرة':'اخرج','',()=>{closeSheet();left();})));
@@ -152,7 +185,8 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
   $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`+(state.place&&state.film&&state.title?` · \u2068${state.title}\u2069`:'');
   if(blocked!==state.blocked){blocked=state.blocked;voice.restrict(!!blocked);}change('state',state);crowd();middle();asks();
   const low=log.scrollHeight-log.scrollTop-log.clientHeight<70;let fresh=false;
-  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);if(!first&&!own(m.number))change('word',m);}
+  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);if(!first){cross(m);if(!own(m.number))change('word',m);}}
+  const wishes=(state.wishes||[]).length;pollKey.dataset.n=state.manager&&wishes?wishes:'';
   for(const seq of state.erased||[])log.querySelector(`[data-seq="${seq}"]`)?.remove();
   if(fresh&&(low||first))log.scrollTop=log.scrollHeight;phase=state.phase;tick();
  }

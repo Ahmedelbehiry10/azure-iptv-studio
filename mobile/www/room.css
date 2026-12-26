@@ -30,7 +30,7 @@ body[data-s=fill].is-idle :is(.keys,.s-room .bar){opacity:0;pointer-events:none}
  body[data-s=room] #film{inset:0}body[data-s=room] #film::after{opacity:1;background:linear-gradient(180deg,rgba(0,0,0,.45),transparent 22%,transparent 62%,rgba(0,0,0,.65))}
  .s-room{--col:290px;--low:14px;--side:26px;padding:14px 26px}:is(.keys,.mid){inset:0;height:100%}
  .s-room .under{order:3;margin-top:auto;margin-inline-end:calc(var(--col) + 26px);padding-bottom:14px}.talk{position:absolute;left:var(--side);width:var(--col);top:74px;bottom:calc(var(--low) + 62px);padding-top:0}.write{position:absolute;left:var(--side);bottom:var(--low);width:var(--col);margin:0}
- .call{position:absolute;z-index:3;top:14px;left:calc(var(--side) + 110px);margin:0;padding:2px}.call .open,.call .partyCall :is(span,.callEnd){display:none}.call .partyCall .callMic{width:42px;padding:0;justify-content:center}.say .text{font-size:14px}.asks{max-width:420px}
+.line .end{height:auto} .call{position:absolute;z-index:3;top:auto;bottom:62px;right:max(20px,var(--sr,0px));margin:0;padding:2px}.call .open,.call .partyCall :is(span,.callEnd){display:none}.call .partyCall .callMic{width:42px;padding:0;justify-content:center}.say .text{font-size:14px}.asks{max-width:420px}
  .is-idle .s-room :is(.bar,.keys,.call){opacity:0;pointer-events:none}.is-idle .s-room :is(.bar,.keys) button{pointer-events:none}.call{transition:opacity .4s}
  .is-bare .s-room :is(.talk,.write){display:none}.is-bare .s-room .under{margin-inline-end:0}.is-bare.is-idle .s-room .under{opacity:0}.under{transition:opacity .4s,margin .6s var(--go)}
 }
@@ -42,3 +42,11 @@ body[data-s=fill].is-idle :is(.keys,.s-room .bar){opacity:0;pointer-events:none}
 .is-float .small{display:block;position:fixed;inset:auto 8px 8px;z-index:9;pointer-events:none}.small p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:fit-content;max-width:100%;padding:5px 11px;border-radius:14px;color:#fff;font-size:12px;line-height:1.5;text-shadow:0 1px 3px #000;opacity:0;translate:0 8px;transition:opacity .3s,translate .4s var(--go);--rim:rgba(255,255,255,.2);--frost:blur(14px) saturate(1.4) brightness(.6);--glass:rgba(0,0,0,.3)}.small.is-on p{opacity:1;translate:0}.small b{font-weight:600}
 /* the host has one key more */
 body.is-hosting .s-room .bar{grid-template-columns:auto minmax(0,1fr) auto;gap:12px}body.is-hosting .s-room .head{text-align:start}
+/* the keys of the room that are always in reach */
+.hand{display:flex;flex:none}.hand .tool{position:relative;width:42px;height:42px}.hand [data-n]:not([data-n=''])::after{content:attr(data-n);position:absolute;top:2px;inset-inline-end:2px;min-width:16px;height:16px;border-radius:8px;background:var(--accent);color:var(--on);font:600 11px/16px Alexandria;text-align:center}.call{gap:4px}
+@media(max-width:759px){.partyCall span,.partyCall .callEnd[hidden]{display:none}.partyCall .callMic{width:46px;padding:0;justify-content:center}}
+.seat-row{display:flex;align-items:center;gap:8px}.seat-row .who{flex:1;min-width:0}.vote .win{justify-content:center;background:var(--fill);color:var(--on);font-weight:600}.vote .win::before{display:none}
+.talkback{display:none}.is-bare .talkback{display:grid}.is-bare .s-room .bar{grid-template-columns:auto minmax(0,1fr) auto}
+.fly{position:absolute;z-index:3;inset:64px 0 auto;height:150px;overflow:hidden;pointer-events:none;direction:ltr;display:none}.is-bare .fly{display:block}.fly p{position:absolute;left:0;top:0;margin:0;max-width:none;white-space:nowrap;padding:7px 16px;border-radius:22px;font-size:16px;font-weight:500;color:#fff;text-shadow:0 1px 4px #000;will-change:transform}.fly b{color:var(--c);font-weight:600}
+@media(orientation:landscape){.is-bare .s-room .call{display:flex}.is-bare .s-room .call .open{display:none}}
+.head h2{text-align:var(--side)}html[dir=ltr] .head h2{text-align:left}

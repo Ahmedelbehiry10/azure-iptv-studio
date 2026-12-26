@@ -152,3 +152,10 @@ test('names in a message',async()=>{
  assert.deepEqual(named('@سارة علي تعالي',['سارة','سارة علي']),[{text:'@سارة علي',name:'سارة علي'},{text:' تعالي'}]);
  assert.deepEqual(named('@Sam2 hi',['Sam']),[{text:'@Sam2 hi'}]);
 });
+test('a guest wishes for a film or a vote, one wish each, until the host has seen to it',()=>{
+ let time=0;const group=new Map(),room=socialRoom(group,()=>time),a={name:'A'},b={name:'B'};group.set('a',a);group.set('b',b);
+ room.act({op:'admit',id:'a'});assert.equal(room.act({op:'wish',text:'Heat'},b).wishes,undefined);room.act({op:'admit',id:'b'});time+=5000;
+ assert.deepEqual(room.act({op:'wish',text:' Heat '},a).wishes.map(w=>[w.name,w.text]),[['A','Heat']]);assert.ok(room.act({op:'wish',text:'Dark'},a).error);
+ time+=5000;room.act({op:'wish',text:''},a);room.act({op:'wish',text:'x'.repeat(200)},b);const all=room.view().wishes;assert.deepEqual(all.map(w=>[w.name,w.text.length]),[['A',0],['B',80]]);
+ room.act({op:'granted',wish:all[0].id},b);assert.equal(room.view().wishes.length,2);room.act({op:'granted',wish:all[0].id});assert.deepEqual(room.view().wishes.map(w=>w.name),['B']);
+});

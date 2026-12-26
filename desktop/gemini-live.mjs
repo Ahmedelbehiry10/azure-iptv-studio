@@ -23,7 +23,8 @@ export async function liveModel(key,{fetchImpl=fetch,list=LIST}={}){
   const model=chooseLive((data?.models||[]).filter(m=>m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m=>String(m.name).replace(/^models\//,'')));
   if(!model)throw Object.assign(Error('none-listed'),{reason:'none-listed'});return model;
 }
-export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST,Socket=WebSocket,clock=Date.now}){
+/** `pause` is how long a person may be silent in the middle of a sentence. */
+export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST,Socket=WebSocket,clock=Date.now,pause=600}){
   let ws=null,open=false,over=false,handle='',leaving=false,tries=0,heardMs=0,saidMs=0,turnOpen=false,told=false;
   const send=packet=>{if(open&&ws?.readyState===1)ws.send(JSON.stringify(packet));};
   function finish(reason,detail=''){if(over)return;over=true;open=false;const old=ws;ws=null;try{old?.close(1000);}catch{}emit({type:'closed',reason,detail:String(detail).slice(0,200),used:used()});}
@@ -32,7 +33,7 @@ export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST
     open=false;leaving=false;const mine=ws=new Socket(host,{headers:{'x-goog-api-key':key}}),timer=setTimeout(()=>{if(ws===mine&&!open)finish('offline');},15000);
     mine.binaryType='arraybuffer';
     mine.onopen=()=>mine.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:SPEAKERS.includes(speaker)?speaker:SPEAKERS[0]}}}},
-      systemInstruction:{parts:[{text:rules}]},tools,inputAudioTranscription:{},outputAudioTranscription:{},sessionResumption:handle?{handle}:{},contextWindowCompression:{slidingWindow:{}},realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:600}}}}));
+      systemInstruction:{parts:[{text:rules}]},tools,inputAudioTranscription:{},outputAudioTranscription:{},sessionResumption:handle?{handle}:{},contextWindowCompression:{slidingWindow:{}},realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:pause,...(pause>600?{endOfSpeechSensitivity:'END_SENSITIVITY_LOW'}:{})}}}}));
     mine.onmessage=({data})=>{if(ws!==mine||over)return;let m;try{m=JSON.parse(typeof data==='string'?data:Buffer.from(data).toString('utf8'));}catch{return;}read(m,timer);};
     mine.onerror=()=>{};
     mine.onclose=ev=>{

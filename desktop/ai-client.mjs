@@ -19,7 +19,7 @@ const SIZES=[/luna|nano/i,/mini/i,/terra/i,/sol/i];
 const sizeOf=id=>{const n=SIZES.findIndex(re=>re.test(id));return n>=0?n:/astra|pro/i.test(id)?SIZES.length+1:SIZES.length;};
 export const smallestFirst=ids=>[...new Set(ids)].filter(id=>/^(?:gpt|o\d)/i.test(id)&&!/realtime|audio|image|transcri|tts|search|codex|embed/i.test(id)).sort((a,b)=>sizeOf(a)-sizeOf(b)||version(b)-version(a)||a.length-b.length);
 const newest=(ids,order,version)=>{for(const re of order){const found=ids.filter(id=>re.test(id)).sort((a,b)=>version(b)-version(a)||a.length-b.length)[0];if(found)return found;}return '';};
-export const chooseGemini=(ids,quality)=>newest(ids.filter(id=>/^gemini-/.test(id)&&!/image|tts|live|audio|embed|custom|robot|computer/i.test(id)),quality==='precise'?[/hydrogen/,/helium/,/flash(?!-lite)/,/flash-lite/]:[/flash-lite/,/flash/,/hydrogen/,/helium/],version);
+export const chooseGemini=(ids,quality)=>newest(ids.filter(id=>/^gemini-/.test(id)&&!/image|tts|live|audio|embed|custom|robot|computer/i.test(id)),quality==='precise'?[/hydrogen/,/helium/,/flash(?!-lite)/,/flash-lite/]:quality==='quick'?[/flash(?!-lite)/,/flash-lite/,/hydrogen/,/helium/]:[/flash-lite/,/flash/,/hydrogen/,/helium/],version);
 const claudeVersion=id=>{const m=/-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(id);return m?Number(m[1])+Number(m[2]||0)/100:0;};
 export const chooseClaude=(ids,quality)=>newest(ids.filter(id=>/^claude-/.test(id)),quality==='precise'?[/sonnet/,/opus/,/haiku/]:[/haiku/,/sonnet/],claudeVersion);
 /** Google and Anthropic word their refusals differently from OpenAI. */

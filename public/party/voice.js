@@ -82,7 +82,7 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>ادخل المكالمة</span></button><button type="button" class="callHear">اسمع بس</button></div>
  <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button><label><input type="checkbox" checked> وطّي صوت الفيلم وقت الكلام</label></div>
  <div class="callSound"><label><span>صوت الشات</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label><span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
- <label class="callSense" hidden><span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
+ <label class="callSense"><span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
  <div class="callMove" hidden><p>المتصفح بيفتح المايك على رابط مؤمّن بس. هيظهرلك تحذير إن الاتصال مش خاص، عشان الرابط طالع من كمبيوتر صاحب الغرفة مش من موقع. لو واثق فيه، دوس «خيارات متقدمة» وبعدها «متابعة».</p><button type="button" class="callGo">افتح الرابط المؤمّن</button></div><output></output>`;
  root.append(el);
  const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callLive input'),duck=ducking(video),film=loudness(video);
@@ -110,7 +110,7 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  const follow=()=>{if(duck.active)return;const v=Math.round(video.volume*100);if(!video.muted&&v!==sound.film){sound.film=v;paint()}};video.addEventListener('volumechange',follow);
  transport.volume(sound.chat/100);paint();
  function draw(){
-  for(const s of ['.callSense','.callMeter','.callSound small'])find(s).hidden=!stream;
+  for(const s of ['.callMeter','.callSound small'])find(s).hidden=!stream;
   find('.callIdle').hidden=inside;find('.callLive').hidden=!inside;if(pill)pill.querySelector('.callEnd').hidden=!inside;
   for(const b of [mic,pill?.querySelector('.callMic')]){if(!b)continue;b.setAttribute('aria-pressed',String(open));b.disabled=blocked;b.querySelector('span').textContent=blocked?'المشرف كتمك':!stream?'افتح المايك':open?'المايك مفتوح':'المايك مقفول';b.title=b.textContent;b.setAttribute('aria-label',b.title);if(!open)b.classList.remove('is-heard');}
  }
