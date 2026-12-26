@@ -37,7 +37,7 @@ final class Library {
     private static final Set<String> ACTIONS = Set.of("get_vod_categories", "get_series_categories", "get_live_categories", "get_vod_streams", "get_series", "get_live_streams", "get_vod_info", "get_series_info", "get_short_epg");
     private static final Set<String> WORDS = Set.of("category_id", "vod_id", "series_id", "stream_id", "limit");
     /** The places that may be asked about a title, all of them open to everybody. Nothing of the person goes there. */
-    private static final Set<String> OPEN = Set.of("www.wikidata.org", "query.wikidata.org", "ar.wikipedia.org", "en.wikipedia.org", "fr.wikipedia.org", "es.wikipedia.org", "it.wikipedia.org", "v3-cinemeta.strem.io", "api.tvmaze.com", "elcinema.com", "www.rottentomatoes.com", "api.mymemory.translated.net");
+    private static final Set<String> OPEN = Set.of("www.wikidata.org", "query.wikidata.org", "ar.wikipedia.org", "en.wikipedia.org", "fr.wikipedia.org", "es.wikipedia.org", "it.wikipedia.org", "v3-cinemeta.strem.io", "api.tvmaze.com", "elcinema.com", "www.rottentomatoes.com", "api.mymemory.translated.net", "www.filgoal.com", "www.yallakora.com", "site.api.espn.com");
     private static final long ROOM = 160L << 20;
     private final ExecutorService lists = Executors.newFixedThreadPool(4), pictures = Executors.newFixedThreadPool(8), nets = Executors.newFixedThreadPool(6);
     private final Accounts accounts;

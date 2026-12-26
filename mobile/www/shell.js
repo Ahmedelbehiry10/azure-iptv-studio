@@ -36,7 +36,7 @@ export const shell={
  tvs:()=>ask('tvs').then(m=>m.list||[]),tv:x=>ask('tv',x),tvDo:(cmd,v=0)=>quiet('tv-do',{cmd,v}),tvStop:()=>quiet('tv-stop'),mirror:()=>ask('mirror').then(m=>!!m.ok,()=>false),
  /* ---- an evening from this phone ---- */
  cloud:(cmd,x={})=>ask('cloud',{...x,cmd}).then(m=>m.cloud),shareFilm:x=>ask('share-film',x),shareStop:()=>quiet('share-stop'),send:text=>quiet('send',{text}),copy:text=>port?quiet('copy',{text}):navigator.clipboard.writeText(text).catch(()=>{}),steps:()=>quiet('steps'),
- follow:list=>quiet('follow',{list}),web:url=>quiet('web',{url}),
+ follow:list=>quiet('follow',{list}),remind:list=>quiet('remind',{list}),web:url=>quiet('web',{url}),
  level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

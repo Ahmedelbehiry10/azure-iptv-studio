@@ -6,6 +6,7 @@ import {Readable} from 'node:stream';
 import {pathToFileURL} from 'node:url';
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2'};
 /** The open places, as Library.java has them. */
+const NAMES=Object.entries(JSON.parse(await readFile(new URL('./names.json',import.meta.url),'utf8')));
 const OPEN=new Set((await readFile(new URL('./android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Library.java',import.meta.url),'utf8')).match(/OPEN = Set\.of\(([^)]*)\)/)[1].match(/[a-z0-9.-]+\.[a-z]+/g));
 export async function serveMobile(port=0){
  let cloud=null;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
@@ -38,6 +39,7 @@ export async function serveMobile(port=0){
    if(pathname==='/dev-shell.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('./dev-shell.js',import.meta.url)));}
    const name=pathname==='/'?'index.html':pathname.slice(1);if(!/^(?:party\/(?:scenes\/)?|shared\/|desktop\/|node\/)?[a-z-]+\.[a-z0-9]+$/.test(name))throw Error('name');
    let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:name.startsWith('desktop/')?'../'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-shell.js"></script><script type="module"');
+   if(name.startsWith('desktop/')){file=String(file);for(const [a,b] of NAMES)file=file.replaceAll(a,b);}
    res.writeHead(200,{'Content-Type':TYPES[name.split('.').pop()]||'application/octet-stream','Cache-Control':'no-store'});res.end(file);
   }catch{if(!res.headersSent)res.writeHead(404);res.end();}
  });

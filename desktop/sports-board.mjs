@@ -5,7 +5,8 @@ const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
 /** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
 export const freshFor=(ahead,live=false)=>live?45e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
 const REGION=/بطولات|^أفريقيا|آسيا|أوروبا|العالم|عالمية|الأمريكتين|شباب|دولي/,NATION='منتخب';
-export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
+/** `books`: 'mine' asks the third page only for what the person follows, for a line that is paid by its size. */
+export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books='all'}){
   const FILE=join(dir,'sports-v1.json'),MINE=join(dir,'sports-interests-v1.json');
   let data={fg:{},yk:{},es:{},names:[],known:{},tv:{},at:0},mine={leagues:[],teams:[],fixes:{},picked:false,v:2},loaded=null,busy=null,saving=null,trouble='',rows=null,step=0;const lame=new Map(),rest=k=>clock()-(lame.get(k)||0)<5*6e4;
   const save=async(file,value)=>{const tmp=file+'.tmp';await writeFile(tmp,JSON.stringify(value),{mode:0o600});await rename(tmp,file);};
@@ -36,7 +37,7 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900}){
   function renew(days=AHEAD){
     return busy||=(async()=>{await load();try{
       for(let i=0;i<Math.min(days,AHEAD);i++){step=i;if(await day(i))await wait(pause);}await day(-1);if(days<AHEAD)return;step=AHEAD;
-      const due=[...LEAGUES].sort((a,b)=>mine.leagues.includes(b.id)-mine.leagues.includes(a.id));for(const l of due)try{if(await handbook(l))await wait(pause/3);}catch{data.es[l.id]={at:clock()-2*DAY,next:data.es[l.id]?.next||0,rows:data.es[l.id]?.rows||[]};}
+      const due=LEAGUES.filter(l=>books==='all'||mine.leagues.includes(l.id)||LEAGUES.some(x=>x.of===l.id&&mine.leagues.includes(x.id))).sort((a,b)=>mine.leagues.includes(b.id)-mine.leagues.includes(a.id));for(const l of due)try{if(await handbook(l))await wait(pause/3);}catch{data.es[l.id]={at:clock()-2*DAY,next:data.es[l.id]?.next||0,rows:data.es[l.id]?.rows||[]};}
       const first=dayAt(-1);for(const box of [data.fg,data.yk])for(const d of Object.keys(box))if(d<first)delete box[d];data.at=clock();keep();
     }finally{busy=null;step=0;}})();
   }

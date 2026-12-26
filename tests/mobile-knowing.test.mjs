@@ -17,3 +17,7 @@ if(shelf)test('the works of an actor are found by any of their names, and only i
  const s=shelf('movie',[{i:'1',n:'AR | الفيل الأزرق (2014) FHD'},{i:'2',n:'Inception (2010)'},{i:'3',n:'Inception (1999)'}],[]);
  assert.deepEqual(s.match([{name:'The Blue Elephant',aliases:['الفيل الأزرق'],year:2014},{name:'Inception',year:2010},{name:'Nothing',year:2010}]).map(r=>r.i),['1','2']);
 });
+test('the third page of the matches is asked only for what is followed, where the line is paid by its size',async()=>{
+ const {sportsBoard}=await import('../desktop/sports-board.mjs'),{mkdtemp}=await import('node:fs/promises'),{tmpdir}=await import('node:os'),{join}=await import('node:path');
+ for(const [books,most] of [['mine',1],['all',40]]){const asked=new Set(),b=sportsBoard({dir:await mkdtemp(join(tmpdir(),'b-')),pause:0,books,fetchImpl:async u=>{const m=/sports\/(.+?)\/scoreboard/.exec(u);if(m){asked.add(m[1]);return Response.json({events:[]});}return new Response('');}});await b.choose({leagues:['eng1'],teams:[]});await b.renew();if(books==='mine')assert.deepEqual([...asked],['soccer/eng.1']);else assert.ok(asked.size>most);}
+});

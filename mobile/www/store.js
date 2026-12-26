@@ -1,6 +1,7 @@
 /* The library at work, beside the page: it reads the subscription, keeps it on the phone and answers what the page asks. */
 import {TYPES,cutter,front,playlist,row,shelf,shelves} from './catalog.js';
 import {open,answer} from './read.js';
+import {channelsFor,sortChannels} from './shared/sports-channels.js';
 const base=new Promise((ok,no)=>{const q=indexedDB.open('infinity-library',1);q.onupgradeneeded=()=>q.result.createObjectStore('parts');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});
 const db=async(mode,go)=>{const d=await base;return new Promise((ok,no)=>{const t=d.transaction('parts',mode),q=go(t.objectStore('parts'));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error);});};
 const gone=new Set();let acc=null,parts={},ages={};
@@ -25,7 +26,16 @@ async function refresh({id,kind}){
  else for(const t of TYPES)try{await read(id,t);tell(id,t);}catch(e){bad=e;}
  if(bad&&acc?.id===id&&!TYPES.some(t=>parts[t]?.size))throw bad;
 }
+/** The channels of the person by what they are, so that a match finds its own. Read once for each list. */
+let sorted={};
+function sorts(){const l=parts.live;if(sorted.of!==l)sorted={of:l,own:l?sortChannels([{profile:acc.id,items:l.rows.map(r=>({id:r.i,name:r.n,categoryId:r.c})),categories:l.cats}]):new Map()};return sorted.own;}
 const ops={
+ /** For each match the channels that show it: announced or usual, each with the ones that the person has. */
+ tv({matches,fixes={},seen={}}){
+  const own=sorts(),find=f=>{const r=f.profile===acc?.id&&parts.live?.rows.find(r=>r.i===f.id);return r?{id:r.i,name:r.n}:null;},
+   group=g=>g&&{name:g.name,options:g.options.slice(0,24).map(o=>({q:o.quality,row:parts.live.one(o.item.id)})).filter(o=>o.row)};
+  return Object.fromEntries(matches.map(m=>[m.id,channelsFor(m,own,{fixes,seen,find}).map(({name,sure,fixed,fix,group:g,choices})=>({name,sure:!!sure,fixed:!!fixed,fix,group:group(g),choices:choices.slice(0,12).map(group)}))]));
+ },
  async open({account}){
   gone.delete(account.id);
   if(acc?.id!==account.id){acc=account;parts={};ages={};await Promise.all(TYPES.map(async t=>{const kept=await db('readonly',s=>s.get(account.id+':'+t)).catch(()=>null);if(kept&&acc?.id===account.id){parts[t]=shelf(t,kept.rows,kept.cats);ages[t]=kept.at;}}));}

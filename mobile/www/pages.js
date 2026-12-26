@@ -3,6 +3,7 @@ import {lib,pic} from './library.js';
 import {address,episodeName,server} from './catalog.js';
 import {shell} from './shell.js';
 import {watch} from './watch.js';
+import {todayRail} from './sports.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
 const WHY={refused:'السيرفر رفض الاسم أو كلمة السر',expired:'الاشتراك ده خلصت مدته. جدّده مع البايع',address:'العنوان ده مش مظبوط',list:'الرابط ده مش قايمة M3U',server:'السيرفر رد بكلام مش مفهوم. راجع العنوان',line:'مش واصلين للسيرفر. راجع الإنترنت والعنوان',keep:'الموبايل مقدرش يحفظ الاشتراك'};
 export const why=e=>WHY[e?.message]||WHY.line;
@@ -50,6 +51,7 @@ export async function paintHome(){
  if(channels.length)scroll.append(rail('قنواتك',channels.slice(0,20).map(channelFace),()=>{liveAsk={cat:'♥'};app.go('live');}));
  const followed=lib.followed();if(followed.length)scroll.append(rail('بتتابعهم',followed.slice(0,20).map(f=>{const c=card(f.row);if(f.news.length){c.querySelector('.art').append(el('i','news',count(f.news.length)));c.querySelector('small').textContent=episodes(f.news.length);}return c;})));
  const mine=[...lib.loved('movie'),...lib.loved('series')];if(mine.length)scroll.append(rail('قايمتك',mine.slice(0,20).map(card)));
+ const games=el('div');scroll.append(games);todayRail().then(cards=>{if(cards)games.append(rail('ماتشاتك',cards,()=>app.go('sports')));}).catch(()=>{});
  for(const x of f.shelves)scroll.append(rail(x.name,x.rows.map(card),()=>{asks[x.type]={cat:x.ask.cat||'',sort:x.ask.sort||'new'};app.go(x.type==='movie'?'movies':'series');}));
  scroll.append(el('div','dock-gap'));const old=s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(scroll,top());scroll.scrollTop=old;
  const move=()=>{document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));s.classList.toggle('is-down',scroll.scrollTop>80);};scroll.onscroll=()=>requestAnimationFrame(move);move();

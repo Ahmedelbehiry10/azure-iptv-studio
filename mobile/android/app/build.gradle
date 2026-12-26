@@ -9,12 +9,18 @@ def pages = tasks.register('pages', Sync) {
         into 'www/party'
     }
     from('../../../public/shared') {
-        include 'nova-search.js', 'follow.js', 'media-identity.js', 'series-seasons.js', 'cast-search.js', 'multilingual.js', 'discovery-intent.js'
+        include 'nova-search.js', 'follow.js', 'media-identity.js', 'series-seasons.js', 'cast-search.js', 'multilingual.js', 'discovery-intent.js', 'sports-channels.js', 'sports-ask.js'
         into 'www/shared'
     }
     // What the internet knows of a title is asked for by the parts of the Windows app.
     from('../../../desktop') {
         include 'public-metadata.mjs', 'localized-story.mjs', 'cast-photos.mjs', 'title-identity.mjs', 'web-discovery.mjs'
+        include 'sports-board.mjs', 'sports-remind.mjs', 'sports-sources.mjs', 'sports-leagues.mjs', 'sports-join.mjs', 'national-teams.mjs', 'xmltv.mjs'
+        // On the phone the words of Node come from mobile/www/node.
+        Map names = new groovy.json.JsonSlurper().parse(file('../../names.json')) as Map
+        inputs.file('../../names.json')
+        filteringCharset = 'UTF-8'
+        filter { String l -> names.inject(l) { String t, e -> t.replace(e.key as String, e.value as String) } }
         into 'www/desktop'
     }
     from('../../../public/vendor/hls.min.js') {

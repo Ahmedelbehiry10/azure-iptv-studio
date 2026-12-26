@@ -356,7 +356,9 @@ public final class MainActivity extends Activity {
                 break;
             }
             case "follow":
-                Follow.keep(this, ask.getJSONArray("list"));
+            case "remind":
+                if ("follow".equals(ask.getString("op"))) Follow.keep(this, ask.getJSONArray("list"));
+                else Remind.keep(this, ask.getJSONArray("list"));
                 if (ask.getJSONArray("list").length() > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && hasWindowFocus()) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, ASK_NEWS);
                 break;
             case "web":

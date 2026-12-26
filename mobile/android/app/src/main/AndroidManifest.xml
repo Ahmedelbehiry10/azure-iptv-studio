@@ -56,5 +56,14 @@
             android:name=".Follow"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- The alarm of a match goes away when the phone is started anew, and is set again here. -->
+        <receiver
+            android:name=".Remind"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
