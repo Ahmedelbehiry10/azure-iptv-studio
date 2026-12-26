@@ -4,13 +4,13 @@ import {execFileSync,spawn} from 'node:child_process';
 import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
-import {adb,pageOf,sleep,until,calm} from './phone.mjs';
+import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 import {provider} from './provider.mjs';
 const out=process.argv[2]||'library',wide=process.argv[3]==='tablet',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const seller=await provider({folder:mkdtempSync(path.join(tmpdir(),'films-')),host:ip,many:20000}),report={};
 let shots=0,phone,talk;
-const shot=name=>{const f=path.join(out,`${++shots}-${name}.png`);writeFileSync(f,adb('exec-out','screencap','-p'));return f;};
+const shot=name=>{clear();const f=path.join(out,`${++shots}-${name}.png`);writeFileSync(f,adb('exec-out','screencap','-p'));return f;};
 /** How many of the strong colours of the made film are on the screen. The page itself has none of them. */
 const colours=(f,crop='iw:ih:0:0')=>{const b=execFileSync('ffmpeg',['-loglevel','error','-i',f,'-vf',`crop=${crop},scale=16:9:flags=area`,'-f','rawvideo','-pix_fmt','rgb24','-']);let n=0;for(let i=0;i<b.length;i+=3)if(Math.max(b[i],b[i+1],b[i+2])-Math.min(b[i],b[i+1],b[i+2])>110)n++;return n;};
 const click=q=>phone.run(q=>{const b=document.querySelector(q);if(!b)throw Error('no '+q);b.click();},q),at=s=>until('the page '+s,()=>phone.run(s=>document.body.dataset.s===s,s)),tab=k=>click(`.dock button[data-k=${k}]`);
@@ -20,7 +20,7 @@ const film=()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w
 const runs=(what,from=0)=>until(what,async()=>{const f=await film();if(f.error)report.error=f.error;return !f.stuck&&!f.error&&f.t>from&&f;},45000);
 try{
  const [size,density]=wide?['1600x1000','200']:['720x1600','280'];adb('shell','wm','size',size);adb('shell','wm','density',density);
- adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','settings','put','global','hide_error_dialogs','1');
+ adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  await open();await sleep(4000);shot('first');await click('.s-home .way');await at('join');
  const join=async pass=>{await phone.run(v=>{const i=document.querySelector('.s-join input[type=url]');i.value=v;document.querySelector('.s-join .main').click();},`${seller.url}/get.php?username=test&password=${pass}&type=m3u_plus`);};
@@ -57,7 +57,7 @@ try{
  await click('.call');report.refusal=await until('the word of Google',()=>phone.run(()=>{const t=document.querySelector('.mind .state-word').textContent;return /جوجل|إنترنت|المايك/.test(t)&&t;}),30000);await sleep(700);shot('refused');await click('.mind [aria-label="اقفل المساعد"]');await sleep(900);
  // The subscription is taken away, with all that was kept of it.
  await click('.s-home [aria-label="أنا"]');await at('me');await click('.subs .row');await sleep(900);await click('.sheet .is-bad');await sleep(900);await click('.sheet .is-bad');await at('home');report.away=await until('the empty first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));
- if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.filled<60||report.small<2||!/كمّل/.test(report.again)||!report.mind||!/المفتاح/.test(report.refusal))throw Error('not right');
+ if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.filled<60||report.small<2||!/كمّل/.test(report.again)||!report.mind||!report.dolby||!report.dolbyRuns||!/المفتاح/.test(report.refusal))throw Error('not right');
  report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');report.page=await phone.run(()=>document.body.dataset.s+' '+document.body.className+' '+document.querySelector('#note').textContent);}catch{}}
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();seller.close();setTimeout(()=>process.exit(),500);

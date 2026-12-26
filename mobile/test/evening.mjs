@@ -6,14 +6,14 @@ import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {createParty} from '../../desktop/party.mjs';
 import {serveMobile} from '../dev.mjs';
-import {adb,pageOf,sleep,until,calm} from './phone.mjs';
+import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 const out=process.argv[2]||'evening',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const web=await serveMobile(),room=await createParty(ip),own=(action,x={})=>room.handle({token:room.owner,action,...x}),say=data=>own('social',{data});
 const chrome=spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--remote-debugging-port=9333','--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'host-')),web.url+'mark.svg'],{stdio:'ignore'});
 let shots=0,phone,talk,running=true;/** What the computer under the emulator says, for an emulator that goes away by itself. */
 const under=()=>['free -m','ps aux --sort=-rss | cut -c1-150 | head -12','sudo dmesg | tail -40','ls -la /tmp/android-runner'].map(c=>{try{return '$ '+c+'\n'+execFileSync('sh',['-c',c],{timeout:9000});}catch(e){return c+' '+e.message;}}).join('\n');
-const lived=()=>{try{return execFileSync('sh',['-c','ps -C qemu-system-x86_64-headless,qemu-system-x86_64 -o rss=,etimes= ; free -m | sed -n 2p'],{timeout:5000}).toString().trim().replace(/\s+/g,' ');}catch{return 'gone';}};const steps=[],watch=setInterval(()=>steps.push(new Date().toISOString().slice(11,19)+' '+lived()),3000);const shot=name=>writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
+const lived=()=>{try{return execFileSync('sh',['-c','ps -C qemu-system-x86_64-headless,qemu-system-x86_64 -o rss=,etimes= ; free -m | sed -n 2p'],{timeout:5000}).toString().trim().replace(/\s+/g,' ');}catch{return 'gone';}};const steps=[],watch=setInterval(()=>steps.push(new Date().toISOString().slice(11,19)+' '+lived()),3000);const shot=name=>clear()||writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
 const report={};
 try{
  const host=await pageOf(9333,p=>p.url.includes('mark.svg'));
@@ -32,10 +32,10 @@ try{
  // The emulator draws without a graphics card, so its screen gets fewer dots. The size of things stays that of the device.
  const [size,density]=process.argv[3]==='tablet'?['1600x1000','200']:['720x1600','280'];adb('shell','wm','size',size);adb('shell','wm','density',density);
  // Android explains the full screen once to every person, in a window of its own that takes the first press of back.
- adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');
+ adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
  for(const p of ['RECORD_AUDIO','CAMERA'])adb('shell','pm','grant',APP,'android.permission.'+p);
  // The other apps of a slow emulator may stop answering. Their windows are not part of this evening.
- adb('shell','settings','put','global','hide_error_dialogs','1');
+ 
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));adb('shell','am','start','-W','-n',APP+'/.MainActivity');
  const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);
  phone=await pageOf(9334);report.webview=await phone.run(()=>navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]);

@@ -5,13 +5,13 @@ import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {cloudHere} from './cloud.mjs';
-import {adb,pageOf,sleep,until,calm} from './phone.mjs';
+import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 import {provider} from './provider.mjs';
 const out=process.argv[2]||'host',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const chrome=(port,url)=>spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--window-size=1100,700','--remote-debugging-port='+port,'--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'page-')),url],{stdio:'ignore'});
 const seller=await provider({folder:mkdtempSync(path.join(tmpdir(),'films-')),host:ip}),report={},pages=[chrome(9333,'about:blank')];let shots=0,phone,talk,cloud,guest;
-const shot=name=>writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
+const shot=name=>clear()||writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
 const click=q=>phone.run(q=>{const b=document.querySelector(q);if(!b)throw Error('no '+q);b.click();},q),at=s=>until('the page '+s,()=>phone.run(s=>document.body.dataset.s===s,s)),fill=(q,v)=>phone.run((q,v)=>{const i=document.querySelector(q);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));},q,v),tab=k=>click(`.dock button[data-k=${k}]`);
 /** What the guest sees: how far the film is, and how many strong colours are in it. */
 const seen=()=>guest.run(()=>{const v=document.querySelector('video');if(!v?.videoWidth)return null;const c=document.createElement('canvas');c.width=16;c.height=9;const x=c.getContext('2d');x.drawImage(v,0,0,16,9);const d=x.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,size:v.videoWidth+'x'+v.videoHeight,sound:v.srcObject.getAudioTracks().length};});
@@ -19,7 +19,7 @@ const own=()=>phone.run(()=>{const v=document.querySelector('#film video');retur
 const moves=async what=>{const a=await until(what,async()=>{const s=await seen();return s&&s.colours>50&&s;},45000);await sleep(3000);const b=await seen();return {...b,moved:+(b.t-a.t).toFixed(1)};};
 try{
  const sfu=await pageOf(9333);cloud=await cloudHere((f,...a)=>sfu.run(f,...a));adb('reverse','tcp:'+cloud.port,'tcp:'+cloud.port);
- adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
+ adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);phone=await pageOf(9334);await at('home');await sleep(3000);
  await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
