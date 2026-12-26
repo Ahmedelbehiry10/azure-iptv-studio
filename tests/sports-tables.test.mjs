@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {toneOf,readStandings,readYallakoraTable,readFilgoalTable,readFilgoalRounds,slugOf,joinRounds,learnNames,readRounds,knockoutMonths,hasTable,sportsTables} from '../desktop/sports-tables.mjs';import {team} from '../desktop/sports-join.mjs';import {readFilgoal} from '../desktop/sports-sources.mjs';import {byId} from '../desktop/sports-leagues.mjs';
 import {groupName,sortRows,treeOf,roundName} from '../public/shared/sports-tables-view.js';
 const entry=(id,name,rank,p,w,d,l,f,a,pts,note)=>({team:{id:String(id),displayName:name,logos:[{href:`https://a.example/${id}.png`}]},...(note?{note:{description:note}}:{}),stats:Object.entries({rank,gamesPlayed:p,wins:w,ties:d,losses:l,pointsFor:f,pointsAgainst:a,points:pts}).map(([name,value])=>({name,value}))});
@@ -67,4 +67,11 @@ test('the rounds of two sources are one tree, each round from the one that has m
   const day=864e5,tie=(a,b,state)=>({teams:[a,b],legs:[{state,start:day,score:[1,0]}],winner:null}),x=(id,name,en='')=>({id,name,en}),own=[{slug:'round-of-32',start:30*day,ties:[tie(x('1','','Inter'),x('2','','Genoa'),'over')]},{slug:'final',start:90*day,ties:[tie(x('1','','Inter'),x('','',''),'soon')]}];
   const cup=[{slug:'first-round',start:31*day,ties:[tie(x('fa','إنتر'),x('fb','جنوى'),'over'),tie(x('fc','بارما'),x('fd','كومو'),'over')]}],got=joinRounds(own,cup,t=>({Inter:'إنتر'})[t.en]||''),one=joinRounds([own[0],{slug:'second-round',start:60*day,ties:own[0].ties},own[1]],[{...cup[0],ties:cup[0].ties.slice(0,1)}],t=>({Inter:'إنتر',Genoa:'جنوى'})[t.en]||'');assert.deepEqual(one.map(r=>[r.slug,r.ties[0].teams[0].id]),[['first-round','fa'],['final','fa']]);
   assert.deepEqual(got.map(r=>[r.slug,r.ties.length]),[['first-round',2],['final',1]]);assert.equal(got[1].ties[0].teams[0].id,'fa');assert.equal(joinRounds(own,[]),own);
+});
+test('a table of zeros kept by an earlier version is asked for anew at once',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'tables-'));try{
+    const now=Date.UTC(2027,0,9),zero={name:'الأهلي',place:2,played:0,points:0};await writeFile(join(dir,'sports-tables-v1.json'),JSON.stringify({tables:{egy1:{at:now-6e4,season:'2026/2027',groups:[{name:'',rows:[zero]}],rounds:[],roundsAt:now}},names:{},learned:{}}));
+    let off=true;const body=x=>({ok:true,status:200,text:async()=>x}),fetchImpl=async url=>{if(off)throw Error('offline');return body(url.endsWith('/matches/')?'<select id="dd-champions"><option value="77">الدوري المصري</option></select>':url.includes('/standings/')?'<title>2027/2026</title>'+fgTable([fgRow(1,'الأهلي',[12,6,6,8,1,3,23,12,27])]):'');},open=()=>sportsTables({dir,board:{all:async()=>[],arabic:()=>''},fetchImpl,clock:()=>now});
+    assert.equal((await open().table('egy1')).trouble,true);off=false;const t=open();assert.equal((await t.table('egy1')).groups[0].rows[0].points,27);await t.flush();off=true;const kept=await open().table('egy1');assert.equal(kept.trouble,false);assert.equal(kept.groups[0].rows[0].points,27);
+  }finally{await rm(dir,{recursive:true,force:true});}
 });

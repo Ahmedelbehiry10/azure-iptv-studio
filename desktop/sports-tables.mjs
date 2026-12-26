@@ -112,9 +112,13 @@ export function knockoutMonths(data){
   return [...out].sort().slice(-9);
 }
 export const hasTable=l=>Boolean(l&&l.sport==='football'&&(l.espn||YK[l.id]||FG.has(l.id)));
+/** Raised whenever the sources or the way they are read change, so that tables kept by an older version are asked for anew. */
+const READER=2;
 export function sportsTables({dir,board,fetchImpl=fetch,clock=Date.now}){
-  const FILE=join(dir,'sports-tables-v1.json'),busy=new Map(),teams=new Map();let data={tables:{},names:{},learned:{},pages:{at:0,ids:{}}},loaded=null,saving=null;
-  const load=()=>loaded||=(async()=>{try{data={...data,...JSON.parse(await readFile(FILE,'utf8'))};}catch{}})();
+  const FILE=join(dir,'sports-tables-v1.json'),busy=new Map(),teams=new Map();let data={reader:READER,tables:{},names:{},learned:{},pages:{at:0,ids:{}}},loaded=null,saving=null;
+  const load=()=>loaded||=(async()=>{try{const was=JSON.parse(await readFile(FILE,'utf8'));data={...data,...was,reader:READER};
+    // What an earlier way of reading kept is shown only if nothing newer comes.
+    if(was.reader!==READER){data.learned={};for(const t of Object.values(data.tables))Object.assign(t,{at:0,roundsAt:0,cupAt:0});}}catch{}})();
   const save=async()=>{await writeFile(FILE+'.tmp',JSON.stringify(data),{mode:0o600});await rename(FILE+'.tmp',FILE);},keep=()=>{clearTimeout(saving);saving=setTimeout(()=>save().catch(()=>{}),1000);saving.unref?.();};
   async function page(url,kind='json'){const r=await fetchImpl(url,{headers:{'user-agent':AGENT,'accept-language':'ar'},signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);return r[kind]();}
   /** While a match of the competition is on, or has just ended, its table is asked for again after two minutes. */
@@ -150,8 +154,10 @@ export function sportsTables({dir,board,fetchImpl=fetch,clock=Date.now}){
       if(l.espn&&clock()-(old?.cupAt||0)<(live?2*MIN:6*HOUR)){out.cup=old.cup;out.cupAt=old.cupAt;}else{out.cup=await cup(l,fg,old?.cup);out.cupAt=clock();}
       if(l.espn)out.rounds=joinRounds(out.own,out.cup,x=>arabic(x.en));else{out.rounds=out.cup;out.roundsAt=clock();}
     }catch(e){bad||=e;}
-    if(!l.espn&&!out.groups.length&&!out.rounds.length){if(old?.groups.length||old?.rounds.length){out.season=old.season;out.groups=old.groups;}else if(bad)throw bad;}
+    if(!l.espn&&!out.groups.length&&!out.rounds.length){if(bad)throw bad;if(old?.groups.length||old?.rounds.length){out.season=old.season;out.groups=old.groups;}}
     if(!l.espn&&out.groups.length===0&&old?.groups.length&&bad){out.season=old.season;out.groups=old.groups;}
+    // Zeros while the first source was silent: it is asked again in two minutes, not in half an hour.
+    if(!l.espn&&(!fg||bad)&&out.groups.length&&!out.groups.some(g=>g.rows.some(r=>r.played)))out.at=clock()-28*MIN;
     return out;
   }
   async function table(id){
