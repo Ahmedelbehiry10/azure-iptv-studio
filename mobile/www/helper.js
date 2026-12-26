@@ -6,7 +6,7 @@ import {watch} from './watch.js';
 import {helpSports} from './sports.js';
 import {openTitle,resume,playPart,openNow} from './pages.js';
 import {orb} from './orb.js';
-import {el,button,round,sheet,closeSheet,note,icon} from './ui.js';
+import {el,button,round,sheet,closeSheet,note,icon,facts as pieces} from './ui.js';
 import {talker} from './shared/talk.js';
 import {spots} from './shared/speech-script.js';
 import {appHands} from './shared/app-hands.js';
@@ -33,7 +33,7 @@ function open(){if(!on)app.quiet?.(true);if(on&&small){small=false;paint();retur
 /** Google's own line when there is a key with something left in it, and the ears of the phone when there is not. */
 function start(){asked=true;if(key&&Date.now()>spent)void talk.start();else void byPhone();}
 function paint(){
- document.body.classList.toggle('has-mind',on&&!small);box.classList.toggle('is-on',on);box.classList.toggle('is-small',small);box.classList.toggle('has-cards',!small&&shelf.length>0);box.dataset.now=now;box.inert=!on;call.classList.toggle('is-on',!on&&['home','movies','series','live','sports','title','find'].includes(app.now()));tally.hidden=!voting||small;box.classList.toggle('is-voting',voting);if(voting)tally.textContent=app.vote.list.length?`في التصويت ${app.vote.list.length} · راجع وابدأ`:'دوس + على اللي عايز تصوّت عليه';
+ document.body.classList.toggle('has-mind',on&&!small);box.classList.toggle('is-on',on);box.classList.toggle('is-small',small);box.classList.toggle('has-cards',!small&&shelf.length>0);box.dataset.now=now;box.inert=!on;call.classList.toggle('is-on',!on&&['home','movies','series','live','sports','title','find'].includes(app.now()));tally.hidden=!voting||small;box.classList.toggle('is-voting',voting);if(voting)tally.textContent=app.vote.list.length?`في التصويت ${app.vote.list.length}. راجع وابدأ`:'دوس + على اللي عايز تصوّت عليه';
  ball.think(now==='thinking'||now==='opening');starts.hidden=small||!!shelf.length||messages.length>0||!!said.textContent||!key&&!asked;setup.hidden=small||ready===null||!!key||!on||asked;form.hidden=ready===null;const live=['listening','speaking','thinking','opening'].includes(now)&&(talk.on||!!phone);mic.classList.toggle('is-live',live&&!talk.muted);mic.setAttribute('aria-pressed',String(live&&!talk.muted));mic.setAttribute('aria-label',live?talk.muted?'افتح المايك':'اقفل المايك':'اتكلم');
  const st=hint||({opening:'لحظة واحدة',listening:talk.muted?'المايك مقفول':'سامعك',thinking:'بفكّر',speaking:''})[now]||'';if(state.textContent!==st)state.textContent=st;
 }
@@ -58,7 +58,7 @@ function light(k){
   // A card that goes from one end to the other does not fly across the others: it is put there unseen.
   const jump=was!==undefined&&Math.abs(d-was)>1&&!(a<2||Math.abs(was)<2);c.classList.toggle('is-put',jump);if(jump)requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.remove('is-put')));c.style.setProperty('--x',s*(a?.62+.34*(a-1):0));c.style.setProperty('--turn',-s*Math.min(1,a)*34+'deg');c.style.setProperty('--z',-a);c.style.zIndex=20-a;c.classList.toggle('is-lit',!d);c.classList.toggle('is-far',a>2);c.tabIndex=d?-1:0;});
  const {row}=shelf[lit]||{};if(!row)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;const i=el('i');if(src)i.style.backgroundImage=`url("${src}")`;veil.append(i);for(const x of [...veil.children].slice(0,-1))setTimeout(()=>x.remove(),900);}
- const h=el('strong','',nameOf(row));h.dir='auto';const facts=el('small','soft',row.type==='match'?'':[KIND[row.k],row.y,row.r?'★ '+row.r.toFixed(1):''].filter(Boolean).join('  ·  ')),b=voting&&row.t&&row.k!=='live'?choose(row):round('play','شغّل '+nameOf(row),()=>act(()=>play(row)));b.classList.add('is-main');acts.replaceChildren(el('span'),b);acts.firstChild.append(h,facts);
+ const h=el('strong','',nameOf(row));h.dir='auto';const facts=pieces(el('small','soft'),row.type==='match'?[]:[KIND[row.k],row.y,row.r?'★ '+row.r.toFixed(1):'']),b=voting&&row.t&&row.k!=='live'?choose(row):round('play','شغّل '+nameOf(row),()=>act(()=>play(row)));b.classList.add('is-main');acts.replaceChildren(el('span'),b);acts.firstChild.append(h,facts);
 }
 /** While a vote is being made, the key beside the poster puts the title among the choices. */
 function choose(row){const has=app.vote.has(row),b=round(has?'check':'plus',(has?'شيله من التصويت: ':'ضيفه للتصويت: ')+row.t,()=>{app.vote.toggle(row);light(lit);paint();});b.setAttribute('aria-pressed',String(has));return b;}
@@ -233,7 +233,9 @@ export function helper(x){
  Object.assign(input,{type:'text',placeholder:'أو اكتبلي',enterKeyHint:'send',autocomplete:'off'});input.setAttribute('aria-label','اكتب للمساعد');form.append(round('close','اقفل المساعد',()=>finish()),input,mic);form.onsubmit=e=>{e.preventDefault();const w=input.value;input.value='';input.blur();void type(w);};
  starts.append(...START.map(([t,i])=>{const b=button('start-of g',t,'',()=>void type(t));b.insertAdjacentHTML('afterbegin',icon(i));return b;}));setup.append(el('h2','','المساعد بيسمعك ويرد عليك'),el('p','soft','عشان الكلام يبقى طبيعي محتاج مفتاح Gemini مجاني من حسابك في جوجل. من غيره بيدوّر ويشغّل بصوت الموبايل'),keyForm(()=>{paint();start();}),button('row','كمّل من غير مفتاح','',()=>start()));
  canvas.onclick=()=>{if(small){small=false;paint();}else if(phone)shell.hush();else if(talk.on)talk.hush();else start();};
- const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,tally,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';loose(call,'infinity.summon');
+ const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,tally,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';call.setAttribute('aria-label','نادي المساعد');
+ // It steps aside while the page is being read, and comes back when the finger turns.
+ let at=0;addEventListener('scroll',e=>{const y=e.target.scrollTop;if(y===undefined||e.target.scrollHeight-e.target.clientHeight<80)return;if(Math.abs(y-at)>12){call.classList.toggle('is-aside',y>at&&y>40);at=y;}},{capture:true,passive:true});loose(call,'infinity.summon');
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
  return {open,/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
 }

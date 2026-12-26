@@ -5,7 +5,7 @@ import {el,button,round,sheet,closeSheet,note,icon} from './ui.js';
 import {finder} from './ballot.js';
 const LISTS=60,ROWS=500,KIND={movie:'فيلم',series:'مسلسل',live:'قناة'};
 const slim=({t,i,l,y,k,e,u,ua,rf,acc})=>({t,i,l,y,k,e,u,ua,rf,acc:acc||lib.now?.id}),part=({i,s,e,x,u,m})=>({i,s,e,x,u,m});
-export const entry=(r,ep)=>({row:slim(r),...(ep?{ep:part(ep)}:{})}),titleOf=x=>x.ep?`${x.row.t} · ${x.ep.s}×${x.ep.e}`:x.row.t;
+export const entry=(r,ep)=>({row:slim(r),...(ep?{ep:part(ep)}:{})}),titleOf=x=>x.ep?`${x.row.t} ${x.ep.s}×${x.ep.e}`:x.row.t;
 const same=(a,b)=>a.row.k===b.row.k&&String(a.row.i)===String(b.row.i)&&a.row.acc===b.row.acc&&String(a.ep?.i??'')===String(b.ep?.i??''),fits=x=>!!x?.row&&typeof x.row.t==='string'&&x.row.i!=null&&!!KIND[x.row.k];
 /** What was kept, without what cannot be understood. */
 export const clean=v=>(Array.isArray(v)?v:[]).filter(p=>p&&p.id&&typeof p.name==='string').slice(0,LISTS).map(p=>({id:String(p.id),name:p.name.slice(0,60),rows:(Array.isArray(p.rows)?p.rows:[]).filter(fits).slice(0,ROWS)}));

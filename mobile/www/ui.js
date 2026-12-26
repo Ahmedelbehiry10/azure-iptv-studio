@@ -16,6 +16,8 @@ export const TINT=['#f0cf95','#7fb8f0','#f0a0b8','#9fd6a0','#c3a6f0','#f2a873'],
 export const letter=name=>Array.from(String(name||'').trim())[0]?.toUpperCase()||'؟';
 /** Makes an element. Words of other people only ever come in as text. */
 export function el(tag,cls='',text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+/** Facts that stand beside each other, each a piece of its own. */
+export const facts=(p,list)=>{p.classList.add('parts');p.replaceChildren(...list.filter(Boolean).map(x=>el('span','',String(x))));return p;};
 export function button(cls,label,name,go){const b=el('button',cls);b.type='button';if(name)b.innerHTML=icon(name);if(name)b.setAttribute('aria-label',label);else b.textContent=label;b.onclick=go;return b;}
 export const round=(name,label,go,cls='g')=>button('round '+cls,label,name,go);
 export function face(who,cls=''){const f=el('span','face '+cls,letter(who.name??who.letter));f.style.setProperty('--c',tint(who.avatar));return f;}

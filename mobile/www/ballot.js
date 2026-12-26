@@ -1,6 +1,7 @@
 /* The choices of a vote in the room. The person looks for them, or the assistant brings them, and they wait here until the vote starts. */
 import {lib,pic} from './library.js';
 import {el,button,icon,sheet,closeSheet,note} from './ui.js';
+import {joined} from './tongue.js';
 export const MOST=5;
 const KIND={movie:'فيلم',series:'مسلسل'},nameOf=x=>String(typeof x==='string'?x:x?.t||'').replace(/\s+/g,' ').trim().slice(0,80);
 /** The search of the library in a sheet: chips of the kinds, the posters, and the rest when it is asked for. */
@@ -12,7 +13,7 @@ export function finder(body,{room,has,pick,free=true,helper=null}){
  const mark=()=>{for(const x of out.querySelectorAll('.found-row'))x.setAttribute('aria-checked',String(has(x.row)));};
  const line=r=>{
   const x=el('button','row found-row'),art=el('span','thumb'),src=pic(r.l,160),t=el('span'),n=el('strong','',r.t);x.type='button';n.dir='auto';art.append(el('b','',Array.from(r.t)[0]||''));if(src){const i=new Image();i.alt='';i.loading='lazy';i.onerror=()=>i.remove();i.src=src;art.append(i);}
-  t.append(n);const facts=[KIND[r.k],r.y,r.r?'★ '+r.r.toFixed(1):''].filter(Boolean).join(' · ');if(facts)t.append(el('small','',facts));x.append(art,t);x.setAttribute('role','checkbox');x.row=r.k?r:r.t;x.onclick=()=>pick(x.row);return x;
+  t.append(n);const facts=joined([KIND[r.k],r.y,r.r?'★ '+r.r.toFixed(1):'']);if(facts)t.append(el('small','',facts));x.append(art,t);x.setAttribute('role','checkbox');x.row=r.k?r:r.t;x.onclick=()=>pick(x.row);return x;
  };
  const look=async()=>{
   const mine=++turn,q=input.value.trim();let rows=[],more=null;

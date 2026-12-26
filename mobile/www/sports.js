@@ -2,12 +2,12 @@
 import {lib,pic} from './library.js';
 import {shell} from './shell.js';
 import {watch} from './watch.js';
-import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
+import {el,button,round,choice,sheet,closeSheet,note,icon,facts as pieces} from './ui.js';
 import {firstChoice,readChannel,nameHas} from './shared/sports-channels.js';
 import {inFront,untilStart,plainWords,minutesAr,askedFor,wantedWords,sportsRequest,tableRequest,findTable,tableText,treeText} from './shared/sports-ask.js';
 import {sportsTablesView,roundName,noteName,groupName} from './shared/sports-tables-view.js';
 import {sync,hand} from './sync.js';
-import {tongue,say} from './tongue.js';
+import {tongue,say,joined} from './tongue.js';
 let worker=null,serial=0;const waits=new Map();
 const ask=(op,x={})=>{
  if(!worker){worker=new Worker('matches.js',{type:'module'});worker.onmessage=({data})=>{if(data.event)return came(data.done);const w=waits.get(data.id);waits.delete(data.id);if(w)data.error?w.no(Error(data.error)):w.ok(data.ok);};}
@@ -45,7 +45,7 @@ const plan=()=>ask('plan').then(list=>shell.remind(list)).catch(()=>{});
 /** One match with two teams on it, or an event that has only a name. */
 function duel(m,big=false){
  const w=el('div','duel'+(big?' is-big':'')+' is-'+m.state),a=pic(m.home?.logo,160),b=pic(m.away?.logo,160);if(a)w.style.setProperty('--a',`url("${a}")`);if(b)w.style.setProperty('--b',`url("${b}")`);
- const l=el('small','of',[called(m.league),m.round].filter(Boolean).join(' · ')),row=el('div','sides');if(m.home&&m.away)row.append(side(m.home),middle(m),side(m.away));else{const n=el('strong','event',m.title);n.dir='auto';row.append(n,middle(m));}
+ const l=el('small','of',joined([called(m.league),m.round])),row=el('div','sides');if(m.home&&m.away)row.append(side(m.home),middle(m),side(m.away));else{const n=el('strong','event',m.title);n.dir='auto';row.append(n,middle(m));}
  w.append(l,row);if(m.state==='soon')w.dataset.at=m.start;return w;
 }
 function game(m){
@@ -61,7 +61,7 @@ export async function paintSports(){
  if(!s.firstChild)s.replaceChildren(head(),wait('بنجيب الماتشات'));
  try{menu=await ask('menu');await load();}catch{if(mine===turn)s.replaceChildren(head(),wait('مقدرناش نجيب الماتشات',()=>{s.replaceChildren();paintSports();}));return;}if(mine!==turn)return;
  if(!menu.mine.picked){
-  const low=el('div','start');low.append(el('h1','','كل ماتشاتك في مكان واحد'),el('p','soft','اختار بطولاتك وفرقك، ونجيبلك مواعيدها ونتايجها لحظة بلحظة والقناة اللي عندك'),button('main','اختار اللي تتابعه','',()=>app.go('picks')));s.replaceChildren(app.bar(el('h1','','الرياضة'),el('span','ends')),low,el('div','dock-gap'));return;
+  const low=el('div','start');low.append(el('h1','','لسه ما اخترتش فرقك'),el('p','soft','اختار البطولات والفرق، وهتلاقي هنا المواعيد والنتايج والقناة اللي بتذيع الماتش'),button('main','اختار اللي تتابعه','',()=>app.go('picks')));s.replaceChildren(app.bar(el('h1','','الرياضة'),el('span','ends')),low,el('div','dock-gap'));return;
  }
  draw(true);plan();
 }
@@ -128,7 +128,7 @@ function goal(n){
 /* ---- one match ---- */
 function openMatch(m){
  sheet(called(m.league)||'الماتش',box=>{
-  box.classList.add('match');box.append(duel(m,true),el('p','soft facts',[`${dayName(m.start)} ${fmt(m.start,{day:'numeric',month:'long'})}`,m.state!=='soon'?hour(m.start):'',m.ground].filter(Boolean).join('  ·  ')));
+  box.classList.add('match');box.append(duel(m,true),pieces(el('p','soft facts'),[`${dayName(m.start)} ${fmt(m.start,{day:'numeric',month:'long'})}`,m.state!=='soon'?hour(m.start):'',m.ground]));
   if(['soon','live'].includes(m.state)){
    const list=shows[m.id]||[];for(const c of list){
     const p=el('div','tv-pick'),h=el('div','tv-name');h.append(Object.assign(el('strong','',c.group&&(c.fixed||!c.sure)?c.group.name:c.name),{dir:'auto'}),el('small','',c.fixed?'اختيارك':c.sure?c.group?'':c.choices.length?'اختار رقم القناة':'مش في اشتراكك':'القناة المتوقعة'));p.append(h);
@@ -137,7 +137,7 @@ function openMatch(m){
    const g=list.find(c=>c.group)?.group;if(g&&lib.sizes.live)box.append(button('row','اتفرج عليه مع صحابك','',()=>{closeSheet();app.evening({...first(g).row,t:m.home&&m.away?`${who(m.home)} – ${who(m.away)}`:m.title},0);}));
   }
   if(menu?.leagues.find(l=>l.id===m.league)?.table){const p=el('div','places');box.append(p);const tell=()=>{if(!p.isConnected)return void(sheeted=null);const x=tables.about(m),rows=x.rows.map((r,n)=>r&&x.group.rows.some(q=>q.played)?[n?m.away:m.home,r]:null).filter(Boolean);p.replaceChildren(...rows.map(([t,r])=>{const w=el('button','place-of');w.type='button';w.append(crest(t),el('strong','',who(t)),el('span','',`${say('المركز')} ${r.place}`),el('b','',`${r.points} ${say('نقطة')}`));w.onclick=()=>toTable(()=>tables.goto(m,{n:t===m.away?1:0,to:'table'}));return w;}));
-    if(x.waiting)p.append(el('p','soft','بنجيب الترتيب'));if(x.group)p.append(button('row','افتح جدول الترتيب','',()=>toTable(()=>tables.goto(m,{to:'table'}))));if(x.tie)p.append(button('row',`${say('مكانه في المخطط')} · ${x.round}`,'',()=>toTable(()=>tables.goto(m,{to:'tree'}))));};sheeted=tell;queueMicrotask(tell);}
+    if(x.waiting)p.append(el('p','soft','بنجيب الترتيب'));if(x.group)p.append(button('row','افتح جدول الترتيب','',()=>toTable(()=>tables.goto(m,{to:'table'}))));if(x.tie)p.append(button('row',`${say('مكانه في المخطط')}: ${x.round}`,'',()=>toTable(()=>tables.goto(m,{to:'tree'}))));};sheeted=tell;queueMicrotask(tell);}
   if(m.state==='soon'){const b=button('row',m.bell?'متفكّرنيش بالماتش':'فكّرني قبل الماتش','',()=>ring(m,!m.bell).then(()=>{closeSheet();draw(true);}));box.append(b);}
  });tick();
 }
@@ -161,7 +161,7 @@ export async function paintPicks(){
 }
 function fillPicks(){
  const list=S.picks.querySelector('.scroll');if(!list||!mine)return;const q=plainWords(typed),fits=x=>!q||[x.name,x.en,x.country,x.land].some(n=>n&&plainWords(n).includes(q)),toggle=(box,id,b)=>{const on=!box.has(id);on?box.add(id):box.delete(id);b.setAttribute('aria-pressed',String(on));dirty=true;clearTimeout(toggle.t);save();};
- const league=l=>{const b=el('button','pick-of'),t=el('span'),n=el('strong','',l.name);b.type='button';t.append(n,el('small','',[l.live?'شغالة دلوقتي':'',l.count?games(l.count):l.next?`بتبدأ ${fmt(l.next,{day:'numeric',month:'long'})}`:'مفيش ماتشات الشهر ده'].filter(Boolean).join(' · ')));const c=el('i');c.innerHTML=icon('check');b.append(t,c);b.setAttribute('aria-pressed',String(mine.leagues.has(l.id)));b.onclick=()=>toggle(mine.leagues,l.id,b);return b;};
+ const league=l=>{const b=el('button','pick-of'),t=el('span'),n=el('strong','',l.name);b.type='button';t.append(n,el('small','',[l.live?'شغالة دلوقتي':'',l.count?games(l.count):l.next?`بتبدأ ${fmt(l.next,{day:'numeric',month:'long'})}`:'مفيش ماتشات الشهر ده'].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', ')));const c=el('i');c.innerHTML=icon('check');b.append(t,c);b.setAttribute('aria-pressed',String(mine.leagues.has(l.id)));b.onclick=()=>toggle(mine.leagues,l.id,b);return b;};
  const teamTile=t=>{const b=el('button','team-of'),n=el('strong','',who(t));b.type='button';n.dir='auto';const c=el('i');c.innerHTML=icon('check');b.append(crest(t),n,el('small','',t.land&&t.land!=='منتخب'?t.land:' '),c);b.setAttribute('aria-pressed',String(mine.teams.has(t.id)));b.onclick=()=>toggle(mine.teams,t.id,b);return b;};
  const nation=t=>t.land==='منتخب',chosen=x=>mine.teams.has(x.id)?0:1,at=new Map(order().map((id,k)=>[id,k])),near=x=>mine.leagues.has(x.league)?-1:at.get(x.league)??1e4,out=[];let leagues=menu.leagues.filter(l=>(q||l.group===kind)&&fits(l)),teams=menu.teams.filter(t=>(q||kind==='teams'&&!nation(t)||kind==='nations'&&nation(t))&&fits(t)).sort((a,b)=>chosen(a)-chosen(b)||near(a)-near(b));
  if(!q&&['teams','nations'].includes(kind))leagues=[];if(leagues.length){const g=el('div','pick-grid');g.append(...leagues.map(league));out.push(g);}if(teams.length){const g=el('div','team-grid');g.append(...teams.slice(0,240).map(teamTile));out.push(g);}

@@ -7,8 +7,8 @@ import {todayRail} from './sports.js';
 import {saveKey,saves} from './downloads.js';
 import {putAway} from './lists.js';
 import {send} from './share.js';
-import {tongue,say} from './tongue.js';
-import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
+import {tongue,say,joined} from './tongue.js';
+import {el,button,round,choice,sheet,closeSheet,note,icon,facts as pieces} from './ui.js';
 const WHY={refused:'السيرفر رفض الاسم أو كلمة السر',expired:'الاشتراك ده خلصت مدته. جدّده مع البايع',address:'العنوان ده مش مظبوط',list:'الرابط ده مش قايمة M3U',server:'السيرفر رد بكلام مش مفهوم. راجع العنوان',line:'مش واصلين للسيرفر. راجع الإنترنت والعنوان',keep:'الموبايل مقدرش يحفظ الاشتراك'};
 export const why=e=>WHY[e?.message]||WHY.line;
 const count=n=>new Intl.NumberFormat(tongue.place).format(n),day=t=>new Intl.DateTimeFormat(tongue.place,{day:'numeric',month:'long',year:'numeric'}).format(t*1000),hour=t=>new Intl.DateTimeFormat(tongue.place,{hour:'numeric',minute:'2-digit'}).format(t*1000);
@@ -24,12 +24,12 @@ function art(r,w=300){
 }
 function card(r){
  const b=el('button','poster'),a=art(r);b.type='button';const s=lib.seen(r);if(r.r)a.append(el('em','',star(r.r)));if(s&&!s.done&&r.k==='movie'){const p=el('i','past-line');p.style.setProperty('--at',s.t/s.d*100+'%');a.append(p);}
- const n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',[r.y,r.h===2160?'4K':''].filter(Boolean).join(' · ')||' '));b.onclick=()=>openTitle(r,a);return b;
+ const n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',[r.y,r.h===2160?'4K':''].filter(Boolean).join(' ')||' '));b.onclick=()=>openTitle(r,a);return b;
 }
 /** A film that was begun, as a wide picture with its line. */
 function begun(s){
  const r=s.row,b=el('button','begun');b.type='button';const a=art(r,480),p=el('i','past-line');p.style.setProperty('--at',(s.done?0:s.t/s.d*100)+'%');a.append(p,Object.assign(el('span','go'),{innerHTML:icon('play')}));
- const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)} · الحلقة ${count(s.ep.e)}`:`باقي ${count(left)} دقيقة`));
+ const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)}، الحلقة ${count(s.ep.e)}`:`باقي ${count(left)} دقيقة`));
  b.onclick=()=>resume(r);let held;const drop=()=>clearTimeout(held);b.onpointerdown=()=>{held=setTimeout(()=>{sheet(r.t,box=>box.append(button('row','التفاصيل','',()=>{closeSheet();openTitle(r,a);}),button('row is-bad','شيله من «كمّل»','',()=>{lib.unmark(r);closeSheet();paintHome();})));},520);};b.onpointerup=b.onpointercancel=b.onpointerleave=drop;b.oncontextmenu=e=>e.preventDefault();return b;
 }
 function channelFace(r){const b=el('button','chan-face');b.type='button';b.append(art(r,160),el('small','',r.t));b.onclick=()=>{app.go('live');tune(r);};return b;}
@@ -42,7 +42,7 @@ const top=()=>{const b=app.bar(app.logo(),el('span','ends'));b.lastChild.append(
 let lead=[],shown=0,turning=0,reading={};
 export async function paintHome(){
  const s=S.home;clearInterval(turning);
- if(!lib.now){const low=el('div','start');low.append(el('h1','','كل اللي بتحبه في إيدك'),el('p','soft','ضيف اشتراكك، وأفلامك ومسلسلاتك وقنواتك هتبقى هنا'),ways(['link','ضيف اشتراكك','رابط أو اسم وكلمة سر',()=>app.go('join')],['seat','معايا دعوة سهرة','اتفرج مع صحابك',()=>app.go('empty')]));s.replaceChildren(top(),low,el('div','dock-gap'));app.poster('');return;}
+ if(!lib.now){const low=el('div','start');low.append(el('h1','','لسه مفيش اشتراك'),el('p','soft','أفلامك ومسلسلاتك وقنواتك هتظهر هنا أول ما تضيفه'),ways(['link','ضيف اشتراكك','رابط أو اسم وكلمة سر',()=>app.go('join')],['seat','معايا دعوة سهرة','اتفرج مع صحابك',()=>app.go('empty')]));s.replaceChildren(top(),low,el('div','dock-gap'));app.poster('');return;}
  if(!lib.full){
   const low=el('div','start'),n=Object.values(reading).reduce((a,b)=>a+b,0);
   if(lib.failed)low.append(el('h1','','المكتبة ما فتحتش'),el('p','soft',why({message:lib.failed})),button('main','جرّب تاني','',()=>refresh()));
@@ -65,7 +65,7 @@ export async function paintHome(){
   const act=el('div','acts'),heart=round('heart','في قايمتك',()=>{heart.setAttribute('aria-pressed',String(lib.love(r)));note(lib.loves(r)?'بقى في قايمتك':'اتشال من قايمتك');});heart.setAttribute('aria-pressed',String(lib.loves(r)));
   act.append(button('main',r.k==='movie'?lib.seen(r)&&!lib.seen(r).done?'كمّل':'شغّل':'افتح المسلسل','',()=>r.k==='movie'?resume(r):openTitle(r)),heart,round('info','التفاصيل',()=>openTitle(r)));
   const dots=el('div','dots');lead.forEach((_,k)=>dots.append(Object.assign(el('i'),{className:k===shown?'is-on':''})));
-  box.append(el('p','soft kick',[r.k==='movie'?'فيلم':'مسلسل',r.y,star(r.r)].filter(Boolean).join('  ·  ')),h,act,dots);hero.replaceChildren(box);if(app.now()==='home')app.poster(pic(r.l,720));
+  box.append(h,pieces(el('p','soft kick'),[r.k==='movie'?'فيلم':'مسلسل',r.y,star(r.r)]),act,dots);hero.replaceChildren(box);if(app.now()==='home')app.poster(pic(r.l,720));
  };
  const step=d=>{shown=(shown+d+lead.length)%lead.length;paint();};paint();
  const start=()=>{clearInterval(turning);turning=setInterval(()=>{if(app.now()==='home'&&!document.hidden&&scroll.scrollTop<60&&!document.querySelector('.back')&&!calm.matches)step(1);},9000);};start();
@@ -115,7 +115,7 @@ export async function tune(r){
 }
 async function paintStage(){
  const box=S.live.querySelector('.tv');if(!box)return;const r=watch.row?.k==='live'?watch.row:null;S.live.classList.toggle('has-tv',!!r);if(!r)return watch.place();
- const said=box.querySelector('.tv-said'),n=el('strong','',r.t),p=el('small');n.dir='auto';said.replaceChildren(n,p);watch.place();const {cur,next}=onAir(await lib.guide(r.i));if(watch.row?.i!==r.i)return;p.textContent=[cur&&`دلوقتي: ${cur.t}`,next&&`${hour(next.a)}: ${next.t}`].filter(Boolean).join('  ·  ');
+ const said=box.querySelector('.tv-said'),n=el('strong','',r.t),p=el('small');n.dir='auto';said.replaceChildren(n,p);watch.place();const {cur,next}=onAir(await lib.guide(r.i));if(watch.row?.i!==r.i)return;p.textContent=[cur&&`دلوقتي: ${cur.t}`,next&&`${hour(next.a)}: ${next.t}`].filter(Boolean).join('\n');
 }
 export async function paintLive(){
  const s=S.live;if(!lib.sizes.live)return empty(s);
@@ -176,14 +176,14 @@ export async function paintTitle(fresh=true){
  if(r.k==='series'){const bell=round('bell','تابع المسلسل',()=>{if(!title.a?.seasons.length)return note('لسه بنقرا الحلقات');const on=lib.follow(r,title.a.seasons);bell.setAttribute('aria-pressed',String(on));note(on?'هنقولك أول ما تنزل حلقة جديدة':'وقفت متابعة المسلسل');});bell.setAttribute('aria-pressed',String(lib.follows(r)));act.append(bell);}
  if(!app.hosting)act.append(round('seat','اتفرج مع صحابك',()=>app.evening(r,()=>main.onclick())));
  if(r.k==='movie'){if(resumeAt(seen()))act.append(round('again','من الأول',()=>watch.open(r,{at:0})));
-  lib.copies('movie',r.i).then(c=>{if(mine!==titleTurn||c.length<2||!act.isConnected)return;act.append(round('copies','النسخ',()=>sheet('اختار النسخة',box=>{for(const x of c){const b=el('button','row');b.type='button';const t=el('span'),n=el('strong','',[x.h?x.h===2160?'4K':x.h+'p':'',x.dub].filter(Boolean).join(' · ')||'نسخة');const m=el('small','',x.raw);m.dir='auto';t.append(n,m);b.append(t);b.setAttribute('aria-current',String(x.i===r.i));b.onclick=()=>{closeSheet();watch.open(x,{at:resumeAt(lib.seen(x))||resumeAt(seen())});};box.append(b);}})));});}
+  lib.copies('movie',r.i).then(c=>{if(mine!==titleTurn||c.length<2||!act.isConnected)return;act.append(round('copies','النسخ',()=>sheet('اختار النسخة',box=>{for(const x of c){const b=el('button','row');b.type='button';const t=el('span'),n=el('strong','',joined([x.h?x.h===2160?'4K':x.h+'p':'',x.dub])||'نسخة');const m=el('small','',x.raw);m.dir='auto';t.append(n,m);b.append(t);b.setAttribute('aria-current',String(x.i===r.i));b.onclick=()=>{closeSheet();watch.open(x,{at:resumeAt(lib.seen(x))||resumeAt(seen())});};box.append(b);}})));});}
  const stand=art(r,480);stand.classList.add('stand');s.classList.toggle('is-upright',!a?.wide);body.append(h,facts,scores,act,plot,credit,rest);scroll.append(el('div','peek'),stand,body);const kept=fresh?0:s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(scroll,app.bar(round('home','رجوع',()=>app.back()),el('span')));
- const move=()=>document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));scroll.onscroll=()=>requestAnimationFrame(move);scroll.scrollTop=kept;move();
- const tell=()=>{facts.textContent=[r.y||a?.year,star(r.r||a?.rating||0),a?.minutes?`${count(a.minutes)} دقيقة`:'',r.k==='series'&&a?.seasons.length>1?`${count(a.seasons.length)} مواسم`:'',...(a?.genre||(r.g?[r.g.split(/[,،/]/)[0].trim()]:[])).slice(0,2)].filter(Boolean).join('  ·  ');};tell();
+ const move=()=>{document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));s.classList.toggle('is-down',scroll.scrollTop>80);};scroll.onscroll=()=>requestAnimationFrame(move);scroll.scrollTop=kept;move();
+ const tell=()=>{pieces(facts,[r.y||a?.year,star(r.r||a?.rating||0),a?.minutes?`${count(a.minutes)} دقيقة`:'',r.k==='series'&&a?.seasons.length>1?`${count(a.seasons.length)} مواسم`:'',...(a?.genre||(r.g?[r.g.split(/[,،/]/)[0].trim()]:[])).slice(0,2)]);};tell();
  if(!a){try{a=await lib.about(r);}catch(e){a={failed:e.message,seasons:[],cast:[],genre:[]};}if(mine!==titleTurn)return;title.a=a;}
  tell();s.classList.toggle('is-upright',!a.wide);plot.classList.remove('is-waiting');plot.dir='auto';const more=title.more??={},faces=el('div','faces'),head=el('h2','','التمثيل');faces.setAttribute('role','list');
  /** The longest story in the language of the app. The one of the seller stays until a better one comes. */
- const story=()=>{const s=more.story,own=a.plot||'',better=s&&(!own||arabic(s.plot)&&(!arabic(own)||s.plot.length>own.length*1.2)),text=better?s.plot:own||more.plot||'';plot.textContent=text||(a.failed&&r.k==='series'?why({message:a.failed}):'');plot.hidden=!plot.textContent;credit.textContent=better?['من '+s.credit.split(' ·')[0].replace('Wikipedia','ويكيبيديا'),s.translated?'ترجمة آلية':''].filter(Boolean).join(' · '):'';};
+ const story=()=>{const s=more.story,own=a.plot||'',better=s&&(!own||arabic(s.plot)&&(!arabic(own)||s.plot.length>own.length*1.2)),text=better?s.plot:own||more.plot||'';plot.textContent=text||(a.failed&&r.k==='series'?why({message:a.failed}):'');plot.hidden=!plot.textContent;credit.textContent=better?['من '+s.credit.split(' ·')[0].replace('Wikipedia','ويكيبيديا'),s.translated?'ترجمة آلية':''].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', '):'';};
  const rated=()=>{const all=[...(more.scores||[]).map(s=>[s.name.split(' · ')[0],s.rating.toFixed(1)]),...(more.tomato?[['Rotten Tomatoes',more.tomato.display]]:[])];scores.replaceChildren(...all.map(([n,v],k)=>{const c=el('span','score');c.innerHTML=icon('star');c.append(el('b','',v),el('span','',n));c.style.setProperty('--k',k);return c;}));};
  const actors=()=>{const names=a.cast.length?a.cast:more.cast||[];head.hidden=faces.hidden=!names.length;faces.replaceChildren(...names.slice(0,16).map(n=>{const b=el('button','actor');b.type='button';const s=el('strong','',more.names?.[n]||n);s.dir='auto';b.append(face(more.names?.[n]||n,more.faces?.[n]),s);b.onclick=()=>person(more.names?.[n]||n,more.faces?.[n]);return b;}));};
  story();rated();plot.onclick=()=>plot.classList.toggle('is-open');
@@ -194,7 +194,7 @@ export async function paintTitle(fresh=true){
   else{
    const news=new Set((lib.followed().find(f=>f.row.i===r.i)?.news||[]).map(x=>x.id)),last=seen()?.ep?.s;season=title.season??=a.seasons.some(x=>x.n===last)?last:a.seasons[0].n;const list=el('div','eps'),line=el('div','chips');
    const draw=()=>{const eps=seen()?.eps||{},now=seen()?.ep?.i;list.replaceChildren(...a.seasons.find(x=>x.n===title.season).list.map(x=>{
-    const b=el('button','ep');b.type='button';const p=eps[x.i]||0,t=el('span'),name=episodeName(x,r.n),n=el('strong','',`الحلقة ${count(x.e)}`),m=el('small','',[name,x.m?say(`${count(x.m)} د`):''].filter(Boolean).join(' · '));m.dir='auto';const mark=more.episodes?.[x.s+':'+x.e];if(mark)n.append(el('em','','★ '+mark.toFixed(1)));if(news.has(x.i))n.append(el('i','fresh','جديدة'));t.append(n,m);const a=art({l:x.l||r.l,t:String(x.e)},240);if(p){const l=el('i','past-line');l.style.setProperty('--at',p*100+'%');a.append(l);}a.append(Object.assign(el('span','go'),{innerHTML:icon(p===1?'check':'play')}));b.append(a,t);b.classList.toggle('is-now',x.i===now);b.classList.toggle('is-done',p===1);b.onclick=()=>playShow(r,title.a.seasons,x);const box=el('div','ep-box');box.append(b,saveKey(r,x,'ep-more'),round('list','ضيف الحلقة على قايمة أو ابعتها',()=>putAway(r,x,()=>send(r,x)),'ep-more'));return box;}));};
+    const b=el('button','ep');b.type='button';const p=eps[x.i]||0,t=el('span'),name=episodeName(x,r.n),n=el('strong','',`الحلقة ${count(x.e)}`),m=el('small','',joined([name,x.m?`${count(x.m)} د`:'']));m.dir='auto';const mark=more.episodes?.[x.s+':'+x.e];if(mark)n.append(el('em','','★ '+mark.toFixed(1)));if(news.has(x.i))n.append(el('i','fresh','جديدة'));t.append(n,m);const a=art({l:x.l||r.l,t:String(x.e)},240);if(p){const l=el('i','past-line');l.style.setProperty('--at',p*100+'%');a.append(l);}a.append(Object.assign(el('span','go'),{innerHTML:icon(p===1?'check':'play')}));b.append(a,t);b.classList.toggle('is-now',x.i===now);b.classList.toggle('is-done',p===1);b.onclick=()=>playShow(r,title.a.seasons,x);const box=el('div','ep-box');box.append(b,saveKey(r,x,'ep-more'),round('list','ضيف الحلقة على قايمة أو ابعتها',()=>putAway(r,x,()=>send(r,x)),'ep-more'));return box;}));};
    if(a.seasons.length>1)for(const x of a.seasons){const c=button('chip',`الموسم ${count(x.n)}`,'',()=>{title.season=x.n;for(const y of line.children)y.setAttribute('aria-checked',String(y===c));draw();});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(x.n===season));line.append(c);}
    rest.append(el('h2','',a.seasons.length>1?'المواسم':'الحلقات'),...(a.seasons.length>1?[line]:[]),list);draw();more.redraw=draw;
   }
@@ -231,8 +231,8 @@ export function paintJoin(way='link'){
 /** The subscriptions, as a part of the page of the person. */
 export function accountsPart(){
  const box=el('div','g card subs');box.append(el('h2','','اشتراكاتي'));
- for(const a of lib.accounts){const on=a.id===lib.now?.id,b=el('button','row');b.type='button';b.setAttribute('aria-current',String(on));const t=el('span'),n=el('strong','',a.name),left=a.until?Math.ceil((a.until*1000-Date.now())/864e5):0;n.dir='auto';t.append(n,el('small',a.until&&left<8?'is-bad':'',[a.kind==='m3u'?'قايمة M3U':'',a.until?left<0?'خلص':left<30?`باقي ${count(left)} يوم`:`لحد ${day(a.until)}`:''].filter(Boolean).join(' · ')||(on?'شغال دلوقتي':'')));b.append(t);
-  b.onclick=()=>sheet(a.name,s=>{if(on)s.append(el('p','soft',`${count(lib.sizes.movie)} فيلم · ${count(lib.sizes.series)} مسلسل · ${count(lib.sizes.live)} قناة`),button('row','حدّث المكتبة دلوقتي','',()=>{closeSheet();note('بنحدّث المكتبة');refresh();}));else s.append(button('row','استخدم الاشتراك ده','',async()=>{closeSheet();watch.stop();await lib.use(a);reading={};app.home();if(!lib.full||lib.old)refresh();}));
+ for(const a of lib.accounts){const on=a.id===lib.now?.id,b=el('button','row');b.type='button';b.setAttribute('aria-current',String(on));const t=el('span'),n=el('strong','',a.name),left=a.until?Math.ceil((a.until*1000-Date.now())/864e5):0;n.dir='auto';t.append(n,el('small',a.until&&left<8?'is-bad':'',[a.kind==='m3u'?'قايمة M3U':'',a.until?left<0?'خلص':left<30?`باقي ${count(left)} يوم`:`لحد ${day(a.until)}`:''].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', ')||(on?'شغال دلوقتي':'')));b.append(t);
+  b.onclick=()=>sheet(a.name,s=>{if(on)s.append(el('p','soft',`${count(lib.sizes.movie)} فيلم، ${count(lib.sizes.series)} مسلسل، ${count(lib.sizes.live)} قناة`),button('row','حدّث المكتبة دلوقتي','',()=>{closeSheet();note('بنحدّث المكتبة');refresh();}));else s.append(button('row','استخدم الاشتراك ده','',async()=>{closeSheet();watch.stop();await lib.use(a);reading={};app.home();if(!lib.full||lib.old)refresh();}));
    s.append(button('row is-bad','شيل الاشتراك','',()=>sheet('تشيل الاشتراك؟',q=>q.append(el('p','soft','هيتمسح من الموبايل ده هو وقايمتك وأماكن وقوفك فيه. الاشتراك نفسه مع البايع مش هيتأثر'),button('row is-bad','أيوه، شيله','',async()=>{closeSheet();watch.stop();try{await lib.part(a.id);}catch(e){return note(why(e));}app.home();if(lib.now&&!lib.full)refresh();}),button('row','لأ، سيبه','',()=>closeSheet())))));});box.append(b);}
  box.append(button('row add','ضيف اشتراك','',()=>app.go('join')));return box;
 }

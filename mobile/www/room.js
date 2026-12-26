@@ -153,7 +153,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  function crew(){
   sheet(`${state.people.length+1} في السهرة`,box=>{
    for(const p of [person(0),...state.people]){
-    const line=el('div','seat-row'),b=el('button','row who');b.type='button';const t=el('span');t.append(el('strong','',p.name),el('small','',[!p.number?'صاحب السهرة':state.moderator===p.number?'مشرف':'',own(p.number)?'أنت':'',state.inside?.includes(p.number)?'في المكالمة':'',p.blocked?'مكتوم':'',p.late?'متأخر '+lateText(p.late.by):''].filter(Boolean).join(' · ')));b.append(face(p),t);b.onclick=()=>about(p.number);line.append(b);
+    const line=el('div','seat-row'),b=el('button','row who');b.type='button';const t=el('span');t.append(el('strong','',p.name),el('small','',[!p.number?'صاحب السهرة':state.moderator===p.number?'مشرف':'',own(p.number)?'أنت':'',state.inside?.includes(p.number)?'في المكالمة':'',p.blocked?'مكتوم':'',p.late?'متأخر '+lateText(p.late.by):''].filter(Boolean).map(x=>tr(x)).join(tongue.now==='ar'?'، ':', ')));b.append(face(p),t);b.onclick=()=>about(p.number);line.append(b);
     if(p.number&&state.manager&&!p.self){const m=round(p.blocked?'mic':'mute',p.blocked?`اسمح لـ ${p.name} بالكلام`:`اكتم ${p.name}`,()=>{send({op:'restrict',number:p.number,blocked:!p.blocked});note(p.blocked?p.name+' يقدر يتكلم':p.name+' اتكتم');closeSheet();});m.setAttribute('aria-pressed',String(p.blocked));line.append(m);if(boss)line.append(round('out',`خرّج ${p.name}`,()=>evict(p)));}
     box.append(line);
    }
@@ -179,7 +179,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
    f.onsubmit=e=>{e.preventDefault();const text=i.value.trim();if(text)wish(text);else i.focus();};box.append(f);if(state.manager&&!open)box.append(button('row','اعمل تصويت','',()=>change('vote')));else if(!open)box.append(button('row','اطلب تصويت','',()=>wish('')));});
  }
  $('.head').onclick=()=>state&&sheet('السهرة',box=>{
-  box.append(button('row',`اللي في الغرفة · ${state.people.length+1}`,'',crew),button('row','شوفنا على الخريطة','',map),button('row','المكالمة والصوت والمايك','',openCall));
+  box.append(button('row',`اللي في الغرفة: ${state.people.length+1}`,'',crew),button('row','شوفنا على الخريطة','',map),button('row','المكالمة والصوت والمايك','',openCall));
   if(boss)box.append(button('row','غيّر الفيلم','',()=>{closeSheet();change('pick');}),button('row','قايمة السهرة: اللي جاي','',()=>change('queue')),...(boss.shown?[button('row','لغة الصوت والترجمة','',()=>change('tracks'))]:[]),button('row','التصويت على اللي جاي','',polls),button('row',state.paused?'كمّلوا الفيلم':'خدوا استراحة','',()=>{send({op:'break',paused:!state.paused});closeSheet();}),choice('مين يتحكم في الفيلم',[[false,'أنا بس'],[true,'الكل']],!!state.shared,v=>send({op:'share',all:v})),choice('باب الغرفة',[['ask','بموافقتي'],['open','مفتوح']],boss.door,v=>{boss.door=v;}),choice('جودة الفيلم عند صحابك',[['low','توفير'],['mid','عالية'],['high','أعلى']],boss.level,v=>{boss.quality(v);keep('send',v);}));
   else box.append(button('row','اللي جاي','',line_),button('row','اطلب فيلم أو تصويت','',polls));
   if(innerHeight>innerWidth&&innerWidth<760)box.append(button('row',body.dataset.s==='fill'?'رجّع الشات تحت الفيلم':'الشات فوق الفيلم بالطول','',()=>{closeSheet();change('tall');}));
@@ -194,7 +194,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
 
  function render(next){
   const first=!state;state=next;base=performance.now();body.classList.add('is-in');
-  $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`+(state.place&&state.film&&state.title?` · \u2068${state.title}\u2069`:'');
+  $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`+(state.place&&state.film&&state.title?`${tongue.now==='ar'?'، ':', '}\u2068${state.title}\u2069`:'');
   if(blocked!==state.blocked){blocked=state.blocked;voice.restrict(!!blocked);}change('state',state);mapped();crowd();middle();asks();
   const low=log.scrollHeight-log.scrollTop-log.clientHeight<70;let fresh=false;
   for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);if(!first){if(body.classList.contains('is-bare')&&!own(m.number)&&!m.reaction)chatKey.dataset.n=Math.min(99,++unseen);cross(m);if(!own(m.number))change('word',m);}}

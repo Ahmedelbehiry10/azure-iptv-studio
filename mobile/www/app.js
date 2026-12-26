@@ -14,7 +14,7 @@ import {downloads,paintDownloads,saves} from './downloads.js';
 import {send} from './share.js';
 import {lists,listsPages,paintLists,listsBack,ordered,gather,whichList,entry} from './lists.js';
 import {unpack} from './shared/share-link.js';
-import {tongue,TONGUES,say} from './tongue.js';
+import {tongue,TONGUES,say,joined} from './tongue.js';
 import {el,button,round,face,letter,tint,seats,choice,sheet,closeSheet,note,icon} from './ui.js';
 const body=document.body,html=document.documentElement,ui=document.querySelector('#ui'),film=document.querySelector('#film'),video=film.querySelector('video'),wideScreen=()=>innerWidth>innerHeight||innerWidth>=760;
 const LOOKS=[['cinema','السينما'],['gold','الليلي'],['stark','ستارك'],['gate','البوابة'],['grid','الفضائي'],['gallery','المعرض'],['day','النهاري']];
@@ -31,7 +31,7 @@ const myFace=()=>{const b=face({name:me.name||'أنا',avatar:me.avatar},'mine')
 const S=Object.fromEntries(['home','movies','series','live','sports','picks','find','title','join','watch','empty','scan','invite','seat','room','nights','host','server','downloads','lists','me'].map(n=>[n,section(n)]));
 
 {const mid=el('div','start'),ways=el('div','ways'),way=(i,t,s,go)=>{const b=el('button','way g');b.type='button';b.innerHTML=icon(i);const w=el('span','',t);w.append(el('small','',s));b.append(w);b.onclick=go;return b;};
- ways.append(way('scan','امسح الكود','من شاشة صاحبك',()=>go('scan')),way('link','الصق الرابط','لو وصلك في رسالة',paste));mid.append(el('h1','','السهرة تجمعنا'),el('p','soft','شغّل فيلم من اشتراكك وصحابك يتفرجوا معاك، أو ادخل سهرة وصلتك دعوتها'),button('main','ابدأ سهرة','',()=>{plan=null;go('host');}),ways);const top=bar(logo(),el('span','ends'));top.lastChild.append(round('globe','سيرفر السهرة',()=>go('server')),round('time','سهراتي',()=>go('nights')));S.empty.append(top,mid,dock('empty'));}
+ ways.append(way('scan','امسح الكود','من شاشة صاحبك',()=>go('scan')),way('link','الصق الرابط','لو وصلك في رسالة',paste));mid.append(el('h1','','اتفرجوا مع بعض'),el('p','soft','شغّل فيلم من اشتراكك وصحابك يشوفوه معاك في نفس اللحظة. ولو وصلتك دعوة، ادخل بيها'),button('main','ابدأ سهرة','',()=>{plan=null;go('host');}),ways);const top=bar(logo(),el('span','ends'));top.lastChild.append(round('globe','سيرفر السهرة',()=>go('server')),round('time','سهراتي',()=>go('nights')));S.empty.append(top,mid,dock('empty'));}
 {const eye=el('div','eye'),cam=el('video');cam.muted=cam.playsInline=true;cam.className='cam';eye.append(el('i'));S.scan.append(cam,bar(round('home','رجوع',back),el('h2','','امسح كود الدعوة'),gap()),eye,el('p','','وجّه الكاميرا على الكود اللي في شاشة السهرة'),button('main','الصق رابط بدل الكود','',paste));}
 
 /** Reads the clipboard, and where that is refused gives a place to paste in. */
@@ -167,12 +167,12 @@ function tracksSheet(){
   };requestAnimationFrame(()=>reTracks?.());
  });
 }
-const subs=el('p','subs');subs.hidden=true;subs.dir='auto';film.append(subs);
+const subs=el('p','film-words');subs.hidden=true;subs.dir='auto';film.append(subs);
 /** What the room votes on next. */
 const vote=ballot({room:()=>live&&{state:live.state,line},helper:()=>mind.vote()});
 /** The way back to the room while the person looks for a film. */
 const evening=button('far g','','',()=>go('room'));evening.innerHTML=icon('seat');evening.append(el('span'));body.append(evening);
-function dress(){const on=!!boss&&!['room','fill'].includes(now);body.classList.toggle('is-hosting',!!boss);evening.classList.toggle('is-on',on);if(on)evening.lastChild.textContent=boss.asking.length?boss.asking[0].name+' عايز يدخل السهرة':boss.film?.row.t?`ارجع للسهرة · ${boss.film.row.t}`:'ارجع للسهرة';}
+function dress(){const on=!!boss&&!['room','fill'].includes(now);body.classList.toggle('is-hosting',!!boss);evening.classList.toggle('is-on',on);if(on)evening.lastChild.textContent=boss.asking.length?boss.asking[0].name+' عايز يدخل السهرة':boss.film?.row.t?`ارجع للسهرة: ${boss.film.row.t}`:'ارجع للسهرة';}
 
 /* ---- the room ---- */
 function sitDown(){
@@ -201,7 +201,7 @@ function full(on=!lying){
 async function wanted(text){
  if(!boss||!text)return;if(!lib.now)return go('join');const own=vote.row(text);if(own)return void(own.k==='movie'?nowOrNext(own):openTitle(own));const r=await lib.seek({titles:[text],people:[],genres:[],from:0,to:0,rating:0,sort:'',type:'',n:12}).catch(()=>null),rows=(r?.rows||[]).filter(x=>x.k!=='live');
  if(!rows.length)return note(`مالقيناش «${text}» في اشتراكك`);if(!r.near&&rows[0].k==='movie'&&rows[0].t.trim().slice(0,80)===text)return void nowOrNext(rows[0]);
- sheet('اختار من مكتبتك',box=>{for(const x of rows.slice(0,8)){const b=el('button','row'),t=el('span'),n=el('strong','',x.t);b.type='button';n.dir='auto';t.append(n,el('small','',[x.k==='series'?'مسلسل':'فيلم',x.y].filter(Boolean).join(' · ')));b.append(t);b.onclick=()=>{closeSheet();if(x.k==='movie')nowOrNext(x);else openTitle(x);};box.append(b);}});
+ sheet('اختار من مكتبتك',box=>{for(const x of rows.slice(0,8)){const b=el('button','row'),t=el('span'),n=el('strong','',x.t);b.type='button';n.dir='auto';t.append(n,el('small','',joined([x.k==='series'?'مسلسل':'فيلم',x.y])));b.append(t);b.onclick=()=>{closeSheet();if(x.k==='movie')nowOrNext(x);else openTitle(x);};box.append(b);}});
 }
 
 /* ---- the small window, over other apps ---- */
@@ -248,7 +248,7 @@ function lost(){
 let plans=kept('plans',{list:[]}).list.filter(p=>p&&p.at>Date.now()-6*3600000);
 const when=at=>new Intl.DateTimeFormat(tongue.place,{weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'}).format(at);
 /** The phone tells of a planned evening ten minutes before, also while the app is shut. */
-function keepPlans(){plans.sort((a,b)=>a.at-b.at);save('plans',{list:plans});shell.remind(plans.map(p=>({id:'plan-'+p.id,at:Math.max(p.at-600000,Date.now()+61000),title:say('السهرة قربت'),text:[p.name,when(p.at)].filter(Boolean).join(' · ')})).filter((x,n)=>plans[n].at>Date.now()),'plans');}
+function keepPlans(){plans.sort((a,b)=>a.at-b.at);save('plans',{list:plans});shell.remind(plans.map(p=>({id:'plan-'+p.id,at:Math.max(p.at-600000,Date.now()+61000),title:say('السهرة قربت'),text:joined([p.name,when(p.at)])})).filter((x,n)=>plans[n].at>Date.now()),'plans');}
 function planSheet(p=null,row=null){
  sheet('سهرة في معاد',box=>{
   const f=el('form','ask-link'),name=el('input'),day=el('input'),b=button('main','احفظ المعاد','',()=>{}),two=n=>String(n).padStart(2,'0'),d=new Date(p?.at||Date.now()+86400000);if(!p)d.setHours(21,0,0,0);
@@ -259,7 +259,7 @@ function planSheet(p=null,row=null){
 function planned(p){sheet(p.name,box=>box.append(el('p','soft',when(p.at)),button('main','ابدأ السهرة دلوقتي','',()=>{closeSheet();plan={row:p.row,start:p.row&&lib.now?.id===p.row.acc?()=>p.row.k==='movie'?boss.share({row:p.row,at:0}):openTitle(p.row):null};go('host');}),button('row','ابعت المعاد لصحابك','',()=>shell.send(`${say('سهرتنا')}: ${p.name}\n${when(p.at)}`)),button('row','غيّر المعاد','',()=>planSheet(p)),button('row is-bad','الغي السهرة','',()=>{plans=plans.filter(x=>x!==p);keepPlans();closeSheet();paintNights();})));}
 function paintNights(){
  const list=el('div','list');for(const p of plans){const b=el('button','row plan-row'),t=el('span'),n=el('strong','',p.name);b.type='button';b.innerHTML=icon('time');n.dir='auto';t.append(n,el('small','',when(p.at)));b.append(t);b.onclick=()=>planned(p);list.append(b);}list.append(button('row','جهّز سهرة في معاد','',()=>planSheet()));if(!nights.length)list.append(el('p','soft','كل سهرة تحضرها هتلاقيها هنا بصورة منها'));
- for(const n of nights){const c=el('button','night');c.type='button';if(n.art)c.style.backgroundImage=`url(${n.art})`;const t=el('span'),s=el('strong','',n.title||n.place||say('سهرة خاصة'));s.dir='auto';t.append(s,el('small','',[n.host&&'مع '+n.host,new Intl.DateTimeFormat(tongue.place,{weekday:'long',day:'numeric',month:'long'}).format(n.at)].filter(Boolean).join(' · ')));c.append(t);
+ for(const n of nights){const c=el('button','night');c.type='button';if(n.art)c.style.backgroundImage=`url(${n.art})`;const t=el('span'),s=el('strong','',n.title||n.place||say('سهرة خاصة'));s.dir='auto';t.append(s,el('small','',[n.host&&'مع '+n.host,new Intl.DateTimeFormat(tongue.place,{weekday:'long',day:'numeric',month:'long'}).format(n.at)].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', ')));c.append(t);
   // A room lives for four hours at most.
   c.onclick=()=>{if(Date.now()-n.at<4*3600000&&n.link)open(n.link);else sheet(n.title||'سهرة خاصة',box=>box.append(el('p','soft','السهرة دي خلصت'),button('row is-bad','امسحها من القايمة','',()=>{nights=nights.filter(x=>x!==n);save('nights',{list:nights});closeSheet();paintNights();})));};list.append(c);}
  S.nights.replaceChildren(bar(round('home','رجوع',back),el('h2','','سهراتي'),gap()),list,dock('nights'));
@@ -268,8 +268,8 @@ function paintMe(){
  const list=el('div','list me'),label=el('label','','اسمك في السهرات'),input=el('input'),big=el('div','my-face');const draw=()=>{big.replaceChildren(face({name:me.name||'؟',avatar:me.avatar}));};draw();input.value=me.name;input.maxLength=32;input.placeholder='اكتب اسمك';input.oninput=()=>{me.name=input.value.trim();save('me',me);draw();};label.append(input);
  const pick=el('div','pick');pick.append(el('p','soft','كرسيك'),seats(me.avatar,k=>{me.avatar=k;save('me',me);draw();}));
  const looks=el('div','looks');looks.setAttribute('role','radiogroup');looks.setAttribute('aria-label','شكل التطبيق');for(const [k,t] of LOOKS){const b=el('button');b.type='button';b.dataset.look=k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(pref.look===k));b.append(el('span','',t));b.onclick=()=>{pref.look=k;save('pref',pref);wear(k);for(const x of looks.children)x.setAttribute('aria-checked',String(x===b));};looks.append(b);}
- const p=el('div','g card');p.append(label,pick);const kept=el('div','two');kept.append(button('row','تنزيلاتي','',()=>go('downloads')),button('row','قوائم التشغيل','',()=>go('lists')));const talk=el('div','tongues');talk.setAttribute('role','radiogroup');talk.setAttribute('aria-label','لغة التطبيق');for(const [k,t] of TONGUES){const b=button('chip',t,'',()=>{if(tongue.now===k)return;tongue.set(k);location.reload();});b.lang=k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(tongue.now===k));talk.append(b);}talk.dataset.asIs='';
- list.append(big,p,kept,el('h2','','لغة التطبيق'),talk,accountsPart(),mind.part(),el('h2','','شكل التطبيق'),el('p','soft','جوا السهرة بتشوف شكل صاحبها'),looks,choice('الفيلم في الشاشة الكبيرة',[['crop','مالي الشاشة'],['whole','الصورة كاملة']],pref.fit,v=>{pref.fit=v;save('pref',pref);fit();}),choice('حجم الكلام',[['normal','عادي'],['big','كبير']],pref.text,v=>{pref.text=v;save('pref',pref);fit();}),...(shell.small?[choice('لما تخرج من التطبيق والفيلم شغال',[['on','نافذة صغيرة'],['off','من غيرها']],pref.small,v=>{pref.small=v;save('pref',pref);tellFloat();})]:[]));
+ const p=el('div','self');p.append(big,label,pick);const kept=el('div','two');kept.append(button('row','تنزيلاتي','',()=>go('downloads')),button('row','قوائم التشغيل','',()=>go('lists')));const talk=el('div','tongues');talk.setAttribute('role','radiogroup');talk.setAttribute('aria-label','لغة التطبيق');for(const [k,t] of TONGUES){const b=button('chip',t,'',()=>{if(tongue.now===k)return;tongue.set(k);location.reload();});b.lang=k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(tongue.now===k));talk.append(b);}talk.dataset.asIs='';
+ list.append(p,kept,el('h2','','لغة التطبيق'),talk,accountsPart(),mind.part(),el('h2','','شكل التطبيق'),el('p','soft','جوا السهرة بتشوف شكل صاحبها'),looks,choice('الفيلم في الشاشة الكبيرة',[['crop','مالي الشاشة'],['whole','الصورة كاملة']],pref.fit,v=>{pref.fit=v;save('pref',pref);fit();}),choice('حجم الكلام',[['normal','عادي'],['big','كبير']],pref.text,v=>{pref.text=v;save('pref',pref);fit();}),...(shell.small?[choice('لما تخرج من التطبيق والفيلم شغال',[['on','نافذة صغيرة'],['off','من غيرها']],pref.small,v=>{pref.small=v;save('pref',pref);tellFloat();})]:[]));
  S.me.replaceChildren(bar(round('home','رجوع',back),el('h2','','أنا'),gap()),list,dock('me'));
 }
 

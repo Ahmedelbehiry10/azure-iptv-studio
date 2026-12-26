@@ -25,7 +25,9 @@ export function say(text,deep=0){
  }
  out=out===undefined?text:a+out+z;if(memo.size>4000)memo.clear();memo.set(text,out);return out;
 }
-export const tongue={get now(){return now;},get date(){return DATE[now];},/** For numbers and days in the pages. */get place(){return now==='ar'?'ar-EG':DATE[now];},/** For ears and voices. */get voice(){return {ar:'ar-EG',en:'en-US',fr:'fr-FR',es:'es-ES',it:'it-IT'}[now];},get chosen(){return !!read();},get phone(){return phone();},
+/** Facts in one line, in the chosen language. */
+export const joined=facts=>facts.filter(Boolean).map(x=>say(x)).join(now==='ar'?'، ':', ');
+export const tongue={get now(){return now;},get date(){return DATE[now];},/** For numbers and days in the pages: the same digits as the years and the ratings beside them. */get place(){return DATE[now];},/** For ears and voices. */get voice(){return {ar:'ar-EG',en:'en-US',fr:'fr-FR',es:'es-ES',it:'it-IT'}[now];},get chosen(){return !!read();},get phone(){return phone();},
  set(k){if(!TONGUES.some(t=>t[0]===k))return;try{localStorage.setItem('infinity.tongue',k);}catch{}now=k;memo.clear();learn();if(globalThis.document){dress();}}};
 const SKIP='[dir=auto],script,style,input,textarea,.said,.mine,[data-as-is]',LABELS=['aria-label','placeholder','title'];
 function words(node){

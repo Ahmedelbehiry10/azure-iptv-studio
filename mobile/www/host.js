@@ -56,7 +56,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   if(closed||shown||!film||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
   if(!deck){if(!video.captureStream)return fail('locked');try{stream=video.captureStream();}catch{return fail('locked');}if(!stream.getVideoTracks().length)return;}begun=0;
   clearTimeout(leaving);shown=true;busy=false;error='';video.hidden=false;stillAt=performance.now()+2500;heard=performance.now()+5000;
-  say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s} · الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});
+  say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});
   if(waiting&&!film.live){held=true;halt();}clock(true).catch(()=>{});changed();
  }
  /** A small still of the film for the invitation. A black one says nothing, so the next is tried soon. */

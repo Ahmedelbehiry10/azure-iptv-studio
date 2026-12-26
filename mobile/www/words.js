@@ -14,8 +14,8 @@ export const WORDS=`
 من شاشة صاحبك|From your friend's screen|Depuis l'écran d'un ami|Dallo schermo di un amico|Desde la pantalla de un amigo
 الصق الرابط|Paste the link|Coller le lien|Incolla il link|Pegar el enlace
 لو وصلك في رسالة|If it came in a message|S'il est arrivé par message|Se ti è arrivato in un messaggio|Si te llegó en un mensaje
-السهرة تجمعنا|Movie night, together|Une soirée tous ensemble|Una serata insieme|Una velada juntos
-شغّل فيلم من اشتراكك وصحابك يتفرجوا معاك، أو ادخل سهرة وصلتك دعوتها|Play a film from your subscription and your friends watch with you, or join a party you were invited to|Lancez un film de votre abonnement et vos amis le regardent avec vous, ou rejoignez une soirée|Avvia un film dal tuo abbonamento e guardalo con gli amici, o entra in una serata|Pon una película de tu suscripción y tus amigos la ven contigo, o entra en una velada
+اتفرجوا مع بعض|Watch together|Regardez ensemble|Guardate insieme|Ved juntos
+شغّل فيلم من اشتراكك وصحابك يشوفوه معاك في نفس اللحظة. ولو وصلتك دعوة، ادخل بيها|Play a film from your subscription and your friends see it at the same moment. If you were invited, join with the invitation|Lancez un film de votre abonnement et vos amis le voient au même moment. Si vous êtes invité, entrez avec l'invitation|Avvia un film del tuo abbonamento e gli amici lo vedono nello stesso momento. Se hai un invito, entra con quello|Pon una película de tu suscripción y tus amigos la ven en el mismo momento. Si te han invitado, entra con la invitación
 ابدأ سهرة|Start a party|Lancer une soirée|Inizia una serata|Empezar una velada
 سيرفر السهرة|Party server|Serveur des soirées|Server delle serate|Servidor de veladas
 سهراتي|My parties|Mes soirées|Le mie serate|Mis veladas
@@ -116,7 +116,7 @@ export const WORDS=`
 ابدأ التصويت|Start the vote|Lancer le vote|Avvia il voto|Empezar la votación
 اختار من ٢ لـ ٥|Pick 2 to 5|Choisissez de 2 à 5|Scegline da 2 a 5|Elige de 2 a 5
 في تصويت مفتوح. اقفله الأول|A vote is open. Close it first|Un vote est ouvert. Fermez-le d'abord|C'è un voto aperto. Chiudilo prima|Hay una votación abierta. Ciérrala primero
-ارجع للسهرة · {}|Back to the party · {}|Retour à la soirée · {}|Torna alla serata · {}|Volver a la velada · {}
+ارجع للسهرة: {}|Back to the party: {}|Retour à la soirée: {}|Torna alla serata: {}|Volver a la velada: {}
 اختار اللي هتتفرجوا عليه|Choose what to watch|Choisissez quoi regarder|Scegli cosa guardare|Elige qué ver
 المس الشاشة عشان الصوت يشتغل|Tap the screen for sound|Touchez l'écran pour le son|Tocca lo schermo per l'audio|Toca la pantalla para el sonido
 مالقيناش «{}» في اشتراكك|“{}” was not found in your subscription|« {} » introuvable dans votre abonnement|“{}” non trovato nel tuo abbonamento|No se encontró «{}» en tu suscripción
@@ -181,7 +181,7 @@ export const WORDS=`
 عملين|2 titles|2 titres|2 titoli|2 títulos
 {} أعمال|{} titles|{} titres|{} titoli|{} títulos
 {} عمل|{} titles|{} titres|{} titoli|{} títulos
-{} على الموبايل · {}|{} on the phone · {}|{} sur le téléphone · {}|{} sul telefono · {}|{} en el móvil · {}
+{} على الموبايل، {}|{} on the phone, {}|{} sur le téléphone, {}|{} sul telefono, {}|{} en el móvil, {}
 {} على الموبايل|{} on the phone|{} sur le téléphone|{} sul telefono|{} en el móvil
 تمسحه من الموبايل؟|Delete it from the phone?|L'effacer du téléphone ?|Eliminarlo dal telefono?|¿Borrarlo del móvil?
 أيوه، امسحه|Yes, delete|Oui, effacer|Sì, elimina|Sí, borrar
@@ -287,7 +287,7 @@ export const WORDS=`
 اكتب بيانات السيرفر الأول|Enter the server details first|Saisissez d'abord les données du serveur|Inserisci prima i dati del server|Introduce primero los datos del servidor
 الموبايل مقدرش يحفظ البيانات|The phone could not save the details|Enregistrement impossible|Salvataggio non riuscito|No se pudieron guardar los datos
 المس زرار التشغيل عشان الفيلم يبدأ|Press play to start the film|Touchez lecture pour démarrer|Premi play per iniziare|Pulsa reproducir para empezar
-الموسم {} · الحلقة {}|Season {} · Episode {}|Saison {} · Épisode {}|Stagione {} · Episodio {}|Temporada {} · Episodio {}
+الموسم {}، الحلقة {}|Season {}, Episode {}|Saison {}, Épisode {}|Stagione {}, Episodio {}|Temporada {}, Episodio {}
 بث مباشر|Live|En direct|In diretta|En directo
 شغّل الفيلم|Play the film|Lire le film|Guarda il film|Ver la película
 وقّف الفيلم|paused the film|a mis en pause|ha messo in pausa|pausó la película
@@ -309,8 +309,8 @@ export const WORDS=`
 باقي {} دقيقة|{} min left|{} min restantes|{} min rimasti|Quedan {} min
 شيله من «كمّل»|Remove from “Continue”|Retirer de « Reprendre »|Togli da “Riprendi”|Quitar de «Seguir»
 ابحث|Search|Rechercher|Cerca|Buscar
-كل اللي بتحبه في إيدك|All you love, in your hand|Tout ce que vous aimez, en main|Tutto ciò che ami, in mano|Todo lo que te gusta, en tu mano
-ضيف اشتراكك، وأفلامك ومسلسلاتك وقنواتك هتبقى هنا|Add your subscription, and your films, series and channels will be here|Ajoutez votre abonnement : films, séries et chaînes seront ici|Aggiungi l'abbonamento: film, serie e canali saranno qui|Añade tu suscripción y aquí estarán tus películas, series y canales
+لسه مفيش اشتراك|No subscription yet|Pas encore d'abonnement|Ancora nessun abbonamento|Aún no hay suscripción
+أفلامك ومسلسلاتك وقنواتك هتظهر هنا أول ما تضيفه|Your films, series and channels show here once you add one|Vos films, séries et chaînes s'affichent ici dès que vous en ajoutez un|Film, serie e canali compaiono qui appena ne aggiungi uno|Tus películas, series y canales aparecen aquí en cuanto añadas una
 ضيف اشتراكك|Add your subscription|Ajouter mon abonnement|Aggiungi abbonamento|Añadir suscripción
 رابط أو اسم وكلمة سر|A link, or a name and password|Un lien, ou nom et mot de passe|Un link, o nome e password|Un enlace, o usuario y contraseña
 معايا دعوة سهرة|I have an invitation|J'ai une invitation|Ho un invito|Tengo una invitación
@@ -406,7 +406,7 @@ export const WORDS=`
 باقي {} يوم|{} days left|{} jours restants|{} giorni rimasti|Quedan {} días
 لحد {}|Until {}|Jusqu'au {}|Fino al {}|Hasta el {}
 شغال دلوقتي|Playing now|En cours|In corso|En marcha
-{} فيلم · {} مسلسل · {} قناة|{} films · {} series · {} channels|{} films · {} séries · {} chaînes|{} film · {} serie · {} canali|{} películas · {} series · {} canales
+{} فيلم، {} مسلسل، {} قناة|{} films, {} series, {} channels|{} films, {} séries, {} chaînes|{} film, {} serie, {} canali|{} películas, {} series, {} canales
 حدّث المكتبة دلوقتي|Refresh the library now|Actualiser la bibliothèque|Aggiorna la libreria|Actualizar la biblioteca
 بنحدّث المكتبة|Refreshing the library|Actualisation en cours|Aggiornamento in corso|Actualizando la biblioteca
 استخدم الاشتراك ده|Use this subscription|Utiliser cet abonnement|Usa questo abbonamento|Usar esta suscripción
@@ -518,7 +518,7 @@ export const WORDS=`
 طلبك وصل لصاحب السهرة|The host got your request|L'hôte a reçu votre demande|Richiesta ricevuta|El anfitrión recibió tu petición
 طلب التصويت وصل لصاحب السهرة|The host got your request for a vote|L'hôte a reçu la demande de vote|Richiesta di voto ricevuta|El anfitrión recibió la petición de votar
 اطلب تصويت|Ask for a vote|Demander un vote|Chiedi un voto|Pedir una votación
-اللي في الغرفة · {}|People in the room · {}|Dans la salle · {}|Nella stanza · {}|En la sala · {}
+اللي في الغرفة: {}|People in the room: {}|Dans la salle: {}|Nella stanza: {}|En la sala: {}
 المكالمة والصوت والمايك|Call, sound and microphone|Appel, son et micro|Chiamata, audio e microfono|Llamada, sonido y micrófono
 التصويت على اللي جاي|Vote on what comes next|Vote pour la suite|Voto sul prossimo|Votar lo siguiente
 كمّلوا الفيلم|Go on with the film|Reprendre le film|Riprendete il film|Seguir la película
@@ -549,7 +549,7 @@ export const WORDS=`
 اخرج|Leave|Quitter|Esci|Salir
 بيتفرجوا|watching|regardent|guardano|viendo
 {} بيتفرجوا|{} watching|{} regardent|{} guardano|{} viendo
-{} · الموسم {} الحلقة {}|{} · Season {} Episode {}|{} · Saison {} Épisode {}|{} · Stagione {} Episodio {}|{} · Temporada {} Episodio {}
+{}، الموسم {} الحلقة {}|{}, Season {} Episode {}|{}, Saison {} Épisode {}|{}, Stagione {} Episodio {}|{}, Temporada {} Episodio {}
 اتفرج على قناة {} على Infinity Studio|Watch the channel {} on Infinity Studio|Regarde la chaîne {} sur Infinity Studio|Guarda il canale {} su Infinity Studio|Mira el canal {} en Infinity Studio
 شوف {} على Infinity Studio|Watch {} on Infinity Studio|Regarde {} sur Infinity Studio|Guarda {} su Infinity Studio|Mira {} en Infinity Studio
 أول امبارح|Two days ago|Avant-hier|L'altro ieri|Anteayer
@@ -577,8 +577,8 @@ export const WORDS=`
 الأقسام|Categories|Catégories|Categorie|Categorías
 بنجيب الماتشات|Getting the matches|Chargement des matchs|Carico le partite|Cargando los partidos
 مقدرناش نجيب الماتشات|The matches could not be loaded|Matchs indisponibles|Impossibile caricare le partite|No se pudieron cargar los partidos
-كل ماتشاتك في مكان واحد|All your matches in one place|Tous vos matchs au même endroit|Tutte le tue partite in un posto|Todos tus partidos en un sitio
-اختار بطولاتك وفرقك، ونجيبلك مواعيدها ونتايجها لحظة بلحظة والقناة اللي عندك|Choose your competitions and teams, and get their times, live scores and your channel|Choisissez compétitions et équipes : horaires, scores en direct et votre chaîne|Scegli competizioni e squadre: orari, risultati in diretta e il tuo canale|Elige competiciones y equipos: horarios, resultados en vivo y tu canal
+لسه ما اخترتش فرقك|You have not chosen your teams yet|Vous n'avez pas encore choisi vos équipes|Non hai ancora scelto le tue squadre|Aún no has elegido tus equipos
+اختار البطولات والفرق، وهتلاقي هنا المواعيد والنتايج والقناة اللي بتذيع الماتش|Choose competitions and teams to see their times, their results and the channel that shows each match|Choisissez des compétitions et des équipes pour voir les horaires, les résultats et la chaîne de chaque match|Scegli competizioni e squadre per vedere orari, risultati e il canale di ogni partita|Elige competiciones y equipos para ver horarios, resultados y el canal de cada partido
 اختار اللي تتابعه|Choose what to follow|Choisir quoi suivre|Scegli cosa seguire|Elegir qué seguir
 التنبيهات|Reminders|Rappels|Promemoria|Avisos
 القسم|Section|Section|Sezione|Sección
@@ -775,7 +775,7 @@ export const WORDS=`
 اللي بعده في القايمة|Next in the playlist|Suivant dans la playlist|Prossimo nella playlist|Siguiente de la lista
 ضيفه للي جاي أو لقايمة|Add to what comes next or to a playlist|Ajouter à la suite ou à une playlist|Aggiungi alla scaletta o a una playlist|Añadir a lo siguiente o a una lista
 ضيف الحلقة على قايمة أو ابعتها|Add the episode to a playlist or send it|Ajouter l'épisode à une playlist ou l'envoyer|Aggiungi l'episodio a una playlist o invialo|Añadir el episodio a una lista o enviarlo
-في التصويت {} · راجع وابدأ|{} in the vote · check and start|{} au vote · vérifier et lancer|{} nel voto · controlla e avvia|{} en la votación · revisar y empezar
+في التصويت {}. راجع وابدأ|{} in the vote. check and start|{} au vote. vérifier et lancer|{} nel voto. controlla e avvia|{} en la votación. revisar y empezar
 دوس + على اللي عايز تصوّت عليه|Press + on what to vote on|Touchez + sur ce que vous proposez|Premi + su ciò che vuoi votare|Pulsa + en lo que quieras votar
 شيله من التصويت: {}|Remove from the vote: {}|Retirer du vote : {}|Togli dal voto: {}|Quitar de la votación: {}
 ضيفه للتصويت: {}|Add to the vote: {}|Ajouter au vote : {}|Aggiungi al voto: {}|Añadir a la votación: {}
