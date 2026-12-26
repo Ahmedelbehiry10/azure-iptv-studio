@@ -42,7 +42,7 @@ android {
         release { signingConfig = System.getenv('SIGNING_STORE') ? signingConfigs.release : signingConfigs.debug }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    testOptions { unitTests.returnDefaultValues = true }
+    testOptions { unitTests { returnDefaultValues = true; all { testLogging { events 'failed'; exceptionFormat 'full' } } } }
     sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('pages').get().asFile] } }
 }
 tasks.named('preBuild') { dependsOn pages }
