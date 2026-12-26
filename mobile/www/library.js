@@ -16,9 +16,9 @@ export const lib={
  async use(a){this.now=a;save('account',a.id);const r=await ask('open',{account:{id:a.id,kind:a.kind}});this.sizes=r.sizes;this.at=r.at;},
  get full(){return this.sizes.movie+this.sizes.series+this.sizes.live>0;},
  get old(){return Date.now()-this.at>12*3600000;},
- async refresh(){if(this.busy||!this.now)return;const a=this.now;this.busy=true;this.failed='';try{const r=await ask('refresh');if(this.now===a){this.sizes=r.sizes;this.at=r.at;}}catch(e){this.failed=e.message;throw e;}finally{this.busy=false;}},
+ async refresh(){if(!this.now||this.busy===this.now.id)return;const a=this.now;this.busy=a.id;this.failed='';try{const r=await ask('refresh');if(this.now===a){this.sizes=r.sizes;this.at=r.at;}}catch(e){if(this.now!==a)return;this.failed=e.message;throw e;}finally{if(this.busy===a.id)this.busy=false;}},
  async join(x){const a=await shell.join(x);this.accounts=[...this.accounts.filter(o=>o.id!==a.id),a];await this.use(a);return a;},
- async part(id){await shell.part(id);await ask('forget',{id}).catch(()=>{});this.accounts=this.accounts.filter(a=>a.id!==id);for(const k of Object.keys(seen))if(k.startsWith(id+':'))delete seen[k];save('seen',seen);loved=loved.filter(r=>r.acc!==id);save('loved',loved);if(this.now?.id===id){this.now=null;this.sizes={movie:0,series:0,live:0};if(this.accounts[0])await this.use(this.accounts[0]);}},
+ async part(id){await shell.part(id);await ask('forget',{account:id}).catch(()=>{});this.accounts=this.accounts.filter(a=>a.id!==id);for(const k of Object.keys(seen))if(k.startsWith(id+':'))delete seen[k];save('seen',seen);loved=loved.filter(r=>r.acc!==id);save('loved',loved);if(this.now?.id===id){this.now=null;this.sizes={movie:0,series:0,live:0};if(this.accounts[0])await this.use(this.accounts[0]);}},
  list:(type,q)=>ask('list',{type,ask:q}),cats:type=>ask('cats',{type}),front:()=>ask('front',{day:Math.floor(Date.now()/864e5)}),find:text=>ask('find',{text}),copies:(type,i)=>ask('copies',{type,i}),one:(type,i)=>ask('one',{type,i}),
 
  /* ---- one title ---- */

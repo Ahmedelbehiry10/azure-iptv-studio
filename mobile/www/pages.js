@@ -204,7 +204,7 @@ export function accountsPart(){
 /* ---- reading it anew ---- */
 let drawn=0;
 export async function refresh(){
- if(lib.busy)return;const first=!lib.full;const p=lib.refresh();if(first&&app.now()==='home')paintHome();
+ if(lib.busy&&lib.busy===lib.now?.id)return;const first=!lib.full;const p=lib.refresh();if(first&&app.now()==='home')paintHome();
  try{await p;}catch(e){if(lib.full)note('المكتبة ما اتحدثتش. '+why(e));}
  repaint();
 }

@@ -54,3 +54,6 @@ test('the word of a subscription stays with the phone, and a server cannot send 
  assert.match(n,/setInstanceFollowRedirects\(false\)/);assert.match(n,/isSiteLocalAddress/);assert.match(n,/isLoopbackAddress/);
  for(const p of ['library','pages','watch','store','read','shell'])assert.doesNotMatch(file(`mobile/www/${p}.js`),/localStorage[^;\n]*pass/);
 });
+test('a question to the reader beside the page never covers the number that its answer comes back under',()=>{
+ for(const m of file('mobile/www/library.js').matchAll(/ask\('[a-z]+',(\{[^}]*\})/g))assert.doesNotMatch(m[1],/(?:^\{|,)\s*(?:id|op)\s*[,:}]/,m[0]);
+});

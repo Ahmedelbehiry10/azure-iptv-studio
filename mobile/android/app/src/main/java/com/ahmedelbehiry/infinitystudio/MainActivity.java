@@ -425,6 +425,10 @@ public final class MainActivity extends Activity {
         super.onPictureInPictureModeChanged(in, now);
         // The window was opened to the full app, or it was shut.
         tell("float", in ? "on" : shown ? "off" : "closed");
+        // The film and the page take the new size at once, also where the phone is slow to say it.
+        frame.requestLayout();
+        player.stage.requestLayout();
+        frame.postInvalidateOnAnimation();
     }
 
     /* ---- an invitation that another app hands over ---- */
