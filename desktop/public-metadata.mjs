@@ -67,7 +67,8 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
     const hit=pick(rows.map(({show})=>({...show,year:show.premiered})),title,year);
     if(!hit)return null;const score=Number(hit.rating?.average);
     const credits=await get('https://api.tvmaze.com/shows/'+Number(hit.id)+'/cast').catch(()=>[]);
-    return {cast:castNames(Array.isArray(credits)?credits:[]),plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
+    const photos=Object.fromEntries((Array.isArray(credits)?credits:[]).map(c=>c.person).filter(p=>p?.name&&/^https?:\/\/static\.tvmaze\.com\//.test(p.image?.medium||'')).map(p=>[p.name,{url:p.image.medium.replace(/^http:/,'https:'),credit:'TVmaze',link:'https://www.tvmaze.com/people/'+Number(p.id)}]));
+    return {cast:castNames(Array.isArray(credits)?credits:[]),photos,plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
   }
   async function lookup({title,year,type,lang='ar',imdb=''}){
     await loaded;
@@ -94,7 +95,7 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
       const descriptions=values.filter(x=>x.plot);
       const matchesLanguage=x=>lang==='ar' ? /[\u0600-\u06ff]/.test(x.plot) : lang==='en' && !/[\u0600-\u06ff]/.test(x.plot);
       const described=descriptions.filter(matchesLanguage).sort((a,b)=>b.plot.length-a.plot.length)[0] || descriptions[0];
-      const data={cast:castNames(values.flatMap(x=>x.cast||[])),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
+      const data={cast:castNames(values.flatMap(x=>x.cast||[])),photos:Object.assign({},...values.map(x=>x.photos||{})),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
       if(!data.plot&&!data.sources.length&&!data.cast.length)return old?.value||{};
       cache.set(key,{at:Date.now(),value:data});if(cache.size>1500)cache.delete(cache.keys().next().value);
       if(file){writes=writes.catch(()=>{}).then(async()=>{await writeFile(file+'.tmp',JSON.stringify([...cache]),{mode:0o600});await rename(file+'.tmp',file);});await writes.catch(()=>{});}

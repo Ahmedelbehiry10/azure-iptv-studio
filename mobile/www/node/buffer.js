@@ -1,0 +1,2 @@
+class Bytes extends Uint8Array{static get [Symbol.species](){return Uint8Array;}toString(){return new TextDecoder().decode(this);}}
+globalThis.Buffer??={from:x=>new Bytes(typeof x==='string'?new TextEncoder().encode(x):x),byteLength:s=>new TextEncoder().encode(s).length,concat(list,sum=list.reduce((n,b)=>n+b.length,0)){const all=new Bytes(sum);let at=0;for(const b of list){all.set(b,at);at+=b.length;}return all;}};

@@ -70,7 +70,7 @@ export function playlist(){
 
 /** One part of the library with its search. Copies of one film stand behind the first of them. */
 export function shelf(type,rows,cats){
- const names=new Array(rows.length),keys=new Array(rows.length),kept=new Map(),byId=new Map();let ready=0;
+ const names=new Array(rows.length),keys=new Array(rows.length),kept=new Map(),byId=new Map();let ready=0,titles=null;
  const learn=k=>{const r=rows[k],m=neat(r.n),y=r.y||m.year;names[k]=plain(r.n);keys[k]=type!=='live'&&y?plain(m.title)+'|'+y:'';byId.set(r.i,k);};
  const all=()=>{for(;ready<rows.length;ready++)learn(ready);};
  const show=k=>{const r=rows[k],m=neat(r.n),{eps,cs,...o}=r;return {...o,k:type,t:type==='live'?r.n.replace(/\s+/g,' ').trim():m.title,y:r.y||m.year||'',h:m.height};};
@@ -89,6 +89,9 @@ export function shelf(type,rows,cats){
   /** Every copy of the same film: another picture, another language. */
   copies(i){all();const k=byId.get(i);if(k===undefined)return [];const key=keys[k];return (key?[...rows.keys()].filter(x=>keys[x]===key):[k]).map(x=>({...show(x),raw:rows[x].n.trim(),dub:neat(rows[x].n).dub}));},
   episodes(i){all();return rows[byId.get(i)]?.eps||null;},
+  /** The rows of these works, each known by one of its names and its year. */
+  match(list){all();if(!titles){titles=new Map();for(let k=0;k<rows.length;k++){const m=neat(rows[k].n),t=plain(m.title),x=[k,Number(rows[k].y||m.year)||0];if(titles.has(t))titles.get(t).push(x);else titles.set(t,[x]);}}
+   const out=[],seen=new Set();for(const w of list)for(const n of [w.name,...w.aliases||[]]){const hit=(titles.get(plain(n||''))||[]).find(([k,y])=>!w.year||!y||Math.abs(y-w.year)<=1);if(!hit)continue;if(!seen.has(hit[0])){seen.add(hit[0]);out.push(show(hit[0]));}break;}return out;},
   one(i){all();const k=byId.get(i);return k===undefined?null:show(k);},
   counts(){const m=new Map();for(const r of rows)for(const c of r.cs||[r.c])m.set(c,(m.get(c)||0)+1);return cats.filter(c=>m.get(c.id)).map(c=>({...c,n:m.get(c.id)}));}
  };

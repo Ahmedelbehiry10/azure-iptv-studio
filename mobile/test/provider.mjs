@@ -16,9 +16,11 @@ export function makeMedia(folder,art=''){
  }
  return n=>own.length?own[n%own.length]:at(`p${n%24}.jpg`);
 }
-export async function provider({folder,art='',host='127.0.0.1',many=0}){
+export async function provider({folder,art='',host='127.0.0.1',many=0,known={}}){
+ // Titles that the internet knows, with nothing told about them, and a show that gets one more episode.
+ let more=0;const told=(list,at)=>(list||[]).map((name,k)=>[at+k,name]),bare=id=>id>=700&&id<900;
  const poster=makeMedia(folder,art);let base='';const seen={},b64=s=>Buffer.from(s).toString('base64'),pic=n=>`${base}/art/${n}.jpg`,now=Math.floor(Date.now()/1000);
- const films=()=>[...NAMES.map((n,k)=>({stream_id:100+k,name:k===1?`EN - ${n} (2024) [4K]`:k%5===0?`AR | ${n} (2025) FHD`:`${n} (${2015+k%10})`,stream_icon:k===7?'':pic(k),rating:String((5.8+(k*7%35)/10).toFixed(1)),added:String(now-k*86400),category_id:String(1+k%3),container_extension:k%4===2?'mp4':'mkv'})),{stream_id:190,name:'The Last Harbor (2024) 1080p',stream_icon:pic(1),rating:'7',added:String(now-900000),category_id:'2',container_extension:'mp4'},...Array.from({length:many},(_,k)=>({stream_id:10000+k,name:`Extra film number ${k} (${1980+k%45})`,stream_icon:pic(k),rating:'5',added:String(now-1e7-k),category_id:'3',container_extension:'mp4'}))];
+ const films=()=>[...told(known.movie,700).map(([id,name])=>({stream_id:id,name,stream_icon:pic(id),added:String(now+id),category_id:'1',container_extension:'mp4'})),...NAMES.map((n,k)=>({stream_id:100+k,name:k===1?`EN - ${n} (2024) [4K]`:k%5===0?`AR | ${n} (2025) FHD`:`${n} (${2015+k%10})`,stream_icon:k===7?'':pic(k),rating:String((5.8+(k*7%35)/10).toFixed(1)),added:String(now-k*86400),category_id:String(1+k%3),container_extension:k%4===2?'mp4':'mkv'})),{stream_id:190,name:'The Last Harbor (2024) 1080p',stream_icon:pic(1),rating:'7',added:String(now-900000),category_id:'2',container_extension:'mp4'},...Array.from({length:many},(_,k)=>({stream_id:10000+k,name:`Extra film number ${k} (${1980+k%45})`,stream_icon:pic(k),rating:'5',added:String(now-1e7-k),category_id:'3',container_extension:'mp4'}))];
  const eps=s=>Array.from({length:s===1?8:6},(_,k)=>({id:String(s*1000+k),title:`حكاية شارع - S0${s}E0${k+1} - ${['البداية','الجار الجديد','رسالة','ليلة طويلة','المفتاح','وش تاني','الرجوع','الحقيقة'][k]}`,episode_num:k+1,season:s,container_extension:'mp4',info:{duration_secs:2700,movie_image:pic(k+3)}}));
  const server=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://x'),a=u.searchParams.get('action')||'';seen[a||u.pathname]=(seen[a||u.pathname]||0)+1;const send=(v,s=200)=>{res.writeHead(s,{'Content-Type':'application/json'});res.end(JSON.stringify(v));};
@@ -28,8 +30,9 @@ export async function provider({folder,art='',host='127.0.0.1',many=0}){
    const cats=n=>n.map((x,k)=>({category_id:String(k+1),category_name:x,parent_id:0}));
    if(a==='get_vod_categories')return send(cats(['أفلام عربي 2025','English Movies','كلاسيك']));if(a==='get_series_categories')return send(cats(['مسلسلات عربي','Series EN']));if(a==='get_live_categories')return send(cats(['قنوات عامة','رياضة','News']));
    if(a==='get_vod_streams')return send(films());
-   if(a==='get_series')return send(NAMES.slice(4,20).map((n,k)=>({series_id:500+k,name:n+' (2023)',cover:pic(k+5),rating:String(6.5+k%3),last_modified:String(now-k*5000),category_id:String(1+k%2)})));
+   if(a==='get_series')return send([...told(known.series,800).map(([id,name])=>({series_id:id,name,cover:pic(id),last_modified:String(now+id),category_id:'1'})),...NAMES.slice(4,20).map((n,k)=>({series_id:500+k,name:n+' (2023)',cover:pic(k+5),rating:String(6.5+k%3),last_modified:String(now-k*5000),category_id:String(1+k%2)}))]);
    if(a==='get_live_streams')return send(['الأولى','النيل','ماسبيرو زمان','Sport One HD','Sport Two HD','World News','Cinema Gold','أفلام زمان','أطفال','وثائقي','Music Box','الطبخ'].map((n,k)=>({stream_id:900+k,name:n,stream_icon:k%4===3?'':pic(k+9),category_id:String(1+k%3),tv_archive:0})));
+   if(a==='get_vod_info'&&bare(+u.searchParams.get('vod_id')))return send({info:[],movie_data:{container_extension:'mp4'}});if(a==='get_series_info'&&bare(+u.searchParams.get('series_id')))return send({info:{},episodes:{1:eps(1).slice(0,5+more)}});
    if(a==='get_vod_info')return send({info:{plot:'بعد غياب عشرين سنة، بحّار قديم يرجع لمدينته الساحلية ويلاقي إن الميناء اللي سابه مش هو الميناء اللي رجعله، وإن كل واحد فيها مخبّي حكاية عنه.',cast:'سلمى نور, كريم فؤاد, ليلى حسن',director:'مروان سعيد',genre:'Drama, Mystery',duration_secs:6900,releasedate:'2024-05-01',rating:'7.6'},movie_data:{container_extension:u.searchParams.get('vod_id')==='190'?'mp4':undefined}});
    if(a==='get_series_info')return send({info:{plot:'شارع واحد، وعشر بيوت، وسر واحد بيجمعهم.',cast:'هنا شريف, عمر زكي',genre:'Drama'},episodes:{1:eps(1),2:eps(2)}});
    if(a==='get_short_epg')return send({epg_listings:[{title:b64('نشرة المساء'),description:b64(''),start_timestamp:String(now-1500),stop_timestamp:String(now+2100)},{title:b64('سهرة الفيلم العربي'),description:b64(''),start_timestamp:String(now+2100),stop_timestamp:String(now+9000)}]});
@@ -45,5 +48,5 @@ export async function provider({folder,art='',host='127.0.0.1',many=0}){
   m=/^\/live\/test\/test\/(s\d+\.ts)$/.exec(u.pathname);if(m&&existsSync(path.join(folder,m[1])))return file(path.join(folder,m[1]),'video/mp2t');
   res.writeHead(404);res.end();
  });
- await new Promise(ok=>server.listen(0,host,ok));base=`http://${host}:${server.address().port}`;return {url:base,seen,close:()=>{server.closeAllConnections();server.close();}};
+ await new Promise(ok=>server.listen(0,host,ok));base=`http://${host}:${server.address().port}`;return {grow:()=>more++,url:base,seen,close:()=>{server.closeAllConnections();server.close();}};
 }

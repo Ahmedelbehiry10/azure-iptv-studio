@@ -36,6 +36,7 @@ const ops={
  cats:({type})=>parts[type]?.counts()||[],
  front:({day})=>front(parts,day),
  find:({text})=>Object.fromEntries(TYPES.map(t=>[t,parts[t]?.list({text,n:t==='live'?30:40})||{total:0,rows:[]}])),
+ match:({works})=>['movie','series'].flatMap(t=>parts[t]?.match(works.filter(w=>w.type===t))||[]),
  copies:({type,i})=>parts[type]?.copies(i)||[],episodes:({i})=>parts.series?.episodes(i)||null,one:({type,i})=>parts[type]?.one(i)||null,
  async forget({account}){gone.add(account);if(acc?.id===account){acc=null;parts={};ages={};}await db('readwrite',s=>{for(const t of TYPES)s.delete(account+':'+t);});}
 };

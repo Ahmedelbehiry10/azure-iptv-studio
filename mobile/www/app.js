@@ -250,4 +250,6 @@ body.append(tabs);
 const app={get hosting(){return !!boss;},share:x=>{go('room');return boss.share(x);},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),home:()=>{from=[];now==='home'?paintHome():go('home');}};
 pages(app);watch.set(app);wear(pref.look);poster('');fit();go('home');
 shell.ready().then(link=>{if(link&&!open(link))note('الرابط ده مش دعوة سهرة');});
-lib.start().then(any=>{if(now==='home')paintHome();if(any&&(!lib.full||lib.old))refresh();});
+lib.start().then(any=>{if(now==='home')paintHome();if(any&&(!lib.full||lib.old))refresh();if(any)news();});
+/** New episodes of the followed shows: now, and each half hour that the app stays open. */
+const news=()=>lib.lookAll().then(n=>{if(n&&now==='home')paintHome();}).catch(()=>{});setInterval(()=>{if(!document.hidden)news();},1800000);

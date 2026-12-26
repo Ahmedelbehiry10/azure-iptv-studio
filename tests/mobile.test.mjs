@@ -33,10 +33,20 @@ test('whoever holds the invitation sees who waits, but no key, message or seat',
  }finally{r.handle({token:r.owner,action:'stop'});}
 });
 test('the Android build carries every page and module that the app opens, under names that the app may ask for',()=>{
- const gradle=file('mobile/android/app/build.gradle'),names=readdirSync(new URL('../mobile/www',import.meta.url)),taken=new Set([...gradle.matchAll(/'([a-z-]+\.js)'/g)].map(m=>m[1]));
- for(const n of names)assert.match(n,/^[a-z-]+\.[a-z0-9]+$/);
- const wanted=new Set();for(const n of names.filter(n=>n.endsWith('.js')))for(const m of file('mobile/www/'+n).matchAll(/['"]\.\/(party\/|shared\/)?([a-z-]+\.js)['"]/g)){if(m[1]==='shared/')assert.ok(taken.has(m[2]),m[2]);else if(m[1])wanted.add(m[2]);else assert.ok(names.includes(m[2]),m[2]);}
- for(const n of wanted){assert.ok(taken.has(n),n);for(const m of file('public/party/'+n).matchAll(/from\s*['"]\.\/([a-z-]+\.js)['"]/g))assert.ok(taken.has(m[1]),`${n} needs ${m[1]}`);}
+ const gradle=file('mobile/android/app/build.gradle'),list=dir=>readdirSync(new URL('../'+dir,import.meta.url)),names=list('mobile/www').filter(n=>n!=='node'),node=list('mobile/www/node'),taken=new Set([...gradle.matchAll(/'([a-z-]+\.m?js)'/g)].map(m=>m[1]));
+ for(const n of [...names,...node])assert.match(n,/^[a-z-]+\.[a-z0-9]+$/);
+ // Each module, and what it opens in its turn: from the page, the room, the shared parts, and the parts of the Windows app.
+ const map=JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(file('mobile/www/index.html'))[1]).imports,seen=new Set(),line=names.filter(n=>n.endsWith('.js')).map(n=>'/'+n);
+ while(line.length){const at=line.pop();if(seen.has(at))continue;seen.add(at);const [,dir,name]=/^\/(?:(party|shared|desktop|node)\/)?([a-z-]+\.m?js)$/.exec(at)||[];assert.ok(name,at);
+  if(!dir)assert.ok(names.includes(name),at);else if(dir==='node')assert.ok(node.includes(name),at);else assert.ok(taken.has(name),at);if(at==='/party/hls.js')continue;
+  const text=file(dir==='desktop'?'desktop/'+name:dir&&dir!=='node'?'public'+at:'mobile/www'+at);
+  for(const m of text.matchAll(/(?:^|[;\n])\s*(?:import|export)\s*(?:[^'";]*?\sfrom\s*)?['"]([^'"]+)['"]|import\(['"]([^'"]+)['"]\)/g)){const to=m[1]||m[2];if(to.startsWith('node:')){assert.ok(map[to],to);line.push(new URL(map[to],'http://x/').pathname);continue;}const p=new URL(to,'http://x'+at).pathname;line.push(p.startsWith('/public/shared/')?p.slice(7):p);}}
+ for(const n of ['/desktop/public-metadata.mjs','/shared/media-identity.js','/party/online.js'])assert.ok(seen.has(n),n);
+});
+test('the page runs the one list of modules whose mark it carries, and the shell asks only the open places',async()=>{
+ const page=file('mobile/www/index.html'),{createHash}=await import('node:crypto');assert.ok(page.includes("'sha256-"+createHash('sha256').update(/<script type="importmap">(.*?)<\/script>/.exec(page)[1]).digest('base64')+"'"));
+ const shell=file('mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Library.java'),open=/OPEN = Set\.of\(([^)]*)\)/.exec(shell)[1];
+ for(const name of ['public-metadata','localized-story','cast-photos','title-identity'])for(const [,host] of file(`desktop/${name}.mjs`).matchAll(/https:\/\/([a-z0-9.-]+\.[a-z]+)\/(?:w\/|wiki\/Special:Entity|catalog|search|meta\/|get\?|sparql)/g))assert.ok(open.includes('"'+host+'"'),host);
 });
 test('the shell opens one origin, keeps its key out of the repository and speaks only to a home address',()=>{
  const main=file('mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/MainActivity.java'),room=file('mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Room.java');

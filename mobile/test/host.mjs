@@ -5,7 +5,7 @@ import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {cloudHere} from './cloud.mjs';
-import {adb,pageOf,sleep,until} from './phone.mjs';
+import {adb,pageOf,sleep,until,calm} from './phone.mjs';
 import {provider} from './provider.mjs';
 const out=process.argv[2]||'host',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;

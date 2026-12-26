@@ -67,9 +67,9 @@ import java.util.concurrent.Executors;
 public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/index.html";
-    private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
+    private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
     private static final String STEPS = "https://github.com/Ahmedelbehiry10/azure-iptv-studio/blob/design/royal-gold/cloud/README.md";
-    private static final int ASK_DEVICES = 1, PICK = 2;
+    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3;
     private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
     private final ExecutorService work = Executors.newFixedThreadPool(4);
@@ -354,6 +354,17 @@ public final class MainActivity extends Activity {
                 if (board != null) board.setPrimaryClip(ClipData.newPlainText("Infinity Studio", ask.getString("text")));
                 break;
             }
+            case "follow":
+                Follow.keep(this, ask.getJSONArray("list"));
+                if (ask.getJSONArray("list").length() > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && hasWindowFocus()) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, ASK_NEWS);
+                break;
+            case "web":
+                if (Library.known(ask.getString("url")) || ask.getString("url").matches("https://(www\\.imdb\\.com/title|www\\.tvmaze\\.com/shows)/.*")) try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ask.getString("url"))));
+                } catch (android.content.ActivityNotFoundException none) {
+                    fail(back, "none");
+                }
+                break;
             case "steps":
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(STEPS)));
@@ -649,7 +660,7 @@ public final class MainActivity extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest from) {
             Uri url = from.getUrl();
             String path = url.getPath();
-            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost()) && path != null && path.matches("/(?:party/(?:scenes/)?|shared/)?[a-z-]+\\.[a-z0-9]+")) {
+            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost()) && path != null && path.matches("/(?:party/(?:scenes/)?|shared/|desktop/|node/)?[a-z-]+\\.[a-z0-9]+")) {
                 String type = TYPES.get(path.substring(path.lastIndexOf('.') + 1));
                 if (type != null) try {
                     return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", Map.of("Cache-Control", "no-cache", "X-Content-Type-Options", "nosniff"), getAssets().open("www" + path));
@@ -800,10 +811,11 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
+        dressWindow();
+        if (code != ASK_DEVICES) return;
         PermissionRequest ask = asked;
         asked = null;
-        dressWindow();
-        if (code == ASK_DEVICES && ask != null) grant(ask);
+        if (ask != null) grant(ask);
     }
 
     @Override

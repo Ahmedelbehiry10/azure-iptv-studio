@@ -4,7 +4,7 @@ import {execFileSync,spawn} from 'node:child_process';
 import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
-import {adb,pageOf,sleep,until} from './phone.mjs';
+import {adb,pageOf,sleep,until,calm} from './phone.mjs';
 import {provider} from './provider.mjs';
 const out=process.argv[2]||'library',wide=process.argv[3]==='tablet',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
@@ -33,19 +33,19 @@ try{
  await phone.run(()=>[...document.querySelectorAll('.pick-list')].at(-1).querySelectorAll('.row')[1].click());await sleep(1200);shot('languages');await phone.run(()=>document.querySelector('.sheet header .round').click());
  await phone.run(()=>{const r=document.querySelector('.s-watch .track input');r.value=40;r.dispatchEvent(new Event('input'));r.dispatchEvent(new Event('change'));});report.jump=await runs('the jump',40);await sleep(4500);shot('words');
  // Home: the film goes on in a small window, and comes back.
- adb('shell','input','keyevent','3');await until('the small window',()=>phone.run(()=>document.body.classList.contains('is-float')));await until('the window of Android',()=>/mWindowingMode=pinned|windowingMode=pinned|mode=pinned/.test(adb('shell','dumpsys','activity','activities').toString()),8000);
+ await calm(phone);adb('shell','input','keyevent','3');await until('the small window',()=>phone.run(()=>document.body.classList.contains('is-float')));await until('the window of Android',()=>/mWindowingMode=pinned|windowingMode=pinned|mode=pinned/.test(adb('shell','dumpsys','activity','activities').toString()),8000);
  const t1=(await film()).t;await sleep(4000);report.small=(await film()).t-t1;shot('small');adb('shell','am','start','-n',APP+'/.MainActivity');await until('the whole app',()=>phone.run(()=>!document.body.classList.contains('is-float')));const back=Date.now();report.whole=await until('the whole film',()=>{const n=colours(shot('whole'));if(n<30)shots--;return n>=30&&n;},25000);report.back=Date.now()-back;
- adb('shell','input','keyevent','4');await at('title');await sleep(2500);report.again=await phone.run(()=>document.querySelector('.s-title .main').textContent);
- adb('shell','input','keyevent','4');await at('movies');await tab('series');await until('the shows',()=>phone.run(()=>document.querySelectorAll('.s-series .poster').length>5));await phone.run(()=>document.querySelector('.s-series .poster').click());await until('the episodes',()=>phone.run(()=>document.querySelectorAll('.ep').length>5));await sleep(wide?7000:2000);shot('show');
+ await calm(phone);adb('shell','input','keyevent','4');await at('title');await sleep(2500);report.again=await phone.run(()=>document.querySelector('.s-title .main').textContent);
+ await calm(phone);adb('shell','input','keyevent','4');await at('movies');await tab('series');await until('the shows',()=>phone.run(()=>document.querySelectorAll('.s-series .poster').length>5));await phone.run(()=>document.querySelector('.s-series .poster').click());await until('the episodes',()=>phone.run(()=>document.querySelectorAll('.ep').length>5));await sleep(wide?7000:2000);shot('show');
  await phone.run(()=>document.querySelectorAll('.ep')[2].click());await runs('the episode',1);await phone.run(()=>{const r=document.querySelector('.s-watch .track input');r.value=86;r.dispatchEvent(new Event('change'));});report.next=(await until('the next episode',async()=>{const f=await film();return /الحلقة 4/.test(f.ep)&&f.t>0&&f.t<60&&f;},40000)).ep;
- adb('shell','input','keyevent','4');await at('title');await sleep(2500);adb('shell','input','keyevent','4');await at('series');
+ await calm(phone);adb('shell','input','keyevent','4');await at('title');await sleep(2500);await calm(phone);adb('shell','input','keyevent','4');await at('series');
  await tab('live');await until('the channels',()=>phone.run(()=>document.querySelectorAll('.chan').length>=12));report.live=[];
  // The first channel gives only the stream, the second only the list.
  for(const k of [0,1]){await phone.run(k=>document.querySelectorAll('.chan-go')[k].click(),k);await sleep(2000);await until('channel '+k,()=>phone.run(()=>{const s=document.querySelector('.s-live');return s.classList.contains('has-tv')&&!s.classList.contains('is-stuck')&&!s.classList.contains('has-error');}),40000);await sleep(2500);
   const hole=await phone.run(()=>{const r=document.querySelector('.tv-hole').getBoundingClientRect(),d=devicePixelRatio;return [Math.floor(r.width*d)-4,Math.floor(r.height*d)-4,Math.ceil(r.x*d)+2,Math.ceil(r.y*d)+2].join(':');});report.live.push(colours(shot('channel'),hole));}
  await click('.tv-hole');await at('watch');if(!wide)await until('the phone on its side',()=>phone.run(()=>innerWidth>innerHeight),15000);await sleep(2500);await click('.s-watch .fit');await sleep(1500);report.filled=colours(shot('channel-whole'));
  const one=await phone.run(()=>document.querySelector('.s-watch .head h2').textContent);await click('.s-watch [aria-label="القناة اللي بعدها"]');await until('the next channel',()=>phone.run(n=>document.querySelector('.s-watch .head h2').textContent!==n,one));await sleep(1500);
- await click('.s-watch [aria-label="اعرض على التليفزيون"]');await until('the ways to a television',()=>phone.run(()=>document.querySelectorAll('.sheet .tv-row').length>1&&!document.querySelector('.is-looking')));await sleep(900);shot('televisions');await click('.sheet header .round');await sleep(900);adb('shell','input','keyevent','4');await at('live');await sleep(2500);await click('.tv-line .round');
+ await click('.s-watch [aria-label="اعرض على التليفزيون"]');await until('the ways to a television',()=>phone.run(()=>document.querySelectorAll('.sheet .tv-row').length>1&&!document.querySelector('.is-looking')));await sleep(900);shot('televisions');await click('.sheet header .round');await sleep(900);await calm(phone);adb('shell','input','keyevent','4');await at('live');await sleep(2500);await click('.tv-line .round');
  // A new start of the app: the subscription and its library are kept on the phone.
  report.problems=phone.problems;phone.close();adb('shell','am','force-stop',APP);await open();await until('the library again',()=>phone.run(()=>!!document.querySelector('.s-home .lead')&&!!document.querySelector('.begun')),20000);await sleep(3500);shot('again');report.problems.push(...phone.problems);
  // The subscription is taken away, with all that was kept of it.

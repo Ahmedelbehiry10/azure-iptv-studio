@@ -9,8 +9,13 @@ def pages = tasks.register('pages', Sync) {
         into 'www/party'
     }
     from('../../../public/shared') {
-        include 'nova-search.js'
+        include 'nova-search.js', 'follow.js', 'media-identity.js', 'series-seasons.js', 'cast-search.js', 'multilingual.js', 'discovery-intent.js'
         into 'www/shared'
+    }
+    // What the internet knows of a title is asked for by the parts of the Windows app.
+    from('../../../desktop') {
+        include 'public-metadata.mjs', 'localized-story.mjs', 'cast-photos.mjs', 'title-identity.mjs', 'web-discovery.mjs'
+        into 'www/desktop'
     }
     from('../../../public/vendor/hls.min.js') {
         rename { 'hls.js' }
@@ -29,7 +34,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.3.0'
+        versionName = '1.4.0'
     }
     signingConfigs {
         release {

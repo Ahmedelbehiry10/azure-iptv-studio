@@ -4,7 +4,9 @@ import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {Readable} from 'node:stream';
 import {pathToFileURL} from 'node:url';
-const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2'};
+const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',mjs:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2'};
+/** The open places, as Library.java has them. */
+const OPEN=new Set((await readFile(new URL('./android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Library.java',import.meta.url),'utf8')).match(/OPEN = Set\.of\(([^)]*)\)/)[1].match(/[a-z0-9.-]+\.[a-z]+/g));
 export async function serveMobile(port=0){
  let cloud=null;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
  const shell={
@@ -31,10 +33,11 @@ export async function serveMobile(port=0){
    const list=/^\/api\/([0-9a-f]{12})\/([a-z_]+)$/.exec(pathname);
    if(list){const a=accounts.find(a=>a.id===list[1]),r=await fetch(list[2]==='list'?a.url:api(a,list[2])+(q.size?'&'+q:''));res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});res.write(JSON.stringify({status:r.status,why:r.ok?'':'server'})+'\n');return r.ok?Readable.fromWeb(r.body).pipe(res):res.end();}
    if(pathname.startsWith('/pic/')||pathname==='/__film'){const r=await fetch(q.get('u'),{headers:req.headers.range?{Range:req.headers.range}:{}}),h={};for(const k of ['content-type','content-length','content-range','accept-ranges'])if(r.headers.get(k))h[k]=r.headers.get(k);res.writeHead(r.status,h);const s=Readable.fromWeb(r.body);s.on('error',()=>res.destroy());res.on('close',()=>s.destroy());return s.pipe(res);}
+   if(pathname==='/net'){const to=new URL(q.get('u'));if(to.protocol!=='https:'||!OPEN.has(to.host)||process.env.OFFLINE){res.writeHead(200);return res.end('{"status":0}\n');}const r=await fetch(to,{headers:{'User-Agent':'Infinity-Studio/6.5','Accept-Language':'ar,en;q=0.7'}}).catch(()=>null);res.writeHead(200);res.write(JSON.stringify({status:r?.status||0,wait:Number(r?.headers.get('retry-after'))||0})+'\n');return r?.body?Readable.fromWeb(r.body).pipe(res):res.end();}
    if(pathname==='/party/hls.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('../public/vendor/hls.min.js',import.meta.url)));}
    if(pathname==='/dev-shell.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('./dev-shell.js',import.meta.url)));}
-   const name=pathname==='/'?'index.html':pathname.slice(1);if(!/^(?:party\/(?:scenes\/)?|shared\/)?[a-z-]+\.[a-z0-9]+$/.test(name))throw Error('name');
-   let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-shell.js"></script><script type="module"');
+   const name=pathname==='/'?'index.html':pathname.slice(1);if(!/^(?:party\/(?:scenes\/)?|shared\/|desktop\/|node\/)?[a-z-]+\.[a-z0-9]+$/.test(name))throw Error('name');
+   let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:name.startsWith('desktop/')?'../'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-shell.js"></script><script type="module"');
    res.writeHead(200,{'Content-Type':TYPES[name.split('.').pop()]||'application/octet-stream','Cache-Control':'no-store'});res.end(file);
   }catch{if(!res.headersSent)res.writeHead(404);res.end();}
  });

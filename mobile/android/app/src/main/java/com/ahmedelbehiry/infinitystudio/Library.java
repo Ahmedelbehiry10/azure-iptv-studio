@@ -36,8 +36,10 @@ import java.util.concurrent.Future;
 final class Library {
     private static final Set<String> ACTIONS = Set.of("get_vod_categories", "get_series_categories", "get_live_categories", "get_vod_streams", "get_series", "get_live_streams", "get_vod_info", "get_series_info", "get_short_epg");
     private static final Set<String> WORDS = Set.of("category_id", "vod_id", "series_id", "stream_id", "limit");
+    /** The places that may be asked about a title, all of them open to everybody. Nothing of the person goes there. */
+    private static final Set<String> OPEN = Set.of("www.wikidata.org", "query.wikidata.org", "ar.wikipedia.org", "en.wikipedia.org", "fr.wikipedia.org", "es.wikipedia.org", "it.wikipedia.org", "v3-cinemeta.strem.io", "api.tvmaze.com", "elcinema.com", "www.rottentomatoes.com", "api.mymemory.translated.net");
     private static final long ROOM = 160L << 20;
-    private final ExecutorService lists = Executors.newFixedThreadPool(4), pictures = Executors.newFixedThreadPool(8);
+    private final ExecutorService lists = Executors.newFixedThreadPool(4), pictures = Executors.newFixedThreadPool(8), nets = Executors.newFixedThreadPool(6);
     private final Accounts accounts;
     private final File shelf;
     private int written;
@@ -51,6 +53,7 @@ final class Library {
     void close() {
         lists.shutdownNow();
         pictures.shutdownNow();
+        nets.shutdownNow();
     }
 
     /** The page waits for an answer in the reading of it, so that no other request stands behind this one. */
@@ -107,6 +110,10 @@ final class Library {
             int wide = Math.min(1600, Integer.parseInt(path.substring(5)));
             return from == null ? null : later("image/webp", pictures, () -> picture(from, wide));
         }
+        if (path.equals("/net")) {
+            String from = url.getQueryParameter("u");
+            return from == null ? null : later("text/plain", nets, () -> open(from));
+        }
         if (path.matches("/api/[0-9a-f]{12}/[a-z_]{4,24}")) {
             String[] p = path.split("/");
             return later("text/plain", lists, () -> list(p[2], p[3], url));
@@ -116,6 +123,29 @@ final class Library {
 
     private static InputStream said(int status, String why) throws JSONException {
         return new ByteArrayInputStream((new JSONObject().put("status", status).put("why", why) + "\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    static boolean known(String address) {
+        Uri to = Uri.parse(address);
+        return "https".equals(to.getScheme()) && to.getPort() < 0 && to.getHost() != null && OPEN.contains(to.getHost());
+    }
+
+    private InputStream open(String address) throws JSONException {
+        if (!known(address)) return said(0, "place");
+        try {
+            HttpURLConnection line = Net.open(address, Set.of(), Map.of("User-Agent", "Infinity-Studio/6.5", "Accept-Language", "ar,en;q=0.7"), 15000);
+            int status = line.getResponseCode();
+            if (!known(line.getURL().toString())) {
+                line.disconnect();
+                return said(0, "place");
+            }
+            InputStream of = status < 400 ? line.getInputStream() : line.getErrorStream();
+            String wait = String.valueOf(line.getHeaderField("Retry-After"));
+            byte[] head = (new JSONObject().put("status", status).put("wait", wait.matches("\\d{1,3}") ? Integer.parseInt(wait) : 0) + "\n").getBytes(StandardCharsets.UTF_8);
+            return new SequenceInputStream(new ByteArrayInputStream(head), of == null ? new ByteArrayInputStream(new byte[0]) : of);
+        } catch (IOException | RuntimeException e) {
+            return said(0, "line");
+        }
     }
 
     private InputStream list(String id, String action, Uri url) throws JSONException {

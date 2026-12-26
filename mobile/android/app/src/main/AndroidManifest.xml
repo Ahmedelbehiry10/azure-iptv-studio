@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- A room on the home network speaks plain HTTP. Room.java asks only a private address.
@@ -50,5 +51,10 @@
             android:name=".TvService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- A few times a day it looks for new episodes of the shows that the person follows. -->
+        <service
+            android:name=".Follow"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>
