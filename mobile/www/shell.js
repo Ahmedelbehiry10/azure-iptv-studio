@@ -26,5 +26,12 @@ export const shell={
  awake:on=>quiet('awake',{on}),
  /** `lying`: the phone is turned on its side, whatever its own lock says. */
  turn:lying=>quiet('turn',{lying}),
+ /* ---- the subscription, and the film that the phone plays under the page ---- */
+ accounts:()=>ask('accounts').then(m=>m.list||[]),
+ join:x=>ask('join',x).then(m=>m.account),part:account=>ask('part',{account}),
+ play:x=>ask('play',x),film:(cmd,x={})=>quiet('film',{...x,cmd}),stop:()=>quiet('stop'),
+ /** Where the film shows through the page. Nothing means everywhere. */
+ place:(at,ground)=>quiet('place',{...at,ground}),
+ level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

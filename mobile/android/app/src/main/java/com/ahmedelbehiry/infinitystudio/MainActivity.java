@@ -23,6 +23,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.Rational;
+import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.PermissionRequest;
@@ -55,6 +56,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -71,6 +73,9 @@ public final class MainActivity extends Activity {
     private final ExecutorService work = Executors.newFixedThreadPool(4);
     private FrameLayout frame;
     private WebView page;
+    private Accounts accounts;
+    private Library library;
+    private Player player;
     private JavaScriptReplyProxy line;
     private String link = "";
     private PermissionRequest asked;
@@ -80,6 +85,7 @@ public final class MainActivity extends Activity {
     /** The film as the page last told of it: whether the small window may open by itself, and what its keys do. */
     private JSONObject film = new JSONObject();
     private boolean small, shown;
+    private double loud = -1;
     private final BroadcastReceiver keys = new BroadcastReceiver() {
         @Override
         public void onReceive(Context from, Intent what) {
@@ -95,6 +101,10 @@ public final class MainActivity extends Activity {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.rgb(11, 8, 6));
+        accounts = new Accounts(this);
+        library = new Library(this, accounts);
+        player = new Player(this, work, this::tell);
+        frame.addView(player.stage);
         setContentView(frame);
         ViewCompat.setOnApplyWindowInsetsListener(frame, (view, all) -> {
             edges = all.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
@@ -122,8 +132,11 @@ public final class MainActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     private void open() {
         line = null;
+        // A page that starts again knows nothing of a film that still runs.
+        player.stop();
         page = new WebView(this);
-        page.setBackgroundColor(Color.rgb(11, 8, 6));
+        // The film is behind the page, which leaves its own ground out while one runs.
+        page.setBackgroundColor(Color.TRANSPARENT);
         page.setOverScrollMode(View.OVER_SCROLL_NEVER);
         WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         WebSettings set = page.getSettings();
@@ -202,6 +215,47 @@ public final class MainActivity extends Activity {
             case "shrink":
                 back.put("ok", shrink());
                 break;
+            case "accounts":
+                back.put("list", accounts.shown());
+                break;
+            case "join":
+                work.execute(() -> {
+                    try {
+                        back.put("account", accounts.join(ask));
+                    } catch (Accounts.Refused e) {
+                        fail(back, e.getMessage());
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        fail(back, "line");
+                    }
+                    say(to, back);
+                });
+                return;
+            case "part":
+                try {
+                    accounts.part(ask.getString("account"));
+                } catch (IOException e) {
+                    fail(back, "keep");
+                }
+                break;
+            case "play":
+                try {
+                    play(ask);
+                } catch (IOException e) {
+                    fail(back, "address");
+                }
+                break;
+            case "film":
+                player.act(ask);
+                break;
+            case "stop":
+                player.stop();
+                break;
+            case "place":
+                place(ask);
+                break;
+            case "level":
+                back.put("v", level(ask.getString("kind"), ask.optDouble("by")));
+                break;
             case "leave":
                 moveTaskToBack(true);
                 break;
@@ -209,6 +263,57 @@ public final class MainActivity extends Activity {
                 fail(back, "op");
         }
         say(to, back);
+    }
+
+    /* ---- the film of the subscription, which the phone plays under the page ---- */
+
+    private void play(JSONObject ask) throws JSONException, IOException {
+        JSONObject account = accounts.find(ask.getString("account"));
+        if (account == null) throw new IOException("gone");
+        Map<String, String> headers = new HashMap<>();
+        String agent = ask.optString("ua"), from = ask.optString("rf"), own = ask.optString("u");
+        if (!agent.isEmpty()) headers.put("User-Agent", agent.replaceAll("[^\\x20-\\x7e]", ""));
+        if (!from.isEmpty()) headers.put("Referer", from.replaceAll("[^\\x21-\\x7e]", ""));
+        List<String> ways = new ArrayList<>();
+        if ("xtream".equals(account.getString("kind"))) ways.addAll(Accounts.film(account, ask.getString("type"), ask.getString("i"), ask.optString("e")));
+        if (!own.isEmpty()) ways.add(Net.address(null, own).toString());
+        if (ways.isEmpty()) throw new IOException("address");
+        player.play(ask, ways, headers, accounts.hosts());
+    }
+
+    /** The part of the page that the film shows through. Without a size it is all of it. */
+    private void place(JSONObject at) {
+        float one = getResources().getDisplayMetrics().density;
+        FrameLayout.LayoutParams all = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        if (at.optDouble("w", 0) > 0) {
+            all = new FrameLayout.LayoutParams((int) Math.round(at.optDouble("w") * one), (int) Math.round(at.optDouble("h") * one), Gravity.TOP | Gravity.LEFT);
+            all.leftMargin = (int) Math.round(at.optDouble("x") * one);
+            all.topMargin = (int) Math.round(at.optDouble("y") * one);
+        }
+        player.stage.setLayoutParams(all);
+        String ground = at.optString("ground");
+        if (ground.matches("#[0-9a-fA-F]{6}")) frame.setBackgroundColor(Color.parseColor(ground));
+    }
+
+    /** The light of the window or the sound of the film, up or down by a part of the whole. Tells where it stands. */
+    private double level(String kind, double by) {
+        if ("sound".equals(kind)) {
+            AudioManager sound = getSystemService(AudioManager.class);
+            int most = sound.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            loud = Math.max(0, Math.min(1, (loud < 0 || Math.round(loud * most) != sound.getStreamVolume(AudioManager.STREAM_MUSIC) ? sound.getStreamVolume(AudioManager.STREAM_MUSIC) / (double) most : loud) + by));
+            sound.setStreamVolume(AudioManager.STREAM_MUSIC, (int) Math.round(loud * most), 0);
+            return loud;
+        }
+        WindowManager.LayoutParams now = getWindow().getAttributes();
+        float light = now.screenBrightness;
+        if (light < 0) try {
+            light = android.provider.Settings.System.getInt(getContentResolver(), android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f;
+        } catch (android.provider.Settings.SettingNotFoundException unknown) {
+            light = 0.5f;
+        }
+        now.screenBrightness = (float) Math.max(0.02, Math.min(1, light + by));
+        getWindow().setAttributes(now);
+        return now.screenBrightness;
     }
 
     private static void fail(JSONObject back, String why) {
@@ -267,6 +372,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         shown = false;
+        // Nobody sees the film any more: no small window took it over.
+        player.pause();
         super.onStop();
     }
 
@@ -365,13 +472,17 @@ public final class MainActivity extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest from) {
             Uri url = from.getUrl();
             String path = url.getPath();
-            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost()) && path != null && path.matches("/(?:party/(?:scenes/)?)?[a-z-]+\\.[a-z0-9]+")) {
+            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost()) && path != null && path.matches("/(?:party/(?:scenes/)?|shared/)?[a-z-]+\\.[a-z0-9]+")) {
                 String type = TYPES.get(path.substring(path.lastIndexOf('.') + 1));
                 if (type != null) try {
                     return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", Map.of("Cache-Control", "no-cache", "X-Content-Type-Options", "nosniff"), getAssets().open("www" + path));
                 } catch (IOException missing) {
                     // Answered below.
                 }
+            }
+            if ("https".equals(url.getScheme()) && HOST.equals(url.getHost())) {
+                WebResourceResponse of = library.answer(url);
+                if (of != null) return of;
             }
             if ("blob".equals(url.getScheme()) || "data".equals(url.getScheme())) return null;
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Map.of(), new ByteArrayInputStream(new byte[0]));
@@ -474,6 +585,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         unregisterReceiver(keys);
+        player.stop();
+        library.close();
         work.shutdownNow();
         if (page != null) {
             frame.removeView(page);

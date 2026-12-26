@@ -6,17 +6,8 @@ import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {createParty} from '../../desktop/party.mjs';
 import {serveMobile} from '../dev.mjs';
+import {adb,pageOf,sleep,until} from './phone.mjs';
 const out=process.argv[2]||'evening',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
-const adb=(...a)=>execFileSync('adb',a,{maxBuffer:5e7,timeout:60000}),sleep=ms=>new Promise(ok=>setTimeout(ok,ms));
-const until=async(what,look,ms=30000)=>{for(const end=Date.now()+ms;Date.now()<end;await sleep(400)){const v=await Promise.resolve().then(look).catch(()=>null);if(v)return v;}throw Error('too late: '+what);};
-/** The page behind a debugging port, with the one thing that is needed of it. */
-async function pageOf(port,which=()=>true){
- const {webSocketDebuggerUrl}=await until('page on '+port,async()=>(await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(p=>p.type==='page'&&which(p)));
- const ws=new WebSocket(webSocketDebuggerUrl),waits=new Map(),problems=[];let n=0;await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=()=>no(Error('debugger'));});
- ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){waits.get(m.id)?.(m);waits.delete(m.id);}else if(m.method==='Runtime.exceptionThrown')problems.push(m.params.exceptionDetails.exception?.description||m.params.exceptionDetails.text);};
- const ask=(method,params={})=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('no answer from the page')),20000);waits.set(++n,m=>{clearTimeout(t);ok(m);});ws.send(JSON.stringify({id:n,method,params}));});await ask('Runtime.enable');
- return {problems,close:()=>ws.close(),async run(f,...args){const {result,error}=await ask('Runtime.evaluate',{expression:`(${f})(...${JSON.stringify(args)})`,awaitPromise:true,returnByValue:true,userGesture:true});if(error||result.exceptionDetails)throw Error(error?.message||result.exceptionDetails.exception?.description||'page');return result.result.value;}};
-}
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const web=await serveMobile(),room=await createParty(ip),own=(action,x={})=>room.handle({token:room.owner,action,...x}),say=data=>own('social',{data});
 const chrome=spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--remote-debugging-port=9333','--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'host-')),web.url+'mark.svg'],{stdio:'ignore'});
@@ -48,7 +39,7 @@ try{
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));adb('shell','am','start','-W','-n',APP+'/.MainActivity');
  const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);
  phone=await pageOf(9334);report.webview=await phone.run(()=>navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]);
- await until('the first screen',()=>phone.run(()=>document.body.dataset.s==='empty'));await sleep(5000);shot('home');
+ await until('the first screen',()=>phone.run(()=>document.body.dataset.s==='home'));await sleep(5000);shot('home');
  // The invitation comes from another app: from a chat on the phone, and from the page of the invitation on the tablet.
  if(process.argv[3]==='tablet')adb('shell','am','start','-a','android.intent.action.VIEW','-c','android.intent.category.BROWSABLE','-d',`'infinity-studio://open?link=${encodeURIComponent(room.url)}'`);
  else adb('shell','am','start','-a','android.intent.action.SEND','-t','text/plain','--es','android.intent.extra.TEXT',`'${room.url}'`,'-n',APP+'/.MainActivity');

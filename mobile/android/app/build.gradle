@@ -8,6 +8,10 @@ def pages = tasks.register('pages', Sync) {
         include 'rtc.js', 'call.js', 'voice.js', 'gate.js', 'mic.js', 'media.js', 'wire.js', 'lounge.js', 'scene.js', '*.woff2', 'scenes/*.webp'
         into 'www/party'
     }
+    from('../../../public/shared') {
+        include 'nova-search.js'
+        into 'www/shared'
+    }
 }
 
 android {
@@ -18,7 +22,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.0.0'
+        versionName = '1.1.0'
     }
     signingConfigs {
         release {
@@ -43,4 +47,7 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.18.0'
     implementation 'androidx.core:core:1.15.0'
     implementation 'com.google.zxing:core:3.5.3'
+    implementation 'androidx.media3:media3-exoplayer:1.11.2'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.11.2'
+    implementation 'androidx.media3:media3-ui:1.11.2'
 }

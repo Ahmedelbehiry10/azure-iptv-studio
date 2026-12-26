@@ -33,9 +33,9 @@ test('whoever holds the invitation sees who waits, but no key, message or seat',
  }finally{r.handle({token:r.owner,action:'stop'});}
 });
 test('the Android build carries every page and module that the app opens, under names that the app may ask for',()=>{
- const gradle=file('mobile/android/app/build.gradle'),names=readdirSync(new URL('../mobile/www',import.meta.url)),taken=new Set([...gradle.matchAll(/'([a-z]+\.js)'/g)].map(m=>m[1]));
+ const gradle=file('mobile/android/app/build.gradle'),names=readdirSync(new URL('../mobile/www',import.meta.url)),taken=new Set([...gradle.matchAll(/'([a-z-]+\.js)'/g)].map(m=>m[1]));
  for(const n of names)assert.match(n,/^[a-z-]+\.[a-z0-9]+$/);
- const wanted=new Set();for(const n of names.filter(n=>n.endsWith('.js')))for(const m of file('mobile/www/'+n).matchAll(/['"]\.\/(party\/)?([a-z-]+\.js)['"]/g)){if(m[1])wanted.add(m[2]);else assert.ok(names.includes(m[2]),m[2]);}
+ const wanted=new Set();for(const n of names.filter(n=>n.endsWith('.js')))for(const m of file('mobile/www/'+n).matchAll(/['"]\.\/(party\/|shared\/)?([a-z-]+\.js)['"]/g)){if(m[1]==='shared/')assert.ok(taken.has(m[2]),m[2]);else if(m[1])wanted.add(m[2]);else assert.ok(names.includes(m[2]),m[2]);}
  for(const n of wanted){assert.ok(taken.has(n),n);for(const m of file('public/party/'+n).matchAll(/from\s*['"]\.\/([a-z-]+\.js)['"]/g))assert.ok(taken.has(m[1]),`${n} needs ${m[1]}`);}
 });
 test('the shell opens one origin, keeps its key out of the repository and speaks only to a home address',()=>{

@@ -5,9 +5,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
-    <!-- A room on the home network speaks plain HTTP. Only Room.java uses it, and only to a private address. -->
+    <!-- A room on the home network speaks plain HTTP. Room.java asks only a private address.
+         Many sellers of subscriptions have no other line either: Net.java and Player.java speak it to them. The page itself speaks to neither. -->
     <application
         android:allowBackup="false"
         android:icon="@mipmap/icon"

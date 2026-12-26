@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [design/royal-gold]
-    paths: ['mobile/**', 'public/party/**', '.github/workflows/android.yml']
+    paths: ['mobile/**', 'public/party/**', 'public/shared/nova-search.js', '.github/workflows/android.yml']
 permissions:
   contents: read
 concurrency:
@@ -51,8 +51,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { device: phone, profile: pixel_6 }
-          - { device: tablet, profile: pixel_c }
+          - { trial: evening, device: phone, profile: pixel_6 }
+          - { trial: evening, device: tablet, profile: pixel_c }
+          - { trial: library, device: phone, profile: pixel_6 }
+          - { trial: library, device: tablet, profile: pixel_c }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,6 +65,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: test-app
+      - name: Get the maker of the films of the trial
+        if: matrix.trial == 'library'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Let the emulator use the processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -80,9 +85,9 @@ jobs:
           disable-animations: false
           cores: 4
           ram-size: 4096M
-          script: adb install test.apk && node mobile/test/evening.mjs evening ${{ matrix.device }}
+          script: adb install test.apk && node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evening-${{ matrix.device }}
-          path: evening
+          name: ${{ matrix.trial }}-${{ matrix.device }}
+          path: pictures
