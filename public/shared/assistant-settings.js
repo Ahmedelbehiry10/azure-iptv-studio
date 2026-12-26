@@ -1,6 +1,6 @@
 // Settings of the assistant: how it speaks, who answers, the limits, and what may leave this computer.
 import {reasonText,KEYNAMES} from './assistant.js';
-const LANGS=[['ar','عربي · مصري'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']];
+const LANGS=[['ar','عربي مصري'],['en','English'],['fr','Français'],['it','Italiano'],['es','Español']];
 export const money=n=>'$'+(n>0&&n<.01?'0.01':Number(n||0).toFixed(2));
 
 export function assistantSettings({request,escape:e,icon,label,text,number,toast,confirm,smart}){
@@ -15,7 +15,7 @@ export function assistantSettings({request,escape:e,icon,label,text,number,toast
     const field=document.querySelector('#assistName'),typing=field&&document.activeElement===field;typed=field&&field.value!==(state?.name||'')&&typing?field.value:null;
     const host=box();if(!host||!state)return;const s=state,c=s.chatgpt,on=s.external,job=s.hard,focus=document.activeElement?.closest?.('#assistantBody [data-assistant]'),kept=focus&&[focus.dataset.assistant,focus.dataset.key,focus.dataset.value];
     const account=busy==='login'?row('ChatGPT',e(text('كمّل الدخول في المتصفح، وارجع هنا.','Finish signing in in your browser, then come back.')),button('cancel',text('إلغاء','Cancel'),'btn-ghost')):
-      c.connected?row('ChatGPT',`<bdi>${e(c.email)}</bdi> · ${c.planUse?e(text('بيستخدم باقتك','Using your plan')):e(text('من غير السماح باستخدام الباقة','Without permission to use the plan'))} · ${usage}`,(c.planUse?button('test',text('جرّب الاتصال','Test'),'btn-secondary','data-source="chatgpt"'):button('connect',text('اسمح بالباقة','Allow the plan'),'chatgpt-button'))+button('other',text('حساب تاني','Another account'),'btn-ghost')+button('disconnect',text('خروج','Sign out'),'btn-ghost')):
+      c.connected?row('ChatGPT',`<bdi>${e(c.email)}</bdi> ${c.planUse?e(text('بيستخدم باقتك','Using your plan')):e(text('من غير السماح باستخدام الباقة','Without permission to use the plan'))} ${usage}`,(c.planUse?button('test',text('جرّب الاتصال','Test'),'btn-secondary','data-source="chatgpt"'):button('connect',text('اسمح بالباقة','Allow the plan'),'chatgpt-button'))+button('other',text('حساب تاني','Another account'),'btn-ghost')+button('disconnect',text('خروج','Sign out'),'btn-ghost')):
       row('ChatGPT',e(text('استخدم باقتك من غير مفتاح ومن غير حساب منفصل. الدخول بيتم في صفحة OpenAI.','Use your plan, with no key and no separate bill. You sign in on the OpenAI page.')),button('connect',text('المتابعة بحساب ChatGPT','Continue with ChatGPT'),'chatgpt-button')+(c.known?button('other',text('حساب تاني','Another account'),'btn-ghost'):''));
     const KEYS=[['gemini','Gemini','https://aistudio.google.com/apikey',text('ده اللي بيدي المساعد صوت طبيعي. المفتاح مجاني بحدود من Google AI Studio، وفي المجاني Google ممكن تستخدم كلامك لتحسين خدماتها.','This gives the assistant a natural voice. The key is free within limits, from Google AI Studio; in free use Google may use your words to improve its products.')],
       ['claude','Claude','https://platform.claude.com/settings/keys',text('بمفتاح من Claude Console، وحسابه منفصل عن اشتراك Claude.','With a key from the Claude Console, billed separately from a Claude subscription.')],

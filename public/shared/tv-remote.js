@@ -1,5 +1,5 @@
 /** The remote for a film that plays on the television. It covers the player here, which stays quiet meanwhile. */
-const TYPES={'Google Cast':['cast','Google Cast · أندرويد وجوجل','Google Cast · Android and Google'],DLNA:['tv','DLNA · سامسونج وLG وغيرها','DLNA · Samsung, LG and others'],AirPlay:['volume2','AirPlay','AirPlay'],Browser:['pip','متصفح التلفزيون · برمز','TV browser · with a code']};
+const TYPES={'Google Cast':['cast','Google Cast أندرويد وجوجل','Google Cast Android and Google'],DLNA:['tv','DLNA سامسونج وLG وغيرها','DLNA Samsung, LG and others'],AirPlay:['volume2','AirPlay','AirPlay'],Browser:['pip','متصفح التلفزيون برمز','TV browser with a code']};
 export const typeInfo=(type,ar=true)=>{const t=TYPES[type]||['tv',type,type];return {icon:t[0],name:ar?t[1]:t[2]};};
 const clock=s=>{const n=Math.max(0,Math.floor(s||0)),h=Math.floor(n/3600),m=Math.floor(n/60)%60,x=String(n%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x;};
 /** Where it is now, between two answers of the television. */

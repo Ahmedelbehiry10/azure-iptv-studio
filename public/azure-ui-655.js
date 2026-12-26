@@ -26,9 +26,9 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'تعذّر الاتصال');
         if (!data.ok) return show('error', data.message || 'الاتصال فشل');
-        if (data.kind === 'm3u') return show('ok', `✓ القائمة شغالة · ${data.entries}${data.partial ? '+' : ''} عنصر · ${data.ms} ms`);
+        if (data.kind === 'm3u') return show('ok', `✓ القائمة شغالة ${data.entries}${data.partial ? '+' : ''} عنصر ${data.ms} ms`);
         const parts = ['✓ الاتصال ناجح', data.status && `الحالة: ${data.status}`, data.unlimited ? 'بدون تاريخ انتهاء' : data.expires && `ينتهي: ${data.expires}`, data.max != null && `الاتصالات: ${data.active ?? 0} من ${data.max}`, `${data.ms} ms`].filter(Boolean);
-        show(data.status === 'Disabled' ? 'error' : 'ok', parts.join(' · '));
+        show(data.status === 'Disabled' ? 'error' : 'ok', parts.join(' '));
         const expiry = $('#profileExpiry');
         if (expiry && !expiry.value && data.expires) expiry.value = data.expires;
       } catch (error) {
@@ -88,7 +88,7 @@
     for (const b of view.querySelectorAll('.settings-mode button')) b.setAttribute('aria-pressed', String((b.dataset.mode === 'basic') === basic));
     const hiddenCount = basic ? view.querySelectorAll('.studio-groups .setting-row.azure-advanced').length + sections.filter(s => s.classList.contains('azure-advanced')).length : 0;
     const note = $('.settings-mode small', view);
-    if (note) note.textContent = basic ? `${hiddenCount} إعداد متقدم مخفي` : 'كل الإعدادات ظاهرة';
+    if (note) note.textContent = basic ? `${hiddenCount} إعداد تاني في «كل الإعدادات»` : 'كل الإعدادات ظاهرة';
   }
   function installSettingsMode(view, wrap) {
     const mode = make('div', { className: 'settings-mode' });

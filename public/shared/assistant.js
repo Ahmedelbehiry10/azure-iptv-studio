@@ -85,12 +85,12 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   function caption(words,me=false,rest=''){scene.say(words,me,rest);const p=mini.querySelector('p');p.textContent=me?'':words.slice(-220);clearTimeout(captionTimer);captionTimer=setTimeout(()=>{p.textContent='';},7000);}
   const IDEAS=()=>sports.isOn()?[text('ماتشات النهارده إيه؟','What matches are on today?'),text('إيه الماتشات الشغالة دلوقتي؟','Which matches are on now?'),sports.tableName()?text('وريني ترتيب '+sports.tableName(),'Show me the table of '+sports.tableName()):text('ماتشات بكرة','Matches tomorrow')]:[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
   const ideas=()=>IDEAS().map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('');
-  const about=row=>{if(row.type==='match')return row.about;const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' · ');};
+  const about=row=>{if(row.type==='match')return row.about;const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' ');};
   const nameOf=row=>row.name||row.sources[0].name;
   /** The buttons beside the cards. */
   function handles(){
     const n=shelf?.rows.length||0,works=shelf?.rows.filter(r=>['movie','series'].includes(r.row.type)).length||0,left=everything.rows.length-(everything.at||0);steps.hidden=!n||n<2;if(steps.hidden){steps.textContent='';return;}
-    steps.innerHTML=`<button type="button" data-talk-step="previous" aria-label="${e(text('اللي قبله','Previous'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-talk-step="next" aria-label="${e(text('اللي بعده','Next'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${works>1?`<button type="button" class="is-word" data-talk-step="compare">${e(text('قارن','Compare'))}</button>`:''}${shelf.found&&left>0?`<button type="button" class="is-word" data-talk-step="more">${e(text('كمان','More'))} · ${number(left)}</button>`:''}`;
+    steps.innerHTML=`<button type="button" data-talk-step="previous" aria-label="${e(text('اللي قبله','Previous'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-talk-step="next" aria-label="${e(text('اللي بعده','Next'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${works>1?`<button type="button" class="is-word" data-talk-step="compare">${e(text('قارن','Compare'))}</button>`:''}${shelf.found&&left>0?`<button type="button" class="is-word" data-talk-step="more">${e(text('كمان','More'))} ${number(left)}</button>`:''}`;
   }
   /** Works the cards, for the person's hand and for the assistant alike. */
   function turnCards(move,refs=[]){
@@ -174,7 +174,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   function front(){const m=sports.front();return m&&{type:'match',match:m,name:sports.nameOf(m),also:[],sources:[{}],facts:{}};}
   function planWords(p){
     const y=p.year_from&&p.year_to?(p.year_from===p.year_to?String(p.year_from):p.year_from+' – '+p.year_to):p.year_from?text('من ','From ')+p.year_from:p.year_to?text('لحد ','Up to ')+p.year_to:'';
-    return [p.type!=='all'?text(...KIND[p.type]):'',...p.titles.slice(0,1),...p.like.slice(0,1).map(n=>text('زي ','Like ')+n),...p.genres.map(g=>GENRES[g]&&text(...GENRES[g])),...p.people.slice(0,1),...p.countries.map(country),y,p.minutes_max?text('أقل من ','Under ')+number(p.minutes_max)+text(' دقيقة',' min'):'',p.rating_min?'★ '+p.rating_min+'+':''].filter(Boolean).slice(0,7).join(' · ');
+    return [p.type!=='all'?text(...KIND[p.type]):'',...p.titles.slice(0,1),...p.like.slice(0,1).map(n=>text('زي ','Like ')+n),...p.genres.map(g=>GENRES[g]&&text(...GENRES[g])),...p.people.slice(0,1),...p.countries.map(country),y,p.minutes_max?text('أقل من ','Under ')+number(p.minutes_max)+text(' دقيقة',' min'):'',p.rating_min?'★ '+p.rating_min+'+':''].filter(Boolean).slice(0,7).join(' ');
   }
   async function playRow(row,season,episode,words=''){
     if(row.type==='match'){const r=await sports.ready(row.match,words);if(!r.ok)return r;await leavePage(row);const {go,...said}=r;await go();return {...said,playing:row.name};}
@@ -296,7 +296,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     finally{if(busy===current){busy=null;state('asleep');}}
   }
   const DAYS={live:['شغالة دلوقتي','On now'],today:['النهارده','Today'],tomorrow:['بكرة','Tomorrow'],week:['الأسبوع','Week'],month:['الشهر','Month'],yesterday:['امبارح','Yesterday']};
-  function sportsTag(when,words){return [words,text(...(DAYS[when]||DAYS.today))].filter(Boolean).join(' · ');}
+  function sportsTag(when,words){return [words,text(...(DAYS[when]||DAYS.today))].filter(Boolean).join(' ');}
   async function openMatch(row){await scene.dive(found.indexOf(row)+1);await leavePage();finish();await sports.present(row.match);}
   /** A plain request about matches is answered here, without any model. False when the words are not one. */
   async function matchesOnly(q,signal){
@@ -304,7 +304,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(board){
       const tell=words=>{caption(words);messages.push({role:'assistant',content:words});};caption(text('ثواني وأفتحهولك.','One moment.'));let r=await sports.standings(board).catch(error=>({ok:false,error:error.message}));if(signal?.aborted)return true;
       if(!r.ok&&board.view==='tree')r=await sports.standings({...board,view:'table'}).catch(()=>r);if(signal?.aborted)return true;
-      if(r.ok){origin=null;finish();return true;}if(r.choices?.length)tell(text('أي بطولة؟','Which competition?')+' '+r.choices.slice(0,5).join(' · '));else tell(text('مالقيتش جدول معلن بالاسم ده دلوقتي.','I found no table with that name now.'));return true;
+      if(r.ok){origin=null;finish();return true;}if(r.choices?.length)tell(text('أي بطولة؟','Which competition?')+' '+r.choices.slice(0,5).join(' '));else tell(text('مالقيتش جدول معلن بالاسم ده دلوقتي.','I found no table with that name now.'));return true;
     }
     const want=sportsRequest(q);if(!want)return false;const whens=want.when?[want.when]:want.remind?['month']:want.play&&want.text?['month']:want.result?['live','today','yesterday']:want.text?['month']:['today'];let r=null,when=whens[0];
     const here=(want.play||want.remind)&&!want.text&&!want.when&&(at(0)?.type==='match'?at(0):front());if(here&&want.remind&&here.match.state==='soon'){caption(sports.nameOf(here.match)+': '+await sports.remind(here.match,true));return true;}if(here&&want.play){const done=await playRow(here).catch(error=>({ok:false,error:error.message}));if(done.ok)return true;if(done.ask){finish();sports.choose(here.match);return true;}caption(sports.whyNot(here.match));return true;}

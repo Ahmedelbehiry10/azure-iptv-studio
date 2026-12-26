@@ -13,7 +13,7 @@ export function detailStory({provider,rated,detail,lang,label,escape:e}){
   if(!best){const other=options[0];return '<div class="work-story"><p role="status">'+e(label(detail.storyPending?'جاري جلب النبذة…':'النبذة غير متاحة بهذه اللغة'))+'</p>'+(other?'<details open><summary>'+e(label('عرض النبذة بلغتها الأصلية'))+'</summary><p dir="auto">'+e(other.plot)+'</p></details>':'')+'</div>';}
   const text=tidyPlot(best.plot);
   const credit=best.url?'<a class="metadata-link" target="_blank" rel="noopener noreferrer" href="'+e(best.url)+'">'+e(best.credit)+'</a>':e(best.credit||'');
-  return '<div class="work-story"><p class="cinema-description" dir="auto">'+e(text)+'</p>'+(credit?'<small class="metadata-credit">'+e(label('مصدر النبذة'))+' · '+credit+'</small>':'')+'</div>';
+  return '<div class="work-story"><p class="cinema-description" dir="auto">'+e(text)+'</p>'+(credit?'<small class="metadata-credit">'+e(label('مصدر النبذة'))+' '+credit+'</small>':'')+'</div>';
 }
 export function detailScores(rated,detail,e){
   const scores=(rated?.sources||[]).filter(x=>x.name!=='Rotten Tomatoes');

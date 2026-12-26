@@ -48,7 +48,7 @@ html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-control-tim
 html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls{border-radius:3px;box-shadow:0 26px 60px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(224,242,246,.08)}
 html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls :is(button.azure-art-button,.art-icon){color:#d5e7eb !important;border-radius:3px !important}
 html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls :is(button.azure-art-button,.art-icon):hover{color:#f5fbfc !important;background:rgba(224,242,246,.1) !important}
-html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon{color:#0c1517 !important;background:linear-gradient(135deg,#ffc96d,#eea74b) !important}
+html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon{color:#0c1517 !important;background:#f5b258 !important}
 html[data-world=stark] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon:hover{background:linear-gradient(135deg,#ffd37d,#f8b458) !important;color:#0c1517 !important}
 html[data-world=stark] #playerModal#playerModal .azure-volume-level{color:#dceef2 !important}
 html[data-world=stark] #playerModal#playerModal .hint--top::after,html[data-world=stark] #playerModal#playerModal [class*=hint--]::after{border-radius:3px !important;color:#f5fbfc !important}
@@ -58,7 +58,7 @@ html[data-world=stark] #playerModal#playerModal .cinema-center-play{color:#deedf
 html[data-world=stark] #playerModal#playerModal #playerLoading .spinner{border-color:rgba(251,186,91,0.11) !important}
 html[data-world=stark] #playerModal#playerModal .watch-notice{border-radius:3px !important;color:#f5fbfc !important}
 html[data-world=stark] #playerModal#playerModal .watch-notice .btn{border-radius:3px !important}
-html[data-world=stark] #playerModal#playerModal .watch-notice :is(#noticeRetry,.btn-primary,.btn-danger){background:linear-gradient(135deg,#ffc96d,#eea74b) !important;color:#0c1517 !important}
+html[data-world=stark] #playerModal#playerModal .watch-notice :is(#noticeRetry,.btn-primary,.btn-danger){background:#f5b258 !important;color:#0c1517 !important}
 html[data-world=stark] #playerModal#playerModal .watch-notice .btn-secondary,html[data-world=stark] #playerModal#playerModal .watch-notice .btn-ghost{background:rgba(224,242,246,.08) !important;color:#f5fbfc !important}
 html[data-world=stark] #playerModal#playerModal .cinema-seek-hint{border-radius:3px !important}
 html[data-world=stark] #playerModal#playerModal .azure-epg-now,html[data-world=stark] #playerModal#playerModal .next-up{border-radius:3px !important;color:#f5fbfc}
@@ -75,7 +75,7 @@ html[data-world=stark] #playerModal#playerModal .cinema-queue-row{border-radius:
 html[data-world=stark] #playerModal#playerModal .cinema-queue-row:hover{background:rgba(224,242,246,.06) !important}
 html[data-world=stark] #playerModal#playerModal .cinema-queue .btn{border-radius:3px !important;background:rgba(224,242,246,.07) !important;color:#f5fbfc !important}
 html[data-world=stark] body.mini-playback #playerModal#playerModal #miniStrip :is(button,.btn){background:rgba(8,15,17,.72) !important;border:1px solid rgba(251,186,91,0.165) !important;color:#f5fbfc !important;border-radius:3px !important}
-html[data-world=stark] body.mini-playback #playerModal#playerModal #miniStrip #restoreMini{background:linear-gradient(135deg,#ffc96d,#eea74b) !important;color:#0c1517 !important}
+html[data-world=stark] body.mini-playback #playerModal#playerModal #miniStrip #restoreMini{background:#f5b258 !important;color:#0c1517 !important}
 :where(html[data-world=stark]) body.mini-playback #playerModal#playerModal .player-dialog{border-radius:3px !important;border:1px solid rgba(251,186,91,0.193) !important}
 html[data-world=stark] #detailsModal#detailsModal.overlay{background:rgba(3,5,6,.72) !important}
 html[data-world=stark] #detailsModal#detailsModal .details-dialog{border-radius:3px !important}
@@ -311,7 +311,7 @@ html[data-world=stark] :is(#mainView .home-scene,#detailsModal .scene-art){trans
   html[data-world=stark] #mainView#mainView#mainView .is-living .feature-context{background:none !important;border:0 !important;padding-inline:0 !important;color:#b4cbd7 !important}
   html[data-world=stark] #mainView#mainView#mainView .is-living .up-next{inset-inline:0 48%}html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .spot-tabs{margin-inline:118px 0;overflow-x:clip;overflow-y:visible}
   html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"]{inset-inline-end:8px}
-  html[data-world=stark] .stark-say{all:unset;position:absolute;z-index:3;display:block;border-radius:50%;cursor:pointer}.stark-say span{position:absolute;top:calc(100% + 14px);left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffd3a1;font:400 15px/1.6 var(--ui-font);text-shadow:0 0 12px #020406}.stark-say:hover span{color:#fff}.stark-say:focus-visible{outline:1px solid #ffd9a0;outline-offset:6px}
+  html[data-world=stark] .stark-say{all:unset;position:absolute;z-index:3;display:block;border-radius:50%;cursor:pointer}.stark-say span{position:absolute;top:calc(100% + 14px);left:0;width:84%;text-align:center;text-wrap:balance;color:#ffd3a1;font:400 15px/1.6 var(--ui-font);text-shadow:0 0 12px #020406}.stark-say:hover span{color:#fff}.stark-say:focus-visible{outline:1px solid #ffd9a0;outline-offset:6px}
 }
 html[data-world=stark] #detailsModal#detailsModal#detailsModal.overlay{background:#020406 !important}html[data-world=stark] #detailsModal#detailsModal#detailsModal :is(.royal-round,.film-back,#closeDetails){border-color:var(--hair-2) !important;background:rgba(3,9,13,.7) !important}
 

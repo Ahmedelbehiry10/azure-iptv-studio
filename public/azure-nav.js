@@ -39,8 +39,8 @@ if (nav) {
         li.dataset.key = key; li.draggable = true; li.classList.toggle('is-off', hidden);
         li.innerHTML = `${icon('i-grip')}<strong></strong><button type="button" data-nav="up" ${i ? '' : 'disabled'}>${icon('i-chevrondown')}</button><button type="button" data-nav="down" ${i < layout.order.length - 1 ? '' : 'disabled'}>${icon('i-chevrondown')}</button>` +
           (key === FIXED ? '<small></small>' : `<input type="checkbox" role="switch" data-nav="show" ${hidden ? '' : 'checked'}>`);
-        $('strong', li).textContent = name; $('[data-nav=up]', li).setAttribute('aria-label', label('لأعلى') + ' · ' + name); $('[data-nav=down]', li).setAttribute('aria-label', label('لأسفل') + ' · ' + name);
-        $('[data-nav=show]', li)?.setAttribute('aria-label', label('إظهار') + ' · ' + name); if (key === FIXED) $('small', li).textContent = label('ثابت');
+        $('strong', li).textContent = name; $('[data-nav=up]', li).setAttribute('aria-label', label('لأعلى') + ' ' + name); $('[data-nav=down]', li).setAttribute('aria-label', label('لأسفل') + ' ' + name);
+        $('[data-nav=show]', li)?.setAttribute('aria-label', label('إظهار') + ' ' + name); if (key === FIXED) $('small', li).textContent = label('ثابت');
         return li;
       }));
       if (focus) { const row = list.querySelector(`[data-key="${focus.key}"]`), b = row?.querySelector(`[data-nav=${focus.what}]`); (b && !b.disabled ? b : row?.querySelector('button:not(:disabled)'))?.focus(); }

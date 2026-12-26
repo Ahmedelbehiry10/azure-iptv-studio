@@ -68,7 +68,7 @@ export function downloadRows(tasks){
 export function downloadsMarkup({tasks,filter='all',query='',open=new Set(),settingsOpen=false,options,tool,lang='ar',label:L,escape:e,icon,image=()=>''}){
   const queue=tasks.filter(t=>t.status==='queued').map(t=>t.id),place=id=>queue.indexOf(id)+1;
   const is=status=>tasks.filter(t=>t.status===status),running=is('downloading'),waiting=tasks.filter(t=>['queued','retrying'].includes(t.status)),stopped=is('paused');
-  const bytes=n=>'<bdi dir="ltr">'+sizeText(n)+'</bdi>',join=parts=>parts.filter(Boolean).join(' · ');
+  const bytes=n=>'<bdi dir="ltr">'+sizeText(n)+'</bdi>',join=parts=>parts.filter(Boolean).join(' ');
   const speed=running.reduce((n,t)=>n+(t.speed||0),0),lefts=running.map(leftSeconds);
   const longest=lefts.length&&lefts.every(n=>n>0)?Math.max(...lefts):0;
   const summary=join([running.length&&running.length+' '+L('جارية'),waiting.length&&waiting.length+' '+L('في الانتظار'),stopped.length&&stopped.length+' '+L('متوقفة'),
@@ -109,7 +109,7 @@ export function downloadsMarkup({tasks,filter='all',query='',open=new Set(),sett
   const season=row=>{
     const {tasks:list,ep}=row,done=list.filter(t=>t.status==='completed'),failed=list.filter(t=>t.status==='error'),now=list.find(t=>t.status==='downloading');
     const pause=list.filter(t=>UNFINISHED.includes(t.status)).map(t=>t.id),resume=list.filter(t=>t.status==='paused').map(t=>t.id),counted=list.filter(t=>t.status!=='cancelled');
-    const name=ep.series+' · '+L('الموسم')+' '+ep.season,shown=open.has(row.key),all=counted.length&&done.length===counted.length;
+    const name=ep.series+' '+L('الموسم')+' '+ep.season,shown=open.has(row.key),all=counted.length&&done.length===counted.length;
     const value=counted.length?Math.round(counted.reduce((n,t)=>n+percentOf(t),0)/counted.length):0;
     const status=now?join([L('الحلقة')+' '+episodeOf(now).episode,line(now)]):all?join([L('اكتمل'),bytes(done.reduce((n,t)=>n+(t.received||0),0))]):row.queued.length?join([L('في الانتظار'),L('الدور')+' '+place(row.queued[0])]):resume.length?L('متوقف مؤقتًا'):'';
     const trouble=failed.length?'<span class="dl-problem" title="'+e(failed[0].error||'')+'">'+failed.length+' '+L('حلقات فشلت')+'</span>':'';

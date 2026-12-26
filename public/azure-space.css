@@ -48,7 +48,7 @@ html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-control-time
 html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-controls{border-radius:3px;box-shadow:0 26px 60px -24px rgba(0,0,0,.9),inset 0 1px 0 rgba(210,247,255,.08)}
 html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-controls :is(button.azure-art-button,.art-icon){color:#c8ebf3 !important;border-radius:3px !important}
 html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-controls :is(button.azure-art-button,.art-icon):hover{color:#f0fcff !important;background:rgba(210,247,255,.1) !important}
-html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon{color:#05171b !important;background:linear-gradient(135deg,#91eafe,#5dd0ea) !important}
+html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon{color:#05171b !important;background:#70d8f0 !important}
 html[data-world=grid] #playerModal#playerModal.azure-art-ready .art-controls .art-control-playAndPause .art-icon.art-icon:hover{background:linear-gradient(135deg,#abf0ff,#71dbf3) !important;color:#05171b !important}
 html[data-world=grid] #playerModal#playerModal .azure-volume-level{color:#cef2fb !important}
 html[data-world=grid] #playerModal#playerModal .hint--top::after,html[data-world=grid] #playerModal#playerModal [class*=hint--]::after{border-radius:3px !important;color:#f0fcff !important}
@@ -58,7 +58,7 @@ html[data-world=grid] #playerModal#playerModal .cinema-center-play{color:#d2f1f8
 html[data-world=grid] #playerModal#playerModal #playerLoading .spinner{border-color:rgba(117,221,245,0.11) !important}
 html[data-world=grid] #playerModal#playerModal .watch-notice{border-radius:3px !important;color:#f0fcff !important}
 html[data-world=grid] #playerModal#playerModal .watch-notice .btn{border-radius:3px !important}
-html[data-world=grid] #playerModal#playerModal .watch-notice :is(#noticeRetry,.btn-primary,.btn-danger){background:linear-gradient(135deg,#91eafe,#5dd0ea) !important;color:#05171b !important}
+html[data-world=grid] #playerModal#playerModal .watch-notice :is(#noticeRetry,.btn-primary,.btn-danger){background:#70d8f0 !important;color:#05171b !important}
 html[data-world=grid] #playerModal#playerModal .watch-notice .btn-secondary,html[data-world=grid] #playerModal#playerModal .watch-notice .btn-ghost{background:rgba(210,247,255,.08) !important;color:#f0fcff !important}
 html[data-world=grid] #playerModal#playerModal .cinema-seek-hint{border-radius:3px !important}
 html[data-world=grid] #playerModal#playerModal .azure-epg-now,html[data-world=grid] #playerModal#playerModal .next-up{border-radius:3px !important;color:#f0fcff}
@@ -75,7 +75,7 @@ html[data-world=grid] #playerModal#playerModal .cinema-queue-row{border-radius:3
 html[data-world=grid] #playerModal#playerModal .cinema-queue-row:hover{background:rgba(210,247,255,.06) !important}
 html[data-world=grid] #playerModal#playerModal .cinema-queue .btn{border-radius:3px !important;background:rgba(210,247,255,.07) !important;color:#f0fcff !important}
 html[data-world=grid] body.mini-playback #playerModal#playerModal #miniStrip :is(button,.btn){background:rgba(3,17,20,.72) !important;border:1px solid rgba(117,221,245,0.165) !important;color:#f0fcff !important;border-radius:3px !important}
-html[data-world=grid] body.mini-playback #playerModal#playerModal #miniStrip #restoreMini{background:linear-gradient(135deg,#91eafe,#5dd0ea) !important;color:#05171b !important}
+html[data-world=grid] body.mini-playback #playerModal#playerModal #miniStrip #restoreMini{background:#70d8f0 !important;color:#05171b !important}
 :where(html[data-world=grid]) body.mini-playback #playerModal#playerModal .player-dialog{border-radius:3px !important;border:1px solid rgba(117,221,245,0.193) !important}
 html[data-world=grid] #detailsModal#detailsModal.overlay{background:rgba(1,6,7,.72) !important}
 html[data-world=grid] #detailsModal#detailsModal .details-dialog{border-radius:3px !important}

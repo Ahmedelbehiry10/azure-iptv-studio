@@ -277,7 +277,7 @@ async function openGuide() {
     open.append(make('span', { dir: 'auto' }, row.name));
     open.addEventListener('click', () => { dialog.close(); row.card.isConnected && row.card.click(); });
     const past = make('button', { type: 'button', className: 'azure-guide-archive', title: w('archive') }, '⟲');
-    past.setAttribute('aria-label', w('archive') + ' · ' + row.name);
+    past.setAttribute('aria-label', w('archive') + ' ' + row.name);
     past.addEventListener('click', () => { dialog.close(); openArchive(row.id, row.name); });
     channel.append(open);
     if (!noArchive.has(profile)) channel.append(past);

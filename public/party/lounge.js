@@ -193,7 +193,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const pop=find('[data-pop=people]');pop.replaceChildren();const h=document.createElement('h3');h.textContent=say(`${state.people.length+1} في الغرفة`,`${state.people.length+1} in the room`);pop.append(h);
   for(const p of [person(0),...state.people]){
    const b=document.createElement('button'),f=document.createElement('i'),t=document.createElement('span'),n=document.createElement('bdi'),w=document.createElement('small');b.type='button';b.className='pr-person';f.dataset.tint=p.avatar;f.textContent=initial(p.name);n.textContent=p.name;
-   w.textContent=[!p.number?say('صاحب الغرفة','Host'):state.moderator===p.number?say('مشرف','Moderator'):'',p.self?say('أنت','You'):'',state.inside?.includes(p.number)?say('في المكالمة','In the call'):'',land(p.country),p.late?say('متأخر ','Behind ')+lateText(p.late.by,arabic()):''].filter(Boolean).join(' · ');
+   w.textContent=[!p.number?say('صاحب الغرفة','Host'):state.moderator===p.number?say('مشرف','Moderator'):'',p.self?say('أنت','You'):'',state.inside?.includes(p.number)?say('في المكالمة','In the call'):'',land(p.country),p.late?say('متأخر ','Behind ')+lateText(p.late.by,arabic()):''].filter(Boolean).join(' ');
    t.append(n,w);b.append(f,t);b.onclick=()=>about(p.number);pop.append(b);
   }
   if(phone()||lying())act(pop,say('شوفنا على الخريطة','See us on the map'),()=>map(),'pr-pill pr-wide');
@@ -228,13 +228,13 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
    if(!el){el=document.createElement('button');el.type='button';el.className='pr-face';el.dataset.seat=id;el.innerHTML='<b></b>';el.onclick=()=>about(p.number);row.append(el);}
    el.dataset.tint=p.avatar;el.firstChild.textContent=initial(p.name);const talks=state.speaking?.includes(p.number),inside=state.inside?.includes(p.number);
    el.classList.toggle('is-talking',!!talks);el.classList.toggle('in-call',!!inside);el.classList.toggle('is-late',!!p.late?.away);
-   el.title=p.name+(p.self?' ('+say('أنت','you')+')':'')+(p.late?' · '+say('متأخر ','behind by ')+lateText(p.late.by,arabic()):'')+(talks?' · '+say('بيتكلم','talking'):'');el.setAttribute('aria-label',el.title);
+   el.title=p.name+(p.self?' ('+say('أنت','you')+')':'')+(p.late?' '+say('متأخر ','behind by ')+lateText(p.late.by,arabic()):'')+(talks?' '+say('بيتكلم','talking'):'');el.setAttribute('aria-label',el.title);
   }
   for(const el of have.values())el.remove();
  }
  const act=(parent,title,go,cls='')=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.className=cls;b.onclick=ev=>{show('');go(ev)};parent.append(b);return b;};
  function about(n){
-  const p=person(n);if(!p)return;const pop=find('[data-pop=face]');pop.replaceChildren();const h=document.createElement('h3');h.dir='auto';h.textContent=p.name+(state.moderator===n&&n?' · '+say('مشرف','moderator'):!n?' · '+say('صاحب الغرفة','host'):'');pop.append(h);
+  const p=person(n);if(!p)return;const pop=find('[data-pop=face]');pop.replaceChildren();const h=document.createElement('h3');h.dir='auto';h.textContent=p.name+(state.moderator===n&&n?' '+say('مشرف','moderator'):!n?' '+say('صاحب الغرفة','host'):'');pop.append(h);
   if(p.late)act(pop,say('ارجعوا لمكانه','Go back to them'),()=>bring(p));
   if(n&&state.manager&&!p.self&&(online||call))act(pop,p.blocked?say('السماح بالكلام','Allow to speak'):say('كتم الصوت','Mute'),()=>send({op:'restrict',number:n,blocked:!p.blocked}));
   if(host&&n){act(pop,state.moderator===n?say('سحب الإشراف','Remove as moderator'):say('إضافة كمشرف','Make moderator'),()=>send({op:'delegate',number:state.moderator===n?0:n}));
@@ -271,7 +271,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
    for(const [i,t,go,off] of [['up',say('قدّمه','Move up'),()=>n.move(k,k-1),!k],['down',say('أخّره','Move down'),()=>n.move(k,k+1),k===rows.length-1],['close',say('شيله','Take it out'),()=>n.drop(k)]]){const x=document.createElement('button');x.type='button';x.innerHTML=svg(i);x.title=t;x.setAttribute('aria-label',t+': '+name);x.disabled=!!off;x.onclick=go;li.append(x);}
    list.append(li);});
   pop.append(list);act(pop,say('ضيف من المكتبة','Add from the library'),()=>{show('');n.add();},'pr-pill pr-wide');
-  const saved=n.saved;if(saved.length){const g=document.createElement('h4');g.textContent=say('من قوائم التشغيل','From your playlists');pop.append(g);const box=document.createElement('div');box.className='pr-list';for(const p of saved.slice(0,12)){const b=document.createElement('button');b.type='button';b.dir='auto';b.textContent=p.name+' · '+p.count;b.onclick=()=>p.go();box.append(b);}pop.append(box);}
+  const saved=n.saved;if(saved.length){const g=document.createElement('h4');g.textContent=say('من قوائم التشغيل','From your playlists');pop.append(g);const box=document.createElement('div');box.className='pr-list';for(const p of saved.slice(0,12)){const b=document.createElement('button');b.type='button';b.dir='auto';b.textContent=p.name+' '+p.count;b.onclick=()=>p.go();box.append(b);}pop.append(box);}
   pop.scrollTop=top;
  }
  /** Everything of the room that is not needed every minute, in one place, by name. */

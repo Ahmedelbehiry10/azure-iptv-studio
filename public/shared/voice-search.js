@@ -73,7 +73,7 @@ export function installVoiceSearch({input,button,selector,status,label,language,
        if(!s.pending&&turn.last>=7&&turn.last-turn.sent>=7&&(n-turn.last>=3||turn.last-turn.sent>=18)){turn.sent=turn.last;decode(s,turn,Math.min(n,turn.last+3),true);}
      },()=>{if(session===s)finish(s,'انقطع اتصال الميكروفون');});
      if(session!==s)return;
-     s.capturing=true;state('listen');note(s.fallback?s.fallback+' · التعرّف المحلي شغّال':'اتكلم، وتقدر تكمل طلبك لحد ما تضغط الميكروفون تاني');
+     s.capturing=true;state('listen');note(s.fallback?s.fallback+' التعرّف المحلي شغّال':'اتكلم، وتقدر تكمل طلبك لحد ما تضغط الميكروفون تاني');
      s.timer=setTimeout(()=>stop(s),120000);
    }catch(e){finish(s,s.chat?String(e.message||'تعذر الاتصال بخدمة المحادثة الصوتية').split('Error: ').at(-1):e.name==='NotAllowedError'?'اسمح للتطبيق باستخدام الميكروفون من إعدادات ويندوز':'تعذر تشغيل الميكروفون');}
  });

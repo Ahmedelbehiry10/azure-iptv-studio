@@ -140,7 +140,7 @@ export function orbit({icon,labels,still}){
     if(old){old.classList.remove('is-on');setTimeout(()=>old.remove(),1000);}
     if(art){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.dataset.art=art;i.src=art;glow.append(i);void i.offsetWidth;i.classList.add('is-on');}
   }
-  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;peek=-1;stage.classList.remove('is-turning');arrange();colour(i<0?'':cards[i].art||'');$('.orbit-tag').textContent=i<0||cards.length<2?label:[label,(i+1)+' / '+cards.length].filter(Boolean).join(' · ');}
+  function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;peek=-1;stage.classList.remove('is-turning');arrange();colour(i<0?'':cards[i].art||'');$('.orbit-tag').textContent=i<0||cards.length<2?label:[label,(i+1)+' / '+cards.length].filter(Boolean).join(' ');}
   /** `rest` is the part of the sentence that is not said yet. It holds its place unseen, so that no line moves when it is. */
   function say(value,mine=false,rest=''){
     words.querySelector('.yet')?.remove();rest=String(rest).trim();

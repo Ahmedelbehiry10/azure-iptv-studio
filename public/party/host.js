@@ -95,7 +95,7 @@ async function loadNetworks(){
  try{
   const rows=await api('networks');
   const keep=network.value;
-  network.replaceChildren(...rows.map(({name,address})=>{const o=document.createElement('option');o.value=address;o.textContent=name+' · '+address;return o}));
+  network.replaceChildren(...rows.map(({name,address})=>{const o=document.createElement('option');o.value=address;o.textContent=name+' '+address;return o}));
   if(rows.some(r=>r.address===keep))network.value=keep;
   networkRow.hidden=rows.length<2||internet.checked;
   if(!rows.length)status('اتصل بشبكة Wi-Fi أو كابل محلي لدعوة الضيوف');

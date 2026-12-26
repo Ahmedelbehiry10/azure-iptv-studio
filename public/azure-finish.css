@@ -1,0 +1,44 @@
+/* The last sheet: plain surfaces for every theme. The scenes, the colours and the letters of a theme stay its own;
+   what goes is the box round every icon, the light round every key and the label that repeats what the page already says. */
+html[data-theme] #mainView#mainView#mainView#mainView .royal-launch{display:flex;flex-wrap:wrap;gap:4px 34px;margin:-52px 0 30px;padding:0 0 14px;border-bottom:1px solid var(--gold-line-2)}
+html[data-theme] #mainView#mainView#mainView#mainView .royal-tile{display:flex;align-items:baseline;gap:9px;min-height:44px;padding:9px 0;overflow:visible;border:0 !important;border-radius:0 !important;background:none !important;box-shadow:none !important;clip-path:none;transform:none;transition:color .2s}
+html[data-theme] #mainView#mainView#mainView#mainView .royal-tile::before,html[data-theme] #mainView#mainView#mainView#mainView .royal-tile-icon{display:none}
+html[data-theme] #mainView#mainView#mainView#mainView .royal-tile strong{font-size:17px;font-weight:600}
+html[data-theme] #mainView#mainView#mainView#mainView .royal-tile small{font:500 14px/1.4 var(--ui-font) !important;color:var(--quiet) !important}
+html[data-theme] #mainView#mainView#mainView#mainView .royal-tile:is(:hover,:focus-visible) strong{color:var(--control-accent)}
+html[data-theme] #mainView#mainView#mainView#mainView .royal-tile:focus-visible{outline:2px solid var(--control-accent);outline-offset:4px}
+
+html[data-theme] #mainView#mainView#mainView#mainView .catalog-sidebar{padding:0 0 12px !important;border:0 !important;border-bottom:1px solid var(--gold-line-2) !important;border-radius:0 !important;background:none !important;box-shadow:none !important}
+html[data-theme] #mainView .catalog-shell .poster-tag{display:none !important}
+html[data-theme] .poster-tag{letter-spacing:0 !important;font-size:11px !important;text-transform:none !important}
+.score59.is-blank{visibility:hidden}
+
+html[data-theme] #mainView#mainView#mainView#mainView .studio-section-head .studio-section-icon{width:26px !important;height:26px !important;border:0 !important;background:none !important;box-shadow:none !important}
+
+html[data-theme] :is(body,#x#x#x#x) .btn-primary.btn-primary.btn-primary{box-shadow:none !important}
+
+/* Settings: the chosen row is told by its ground alone. */
+html[data-theme] #mainView#mainView#mainView > .settings-jump > button.royal-on::before{display:none}
+html[data-theme] #mainView#mainView#mainView > .settings-jump .royal-jump-icon,html[data-theme] #mainView#mainView#mainView > .settings-jump > button.royal-on .royal-jump-icon{width:22px;height:22px;background:none;color:var(--control-accent)}
+
+/* Two ways to invite: two rows of one list. */
+html[data-theme] .party-ways.party-ways{grid-template-columns:1fr;gap:0}
+html[data-theme] .party-setup .party-ways.party-ways span{grid-template-columns:26px 1fr;gap:0 12px;align-items:center;padding:11px 12px;border:0;border-radius:min(12px,var(--rr));background:none;box-shadow:none}
+.party-ways.party-ways svg{grid-row:1/3;margin:0}
+html[data-theme] .party-setup .party-ways.party-ways input:checked+span{background:color-mix(in srgb,var(--control-accent) 24%,transparent);box-shadow:inset 0 0 0 1.5px var(--control-accent)}
+
+/* The first playlist is a line to press, not an empty box. */
+html[data-theme] .pl-shelf.is-first .pl-new:not(.is-naming){display:grid;grid-template-columns:auto 1fr;justify-items:start;gap:2px 14px;min-height:0;padding:16px 0;border:0;border-block:1px solid var(--gold-line-2);border-radius:0;text-align:start}
+.pl-shelf.is-first .pl-new>i{grid-row:1/3;width:32px;height:32px;background:none}
+
+/* Small words are never smaller than this, and light is left to the scenes. */
+html body #sidebar#sidebar .azure-subscription-state,html body #sidebar#sidebar .search-wrap kbd{font-size:12px !important}
+html[data-theme] #mainView#mainView .catalog-pills .pill{font-size:13px !important}
+.settings-mode small{font-size:12px !important}
+html[data-theme] .talk-orb:not([data-talk] *){box-shadow:none !important}
+.sp-tall{box-shadow:0 26px 50px -22px rgba(0,0,0,.75)}
+.pl-shelf.is-first{justify-content:start !important;margin-inline:0 auto !important}
+html body #sidebar#sidebar .azure-subscription-card small,.settings-mode.settings-mode small{font-size:12px !important}
+html[data-theme] #sidebar#sidebar .talk-orb.talk-orb{box-shadow:none !important}
+.catalog-sidebar>p:empty{display:none !important}
+html[data-theme=light]:not([data-world]) #mainView#mainView#mainView#mainView .royal-launch{margin-top:10px}

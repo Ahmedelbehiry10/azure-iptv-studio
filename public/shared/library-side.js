@@ -38,7 +38,7 @@ export function sideFilters({type,filters:f,facets={},open={},escape:e,text,numb
     group('year',text('السنة','Year'),`<div class="lib-years"><input type="number" id="libFrom" min="1900" max="2100" inputmode="numeric" placeholder="${e(text('من','From'))}" aria-label="${e(text('من سنة','From year'))}" value="${e(f.from)}"><input type="number" id="libTo" min="1900" max="2100" inputmode="numeric" placeholder="${e(text('إلى','To'))}" aria-label="${e(text('إلى سنة','To year'))}" value="${e(f.to)}"></div>`)+
     list('lang','language',text('اللغة','Language'))+list('country','region',text('البلد','Country'))+
     group('missing',text('ناقص بيانات','Missing details'),row('missing','story',text('بلا نبذة','No story'),facets.missing?.story,f.missing.includes('story'))+row('missing','rating',text('بلا تقييم','No rating'),facets.missing?.rating,f.missing.includes('rating')))+
-    group('sources',text('الاشتراكات','Subscriptions'),sources)+group('collections',text('المجموعات الذكية','Smart collections'),collections);
+    group('sources',text('الاشتراكات','Subscriptions'),sources)+group('collections',text('مجموعات بتتحدّث لوحدها','Collections that update themselves'),collections);
 }
 export function healthStrip(h,{escape:e,text,number}){
   if(!h?.works)return '';

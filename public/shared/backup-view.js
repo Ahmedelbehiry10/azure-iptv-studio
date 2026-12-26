@@ -13,13 +13,13 @@ export function backupSettings({escape:e,icon,text,number}){
     const host=box();if(!host)return;let html='';
     if(!app())html=`<p>${e(text('متاح من تطبيق ويندوز.','Available in the Windows app.'))}</p>`;
     else if(busy)html=`<p role="status">${e(busy)}</p><progress max="1" value="${part}" aria-label="${e(busy)}"></progress><div class="studio-tools">${button('cancel',text('إلغاء','Cancel'),'btn-ghost')}</div>`;
-    else if(mode==='save')html=`${tick('backupSubs',text('الاشتراكات والفهرسة','Subscriptions and index'),text('ومعاها المفضلة والقوايم وسجل المشاهدة.','With favourites, lists and watch history.'))}${tick('backupKeys',text('المفاتيح','Keys'),'Gemini · Claude · OpenAI · TMDb · OMDb')}
+    else if(mode==='save')html=`${tick('backupSubs',text('الاشتراكات والفهرسة','Subscriptions and index'),text('ومعاها المفضلة والقوايم وسجل المشاهدة.','With favourites, lists and watch history.'))}${tick('backupKeys',text('المفاتيح','Keys'),'Gemini Claude OpenAI TMDb OMDb')}
       <div class="settings-fields">${field('backupPass',text('كلمة سر للملف','Password for the file'))}${field('backupAgain',text('اكتبها تاني','Type it again'))}</div>
       <p class="backup-warn">${e(text('اللي معاه الملف وكلمة السر هيستخدم اشتراكك ومفاتيحك على حسابك. ولو نسيت الكلمة، الملف مش هيتفتح.','Whoever has the file and the password can use your subscription and keys, at your cost. If you forget the password, the file cannot be opened.'))}</p>
       <div class="studio-tools">${button('do-save',text('احفظ الملف','Save the file'),'btn-primary')}${button('back',text('رجوع','Back'),'btn-ghost')}</div>`;
     else if(mode==='open')html=`<p>${e(text('الملف: ','File: '))}<bdi>${e(name)}</bdi></p><div class="settings-fields">${field('backupPass',text('كلمة سر الملف','Password of the file'))}</div><div class="studio-tools">${button('do-look',text('افتح','Open'),'btn-primary')}${button('back',text('رجوع','Back'),'btn-ghost')}</div>`;
     else if(mode==='confirm'){
-      const has=[summary.subscriptions?.length?text('الاشتراكات: ','Subscriptions: ')+summary.subscriptions.join('، '):'',summary.keys?.length?text('المفاتيح: ','Keys: ')+summary.keys.join(' · '):'',summary.index?text('فهرسة المكتبة وسجل المشاهدة','Library index and watch history'):'',text('الإعدادات','Settings')].filter(Boolean);
+      const has=[summary.subscriptions?.length?text('الاشتراكات: ','Subscriptions: ')+summary.subscriptions.join('، '):'',summary.keys?.length?text('المفاتيح: ','Keys: ')+summary.keys.join(' '):'',summary.index?text('فهرسة المكتبة وسجل المشاهدة','Library index and watch history'):'',text('الإعدادات','Settings')].filter(Boolean);
       html=`<p>${e(text('نسخة يوم ','Copy of '))}${e(new Date(summary.at).toLocaleDateString(document.documentElement.lang||'ar',{dateStyle:'long'}))}</p><ul class="backup-list">${has.map(x=>`<li>${e(x)}</li>`).join('')}</ul>
       <p class="backup-warn">${e(summary.subscriptions?.length?text('الحاجات دي هتاخد مكان الموجود دلوقتي، والاشتراكات الحالية هتتشال. التطبيق هيقفل ويفتح لوحده.','These take the place of what is here now, and the present subscriptions are removed. The app closes and opens by itself.'):text('الحاجات دي هتاخد مكان الموجود دلوقتي. التطبيق هيقفل ويفتح لوحده.','These take the place of what is here now. The app closes and opens by itself.'))}</p><div class="studio-tools">${button('do-restore',text('استرجع','Restore'),'btn-primary')}${button('back',text('إلغاء','Cancel'),'btn-ghost')}</div>`;
     }else html=`${home?`<p>${e(text('كل بياناتك ومفاتيحك والفهرسة محفوظة هنا، وأي نسخة جديدة من التطبيق بتقرا منه لوحدها: ','Your data, keys and index are kept here, and every new version of the app reads them by itself: '))}<bdi dir="ltr">${e(home)}</bdi></p>`:''}<p>${e(text('دخول ChatGPT مش بيتحفظ في الملف، وبيتعمل تاني بضغطة.','The ChatGPT sign-in is not in the file. You sign in again with one press.'))}</p><div class="studio-tools">${button('save',text('نسخة احتياطية','Back up'))}${button('pick',text('استعادة من ملف','Restore from a file'),'btn-ghost')}${home?button('show',text('افتح الفولدر','Open the folder'),'btn-ghost'):''}</div>`;
@@ -38,7 +38,7 @@ export function backupSettings({escape:e,icon,text,number}){
       const say=message=>{const p=box().querySelector('.backup-note');p.textContent=message;p.className='backup-note is-bad';};
       if(password.length<MIN)return say(WHY.short);if(password!==value('backupAgain'))return say(text('الكلمتين مش زي بعض.','The two passwords differ.'));
       part=0;busy=text('بيحفظ النسخة…','Saving the copy…');paint();const r=await app()('save',data);busy='';
-      if(r.ok){mode='';note={good:true,message:text('اتحفظت: ','Saved: ')+r.name+' · '+size(r.size)};}else{mode=r.reason==='cancelled'?'':'save';fail(r);}
+      if(r.ok){mode='';note={good:true,message:text('اتحفظت: ','Saved: ')+r.name+' '+size(r.size)};}else{mode=r.reason==='cancelled'?'':'save';fail(r);}
       return paint();
     }
     if(name_==='do-look'){

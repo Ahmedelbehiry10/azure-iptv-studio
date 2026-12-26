@@ -38,7 +38,7 @@ test('a table is kept, renewed sooner while a match is on, and shown when the so
   }finally{await rm(dir,{recursive:true,force:true});}
 });
 test('the page names groups and rounds, sorts, and makes a tree of what fits one',()=>{
-  assert.equal(groupName('2026-27 CAF Champions League - Group B',true),'مجموعة B');assert.equal(groupName('League A, Group 2',false),'League A · Group 2');assert.equal(groupName('2026-27 English Premier League',true),'');assert.equal(roundName('round-of-16',true),'دور الـ 16');assert.equal(roundName('odd-round',true),'Odd round');
+  assert.equal(groupName('2026-27 CAF Champions League - Group B',true),'مجموعة B');assert.equal(groupName('League A, Group 2',false),'League A Group 2');assert.equal(groupName('2026-27 English Premier League',true),'');assert.equal(roundName('round-of-16',true),'دور الـ 16');assert.equal(roundName('odd-round',true),'Odd round');
   const rows=[{place:1,goals:5,against:1,points:9},{place:2,goals:7,against:6,points:7}];assert.deepEqual(sortRows(rows,'goals').map(r=>r.place),[2,1]);assert.deepEqual(sortRows(rows,'against').map(r=>r.place),[1,2]);assert.deepEqual(sortRows(rows,'diff').map(r=>r.place),[1,2]);
   const ro=(slug,n)=>({slug,ties:Array(n).fill({})}),x=treeOf([ro('first-round',40),ro('round-of-16',8),ro('quarterfinals',4),ro('3rd-place-match',1),ro('final',1)]);assert.deepEqual([x.early.length,x.tree.length,x.third.slug],[1,3,'3rd-place-match']);
   assert.equal(hasTable(byId.get('eng1')),true);assert.equal(hasTable(undefined),false);

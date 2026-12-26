@@ -375,7 +375,7 @@ ipcMain.handle('nova:downloadStart', async (event, media) => {
     }
   }
   const actualName = format === 'hls' ? cleanFileName(name.replace(/\.[^.]+$/, '') + '.mp4') : name;
-  const result = await dialog.showSaveDialog(window, { title:'حفظ الفيديو — Infinity Studio', defaultPath: path.join(app.getPath('downloads'),actualName) });
+  const result = await dialog.showSaveDialog(window, { title:'حفظ الفيديو', defaultPath: path.join(app.getPath('downloads'),actualName) });
   if (result.canceled || !result.filePath) return {cancelled:true};
   const source = await backendApi.describeDownloadGrant(url,format);await readLimits();
   return downloads.add({ url, source, filePath:result.filePath, name:actualName, format, ffmpeg, meta:media?.meta });
@@ -559,7 +559,7 @@ app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{
   .catch(err => {
     // Copied just now and the keys did not open: Windows shows another AppData to an app that was started from inside some programs.
     const again = !backend && HOME && takeBack(HOME.root);
-    dialog.showErrorBox('Infinity Studio — Error', again ? 'ما قدرناش نفتح مفاتيحك المحفوظة. بياناتك القديمة زي ما هي. اقفل التطبيق وافتحه من فولدره على ويندوز، مش من جوه برنامج تاني.' : err.message); app.quit(); });
+    dialog.showErrorBox('Infinity Studio: error', again ? 'ما قدرناش نفتح مفاتيحك المحفوظة. بياناتك القديمة زي ما هي. اقفل التطبيق وافتحه من فولدره على ويندوز، مش من جوه برنامج تاني.' : err.message); app.quit(); });
 app.on('activate', () => { if (!window) createWindow().catch(console.error); });
 app.on('before-quit', event => {
   if (quitting) return;

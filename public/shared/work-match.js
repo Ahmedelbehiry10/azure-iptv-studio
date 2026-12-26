@@ -17,7 +17,7 @@ export function openWorkMatch({item,type,profile,request,makeUrl,escape:e,label,
     try{
       const data=await request(makeUrl('/api/library/match',{profile,type,id:item.id,q}));if(mine!==turn||!dialog.isConnected)return;
       options=(data.options||[]).filter(w=>w.imdb||w.tmdb||w.elcinema);
-      list.innerHTML=options.map((w,i)=>`<label class="work-match-row"><input type="radio" name="work" value="${i}" ${same(w,data.current)?'checked':''}><span class="work-match-art">${icon(type==='movie'?'film':'series')}${safeImage(w.poster)?`<img src="${e(safeImage(w.poster))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="work-match-name"><strong dir="auto">${e(w.title)}</strong><small dir="ltr">${e([w.year,w.tmdb?'TMDb':w.imdb?'IMDb':'elCinema'].filter(Boolean).join(' · '))}</small></span></label>`).join('');
+      list.innerHTML=options.map((w,i)=>`<label class="work-match-row"><input type="radio" name="work" value="${i}" ${same(w,data.current)?'checked':''}><span class="work-match-art">${icon(type==='movie'?'film':'series')}${safeImage(w.poster)?`<img src="${e(safeImage(w.poster))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}</span><span class="work-match-name"><strong dir="auto">${e(w.title)}</strong><small dir="ltr">${e([w.year,w.tmdb?'TMDb':w.imdb?'IMDb':'elCinema'].filter(Boolean).join(' '))}</small></span></label>`).join('');
       for(const img of list.querySelectorAll('img'))img.onerror=()=>img.remove();
       state.textContent=options.length?'':label('مفيش نتايج. جرّب الاسم الأصلي أو اسم تاني.');pin.disabled=!picked();
     }catch(error){if(mine===turn)state.textContent=error.message;}

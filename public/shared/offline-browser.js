@@ -15,7 +15,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
     if(folder){const current=folders.find(f=>f.id===folder);return `<nav class="folder-path"><button class="btn btn-secondary" data-offline="open-folder" data-folder="">${icon('arrow')} ${txt('رئيسية المكتبة')}</button> / <strong>${e(current?.name||'')}</strong></nav>`;}
     const term=(query||'').toLocaleLowerCase(),counts=new Map();
     for(const r of rows)counts.set(r.folder,(counts.get(r.folder)||0)+1);
-    return folders.filter(f=>!term||f.name.toLocaleLowerCase().includes(term)).map(f=>`<button type="button" data-offline="open-folder" data-folder="${e(f.id)}" class="offline-folder"><svg viewBox="0 0 64 48" aria-hidden="true"><path d="M3 12V8a5 5 0 015-5h15l7 7h26a5 5 0 015 5v24a5 5 0 01-5 5H8a5 5 0 01-5-5z" fill="currentColor"/><path d="M4 18h56v20a5 5 0 01-5 5H9a5 5 0 01-5-5z" fill="white" opacity=".23"/></svg><strong dir="auto">${e(f.name)}</strong><small>${counts.get(f.id)||0} · ${txt('فيديو')}</small></button>`).join('');
+    return folders.filter(f=>!term||f.name.toLocaleLowerCase().includes(term)).map(f=>`<button type="button" data-offline="open-folder" data-folder="${e(f.id)}" class="offline-folder"><svg viewBox="0 0 64 48" aria-hidden="true"><path d="M3 12V8a5 5 0 015-5h15l7 7h26a5 5 0 015 5v24a5 5 0 01-5 5H8a5 5 0 01-5-5z" fill="currentColor"/><path d="M4 18h56v20a5 5 0 01-5 5H9a5 5 0 01-5-5z" fill="white" opacity=".23"/></svg><strong dir="auto">${e(f.name)}</strong><small>${counts.get(f.id)||0} ${txt('فيديو')}</small></button>`).join('');
   }
   const selected=new Set();let visible=[];
   const dragType='application/x-azure-offline-file';
@@ -25,7 +25,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
   document.addEventListener('drop',async event=>{const target=event.target.closest?.('[data-offline="open-folder"]');if(!target||!event.dataTransfer.types.includes(dragType))return;event.preventDefault();target.classList.remove('drag-over');const id=event.dataTransfer.getData(dragType);try{await post('/api/offline/manage',{action:'move',id,folder:target.dataset.folder});await reload();}catch(err){notify(err.message,true);}});
   function card(row){
     const id=e(row.id),name=e(row.name),tone=[...row.name].reduce((n,c)=>(n+c.codePointAt(0))%6,0),group=folders.find(f=>f.id===row.folder);
-    return `<article class="offline-card" draggable="true" data-file-id="${id}"><label class="offline-select"><input type="checkbox" data-file-check="${id}" ${selected.has(row.id)?'checked':''} aria-label="${txt('تحديد')} · ${name}"></label><button type="button" class="offline-cover tone-${tone}" data-action="offline-play" data-id="${id}" aria-label="${txt('تشغيل')} · ${name}">${row.available?`<img class="offline-still" src="/api/offline/${id}/poster" loading="lazy" decoding="async" alt="">`: ''}<span class="offline-format" dir="ltr">${e(row.extension.toUpperCase())}</span><b dir="auto">${name}</b><i>${icon('play')}</i></button><div class="offline-caption"><strong dir="auto">${name}</strong><small>${txt(types[row.kind]||types.video)} · ${group?e(group.name):txt('بدون مجلد')}</small><small>${txt(row.source==='drive'?(row.available?'Google Drive · محفوظ على الجهاز':'Google Drive'):'متاح على الجهاز')}</small><div class="offline-card-actions">${row.available?btn('upload','رفع إلى Google Drive',`data-id="${id}"`):''}${btn('organize','تنظيم',`data-id="${id}"`)}${btn('remove','إزالة',`data-id="${id}"`)}${row.source==='drive'&&!row.available?`<button class="btn btn-secondary" data-action="offline-keep" data-id="${id}">${txt('حفظ على الجهاز')}</button>`:''}</div></div></article>`;
+    return `<article class="offline-card" draggable="true" data-file-id="${id}"><label class="offline-select"><input type="checkbox" data-file-check="${id}" ${selected.has(row.id)?'checked':''} aria-label="${txt('تحديد')} ${name}"></label><button type="button" class="offline-cover tone-${tone}" data-action="offline-play" data-id="${id}" aria-label="${txt('تشغيل')} ${name}">${row.available?`<img class="offline-still" src="/api/offline/${id}/poster" loading="lazy" decoding="async" alt="">`: ''}<span class="offline-format" dir="ltr">${e(row.extension.toUpperCase())}</span><b dir="auto">${name}</b><i>${icon('play')}</i></button><div class="offline-caption"><strong dir="auto">${name}</strong><small>${txt(types[row.kind]||types.video)} ${group?e(group.name):txt('بدون مجلد')}</small><small>${txt(row.source==='drive'?(row.available?'Google Drive محفوظ على الجهاز':'Google Drive'):'متاح على الجهاز')}</small><div class="offline-card-actions">${row.available?btn('upload','رفع إلى Google Drive',`data-id="${id}"`):''}${btn('organize','تنظيم',`data-id="${id}"`)}${btn('remove','إزالة',`data-id="${id}"`)}${row.source==='drive'&&!row.available?`<button class="btn btn-secondary" data-action="offline-keep" data-id="${id}">${txt('حفظ على الجهاز')}</button>`:''}</div></div></article>`;
   }
   async function openDrive(){
     const state=await request('/api/drive/status');
@@ -45,11 +45,11 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
     const id=node.dataset.id,r=rows.find(x=>x.id===id);
     if(action==='select-all'){const all=selected.size===visible.length;selected.clear();if(!all)visible.forEach(k=>selected.add(k));document.querySelectorAll('[data-file-check]').forEach(c=>c.checked=selected.has(c.dataset.fileCheck));selection(visible);return;}
     if(action==='bulk-move')return showPicker('نقل المحدد',`<select id="bulkFolder">${folderOptions(folder,false)}</select>${btn('bulk-save','نقل المحدد')}`);
-    if(action==='bulk-remove')return showPicker('إزالة المحدد',`<p>${selected.size} · ${txt('سيبقى الملف الأصلي في مكانه.')}</p>${btn('bulk-confirm','إزالة المحدد')}`);
+    if(action==='bulk-remove')return showPicker('إزالة المحدد',`<p>${selected.size} ${txt('سيبقى الملف الأصلي في مكانه.')}</p>${btn('bulk-confirm','إزالة المحدد')}`);
     if(action==='bulk-save'||action==='bulk-confirm'){node.disabled=true;try{await post('/api/offline/manage',{action:action==='bulk-save'?'move-many':'remove-many',ids:[...selected],folder:document.querySelector('#bulkFolder')?.value||''});selected.clear();closePicker();await reload();}finally{node.disabled=false;}return;}
     if(action==='open-folder'){selected.clear();folder=node.dataset.folder||'';return reload();}
     if(action==='drive')return openDrive();
-    if(action==='upload'&&r){const state=await request('/api/drive/status');return showPicker('رفع إلى Google Drive',`<h3 dir="auto">${e(r.name)}</h3><p>${txt('سيُحفظ الفيديو في مجلد Infinity Studio داخل حسابك.')}</p>${state.upload?`<p>${txt('حساب الرفع')} · <bdi>${e(state.uploadAccount||label('الحساب الذي اخترته للرفع'))}</bdi></p>`:''}${btn(state.upload?'upload-start':'upload-authorize',state.upload?'بدء الرفع':'اختيار حساب Google للرفع',`data-id="${e(id)}"`)} ${state.upload?btn('upload-authorize','تغيير حساب الرفع',`data-id="${e(id)}"`):''}`);}
+    if(action==='upload'&&r){const state=await request('/api/drive/status');return showPicker('رفع إلى Google Drive',`<h3 dir="auto">${e(r.name)}</h3><p>${txt('سيُحفظ الفيديو في مجلد Infinity Studio داخل حسابك.')}</p>${state.upload?`<p>${txt('حساب الرفع')} <bdi>${e(state.uploadAccount||label('الحساب الذي اخترته للرفع'))}</bdi></p>`:''}${btn(state.upload?'upload-start':'upload-authorize',state.upload?'بدء الرفع':'اختيار حساب Google للرفع',`data-id="${e(id)}"`)} ${state.upload?btn('upload-authorize','تغيير حساب الرفع',`data-id="${e(id)}"`):''}`);}
     if(action==='upload-cancel'){await request('/api/drive/upload/'+node.dataset.job,{method:'DELETE'});return;}
     if(action==='upload-authorize'&&r){
       if(!window.novaDesktop?.driveConnect)throw Error(label('افتح نسخة ويندوز لإدارة الملفات'));
@@ -64,7 +64,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
       if(transfers.has(job.id))return;transfers.set(job.id,true);
       try{while(true){const st=await request('/api/drive/upload/'+job.id),el=document.querySelector('#driveTransfer');const active=el?.dataset.job===job.id&&document.querySelector('#libraryPicker').open;
        if(active){const value=st.total?Math.floor(100*st.bytes/st.total):0;el.value=value;document.querySelector('#drivePercent').textContent=value+'%';}
-       if(st.state!=='uploading'){const message=st.state==='done'?label(st.existing?'النسخة موجودة في Google Drive':'اكتمل الرفع إلى Google Drive'):st.message||label('أُلغي الرفع');if(active)showPicker('Google Drive',`<p role="status">${e(message)}</p>`);else notify(message+' · '+r.name);break;}await new Promise(done=>setTimeout(done,500));}
+       if(st.state!=='uploading'){const message=st.state==='done'?label(st.existing?'النسخة موجودة في Google Drive':'اكتمل الرفع إلى Google Drive'):st.message||label('أُلغي الرفع');if(active)showPicker('Google Drive',`<p role="status">${e(message)}</p>`);else notify(message+' '+r.name);break;}await new Promise(done=>setTimeout(done,500));}
       }finally{transfers.delete(job.id);}
       }finally{node.disabled=false;}return;
     }
@@ -84,7 +84,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
     if(action==='cloud-more')return browse(true);
     if(action==='cloud-save'){
       const f=cloudRows[Number(node.dataset.row)];if(importing.has(f.id))return;importing.add(f.id);cloudView();
-      try{await post('/api/drive/save',{id:f.id,folder});notify(label('محفوظ على الجهاز')+' · '+f.name);await reload();}finally{importing.delete(f.id);if(document.querySelector('#libraryPicker').open)cloudView();}
+      try{await post('/api/drive/save',{id:f.id,folder});notify(label('محفوظ على الجهاز')+' '+f.name);await reload();}finally{importing.delete(f.id);if(document.querySelector('#libraryPicker').open)cloudView();}
     }
     if(action==='disconnect'){await window.novaDesktop.driveDisconnect();return openDrive();}
   }

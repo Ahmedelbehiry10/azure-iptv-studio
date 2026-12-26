@@ -58,7 +58,7 @@ html[data-world=stark] :is(#mainView .home-scene,#detailsModal .scene-art){trans
   html[data-world=stark] #mainView#mainView#mainView .is-living .feature-context{background:none !important;border:0 !important;padding-inline:0 !important;color:#b4cbd7 !important}
   html[data-world=stark] #mainView#mainView#mainView .is-living .up-next{inset-inline:0 48%}html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .spot-tabs{margin-inline:118px 0;overflow-x:clip;overflow-y:visible}
   html[data-world=stark] #mainView#mainView#mainView .is-living .up-next .deck-turn[data-turn="1"]{inset-inline-end:8px}
-  html[data-world=stark] .stark-say{all:unset;position:absolute;z-index:3;display:block;border-radius:50%;cursor:pointer}.stark-say span{position:absolute;top:calc(100% + 14px);left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffd3a1;font:400 15px/1.6 var(--ui-font);text-shadow:0 0 12px #020406}.stark-say:hover span{color:#fff}.stark-say:focus-visible{outline:1px solid #ffd9a0;outline-offset:6px}
+  html[data-world=stark] .stark-say{all:unset;position:absolute;z-index:3;display:block;border-radius:50%;cursor:pointer}.stark-say span{position:absolute;top:calc(100% + 14px);left:0;width:84%;text-align:center;text-wrap:balance;color:#ffd3a1;font:400 15px/1.6 var(--ui-font);text-shadow:0 0 12px #020406}.stark-say:hover span{color:#fff}.stark-say:focus-visible{outline:1px solid #ffd9a0;outline-offset:6px}
 }
 html[data-world=stark] #detailsModal#detailsModal#detailsModal.overlay{background:#020406 !important}html[data-world=stark] #detailsModal#detailsModal#detailsModal :is(.royal-round,.film-back,#closeDetails){border-color:var(--hair-2) !important;background:rgba(3,9,13,.7) !important}
 
