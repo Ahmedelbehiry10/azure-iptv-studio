@@ -216,8 +216,9 @@ final class Cast implements Tv.Screen {
             return;
         }
         if ("IDLE".equals(state) && session >= 0 && !idle.isEmpty()) {
-            over = true;
+            // First how it ended, then that it did: another thread reads both.
             if ("FINISHED".equals(idle)) phase = "ended";
+            over = true;
         }
         if (s.has("currentTime")) {
             at = s.getDouble("currentTime");
