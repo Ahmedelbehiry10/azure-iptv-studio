@@ -19,7 +19,7 @@ const own=()=>phone.run(()=>{const v=document.querySelector('#film video');retur
 const moves=async what=>{const a=await until(what,async()=>{const s=await seen();return s&&s.colours>50&&s;},45000);await sleep(3000);const b=await seen();return {...b,moved:+(b.t-a.t).toFixed(1)};};
 try{
  const sfu=await pageOf(9333);cloud=await cloudHere((f,...a)=>sfu.run(f,...a));adb('reverse','tcp:'+cloud.port,'tcp:'+cloud.port);
- adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
+ adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);phone=await pageOf(9334);await at('home');await sleep(3000);
  await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);

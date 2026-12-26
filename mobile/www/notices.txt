@@ -1,0 +1,6 @@
+Infinity Studio for Android holds these works of others:
+
+FFmpeg n6.0.1, decoders ac3, eac3, dca, truehd and mlp only - GNU Lesser General Public License 2.1 or later.
+  https://ffmpeg.org  Source: https://github.com/FFmpeg/FFmpeg/tree/n6.0.1
+  It is built by mobile/android/sound.sh in https://github.com/Ahmedelbehiry10/azure-iptv-studio, unchanged, and can be built anew and put in its place.
+AndroidX and Media3 - Apache License 2.0. ZXing - Apache License 2.0. hls.js - Apache License 2.0.

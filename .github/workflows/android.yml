@@ -12,7 +12,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,6 +24,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.6.0'
+      # Films with Dolby or DTS sound are silent on phones that have no decoder of their own. This one is made here, from its
+      # source and under the LGPL alone, and kept for the next builds.
+      - id: sound
+        uses: actions/cache@v4
+        with:
+          path: mobile/android/app/libs
+          key: sound-media3-1.11.2-ffmpeg-n6.0.1-${{ hashFiles('mobile/android/sound.sh') }}
+      - if: steps.sound.outputs.cache-hit != 'true'
+        run: bash mobile/android/sound.sh "$RUNNER_TEMP/sound" mobile/android/app/libs
       - name: Build the app
         working-directory: mobile/android
         env:

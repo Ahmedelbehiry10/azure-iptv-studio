@@ -20,7 +20,7 @@ const film=()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w
 const runs=(what,from=0)=>until(what,async()=>{const f=await film();if(f.error)report.error=f.error;return !f.stuck&&!f.error&&f.t>from&&f;},45000);
 try{
  const [size,density]=wide?['1600x1000','200']:['720x1600','280'];adb('shell','wm','size',size);adb('shell','wm','density',density);
- adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');
+ adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');adb('shell','settings','put','global','hide_error_dialogs','1');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  await open();await sleep(4000);shot('first');await click('.s-home .way');await at('join');
  const join=async pass=>{await phone.run(v=>{const i=document.querySelector('.s-join input[type=url]');i.value=v;document.querySelector('.s-join .main').click();},`${seller.url}/get.php?username=test&password=${pass}&type=m3u_plus`);};
@@ -30,7 +30,9 @@ try{
  await phone.run(()=>document.querySelectorAll('.s-movies .poster')[1].click());await at('title');await until('the story',()=>phone.run(()=>document.querySelector('.s-title .plot')?.textContent.length>40));await sleep(wide?7000:2500);shot('title');
  await click('.s-title .main');report.film=await runs('the film',2);const f=shot('film');report.seen=colours(f);
  await phone.run(()=>document.querySelector('.s-watch [aria-label="الصوت والترجمة"]').click());report.tracks=await until('the languages',()=>phone.run(()=>{const g=[...document.querySelectorAll('.pick-list')].map(g=>g.querySelectorAll('.row').length);return g.length>1&&g;}));
- await phone.run(()=>[...document.querySelectorAll('.pick-list')].at(-1).querySelectorAll('.row')[1].click());await sleep(1200);shot('languages');await phone.run(()=>document.querySelector('.sheet header .round').click());
+ await phone.run(()=>[...document.querySelectorAll('.pick-list')].at(-1).querySelectorAll('.row')[1].click());await sleep(1200);shot('languages');
+ // The second language of the film has Dolby sound, which this phone cannot decode by itself.
+ report.dolby=await phone.run(()=>{const b=document.querySelectorAll('.pick-list')[0].querySelectorAll('.row')[1];b.click();return !b.disabled;});const heard=(await film()).t;await sleep(4000);report.dolbyRuns=await film().then(f=>!f.error&&f.t>heard+1);await phone.run(()=>document.querySelector('.sheet header .round')?.click());
  await phone.run(()=>{const r=document.querySelector('.s-watch .track input');r.value=40;r.dispatchEvent(new Event('input'));r.dispatchEvent(new Event('change'));});report.jump=await runs('the jump',40);await sleep(4500);shot('words');
  // Home: the film goes on in a small window, and comes back.
  await calm(phone);adb('shell','input','keyevent','3');await until('the small window',()=>phone.run(()=>document.body.classList.contains('is-float')));await until('the window of Android',()=>/mWindowingMode=pinned|windowingMode=pinned|mode=pinned/.test(adb('shell','dumpsys','activity','activities').toString()),8000);

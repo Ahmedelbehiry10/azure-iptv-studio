@@ -32,7 +32,7 @@ try{
  // The emulator draws without a graphics card, so its screen gets fewer dots. The size of things stays that of the device.
  const [size,density]=process.argv[3]==='tablet'?['1600x1000','200']:['720x1600','280'];adb('shell','wm','size',size);adb('shell','wm','density',density);
  // Android explains the full screen once to every person, in a window of its own that takes the first press of back.
- adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
+ adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','settings','put','global','hide_error_dialogs','1');
  for(const p of ['RECORD_AUDIO','CAMERA'])adb('shell','pm','grant',APP,'android.permission.'+p);
  // The other apps of a slow emulator may stop answering. Their windows are not part of this evening.
  adb('shell','settings','put','global','hide_error_dialogs','1');
