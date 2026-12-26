@@ -113,7 +113,10 @@ const talk=talker({language:()=>tongue.now,history:()=>messages,now:context,answ
   heard(words,late){if(late){heard+=words;return;}saidDone();heard+=words;byHand=false;caption(heard.trim(),true);clearTimeout(bye);const w=heard.trim();if(BYE.test(w))bye=setTimeout(()=>{if(heard.trim()===w||!heard)finish();},900);},spoken:follow,turn(){heardDone();saidDone();led={ref:0,at:0};pointed='';},cut(words){answer=words;saidDone();},
   state(name,{reason='',mode=''}={}){
    // Without the line the phone itself hears and speaks, and the person need not know the difference.
-   if(mode==='local'){talk.end();now='asleep';if(['limit','credit','cap'].includes(reason))spent=Date.now()+600000;if(on)void byPhone(reason);else paint();return;}
+   if(mode==='local'){talk.end();now='asleep';
+    // A key that Google does not take is said at once. Only a line that is down or spent is replaced in silence.
+    if(['denied','no-key'].includes(reason)){hint=why(reason);paint();return;}
+    if(['limit','credit','cap'].includes(reason))spent=Date.now()+600000;if(on)void byPhone(reason);else paint();return;}
    if(name==='asleep'&&on&&['limit','credit','service','offline'].includes(reason)){if(reason==='limit'||reason==='credit')spent=Date.now()+600000;now='asleep';return void byPhone(reason);}
    now=name;if(name==='asleep'){if(reason&&reason!=='ended'){hint=why(reason);if(reason==='quiet'){finish();note(why(reason));return;}}}else hint='';paint();
   }}});

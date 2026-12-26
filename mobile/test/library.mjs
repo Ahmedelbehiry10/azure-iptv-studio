@@ -22,7 +22,7 @@ try{
  const [size,density]=wide?['1600x1000','200']:['720x1600','280'];adb('shell','wm','size',size);adb('shell','wm','density',density);
  adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
- await open();await sleep(4000);shot('first');await click('.s-home .way');await at('join');
+ const born=Date.now();await open();await until('the first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));report.start=Date.now()-born;await sleep(3000);shot('first');await click('.s-home .way');await at('join');
  const join=async pass=>{await phone.run(v=>{const i=document.querySelector('.s-join input[type=url]');i.value=v;document.querySelector('.s-join .main').click();},`${seller.url}/get.php?username=test&password=${pass}&type=m3u_plus`);};
  await join('bad');report.refused=await until('the answer to a wrong word',()=>phone.run(()=>document.querySelector('#note').textContent.trim()));const t=Date.now();await join('test');
  await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),90000);report.read=Date.now()-t;await sleep(5000);shot('home');
@@ -32,7 +32,7 @@ try{
  await phone.run(()=>document.querySelector('.s-watch [aria-label="الصوت والترجمة"]').click());report.tracks=await until('the languages',()=>phone.run(()=>{const g=[...document.querySelectorAll('.pick-list')].map(g=>g.querySelectorAll('.row').length);return g.length>1&&g;}));
  await phone.run(()=>[...document.querySelectorAll('.pick-list')].at(-1).querySelectorAll('.row')[1].click());await sleep(1200);shot('languages');
  // The second language of the film has Dolby sound, which this phone cannot decode by itself.
- report.dolby=await phone.run(()=>{const b=document.querySelectorAll('.pick-list')[0].querySelectorAll('.row')[1];b.click();return !b.disabled;});const heard=(await film()).t;await sleep(4000);report.dolbyRuns=await film().then(f=>!f.error&&f.t>heard+1);await phone.run(()=>document.querySelector('.sheet header .round')?.click());
+ report.dolby=await phone.run(()=>{const b=document.querySelectorAll('.pick-list')[0].querySelectorAll('.row')[1];b.click();return !b.disabled;});const heard=(await film()).t;report.dolbyRuns=!!await until('the Dolby sound',async()=>{const f=await film();report.dolbySaw=f;return !f.error&&f.t>heard+2;},20000).catch(()=>false);await phone.run(()=>document.querySelector('.sheet header .round')?.click());
  await phone.run(()=>{const r=document.querySelector('.s-watch .track input');r.value=40;r.dispatchEvent(new Event('input'));r.dispatchEvent(new Event('change'));});report.jump=await runs('the jump',40);await sleep(4500);shot('words');
  // Home: the film goes on in a small window, and comes back.
  await calm(phone);adb('shell','input','keyevent','3');await until('the small window',()=>phone.run(()=>document.body.classList.contains('is-float')));await until('the window of Android',()=>/mWindowingMode=pinned|windowingMode=pinned|mode=pinned/.test(adb('shell','dumpsys','activity','activities').toString()),8000);
@@ -54,7 +54,7 @@ try{
  await phone.run(async()=>{const {shell}=await import('./shell.js');shell.remind?.([{id:'1',at:Date.now()+5000,title:'الأهلي - الزمالك',text:'هيبدأ دلوقتي'}]);});await sleep(9000);report.remind=/matches/.test(adb('shell','dumpsys','notification','--noredact').toString().split('NotificationRecord').filter(x=>x.includes(APP)).join());
  // A new start of the app: the subscription and its library are kept on the phone.
  report.problems=phone.problems;phone.close();adb('shell','am','force-stop',APP);await open();await until('the library again',()=>phone.run(()=>!!document.querySelector('.s-home .lead')&&!!document.querySelector('.begun')),20000);await sleep(3500);shot('again');report.problems.push(...phone.problems);
- await click('.summon');report.refusal=await until('the word of Google',()=>phone.run(()=>{const t=document.querySelector('.mind .state-word').textContent;return /جوجل|إنترنت|المايك/.test(t)&&t;}),30000);await sleep(700);shot('refused');await click('.mind [aria-label="اقفل المساعد"]');await sleep(900);
+ await click('.summon');report.refusal=await until('the word of Google',()=>phone.run(()=>{const t=document.querySelector('.mind .state-word').textContent;return /جوجل|إنترنت|المايك|مفتاح/.test(t)&&t;}),30000);await sleep(700);shot('refused');await click('.mind [aria-label="اقفل المساعد"]');await sleep(900);
  // The subscription is taken away, with all that was kept of it.
  await click('.s-home [aria-label="أنا"]');await at('me');await click('.subs .row');await sleep(900);await click('.sheet .is-bad');await sleep(900);await click('.sheet .is-bad');await at('home');report.away=await until('the empty first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));
  if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.filled<60||report.small<2||!/كمّل/.test(report.again)||!report.mind||!report.dolby||!report.dolbyRuns||!/المفتاح/.test(report.refusal))throw Error('not right');

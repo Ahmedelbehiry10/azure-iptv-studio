@@ -27,7 +27,7 @@
 .s-sports .duel::before,.s-sports .duel::after{filter:none;opacity:.13}
 @media(min-width:600px){.sp-table :is(.is-won,.is-drawn,.is-lost):is(th,td){display:table-cell;width:44px}.sp-groups{grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}.sp-groups :is(.is-won,.is-drawn,.is-lost):is(th,td){display:none}.sp-early ul{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}}
 @media(min-width:900px){.sp-one .sp-table :is(.is-goals,.is-against):is(th,td){display:table-cell;width:44px}.sp-table-head{grid-template-columns:1fr auto auto;align-items:center}}
-@media(orientation:landscape) and (max-height:520px){.s-sports .head-glass .modes{position:absolute;inset:calc(var(--st) + 6px) 0 auto;margin:auto;width:min(300px,40vw)}.s-sports .scroll{padding-top:calc(var(--st) + 128px)}.s-sports[data-view=table] .scroll{padding-top:calc(var(--st) + 74px)}.league-head{grid-column:1/-1;margin:0}}
+@media(orientation:landscape) and (max-height:520px){.s-sports .head-glass .modes{position:absolute;inset:calc(var(--st) + 6px) 0 auto;margin:auto;width:min(370px,48vw)}.s-sports .modes button{white-space:nowrap}.s-sports .scroll{padding-top:calc(var(--st) + 128px)}.s-sports[data-view=table] .scroll{padding-top:calc(var(--st) + 74px)}.league-head{grid-column:1/-1;margin:0}}
 @media(prefers-reduced-motion:reduce){.sp-wait i{animation:none}}
 /* A part of a table is not a page of the app. */
 .sp-body section{position:static;inset:auto;padding:0;opacity:1;visibility:inherit;translate:none;transition:none}
