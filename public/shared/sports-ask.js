@@ -48,3 +48,39 @@ export function sportsRequest(q){
 /** Minutes counted as Arabic says them. */
 export const minutesAr=s=>s.replace(/(^|\D)(\d+) دقيقة/g,(_,p,n)=>p+(n==='1'?'دقيقة':n==='2'?'دقيقتين':n>=3&&n<=10?n+' دقايق':n+' دقيقة'));
 export const fill=(line,values)=>minutesAr(line.replace(/\{(\w+)\}/g,(_,k)=>values[k]??''));
+
+// --- the tables and the trees of the cups
+const TABLE_WORDS=new Set('ترتيب ترتيبه ترتيبهم جدول جداول مخطط مخططات شجره مركز المركز مراكز مكان نقط نقاط نقطه مجموعه مجموعات ادوار دور اقصائيه مشوار مشواره موقف متصدر المتصدر الاول هبوط standings standing table tables bracket knockout tree position place rank ranking points group groups route leader classement classifica clasificacion tabla fi feen فين كام وصل'.split(' ').flatMap(w=>[plainWords(w),bare(plainWords(w))]));
+const GENERIC=new Set('دوري كاس بطوله دوريات league cup liga ligue serie championship premier division'.split(' ')),COUNTS={played:'played',won:'won',drawn:'drawn',lost:'lost',goals:'goals',against:'against',points:'points',diff:'diff',place:'place'};
+const nameWords=s=>plainWords(s).split(' ').filter(Boolean).map(bare),near=(a,b)=>a===b||a.length>3&&b.startsWith(a)||b.length>3&&a.startsWith(b)&&a.length-b.length<3;
+/** Which competition, and which team in it, the words mean. `rowsOf` gives the teams of a competition, and one that `fits` comes first when only a team was named. */
+export async function findTable(text,{leagues,matches=[],shown='',mine=[],rowsOf,fits=()=>true}){
+  const words=wantedWords(text).filter(w=>!TABLE_WORDS.has(w)),place=id=>{const i=mine.indexOf(id);return i<0?1e4:i;};if(!words.length)return leagues.some(l=>l.id===shown)?{id:shown,team:''}:mine.length&&leagues.some(l=>mine.includes(l.id))?{id:leagues.find(l=>mine.includes(l.id)).id,team:''}:{id:'',team:'',choices:leagues.slice(0,8)};
+  const whoIs=(names,ws)=>ws.length&&names.some(n=>{const p=nameWords(n);return ws.every(w=>p.some(x=>near(w,x)));}),label=t=>t.name||t.en;
+  const pick=async(id,ws)=>{if(!ws.length)return '';const hits=(await rowsOf(id)).filter(t=>whoIs([t.name,t.en],ws)).sort((a,b)=>label(a).length-label(b).length);return hits[0]?label(hits[0]):'';};
+  const generic=words.some(w=>GENERIC.has(w)),best=leagues.map(l=>{const [n,p]=[l.name,l.en].map(n=>{const p=nameWords(n);return [words.filter(w=>p.some(x=>near(w,x))),p];}).sort((a,b)=>b[0].length-a[0].length)[0];return {l,hit:n,own:n.filter(w=>!GENERIC.has(w)),parts:p.length};}).filter(x=>x.own.length).sort((a,b)=>b.hit.length-a.hit.length||a.parts-b.parts||place(a.l.id)-place(b.l.id));
+  const teams=async ws=>{const ids=[...new Set(matches.filter(m=>m.home&&m.away&&[m.home,m.away].some(t=>whoIs([t.name,t.en],ws))).map(m=>m.league))].filter(id=>leagues.some(l=>l.id===id)),order=[...ids.sort((a,b)=>place(a)-place(b)||leagues.findIndex(l=>l.id===a)-leagues.findIndex(l=>l.id===b)),...mine.filter(id=>!ids.includes(id)&&leagues.some(l=>l.id===id))].slice(0,10);if(shown&&leagues.some(l=>l.id===shown)){order.splice(order.indexOf(shown),order.includes(shown)?1:0);order.unshift(shown);}const found=await Promise.all(order.slice(0,6).map(id=>pick(id,ws).catch(()=>''))),good=found.findIndex((t,i)=>t&&fits(order[i])),at=good<0?found.findIndex(Boolean):good;return at<0?null:{id:order[at],team:found[at]};};
+  // "المصري" alone is a club, "الدوري المصري" is a competition.
+  if(!generic&&!(best[0]&&best[0].hit.length===words.length&&(words.length>1||best[0].parts===1))){const hit=await teams(words);if(hit)return hit;}
+  if(best.length){const top=best[0],rest=words.filter(w=>!top.hit.includes(w)&&!GENERIC.has(w)),team=await pick(top.l.id,rest).catch(()=>'');if(!rest.length||team)return {id:top.l.id,team};
+    for(const x of best.slice(1,4)){const left=words.filter(w=>!x.hit.includes(w)&&!GENERIC.has(w)),t=left.length?await pick(x.l.id,left).catch(()=>''):'';if(t)return {id:x.l.id,team:t};}}
+  const only=words.filter(w=>!GENERIC.has(w)),hit=only.length?await teams(only):null;if(hit)return hit;
+  return {id:'',team:'',...(generic&&!only.length?{choices:leagues.filter(l=>mine.includes(l.id)).slice(0,8)}:{})};
+}
+const goalsOf=r=>r.goals-r.against;
+/** A table in short lines. With a team only its group, itself and the ones beside it. */
+export function tableText(groups,{who,team='',by='',groupName=x=>x,noteName=()=>''}){
+  const line=r=>`${r.place}. ${who(r)}: ${r.points} points, played ${r.played}, won ${r.won}, drawn ${r.drawn}, lost ${r.lost}, goals ${r.goals}-${r.against}${r.note||r.tone?`, ${noteName(r)}`:''}${r.live?`, playing now against ${r.live.with} ${r.live.score[0]}-${r.live.score[1]}`:''}${r.was&&r.was!==r.place?`, was ${r.was} before the matches of now`:''}`;
+  const list=team?groups.filter(g=>g.rows.some(r=>who(r)===team)):groups,most=list.length>1?4:24;
+  return list.slice(0,16).map(g=>{let rows=[...g.rows];const at=rows.findIndex(r=>who(r)===team);if(at>=0)rows=rows.filter((r,i)=>i===0||Math.abs(i-at)<3);else if(COUNTS[by]&&by!=='place')rows.sort((a,b)=>(by==='diff'?goalsOf(b)-goalsOf(a):b[by]-a[by])*(['lost','against'].includes(by)?-1:1));return {...(groupName(g.name)?{group:groupName(g.name)}:{}),of:g.rows.length,...(at>=0?{team}:{}),rows:rows.slice(0,most).map(line)};});
+}
+/** The rounds of a cup in short lines, the latest first. With a team only its own way. */
+export function treeText(rounds,{who,team='',roundName=x=>x}){
+  const side=t=>t.id?who(t):'not known yet',one=t=>{const played=t.legs.filter(l=>l.score.every(n=>n!==null)),sum=n=>played.reduce((a,l)=>a+l.score[n],0),live=t.legs.some(l=>l.state==='live');return `${side(t.teams[0])} - ${side(t.teams[1])}: ${played.length?`${sum(0)}-${sum(1)}${live?' now':''}`:new Date((t.legs[0]||{}).start||0).toDateString()}${t.winner!==null&&t.winner!==undefined?`, ${side(t.teams[t.winner])} went through`:''}`;};
+  let left=40;return [...rounds].reverse().map(r=>({round:roundName(r.slug),ties:r.ties.filter(t=>!team||t.teams.some(x=>x.id&&who(x)===team)).slice(0,Math.max(0,left)).map(t=>{left--;return one(t);})})).filter(r=>r.ties.length);
+}
+/** A plain request about a table or a tree, understood without any model. null when it is not one. */
+export function tableRequest(q){
+  const t=' '+plainWords(q)+' ';if(!/ (?:ال)?(?:ترتيب\S*|مخطط\S*|مركز|جدول (?:ال)?(?:دوري|كاس|بطوله|ترتيب)|standings?|bracket|classement|classifica|clasificacion) /.test(t)||/ (?:رتب\S*|playlist|قايمه) /.test(t))return null;
+  return {view:/ (?:ال)?(?:مخطط\S*|bracket) /.test(t)?'tree':'table',text:String(q).trim()};
+}

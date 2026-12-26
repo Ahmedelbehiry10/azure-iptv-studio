@@ -43,6 +43,18 @@ test('a backup of a library in use comes back on another computer, and tells not
     assert.equal(flow.apply(b.dirs),false,'it is done once');
   }finally{await rm(root,{recursive:true,force:true});}
 });
+test('the files of the sports section, the televisions and the server of the watch party are in it too',async()=>{
+  const root=await mkdtemp(join(tmpdir(),'azure-backup-'));
+  try{
+    const a=await place(root,'a'),b=await place(root,'b'),file=join(root,'n.azbackup'),choices=['sports-interests-v1.json','sports-reminders-v1.json','televisions-v1.json'],kept=['sports-v1.json','sports-tables-v1.json'];a.db.close();b.db.close();
+    for(const n of [...choices,...kept])writeFileSync(join(a.dirs.data,n),JSON.stringify({from:n}));
+    await flow.save({file,password:PASS,subscriptions:true,keys:true,dirs:a.dirs,privateParts:a.privateParts,version:'1'});await flow.prepare({file,password:PASS,dirs:b.dirs,privateParts:b.privateParts});assert.equal(flow.apply(b.dirs),'whole');
+    for(const n of [...choices,...kept])assert.equal(JSON.parse(readFileSync(join(b.dirs.data,n),'utf8')).from,n);
+    for(const k of ['azure.sports.quality','infinity.party.name','infinity.party.view'])assert.ok(flow.plainKey(k),k);
+    const {partyCloud}=await import('../desktop/party-cloud.mjs'),one=join(root,'one.json'),two=join(root,'two.json'),v={address:'https://party.example',key:'a'.repeat(64)};writeFileSync(one,JSON.stringify(v));
+    await partyCloud(one).seal(await partyCloud(one).kept(),two);assert.deepEqual(JSON.parse(readFileSync(two,'utf8')),v);await assert.rejects(partyCloud(one).seal({address:'http://bad',key:'x'},two));
+  }finally{await rm(root,{recursive:true,force:true});}
+});
 test('without the subscriptions a backup holds choices only',async()=>{
   const root=await mkdtemp(join(tmpdir(),'azure-backup-'));
   try{

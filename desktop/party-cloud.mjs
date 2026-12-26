@@ -9,6 +9,8 @@ export function partyCloud(file,ask=fetch){
   if(!r.ok)throw Error(WORDS[r.status]||'خادم المشاهدة مش بيرد دلوقتي');return r.json();
  }
  return {
+  /** For a backup: what is kept, and the same back into another folder when it has the right shape. */
+  kept,async seal(v,to){const c=check(v?.address,v?.key);await writeFile(to,JSON.stringify(c),{mode:0o600});},
   async state(){const c=await kept();if(!c)return {ready:false};try{const {used,limit}=await call(c,'/usage');return {ready:true,address:c.address,used,limit};}catch(e){return {ready:true,address:c.address,error:e.message};}},
   /** What the user typed is tried first, and kept only if it works. The kept key goes to no other address. */
   async save({address,key}={}){

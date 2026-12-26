@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 // data then seemed to vanish. Mirror those keys to a file in userData and restore
 // them before the page scripts run.
 (() => {
-  const owned = key => /^(?:nova|azure)\./.test(key);
+  const owned = key => /^(?:nova|azure|infinity)\./.test(key);
   const snapshot = () => {
     const out = {};
     for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (owned(key)) out[key] = localStorage.getItem(key); }

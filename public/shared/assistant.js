@@ -5,7 +5,7 @@ import {spots} from './speech-script.js';
 import {orbit} from './orbit.js';
 import {appHands} from './app-hands.js';
 import {wakeListener,isGoodbye} from './wake-name.js';
-import {sportsRequest} from './sports-ask.js';
+import {sportsRequest,tableRequest} from './sports-ask.js';
 import {compareView} from './compare-view.js';
 const GENRES={comedy:['كوميدي','Comedy'],action:['أكشن','Action'],drama:['دراما','Drama'],crime:['جريمة','Crime'],horror:['رعب','Horror'],romance:['رومانسي','Romance'],thriller:['إثارة','Thriller'],scifi:['خيال علمي','Sci-fi'],fantasy:['فانتازيا','Fantasy'],adventure:['مغامرات','Adventure'],
   animation:['رسوم متحركة','Animation'],family:['عائلي','Family'],documentary:['وثائقي','Documentary'],war:['حرب','War'],history:['تاريخي','History'],mystery:['غموض','Mystery'],music:['موسيقى','Music'],western:['ويسترن','Western'],sport:['رياضة','Sport'],religious:['ديني','Religious']};
@@ -82,7 +82,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(!film&&returning==='playing'){returning='';if(used&&shelf)setTimeout(()=>{if(!over()&&!scene.isOpen&&used){if(origin!==null)scrollTo({top:origin,behavior:'instant'});open();show(shelf.rows,shelf.tag,shelf.found);}},260);}
   }
   function caption(words,me=false){scene.say(words,me);const p=mini.querySelector('p');p.textContent=me?'':words.slice(-220);clearTimeout(captionTimer);captionTimer=setTimeout(()=>{p.textContent='';},7000);}
-  const IDEAS=()=>sports.isOn()?[text('ماتشات النهارده إيه؟','What matches are on today?'),text('إيه الماتشات الشغالة دلوقتي؟','Which matches are on now?'),text('ماتشات بكرة','Matches tomorrow')]:[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
+  const IDEAS=()=>sports.isOn()?[text('ماتشات النهارده إيه؟','What matches are on today?'),text('إيه الماتشات الشغالة دلوقتي؟','Which matches are on now?'),sports.tableName()?text('وريني ترتيب '+sports.tableName(),'Show me the table of '+sports.tableName()):text('ماتشات بكرة','Matches tomorrow')]:[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
   const ideas=()=>IDEAS().map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('');
   const about=row=>{if(row.type==='match')return row.about;const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' · ');};
   const nameOf=row=>row.name||row.sources[0].name;
@@ -207,6 +207,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       const {rows=[],near:_,...r}=await sports.look({when:step.when,text:step.text});const kept=keep(rows);if(kept.length)stage(()=>show(kept,sportsTag(step.when,step.text)));
       return {...r,...(r.ok?{matches:kept.map(({ref,row})=>tell(row,ref)),...(r.busy?{note:'The list is still being gathered; more may come.'}:r.trouble?{note:'The sources do not answer now, so scores may be old.'}:{})}:{})};
     }
+    if(step.tool==='standings'){
+      const w=step.ref||step.view==='match'&&!step.text?at(step.ref):null;if(step.ref&&w?.type!=='match')return {ok:false,error:'There is no match with that number. Use matches first.'};
+      if(step.view!=='read')await toWork();return sports.standings({view:step.view,text:step.text,by:step.by==='place'?'':step.by,match:w?.type==='match'?w.match:null});
+    }
     if(step.tool==='find'){
       const r=await request('/api/ai/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:'-',plan:step.find}),signal});
       if(!r.ok)return {ok:false,error:'The conditions were empty. Say what to look for.'};
@@ -258,7 +262,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   }
   // In the workshop theme the assistant speaks like the computer of the house.
   const context=()=>{const c=seen();const manner={stark:'butler',gate:'guide'}[document.documentElement.dataset.world],more={...(manner?{manner}:{}),...(news?.unread?{news:'today\'s report is waiting'}:{})};return Object.keys(more).length?{...(c||{}),...more}:c;};
-  const seen=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:!n&&front()?{sports_page:{match_in_front:{ref:0,name:front().name}}}:n;};
+  const seen=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:!n&&sports.onTables()?{sports_page:sports.onTables()}:!n&&front()?{sports_page:{match_in_front:{ref:0,name:front().name}}}:n;};
 
   // --- typed conversation
   function setup(reason,source){
@@ -278,10 +282,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
           told=said=step.say.trim();if(speak&&aloud)void speak(said);else{caption(said);point(said,true);}
         }
         if(step.tool==='none')return;
-        let result;try{if(!['find','recent','matches','end','player','favorite','setting','cards','news','fill','playlist'].includes(step.tool)&&!await heard())return;result=await run(step,signal,stage);}catch(error){if(signal?.aborted)return;result={ok:false,error:String(error.message||error).slice(0,200)};}
+        let result;try{if(!['find','recent','matches','end','player','favorite','setting','cards','news','fill','playlist'].includes(step.tool)&&!(step.tool==='standings'&&step.view==='read')&&!await heard())return;result=await run(step,signal,stage);}catch(error){if(signal?.aborted)return;result={ok:false,error:String(error.message||error).slice(0,200)};}
         if(busy!==current)return;messages.push({role:'user',content:'[app] '+JSON.stringify(result)});
         // An action that worked and was already announced needs no second answer.
-        if(step.tool==='end'||result.ok&&step.say&&!['find','recent','matches','look','press','write','cards','playlist','news','fill'].includes(step.tool)&&!(step.tool==='app'&&step.action==='search')&&!(step.tool==='player'&&step.player==='status'))return;
+        if(step.tool==='end'||result.ok&&step.say&&!['find','recent','matches','standings','look','press','write','cards','playlist','news','fill'].includes(step.tool)&&!(step.tool==='app'&&step.action==='search')&&!(step.tool==='player'&&step.player==='status'))return;
       }
     }catch(error){if(!signal?.aborted&&busy===current)setup('offline');}
     finally{if(busy===current){busy=null;state('asleep');}}
@@ -291,6 +295,12 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   async function openMatch(row){await scene.dive(found.indexOf(row)+1);await leavePage();finish();await sports.present(row.match);}
   /** A plain request about matches is answered here, without any model. False when the words are not one. */
   async function matchesOnly(q,signal){
+    const board=tableRequest(q);
+    if(board){
+      const tell=words=>{caption(words);messages.push({role:'assistant',content:words});};caption(text('ثواني وأفتحهولك.','One moment.'));let r=await sports.standings(board).catch(error=>({ok:false,error:error.message}));if(signal?.aborted)return true;
+      if(!r.ok&&board.view==='tree')r=await sports.standings({...board,view:'table'}).catch(()=>r);if(signal?.aborted)return true;
+      if(r.ok){origin=null;finish();return true;}if(r.choices?.length)tell(text('أي بطولة؟','Which competition?')+' '+r.choices.slice(0,5).join(' · '));else tell(text('مالقيتش جدول معلن بالاسم ده دلوقتي.','I found no table with that name now.'));return true;
+    }
     const want=sportsRequest(q);if(!want)return false;const whens=want.when?[want.when]:want.remind?['month']:want.play&&want.text?['month']:want.result?['live','today','yesterday']:want.text?['month']:['today'];let r=null,when=whens[0];
     const here=(want.play||want.remind)&&!want.text&&!want.when&&(at(0)?.type==='match'?at(0):front());if(here&&want.remind&&here.match.state==='soon'){caption(sports.nameOf(here.match)+': '+await sports.remind(here.match,true));return true;}if(here&&want.play){const done=await playRow(here).catch(error=>({ok:false,error:error.message}));if(done.ok)return true;if(done.ask){finish();sports.choose(here.match);return true;}caption(sports.whyNot(here.match));return true;}
     try{for(when of whens){r=await sports.look({when,text:want.text});if(signal?.aborted)return true;if(!r.ok)break;

@@ -352,7 +352,7 @@ function writePrivate(file,content){
 export const privateParts={
   async read({subscriptions,keys}){
     await Promise.all([profileWrites.catch(()=>{}),speechSave,keysReady]);
-    return {...(subscriptions?{profiles}:{}),...(keys?{ratings:ratingKeys,assistant:otherKeys,openai:speechOptions.realtimeKey||''}:{})};
+    return {...(subscriptions?{profiles}:{}),...(keys?{ratings:ratingKeys,assistant:otherKeys,openai:speechOptions.realtimeKey||'',party:await cloud().kept()||undefined}:{})};
   },
   /** Seals them with the key of this computer into `dir`, ready to take the place of the present ones. */
   async seal(parts,dir){
@@ -363,6 +363,7 @@ export const privateParts={
     }
     if(plain(parts.ratings))await writeFile(join(dir,'ratings.enc.json'),encrypt({...ratingKeys,...texts(parts.ratings,['tmdbKey','omdbKey'])}),{mode:0o600});
     if(plain(parts.assistant))await writeFile(join(dir,'assistant-keys.enc.json'),encrypt({...otherKeys,...texts(parts.assistant,['gemini','claude'])}),{mode:0o600});
+    if(plain(parts.party))await cloud().seal(parts.party,join(dir,'party-cloud.json')).catch(()=>{});
     if(typeof parts.openai==='string'&&parts.openai&&parts.openai.length<=600)await writeFile(join(dir,'speech.enc.json'),encrypt({...speechOptions,realtimeKey:parts.openai}),{mode:0o600});
   }
 };

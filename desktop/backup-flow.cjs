@@ -3,17 +3,17 @@
  *  files and swapped in at the next start, before anything is open; if a swap fails, everything goes back. */
 const fs = require('node:fs'), path = require('node:path');
 const { FILES: INDEX } = require('./index-folder.cjs');
-const CACHES = ['title-aliases-v1.json', 'stories-v1.json', 'public-metadata-v1.json', 'cast-photos-v3.json', 'title-art-v1.json', 'episode-index-v1.json'];
-const STATE = 'azure-ui-state-v1.json', WATCHED = 'azure-watch-progress-v1.json', CHOICES = 'assistant-v1.json', SPORTS = 'sports-interests-v1.json';
-const PRIVATE = ['profiles.enc.json', 'ratings.enc.json', 'assistant-keys.enc.json', 'speech.enc.json'];
+const CACHES = ['title-aliases-v1.json', 'stories-v1.json', 'public-metadata-v1.json', 'cast-photos-v3.json', 'title-art-v1.json', 'episode-index-v1.json', 'sports-v1.json', 'sports-tables-v1.json'];
+const STATE = 'azure-ui-state-v1.json', WATCHED = 'azure-watch-progress-v1.json', CHOICES = ['assistant-v1.json', 'sports-interests-v1.json', 'sports-reminders-v1.json', 'televisions-v1.json'];
+const PRIVATE = ['profiles.enc.json', 'ratings.enc.json', 'assistant-keys.enc.json', 'speech.enc.json', 'party-cloud.json'];
 const READY = 'restore-ready.json', STAGE = 'restore-pending', BEFORE = 'before-restore';
 /** Without the subscriptions only choices are kept: favourites, lists and history belong to a subscription. */
-const plainKey = key => ['nova.studio.settings', 'nova.player.autoFallback', 'azure.library.layout', 'azure.settings.mode', 'azure.talk.aloud', 'azure.identity.migrated.v1'].includes(key) || /^azure\.(layout\.|voiceLanguage\.v|queue\.autoplay\.v|player\.sidebarPinned\.v|nav\.v)/.test(key);
+const plainKey = key => ['nova.studio.settings', 'nova.player.autoFallback', 'azure.library.layout', 'azure.settings.mode', 'azure.talk.aloud', 'azure.identity.migrated.v1', 'azure.sports.quality', 'infinity.party.name', 'infinity.party.sound', 'infinity.party.view'].includes(key) || /^azure\.(layout\.|voiceLanguage\.v|queue\.autoplay\.v|player\.sidebarPinned\.v|nav\.v)/.test(key);
 
 function allowed({ user, data, index }) {
   const map = new Map();
   for (const n of [STATE, WATCHED]) map.set('user/' + n, { to: path.join(user, n), json: true });
-  for (const n of [CHOICES, SPORTS, ...CACHES]) map.set('data/' + n, { to: path.join(data, n), json: true });
+  for (const n of [...CHOICES, ...CACHES]) map.set('data/' + n, { to: path.join(data, n), json: true });
   for (const n of INDEX) map.set('index/' + n, { to: path.join(index, n), db: true });
   return map;
 }
@@ -26,7 +26,7 @@ async function save({ file, password, subscriptions, keys, dirs, privateParts, v
     let state = {}; try { state = JSON.parse(read(path.join(dirs.user, STATE)) || '{}'); } catch {}
     if (!subscriptions) state = Object.fromEntries(Object.entries(state).filter(([k]) => plainKey(k)));
     add('user/' + STATE, Buffer.from(JSON.stringify(state)));
-    for (const n of [CHOICES, SPORTS]) add('data/' + n, read(path.join(dirs.data, n)));
+    for (const n of CHOICES) add('data/' + n, read(path.join(dirs.data, n)));
     const secret = await privateParts.read({ subscriptions, keys });
     if (Object.keys(secret).length) add('private.json', Buffer.from(JSON.stringify(secret)));
     if (subscriptions) {
@@ -39,7 +39,7 @@ async function save({ file, password, subscriptions, keys, dirs, privateParts, v
         await copyLive(from, path.join(temp, n)); parts.push({ name: 'index/' + n, path: path.join(temp, n) });
       }
     }
-    const summary = { app: 'Infinity Studio', version, at: Date.now(), subscriptions: secret.profiles?.map(p => String(p.name || '').slice(0, 80)) || [], keys: keys ? Object.entries({ TMDb: secret.ratings?.tmdbKey, OMDb: secret.ratings?.omdbKey, Gemini: secret.assistant?.gemini, Claude: secret.assistant?.claude, OpenAI: secret.openai }).filter(([, v]) => v).map(([n]) => n) : [], index: parts.some(p => p.name.startsWith('index/')) };
+    const summary = { app: 'Infinity Studio', version, at: Date.now(), subscriptions: secret.profiles?.map(p => String(p.name || '').slice(0, 80)) || [], keys: keys ? Object.entries({ TMDb: secret.ratings?.tmdbKey, OMDb: secret.ratings?.omdbKey, Gemini: secret.assistant?.gemini, Claude: secret.assistant?.claude, OpenAI: secret.openai, Cloudflare: secret.party }).filter(([, v]) => v).map(([n]) => n) : [], index: parts.some(p => p.name.startsWith('index/')) };
     return { ...await writeBackup({ file, password, summary, parts, onProgress, signal }), summary };
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }
 }

@@ -118,7 +118,7 @@ export function talker({api,language,history,now,answer,run,on}){
         if(e.id){if(calls.has(e.id))return;calls.add(e.id);}
         const announced=Boolean(t.script?.text.trim()),asked=Date.now(),step=e.step,not={ok:false,error:'The person spoke before this was done, so it was not done.'};t.busy++;
         const work=async()=>{if(s!==t||cancelled.has(e.id))return null;if(!t.out.busy)state('thinking');try{return await run(step,undefined,fn=>t.after(fn));}catch(error){return {ok:false,error:String(error.message||error).slice(0,200)};}};
-        let response=dropping&&!['find','recent','matches'].includes(step.tool)?not:AT_ONCE.includes(step.tool)?await work():await new Promise(ok=>t.after(()=>ok(work()),()=>ok(not)));t.busy--;
+        let response=dropping&&!['find','recent','matches'].includes(step.tool)&&!(step.tool==='standings'&&step.view==='read')?not:AT_ONCE.includes(step.tool)||step.tool==='standings'&&step.view==='read'?await work():await new Promise(ok=>t.after(()=>ok(work()),()=>ok(not)));t.busy--;
         // After an interruption the service may take the call back; an answer to it would only make it speak again.
         if(cutAt>=asked)await new Promise(ok=>setTimeout(ok,400));
         if(s!==t||!response||cancelled.has(e.id))return;if(announced&&response.ok&&step.tool!=='show')response={...response,already_said:'What you said before this call has been heard. Do not say it again.'};
