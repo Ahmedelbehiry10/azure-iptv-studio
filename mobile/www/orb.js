@@ -23,15 +23,15 @@ void main(){
 const KIND={cinema:[.35,0,0],gold:[.5,0,0],stark:[.25,.0,1],gate:[.15,0,.35],grid:[.2,.55,.3],gallery:[.1,0,0],day:[.2,0,0]};
 const COLOR={cinema:[[1,.8,.5],[.85,.32,.1]],gold:[[1,.86,.56],[.62,.36,.12]],stark:[[.6,.92,1],[1,.55,.16]],gate:[[.45,.85,1],[.05,.28,.75]],grid:[[.6,.95,1],[.42,.3,1]],gallery:[[.62,.86,.92],[.2,.45,.6]],day:[[1,.84,.55],[.75,.42,.14]]};
 export function orb(canvas){
- const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'}),still=matchMedia('(prefers-reduced-motion:reduce)');let on=false,want=0,lvl=0,think=0,thinking=false,at=0,last=0,look='cinema';
+ const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'}),still=matchMedia('(prefers-reduced-motion:reduce)');let on=false,want=0,lvl=0,think=0,thinking=false,at=0,last=0,asked=0,look='cinema';
  if(!gl){canvas.classList.add('is-plain');return {on(){},off(){},level(){},think(){},look(){}};}
  const make=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);return x;},p=gl.createProgram();gl.attachShader(p,make(gl.VERTEX_SHADER,'attribute vec2 q;varying vec2 v;void main(){v=q;gl_Position=vec4(q,0.,1.);}'));gl.attachShader(p,make(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(p);
  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){canvas.classList.add('is-plain');return {on(){},off(){},level(){},think(){},look(){}};}
  gl.useProgram(p);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(p,0,'q');gl.vertexAttribPointer(gl.getAttribLocation(p,'q'),2,gl.FLOAT,false,0,0);
  const U=Object.fromEntries(['t','lvl','think','pale','a','b','kind'].map(k=>[k,gl.getUniformLocation(p,k)]));
  function draw(now){
-  if(!on)return;requestAnimationFrame(draw);if(now-last<(still.matches?200:30))return;const d=Math.min(.1,(now-last)/1000);last=now;at+=d*(1+lvl*1.4);lvl+=(want-lvl)*(want>lvl?.4:.12);want*=.93;think+=((thinking?1:0)-think)*.08;
-  const size=Math.min(620,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio||1)));if(size&&canvas.width!==size){canvas.width=canvas.height=size;gl.viewport(0,0,size,size);}
+  if(!on)return;requestAnimationFrame(draw);if(now-last<(still.matches?200:30))return;const d=Math.min(.1,(now-last)/1000);last=now;at+=d*(1+lvl*1.4);lvl+=(want-lvl)*(want>lvl?.14:.07);want*=.95;think+=((thinking?1:0)-think)*.08;
+  const size=Math.min(620,Math.round(canvas.clientWidth*Math.min(2,devicePixelRatio||1)));if(size&&canvas.width!==size&&(size===asked||!canvas.dataset.set)){canvas.dataset.set=1;canvas.width=canvas.height=size;gl.viewport(0,0,size,size);}asked=size;
   const [a,b]=COLOR[look]||COLOR.cinema;gl.uniform1f(U.t,at);gl.uniform1f(U.lvl,lvl);gl.uniform1f(U.think,think);gl.uniform1f(U.pale,['day','gallery'].includes(look)?1:0);gl.uniform3fv(U.a,a);gl.uniform3fv(U.b,b);gl.uniform3fv(U.kind,KIND[look]||KIND.cinema);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
  }
  return {on(){if(!on){on=true;last=performance.now();requestAnimationFrame(draw);}},off(){on=false;},level(v){want=Math.max(want,Math.min(1,v));},think(v){thinking=v;},look(v){look=v;}};

@@ -9,7 +9,7 @@ def pages = tasks.register('pages', Sync) {
         into 'www/party'
     }
     from('../../../public/shared') {
-        include 'nova-search.js', 'follow.js', 'media-identity.js', 'series-seasons.js', 'cast-search.js', 'multilingual.js', 'discovery-intent.js', 'sports-channels.js', 'sports-ask.js', 'sports-tables-view.js', 'person-names.js', 'azure-i18n.js', 'share-link.js'
+        include 'nova-search.js', 'follow.js', 'media-identity.js', 'series-seasons.js', 'cast-search.js', 'multilingual.js', 'discovery-intent.js', 'sports-channels.js', 'sports-ask.js', 'sports-tables-view.js', 'person-names.js', 'azure-i18n.js', 'share-link.js', 'loose.js'
         include 'collections.js', 'nova-settings.js', 'app-hands.js', 'talk.js', 'speech-script.js', 'speech-pcm.js', 'microphone-capture.js', 'echo-filter.js', 'voice-search.js', 'conversation.js'
         into 'www/shared'
     }
@@ -42,7 +42,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.8.0'
+        versionName = '1.8.1'
     }
     signingConfigs {
         release {

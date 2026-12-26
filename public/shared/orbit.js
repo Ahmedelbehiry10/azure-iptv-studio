@@ -141,11 +141,13 @@ export function orbit({icon,labels,still}){
     if(art){const i=new Image();i.alt='';i.referrerPolicy='no-referrer';i.dataset.art=art;i.src=art;glow.append(i);void i.offsetWidth;i.classList.add('is-on');}
   }
   function light(ref){const i=cards.findIndex(c=>c.ref&&c.ref===ref);if(i===lit)return;lit=i;peek=-1;stage.classList.remove('is-turning');arrange();colour(i<0?'':cards[i].art||'');$('.orbit-tag').textContent=i<0||cards.length<2?label:[label,(i+1)+' / '+cards.length].filter(Boolean).join(' · ');}
-  function say(value,mine=false){
+  /** `rest` is the part of the sentence that is not said yet. It holds its place unseen, so that no line moves when it is. */
+  function say(value,mine=false,rest=''){
+    words.querySelector('.yet')?.remove();rest=String(rest).trim();
     value=String(value||'').trim();if(words.dataset.mine!==String(mine)){spoken='';words.textContent='';words.dataset.mine=String(mine);}
     const s=wordSteps(spoken,value);while(words.childElementCount>s.keep+(s.change!==null?1:0))words.lastElementChild.remove();if(s.change!==null)words.lastElementChild.textContent=s.change+' ';
     s.add.forEach((w,i)=>{const b=document.createElement('span');b.textContent=w+' ';b.style.animationDelay=Math.min(i*45,700)+'ms';words.append(b);});
-    [...words.children].forEach((c,i,all)=>{c.hidden=i<all.length-30;});spoken=value;words.classList.toggle('is-long',s.total>16);
+    [...words.children].forEach((c,i,all)=>{c.hidden=i<all.length-30;});spoken=value;words.classList.toggle('is-long',s.total+(rest?rest.split(/\s+/).length:0)>16);if(rest){const y=document.createElement('span');y.className='yet';y.textContent=rest;words.append(y);}
   }
   const actions=html=>{$('.orbit-actions').innerHTML=html||'';};
 

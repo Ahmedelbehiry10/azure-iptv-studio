@@ -8,7 +8,7 @@ const STATE = 'azure-ui-state-v1.json', WATCHED = 'azure-watch-progress-v1.json'
 const PRIVATE = ['profiles.enc.json', 'ratings.enc.json', 'assistant-keys.enc.json', 'speech.enc.json', 'party-cloud.json'];
 const READY = 'restore-ready.json', STAGE = 'restore-pending', BEFORE = 'before-restore';
 /** Without the subscriptions only choices are kept: favourites, lists and history belong to a subscription. */
-const plainKey = key => ['nova.studio.settings', 'nova.player.autoFallback', 'azure.library.layout', 'azure.settings.mode', 'azure.talk.aloud', 'azure.identity.migrated.v1', 'azure.sports.quality', 'infinity.party.name', 'infinity.party.sound', 'infinity.party.view'].includes(key) || /^azure\.(layout\.|voiceLanguage\.v|queue\.autoplay\.v|player\.sidebarPinned\.v|nav\.v)/.test(key);
+const plainKey = key => ['nova.studio.settings', 'nova.player.autoFallback', 'azure.library.layout', 'azure.settings.mode', 'azure.talk.aloud', 'infinity.talk.place', 'azure.identity.migrated.v1', 'azure.sports.quality', 'infinity.party.name', 'infinity.party.sound', 'infinity.party.view'].includes(key) || /^azure\.(layout\.|voiceLanguage\.v|queue\.autoplay\.v|player\.sidebarPinned\.v|nav\.v)/.test(key);
 
 function allowed({ user, data, index }) {
   const map = new Map();

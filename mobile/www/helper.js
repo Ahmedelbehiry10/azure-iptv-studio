@@ -12,6 +12,7 @@ import {appHands} from './shared/app-hands.js';
 import {sense} from './sense.js';
 import {genresOf} from './desktop/smart-search.mjs';
 import {tongue,say} from './tongue.js';
+import {loose,partAt} from './shared/loose.js';
 const REASONS={'no-key':'محتاج مفتاح Gemini الأول',denied:'جوجل رفض المفتاح. راجعه في صفحة «أنا»',limit:'الحد المجاني بتاع النهارده خلص عند جوجل. جرّب كمان شوية',credit:'رصيد المفتاح خلص عند جوجل','none-listed':'المفتاح ده مالوش موديل مناسب',offline:'مفيش إنترنت دلوقتي',service:'خدمة جوجل مش بترد دلوقتي. جرّب تاني',permission:'اسمح بالمايك من إعدادات الموبايل، أو اكتبلي',microphone:'المايك مش شغال. اكتبلي',quiet:'قفلت لما سكتنا. ناديني وقت ما تحب',deaf:'الموبايل ده مفيهوش خدمة تسمع الكلام. اكتبلي',silent:'مسمعتش حاجة. دوس على المايك واتكلم'};
 const why=r=>REASONS[r]||REASONS.service,KIND={movie:'فيلم',series:'مسلسل',live:'قناة'},BYE=/^(?:سلام|باي|خلاص|شكرا|شكرًا|اقفل|اسكت|مع السلامه|مع السلامة|bye|goodbye|stop)(?:\s+(?:خلاص|باي|سلام|يا\s+\S+|you))?[.!؟\s]*$/i,START=[['رشّحلي فيلم لليلة','find'],['ماتشات النهارده','ball'],['كمّل اللي كنت بتفرج عليه','play'],['عندك إيه كوميدي حلو؟','smile']];
 let app,worker=null,serial=0,ear=null,key='',ready=null;const waits=new Map();
@@ -22,7 +23,7 @@ const armed=()=>ready||=shell.mind().catch(()=>'').then(async k=>{key=k;if(k)awa
 
 /* ---- what it shows ---- */
 const box=el('div','mind'),veil=el('i','veil'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),form=el('form','talk-line'),input=el('input','seek'),call=button('summon g','نادي المساعد','',()=>open());
-const ball=orb(canvas);let on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',asked=false,phone=null,spent=0,turns=0,lastHeard='';
+const ball=orb(canvas);let on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',asked=false,phone=null,spent=0,turns=0,lastHeard='',aloud='';
 const nameOf=r=>r.type==='match'?helpSports.nameOf(r.match):r.t,ways=r=>r.type==='match'?[r.match.home?.name,r.match.away?.name,r.match.title].filter(Boolean):[r.t],keyOf=r=>r.type==='match'?'m'+r.match.id:r.k+r.i;
 /** Numbers the titles. One that was found before keeps its number. */
 const keep=rows=>rows.map(row=>{let k=found.findIndex(f=>keyOf(f)===keyOf(row));if(k<0)k=found.push(row)-1;else found[k]=row;return {ref:k+1,row};});
@@ -36,16 +37,25 @@ function paint(){
  const st=hint||({opening:'لحظة واحدة',listening:talk.muted?'المايك مقفول':'سامعك',thinking:'بفكّر',speaking:''})[now]||'';if(state.textContent!==st)state.textContent=st;
 }
 const state=el('p','state-word soft'),mic=button('round mic g','اتكلم','mic',()=>{if(phone)return quietPhone();if(!talk.on)return start();talk.mute(!talk.muted);paint();}),setup=el('div','setup');
-/** The words that were heard so far. Long talk scrolls away upwards. */
-function caption(words,me=false){if(me){mine.textContent=words;if(words)said.textContent='';}else{said.textContent=words.slice(-260).replace(/([.!؟?])(?=[^\s.!؟?\d…])/g,'$1 ');said.dir='auto';said.scrollTop=said.scrollHeight;}starts.hidden=true;}
+/** What the person said, or an answer that is there as a whole. */
+function caption(words,me=false){if(me){mine.textContent=words;if(words)said.textContent='';}else{spoken(words,words.length);}starts.hidden=true;}
+/** The part of an answer that is being said, with its lines in place before it is heard. The words only come to light: nothing moves aside for them. */
+function spoken(words,to){
+ const {text,from}=partAt(words,to),cut=Math.max(0,Math.min(text.length,to-from)),end=text.slice(cut).search(/\s/),k=end<0?text.length:cut+end;starts.hidden=true;said.dir='auto';
+ if(said.dataset.text!==text||!said.children.length){said.dataset.text=text;said.replaceChildren(el('span','',text.slice(0,k)),el('span','yet',text.slice(k)));said.firstChild.dataset.k=k;}
+ else if(+said.firstChild.dataset.k!==k){said.firstChild.textContent=text.slice(0,k);said.lastChild.textContent=text.slice(k);said.firstChild.dataset.k=k;}
+}
 
 /* ---- the posters ---- */
 function show(rows){
- if(!rows.length)return;shelf=rows;lit=0;pointed='';byHand=false;openRef=0;small=false;ring.replaceChildren(...rows.map(({row},k)=>{const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.draggable=false;i.decoding='async';i.onload=()=>c.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}));
+ if(!rows.length)return;shelf=rows;lit=0;pointed='';byHand=false;openRef=0;small=false;ring.replaceChildren(...rows.map(cardOf));
  box.classList.remove('is-dealt');void ring.offsetWidth;light(0);requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('is-dealt')));paint();
 }
+function cardOf({row},k){const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.draggable=false;i.decoding='async';i.onload=()=>c.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}
 function light(k){
- const many=shelf.length,loop=many>3;lit=loop?(k%many+many)%many:Math.max(0,Math.min(many-1,k));[...ring.children].forEach((c,n)=>{let d=n-lit;if(loop)d=((d+Math.floor((many-1)/2))%many+many)%many-Math.floor((many-1)/2);const a=Math.abs(d),s=Math.sign(d);c.style.setProperty('--x',s*(a?.62+.34*(a-1):0));c.style.setProperty('--turn',-s*Math.min(1,a)*34+'deg');c.style.setProperty('--z',-a);c.style.zIndex=20-a;c.classList.toggle('is-lit',!d);c.classList.toggle('is-far',a>2);c.tabIndex=d?-1:0;});
+ const many=shelf.length,loop=many>3;lit=loop?(k%many+many)%many:Math.max(0,Math.min(many-1,k));[...ring.children].forEach((c,n)=>{let d=n-lit;if(loop)d=((d+Math.floor((many-1)/2))%many+many)%many-Math.floor((many-1)/2);const a=Math.abs(d),s=Math.sign(d),was=c.dataset.d;c.dataset.d=d;
+  // A card that goes from one end to the other does not fly across the others: it is put there unseen.
+  const jump=was!==undefined&&Math.abs(d-was)>1&&!(a<2||Math.abs(was)<2);c.classList.toggle('is-put',jump);if(jump)requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.remove('is-put')));c.style.setProperty('--x',s*(a?.62+.34*(a-1):0));c.style.setProperty('--turn',-s*Math.min(1,a)*34+'deg');c.style.setProperty('--z',-a);c.style.zIndex=20-a;c.classList.toggle('is-lit',!d);c.classList.toggle('is-far',a>2);c.tabIndex=d?-1:0;});
  const {row}=shelf[lit]||{};if(!row)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;const i=el('i');if(src)i.style.backgroundImage=`url("${src}")`;veil.append(i);for(const x of [...veil.children].slice(0,-1))setTimeout(()=>x.remove(),900);}
  const h=el('strong','',nameOf(row));h.dir='auto';const facts=el('small','soft',row.type==='match'?'':[KIND[row.k],row.y,row.r?'★ '+row.r.toFixed(1):''].filter(Boolean).join('  ·  ')),b=round('play','شغّل '+nameOf(row),()=>act(()=>play(row)));b.classList.add('is-main');acts.replaceChildren(el('span'),b);acts.firstChild.append(h,facts);
 }
@@ -63,10 +73,12 @@ async function play(row,season=0,episode=0,words=''){
 
 /* ---- the titles follow the voice ---- */
 const names=()=>{const seen=new Set(),out=[];for(const {ref,row} of [...shelf,...found.map((row,k)=>({ref:k+1,row}))])for(const name of ways(row))if(!seen.has(name)){seen.add(name);out.push({ref,name});}return out;};
-function bring(ref){if(small&&openRef)return;const k=shelf.findIndex(s=>s.ref===ref);if(k>=0){if(k!==lit)light(k);}else if(found[ref-1])show([{ref,row:found[ref-1]}]);}
+function bring(ref){if(small&&openRef)return;const k=shelf.findIndex(s=>s.ref===ref);if(k>=0){if(k!==lit)light(k);}else if(found[ref-1]){const one={ref,row:found[ref-1]};if(!shelf.length||small)return show([one]);
+ // One more title joins the ones that are there. They are not dealt again.
+ shelf=[...shelf,one];const c=cardOf(one,shelf.length-1);c.classList.add('is-put');ring.append(c);light(shelf.length-1);requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.remove('is-put')));}}
 let read={k:'',hits:[]};
 function follow(words,to){
- if(heard)heardDone();if(to<reached)openAt=led.at=0;reached=to;answer=words;const end=words.slice(to).search(/\s/);caption(end<0?words:words.slice(0,to+end));ball.level(.3+Math.random()*.55);
+ if(heard)heardDone();if(to<reached)openAt=led.at=0;reached=to;answer=words;spoken(words,to);ball.level(.5);
  const id=found.length+words;if(read.k!==id)read={k:id,hits:spots(words,names())};const hit=read.hits.filter(h=>h.at<=to+2).at(-1);if(!hit||byHand||led.ref&&led.ref!==hit.ref&&hit.at-led.at<90||small)return;const k=hit.at+':'+hit.ref;if(pointed!==k){pointed=k;bring(hit.ref);}
 }
 const heardDone=()=>{const w=heard.trim();heard='';if(w){lastHeard=w;turns++;messages.push({role:'user',content:w});}},saidDone=()=>{const w=answer.trim();if(w)messages.push({role:'assistant',content:w});answer='';};
@@ -133,11 +145,11 @@ async function byPhone(reason=''){
   silent=0;if(BYE.test(text))return finish();const told=await type(text);if(phone!==me||!on)return;
   // Something was opened: the ears close, so that the film is not taken for a wish.
   if(small||watch.on){if(told)void shell.speak(told,tongue.voice);phone=null;now='asleep';paint();return;}
-  if(told){now='speaking';paint();ball.level(.7);await shell.speak(told,tongue.voice).catch(()=>{});}
+  if(told){now='speaking';aloud=told;paint();ball.level(.5);await shell.speak(told,tongue.voice).catch(()=>{});}
  }
 }
 shell.on('heard',m=>{if(phone&&m.text){byHand=false;caption(m.text,true);}});shell.on('loudness',m=>{if(phone&&now==='listening')ball.level(+m.text||0);});
-shell.on('saying',m=>{if(phone&&said.textContent){const at_=+m.text||0,hit=spots(said.textContent,names()).filter(h=>h.at<=at_+2).at(-1);if(hit&&!byHand&&!small)bring(hit.ref);ball.level(.35+Math.random()*.5);}});
+shell.on('saying',m=>{if(phone&&aloud){const at_=+m.text||0,hit=spots(aloud,names()).filter(h=>h.at<=at_+2).at(-1);if(hit&&!byHand&&!small)bring(hit.ref);spoken(aloud,at_);ball.level(.5);}});
 function finish(){if(phone)quietPhone();asked=false;clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();veil.replaceChildren();hung='';},450);}
 
 /* ---- typing ---- */
@@ -200,7 +212,7 @@ export function helper(x){
  Object.assign(input,{type:'text',placeholder:'أو اكتبلي',enterKeyHint:'send',autocomplete:'off'});input.setAttribute('aria-label','اكتب للمساعد');form.append(round('close','اقفل المساعد',()=>finish()),input,mic);form.onsubmit=e=>{e.preventDefault();const w=input.value;input.value='';input.blur();void type(w);};
  starts.append(...START.map(([t,i])=>{const b=button('start-of g',t,'',()=>void type(t));b.insertAdjacentHTML('afterbegin',icon(i));return b;}));setup.append(el('h2','','المساعد بيسمعك ويرد عليك'),el('p','soft','عشان الكلام يبقى طبيعي محتاج مفتاح Gemini مجاني من حسابك في جوجل. من غيره بيدوّر ويشغّل بصوت الموبايل'),keyForm(()=>{paint();start();}),button('row','كمّل من غير مفتاح','',()=>start()));
  canvas.onclick=()=>{if(small){small=false;paint();}else if(phone)shell.hush();else if(talk.on)talk.hush();else start();};
- const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';
+ const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';loose(call,'infinity.summon');
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
  return {open,back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
 }

@@ -1,5 +1,6 @@
 // The assistant: one conversation, typed in the search box or spoken, that knows the library and works the app.
 // While it lasts the page's posters follow what is said; afterwards everything is as it was.
+import {loose,partAt} from './loose.js';
 import {talker} from './talk.js';
 import {spots} from './speech-script.js';
 import {orbit} from './orbit.js';
@@ -54,7 +55,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   const steps=document.createElement('div');steps.className='orbit-steps';steps.hidden=true;page.append(steps);
   document.querySelector('#globalResults').after(page);
   const poster=row=>settings().images&&row.sources.map(image).find(Boolean)||'',versus=compareView({page,text,escape:e,number,image:poster,genre:g=>GENRES[g]?text(...GENRES[g]):g});
-  const mini=document.createElement('div');mini.className='talk-mini';mini.hidden=true;mini.innerHTML=`<button type="button" class="talk-orb" data-talk="orb">${bars}</button><p dir="auto"></p><button type="button" class="talk-end" data-talk="finish">×</button>`;document.body.append(mini);
+  const mini=document.createElement('div');mini.className='talk-mini';mini.hidden=true;mini.innerHTML=`<button type="button" class="talk-orb" data-talk="orb">${bars}</button><p dir="auto"></p><button type="button" class="talk-end" data-talk="finish">×</button>`;document.body.append(mini);loose(mini.querySelector('.talk-orb'),'infinity.talk.place',mini);
   const launch=document.querySelector('#smartOpen');if(launch)launch.innerHTML=`<span class="talk-orb" aria-hidden="true">${bars}</span>`;
   let called={name:'',wake:false,heard:[]},heardTurn=0,byHand=-1,heardWords='',everything={rows:[],tag:''},waiting=false,byeTimer=null,atWork=false;
   const hands=appHands({accounts,lastWords:()=>({turn:heardTurn,words:heardWords})});
@@ -81,7 +82,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(film&&returning==='starting')returning='playing';
     if(!film&&returning==='playing'){returning='';if(used&&shelf)setTimeout(()=>{if(!over()&&!scene.isOpen&&used){if(origin!==null)scrollTo({top:origin,behavior:'instant'});open();show(shelf.rows,shelf.tag,shelf.found);}},260);}
   }
-  function caption(words,me=false){scene.say(words,me);const p=mini.querySelector('p');p.textContent=me?'':words.slice(-220);clearTimeout(captionTimer);captionTimer=setTimeout(()=>{p.textContent='';},7000);}
+  function caption(words,me=false,rest=''){scene.say(words,me,rest);const p=mini.querySelector('p');p.textContent=me?'':words.slice(-220);clearTimeout(captionTimer);captionTimer=setTimeout(()=>{p.textContent='';},7000);}
   const IDEAS=()=>sports.isOn()?[text('ماتشات النهارده إيه؟','What matches are on today?'),text('إيه الماتشات الشغالة دلوقتي؟','Which matches are on now?'),sports.tableName()?text('وريني ترتيب '+sports.tableName(),'Show me the table of '+sports.tableName()):text('ماتشات بكرة','Matches tomorrow')]:[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
   const ideas=()=>IDEAS().map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('');
   const about=row=>{if(row.type==='match')return row.about;const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' · ');};
@@ -147,7 +148,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   const tell=(row,ref)=>row.type==='match'?{ref,...sports.brief(row.match)}:brief(row,ref);
   /** The voice has come this far: these words are written, and the title that it is at stands in front. */
   function follow(words,at){
-    if(mine)heardDone();if(at<reached)openAt=led.at=0;reached=at;answer=words;const end=words.slice(at).search(/\s/);caption(end<0?words:words.slice(0,at+end));
+    if(mine)heardDone();if(at<reached)openAt=led.at=0;reached=at;answer=words;const {text:part,from}=partAt(words,at,150),done=Math.max(0,at-from),end=part.slice(done).search(/\s/),k=end<0?part.length:done+end;caption(part.slice(0,k),false,part.slice(k));
     const hits=named(words).filter(h=>h.at<=at+2),hit=hits.at(-1);if(!hit)return;
     // It said itself which title it speaks of: another name in passing does not take the card away.
     if(led.ref&&led.ref!==hit.ref&&(hit.at<led.at||hit.at-led.at<90))return;const key=hits.length+':'+hit.ref;
