@@ -141,3 +141,15 @@ test('the relayed call outlives a failed answer and plays no piece twice',async 
  assert.ok(asked>=4);assert.equal(ended,false);
  assert.equal(started.length,2);assert.ok(started[0]>=0.2);assert.ok(Math.abs(started[1]-started[0]-0.2)<1e-9);
 });
+test('the map puts people under their countries, shows all of them, and keeps the signs apart',async()=>{
+ const {byCountry,frame,apart}=await import('../public/party/map.js'),{SPOTS,OUTLINES,HEIGHT}=await import('../public/party/world.js');
+ for(const c of ['EG','AE','SA','BH','SG','US','FR'])assert.ok(SPOTS[c],c);assert.ok(OUTLINES.EG&&!OUTLINES.AQ);for(const [x,y] of Object.values(SPOTS))assert.ok(x>=0&&x<=1000&&y>=0&&y<=HEIGHT+60);
+ const got=byCountry([{number:0,country:'AE'},{number:1,country:'EG'},{number:2,country:'EG'},{number:3,country:''},{number:4,country:'<b'}],SPOTS);assert.deepEqual(got.lands.map(l=>[l.code,l.people.length]),[['EG',2],['AE',1]]);assert.equal(got.unknown.length,2);
+ for(const list of [[],['EG'],['EG','AE'],['US','AU','BH']]){const at=list.map(c=>SPOTS[c]),[x,y,w,h]=frame(at,2,HEIGHT);assert.ok(Math.abs(w/h-2)<.01);for(const p of at)assert.ok(p[0]>=x&&p[0]<=x+w&&p[1]>=y&&p[1]<=y+h,list.join());}
+ const s=apart([{x:100,y:100,w:90,h:34},{x:110,y:104,w:90,h:34},{x:120,y:96,w:90,h:34}]);for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)assert.ok(Math.abs(s[i].x-s[j].x)>=90||Math.abs(s[i].y-s[j].y)>=34);
+});
+test('a message crosses the film at the pace of its length, and none runs over another',async()=>{
+ const {crossTime,laneFor}=await import('../public/party/lounge.js');assert.ok(crossTime(8,1440)>=6000&&crossTime(8,1440)<=7000);assert.ok(crossTime(120,1440)>crossTime(30,1440));assert.ok(crossTime(5000,1440)<=15000);
+ assert.deepEqual(laneFor([],{now:0,last:7000}),{lane:0,wait:0});assert.equal(laneFor([{clear:2000,end:7000}],{now:100,last:7000}).lane,1);
+ const full=Array(3).fill({clear:2000,end:12000});assert.deepEqual(laneFor(full,{now:1000,last:7000}),{lane:0,wait:4000});assert.equal(laneFor(full,{now:6000,last:7000}).wait,0);
+});

@@ -1,0 +1,24 @@
+// Draws the world of the watch party's map. usage: node make-world.mjs countries-110m.json public/party/world.js
+import {readFile,writeFile} from 'node:fs/promises';
+const [,,from,to]=process.argv,d=JSON.parse(await readFile(from,'utf8')),{scale:[sx,sy],translate:[tx,ty]}=d.transform;
+const arcs=d.arcs.map(a=>{let x=0,y=0;return a.map(([p,q])=>[(x+=p)*sx+tx,(y+=q)*sy+ty]);}),arc=i=>i<0?[...arcs[~i]].reverse():arcs[i],ringOf=r=>r.flatMap((i,n)=>n?arc(i).slice(1):arc(i));
+// A land that crosses the edge of the map is cut there, and each part drawn on its own side.
+const cut=(ring,edge,keep)=>{const out=[];for(let i=0;i<ring.length;i++){const a=ring[i],b=ring[(i+1)%ring.length],ia=keep(a[0]),ib=keep(b[0]);if(ia)out.push(a);if(ia!==ib)out.push([edge,a[1]+(b[1]-a[1])*(edge-a[0])/(b[0]-a[0])]);}return out;};
+const sides=ring=>{let turn=0;const open=ring.map(([x,y],i)=>{if(i){const d=x-ring[i-1][0];if(d>180)turn-=360;else if(d<-180)turn+=360;}return [x+turn,y];});if(open.every(p=>Math.abs(p[0])<=180))return [ring];return [-360,0,360].map(s=>{const c=cut(cut(open.slice(0,-1).map(([x,y])=>[x+s,y]),180,x=>x<=180),-180,x=>x>=-180);return c.length>2?[...c,c[0]]:[];}).filter(c=>c.length);};
+// The Equal Earth projection, 1000 wide.
+const M=Math.sqrt(3)/2,raw=(lon,lat)=>{const t=Math.asin(M*Math.sin(lat*Math.PI/180)),t2=t*t,t6=t2**3;return [lon*Math.PI/180*Math.cos(t)/(M*(1.340264-3*.081106*t2+t6*(7*.000893+9*.003796*t2))),t*(1.340264-.081106*t2+t6*(.000893+.003796*t2))];};
+const W=raw(180,0)[0],TOP=raw(0,83.7)[1],K=500/W,at=(lon,lat)=>{const [x,y]=raw(lon,lat);return [(x+W)*K,(TOP-y)*K];};
+const en=new Intl.DisplayNames(['en'],{type:'region'}),codes=new Map();for(let a=65;a<91;a++)for(let b=65;b<91;b++){const c=String.fromCharCode(a,b);let n='';try{n=en.of(c);}catch{}if(n&&n!==c&&!codes.has(n))codes.set(n,c);}
+const OWN={'W. Sahara':'EH','United States of America':'US','Dem. Rep. Congo':'CD','Dominican Rep.':'DO','Falkland Is.':'FK','Fr. S. Antarctic Lands':'','Côte d\'Ivoire':'CI','Central African Rep.':'CF','Congo':'CG','Eq. Guinea':'GQ','eSwatini':'SZ','Palestine':'PS','Myanmar':'MM','Solomon Is.':'SB','Czechia':'CZ','N. Cyprus':'CY','Somaliland':'SO','Bosnia and Herz.':'BA','Macedonia':'MK','Turkey':'TR','S. Sudan':'SS','Trinidad and Tobago':'TT','Antarctica':'','Kosovo':'XK'};
+const world={},unknown=[];
+for(const g of d.objects.countries.geometries){const n=g.properties.name,code=n in OWN?OWN[n]:codes.get(n);if(code===undefined){unknown.push(n);continue;}if(!code)continue;
+  const box=world[code]||={path:'',best:0,at:null};for(const poly of g.type==='Polygon'?[g.arcs]:g.arcs)for(const [k,r] of poly.entries()){
+    for(const part of sides(ringOf(r))){const p=part.map(([x,y])=>at(x,y));let area=0,cx=0,cy=0;for(let i=0;i<p.length-1;i++){const f=p[i][0]*p[i+1][1]-p[i+1][0]*p[i][1];area+=f;cx+=(p[i][0]+p[i+1][0])*f;cy+=(p[i][1]+p[i+1][1])*f;}
+    if(!k&&Math.abs(area)>box.best&&(n!=='N. Cyprus'&&n!=='Somaliland')){box.best=Math.abs(area);box.at=[cx/(3*area),cy/(3*area)];}
+    let last='';const pts=p.map(([x,y])=>x.toFixed(1)+' '+y.toFixed(1)).filter(s=>s!==last&&(last=s,true));if(pts.length>2)box.path+='M'+pts.join('L')+'Z';}}}
+if(unknown.length)throw Error('no code for '+unknown);
+// Lands too small for this outline: only their place is known.
+const SMALL={BH:[50.55,26.07],SG:[103.82,1.35],MT:[14.45,35.9],HK:[114.17,22.32],MO:[113.55,22.2],MV:[73.5,4.18],MU:[57.55,-20.3],KM:[43.3,-11.7],CV:[-23.6,15.1],SC:[55.45,-4.68],ST:[6.6,.2],AD:[1.52,42.51],MC:[7.42,43.74],SM:[12.46,43.94],VA:[12.45,41.9],LI:[9.55,47.16],GI:[-5.35,36.14],JE:[-2.13,49.2],GG:[-2.58,49.45],IM:[-4.5,54.2],FO:[-6.9,62],AX:[20,60.2],RE:[55.53,-21.1],YT:[45.15,-12.8],BB:[-59.54,13.19],GD:[-61.68,12.1],LC:[-60.98,13.9],VC:[-61.2,13.2],DM:[-61.35,15.4],AG:[-61.8,17.1],KN:[-62.75,17.3],MQ:[-61,14.65],GP:[-61.55,16.2],AW:[-69.97,12.52],CW:[-69,12.17],SX:[-63.05,18.03],MF:[-63.08,18.08],BM:[-64.75,32.3],KY:[-81.25,19.3],TC:[-71.8,21.8],VG:[-64.6,18.4],VI:[-64.8,18.1],AI:[-63.05,18.2],GF:[-53.1,3.95],WS:[-172.1,-13.75],TO:[-175.2,-21.2],FM:[158.2,6.9],PW:[134.6,7.5],MH:[171.2,7.1],KI:[173,1.4],NR:[166.93,-.52],TV:[179.2,-8.5],PF:[-149.5,-17.6],GU:[144.8,13.45],AS:[-170.7,-14.3],MP:[145.7,15.2],CK:[-159.8,-21.2]};
+const spots=Object.fromEntries([...Object.entries(world).map(([k,v])=>[k,v.at.map(n=>+n.toFixed(1))]),...Object.entries(SMALL).filter(([k])=>!world[k]).map(([k,p])=>[k,at(...p).map(n=>+n.toFixed(1))])].sort());
+const H=Math.ceil(at(0,-56)[1]);await writeFile(to,`// Made by tools/make-world.mjs from Natural Earth (public domain) by way of world-atlas (ISC). Outlines by country, 1000 wide.\nexport const HEIGHT=${H};\nexport const OUTLINES={${Object.keys(world).sort().map(k=>`${k}:'${world[k].path}'`).join(',\n')}};\nexport const SPOTS=${JSON.stringify(spots)};\n`);
+console.log(Object.keys(world).length,'countries',Object.keys(spots).length,'places, height',H);

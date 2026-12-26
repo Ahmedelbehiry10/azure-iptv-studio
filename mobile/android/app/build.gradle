@@ -5,7 +5,7 @@ def pages = tasks.register('pages', Sync) {
     into layout.buildDirectory.dir('pages')
     from('../../www') { into 'www' }
     from('../../../public/party') {
-        include 'rtc.js', 'call.js', 'voice.js', 'gate.js', 'mic.js', 'media.js', 'wire.js', 'lounge.js', 'scene.js', 'online.js', 'qr.js', '*.woff2', 'scenes/*.webp'
+        include 'rtc.js', 'call.js', 'voice.js', 'gate.js', 'mic.js', 'media.js', 'wire.js', 'lounge.js', 'scene.js', 'map.js', 'world.js', 'online.js', 'qr.js', '*.woff2', 'scenes/*.webp'
         into 'www/party'
     }
     from('../../../public/shared') {

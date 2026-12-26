@@ -30,7 +30,7 @@ export function lanIP(){return lanIPs()[0]?.address}
 export async function createParty(ip,certificate){
  if(ip===undefined)ip=(await partyNetworks())[0]?.address;
  if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
- const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','call.js','voice.js','gate.js','lounge.js','media.js','lounge.css','scene.js','alexandria.woff2','alexandria-ar.woff2',...SCENES].map(async f=>
+ const files=new Map(await Promise.all(['guest.html','guest.js','rtc.js','call.js','voice.js','gate.js','lounge.js','media.js','lounge.css','scene.js','map.js','world.js','alexandria.woff2','alexandria-ar.woff2',...SCENES].map(async f=>
   [f==='guest.html'?'/':'/'+f,await readFile(new URL('../public/party/'+f,import.meta.url))])));
  const guests=new Map(),invite=key(),owner=key(),expires=Date.now()+4*3600000;
  const social=socialRoom(guests);

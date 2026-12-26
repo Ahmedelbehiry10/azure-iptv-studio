@@ -33,3 +33,5 @@ https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2
 Speech: OpenAI Whisper multilingual small (Q5_1) and whisper.cpp 1.8.2 (MIT).
 https://github.com/openai/whisper
 https://github.com/ggml-org/whisper.cpp
+Map of the watch party: Natural Earth 1:110m (public domain) by way of world-atlas 2.0.2 (ISC), drawn by tools/make-world.mjs.
+https://github.com/topojson/world-atlas
