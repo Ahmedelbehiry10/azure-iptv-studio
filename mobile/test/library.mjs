@@ -43,12 +43,14 @@ try{
  // The first channel gives only the stream, the second only the list.
  for(const k of [0,1]){await phone.run(k=>document.querySelectorAll('.chan-go')[k].click(),k);await sleep(2000);await until('channel '+k,()=>phone.run(()=>{const s=document.querySelector('.s-live');return s.classList.contains('has-tv')&&!s.classList.contains('is-stuck')&&!s.classList.contains('has-error');}),40000);await sleep(2500);
   const hole=await phone.run(()=>{const r=document.querySelector('.tv-hole').getBoundingClientRect(),d=devicePixelRatio;return [Math.floor(r.width*d)-4,Math.floor(r.height*d)-4,Math.ceil(r.x*d)+2,Math.ceil(r.y*d)+2].join(':');});report.live.push(colours(shot('channel'),hole));}
- await click('.tv-hole');await at('watch');await sleep(2500);shot('channel-whole');adb('shell','input','keyevent','4');await at('live');await click('.tv-line .round');
+ await click('.tv-hole');await at('watch');if(!wide)await until('the phone on its side',()=>phone.run(()=>innerWidth>innerHeight),15000);await sleep(2500);await click('.s-watch .fit');await sleep(1500);report.filled=colours(shot('channel-whole'));
+ const one=await phone.run(()=>document.querySelector('.s-watch .head h2').textContent);await click('.s-watch [aria-label="القناة اللي بعدها"]');await until('the next channel',()=>phone.run(n=>document.querySelector('.s-watch .head h2').textContent!==n,one));await sleep(1500);
+ await click('.s-watch [aria-label="اعرض على التليفزيون"]');await until('the ways to a television',()=>phone.run(()=>document.querySelectorAll('.sheet .tv-row').length>1&&!document.querySelector('.is-looking')));await sleep(900);shot('televisions');await click('.sheet header .round');await sleep(900);adb('shell','input','keyevent','4');await at('live');await sleep(2500);await click('.tv-line .round');
  // A new start of the app: the subscription and its library are kept on the phone.
  report.problems=phone.problems;phone.close();adb('shell','am','force-stop',APP);await open();await until('the library again',()=>phone.run(()=>!!document.querySelector('.s-home .lead')&&!!document.querySelector('.begun')),20000);await sleep(3500);shot('again');report.problems.push(...phone.problems);
  // The subscription is taken away, with all that was kept of it.
  await click('.s-home [aria-label="أنا"]');await at('me');await click('.subs .row');await sleep(900);await click('.sheet .is-bad');await sleep(900);await click('.sheet .is-bad');await at('home');report.away=await until('the empty first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));
- if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.small<2||!/كمّل/.test(report.again))throw Error('not right');
+ if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.filled<60||report.small<2||!/كمّل/.test(report.again))throw Error('not right');
  report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');report.page=await phone.run(()=>document.body.dataset.s+' '+document.body.className+' '+document.querySelector('#note').textContent);}catch{}}
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();seller.close();setTimeout(()=>process.exit(),500);

@@ -164,7 +164,7 @@ function go(s,back=false){
  if(s===now&&s!=='home')return;if(now==='scan'&&s!=='scan')dark();closeSheet();
  // A page that stands over another one is left to where it was opened from.
  if(!back&&['find','title','join','me','nights'].includes(s)&&s!==now&&now!=='watch')from.push(now);if(ROOTS[s]&&!['me','nights'].includes(s))from=[];
- const was=now;now=s;document.body.dataset.s=s;if(was==='live'&&s!=='watch'&&watch.live)watch.stop();
+ const was=now;now=s;document.body.dataset.s=s;if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
  if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='nights')paintNights();if(s==='me')paintMe();if(s==='scan')scan();
  if(s==='home'){paintHome();showLead();}if(s==='movies')show1('movie',was);if(s==='series')show1('series',was);if(s==='live'){if(was!=='watch'||!S.live.firstChild)paintLive();}if(s==='find'&&!back)paintFind();if(s==='join')paintJoin();if(s==='title'){showTitle();if(back||was==='watch')paintTitle(false);}
  const tab=ROOTS[s];tabs.classList.toggle('is-on',s in ROOTS);TABS.forEach(([k],n)=>{const b=tabs.children[n+1];if(k===tab){b.setAttribute('aria-current','page');tabs.style.setProperty('--n',n);}else b.removeAttribute('aria-current');});tabs.classList.toggle('is-none',!tab);

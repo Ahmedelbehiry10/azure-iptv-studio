@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [design/royal-gold]
-    paths: ['mobile/**', 'public/party/**', 'public/shared/nova-search.js', '.github/workflows/android.yml']
+    paths: ['mobile/**', 'public/party/**', 'public/shared/nova-search.js', 'public/vendor/hls.min.js', 'desktop/tv-page.js', '.github/workflows/android.yml']
 permissions:
   contents: read
 concurrency:
@@ -28,7 +28,7 @@ jobs:
         working-directory: mobile/android
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-        run: gradle --no-daemon --warning-mode=summary assembleDebug assembleRelease lintRelease
+        run: gradle --no-daemon --warning-mode=summary testReleaseUnitTest assembleDebug assembleRelease lintRelease
       - run: |
           mkdir out
           cp mobile/android/app/build/outputs/apk/release/app-release.apk out/Infinity_Studio_Android.apk

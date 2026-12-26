@@ -112,7 +112,7 @@ export async function paintLive(){
  const s=S.live;if(!lib.sizes.live)return empty(s);
  const cats=await lib.cats('live'),mine=lib.loved('live');if(liveAsk.cat==='♥'&&!mine.length||liveAsk.cat&&liveAsk.cat!=='♥'&&!cats.some(c=>c.id===liveAsk.cat))liveAsk.cat='';
  const head=app.bar(el('h1','','القنوات'),el('span','ends'));head.lastChild.append(round('find','ابحث',()=>app.go('find')));
- const tv=el('div','tv'),hole=el('button','tv-hole');hole.type='button';hole.setAttribute('aria-label','املى الشاشة');hole.onclick=()=>app.go('watch');hole.innerHTML='<i class="spin"></i>'+icon('full');const line=el('div','tv-line');line.append(el('span','tv-said'),round('close','اقفل القناة',()=>{watch.stop();paintStage();for(const x of s.querySelectorAll('.chan.is-on'))x.classList.remove('is-on');},''));tv.append(hole,line);
+ const tv=el('div','tv'),hole=el('button','tv-hole');hole.type='button';hole.setAttribute('aria-label','املى الشاشة');hole.onclick=()=>watch.full();hole.innerHTML='<i class="spin"></i>'+icon('full');const line=el('div','tv-line');line.append(el('span','tv-said'),round('close','اقفل القناة',()=>{watch.stop();paintStage();for(const x of s.querySelectorAll('.chan.is-on'))x.classList.remove('is-on');},''));tv.append(hole,line);
  const scroll=el('div','scroll'),list=el('div','chans'),side=el('div','side');scroll.append(list);side.append(head,tv,chips(cats,liveAsk.cat,id=>{liveAsk.cat=id;paintLive();},[['','الكل'],...(mine.length?[['♥','قنواتك']]:[])]));s.replaceChildren(side,scroll);
  order=[];await endless(scroll,list,async from=>{const r=liveAsk.cat==='♥'?{total:mine.length,rows:from?[]:mine}:await lib.list('live',{cat:liveAsk.cat,from,n:60});order.push(...r.rows);return r;},chanRow);scroll.append(el('div','dock-gap'));paintStage();
 }
@@ -213,4 +213,4 @@ lib.hear(m=>{
  if(m.event==='reading'){reading[m.type]=m.n||0;const p=S.home.querySelector('.start .soft'),n=Object.values(reading).reduce((a,b)=>a+b,0);if(!lib.full&&p&&n&&Date.now()-drawn>200){drawn=Date.now();p.textContent=`وصلنا لـ ${count(n)} عنوان`;}}
  if(m.event==='part'){const had=lib.sizes[m.type];lib.sizes=m.sizes;if(!had&&m.sizes[m.type])repaint();}
 });
-export function pages(x){S=x.S;app=x;return {paintHome,paintShelf,paintLive,paintFind,paintTitle,paintJoin};}
+export function pages(x){S=x.S;app=x;app.stage=paintStage;return {paintHome,paintShelf,paintLive,paintFind,paintTitle,paintJoin};}

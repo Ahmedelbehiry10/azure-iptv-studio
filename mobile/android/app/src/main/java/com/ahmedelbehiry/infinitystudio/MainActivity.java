@@ -54,6 +54,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -76,6 +77,7 @@ public final class MainActivity extends Activity {
     private Accounts accounts;
     private Library library;
     private Player player;
+    private Tv tv;
     private JavaScriptReplyProxy line;
     private String link = "";
     private PermissionRequest asked;
@@ -89,6 +91,11 @@ public final class MainActivity extends Activity {
     private final BroadcastReceiver keys = new BroadcastReceiver() {
         @Override
         public void onReceive(Context from, Intent what) {
+            if (TvService.STOP.equals(what.getAction())) {
+                quit();
+                tell("tv-refused", "stopped");
+                return;
+            }
             String key = what.getStringExtra("key");
             if (key != null) tell("act", key);
         }
@@ -104,6 +111,14 @@ public final class MainActivity extends Activity {
         accounts = new Accounts(this);
         library = new Library(this, accounts);
         player = new Player(this, work, this::tell);
+        tv = new Tv(name -> {
+            try (InputStream in = getAssets().open("tv/" + name)) {
+                return all(in);
+            }
+        }, (event, text) -> runOnUiThread(() -> {
+            tell(event, text);
+            if (!tv.on()) TvService.hide(this);
+        }));
         frame.addView(player.stage);
         setContentView(frame);
         ViewCompat.setOnApplyWindowInsetsListener(frame, (view, all) -> {
@@ -114,7 +129,9 @@ public final class MainActivity extends Activity {
         });
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         small = getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
-        ContextCompat.registerReceiver(this, keys, new IntentFilter(PRESSED), ContextCompat.RECEIVER_NOT_EXPORTED);
+        IntentFilter pressed = new IntentFilter(PRESSED);
+        pressed.addAction(TvService.STOP);
+        ContextCompat.registerReceiver(this, keys, pressed, ContextCompat.RECEIVER_NOT_EXPORTED);
         // Coming back from the list of recent apps brings the old invitation again. It was seen already.
         boolean seen = saved != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         link = seen ? "" : invitation(getIntent());
@@ -134,6 +151,7 @@ public final class MainActivity extends Activity {
         line = null;
         // A page that starts again knows nothing of a film that still runs.
         player.stop();
+        quit();
         page = new WebView(this);
         // The film is behind the page, which leaves its own ground out while one runs.
         page.setBackgroundColor(Color.TRANSPARENT);
@@ -239,13 +257,39 @@ public final class MainActivity extends Activity {
                 break;
             case "play":
                 try {
-                    play(ask);
+                    play(ask, "");
                 } catch (IOException e) {
                     fail(back, "address");
                 }
                 break;
             case "film":
                 player.act(ask);
+                break;
+            case "tvs":
+                work.execute(() -> {
+                    try {
+                        back.put("list", tv.find());
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        fail(back, "line");
+                    }
+                    say(to, back);
+                });
+                return;
+            case "tv":
+                try {
+                    play(ask, ask.getString("tv"));
+                } catch (IOException e) {
+                    fail(back, "address");
+                }
+                break;
+            case "tv-do":
+                tv.act(ask.getString("cmd"), ask.optDouble("v", 0));
+                break;
+            case "tv-stop":
+                quit();
+                break;
+            case "mirror":
+                back.put("ok", mirror());
                 break;
             case "stop":
                 player.stop();
@@ -267,7 +311,8 @@ public final class MainActivity extends Activity {
 
     /* ---- the film of the subscription, which the phone plays under the page ---- */
 
-    private void play(JSONObject ask) throws JSONException, IOException {
+    /** With the number of a television the film goes there, and this phone lets go of it: many subscriptions allow one line. */
+    private void play(JSONObject ask, String screen) throws JSONException, IOException {
         JSONObject account = accounts.find(ask.getString("account"));
         if (account == null) throw new IOException("gone");
         Map<String, String> headers = new HashMap<>();
@@ -278,7 +323,53 @@ public final class MainActivity extends Activity {
         if ("xtream".equals(account.getString("kind"))) ways.addAll(Accounts.film(account, ask.getString("type"), ask.getString("i"), ask.optString("e")));
         if (!own.isEmpty()) ways.add(Net.address(null, own).toString());
         if (ways.isEmpty()) throw new IOException("address");
-        player.play(ask, ways, headers, accounts.hosts());
+        if (screen.isEmpty()) {
+            quit();
+            player.play(ask, ways, headers, accounts.hosts());
+            return;
+        }
+        player.stop();
+        String title = ask.optString("title", "Infinity Studio");
+        TvService.show(this, title.substring(0, Math.min(200, title.length())));
+        tv.play(screen, ask.getString("token"), title, ask.optBoolean("live"), Math.max(0, ask.optDouble("at", 0)), Math.max(0, ask.optDouble("whole", 0)), ways, headers, accounts.hosts());
+    }
+
+    private void quit() {
+        tv.stop();
+        TvService.hide(this);
+    }
+
+    /** The page of the phone that shows its whole screen on a television. Every maker puts it somewhere else. */
+    private boolean mirror() {
+        for (String page : new String[]{"com.samsung.wfd.LAUNCH_WFD_PICKER_DLG", android.provider.Settings.ACTION_CAST_SETTINGS, "android.settings.WIFI_DISPLAY_SETTINGS"}) try {
+            startActivity(new Intent(page));
+            return true;
+        } catch (android.content.ActivityNotFoundException | SecurityException other) {
+            // The next one.
+        }
+        return false;
+    }
+
+    /** The keys at the side of the phone turn the television up and down while it has the film. */
+    @Override
+    public boolean onKeyDown(int key, android.view.KeyEvent press) {
+        if (tv.on() && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            tv.act("louder", key == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 5 : -5);
+            return true;
+        }
+        return super.onKeyDown(key, press);
+    }
+
+    @Override
+    public boolean onKeyUp(int key, android.view.KeyEvent press) {
+        return tv.on() && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) || super.onKeyUp(key, press);
+    }
+
+    private static byte[] all(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[16384];
+        for (int n; (n = in.read(b)) > 0; ) out.write(b, 0, n);
+        return out.toByteArray();
     }
 
     /** The part of the page that the film shows through. Without a size it is all of it. */
@@ -590,6 +681,8 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         unregisterReceiver(keys);
         player.stop();
+        quit();
+        tv.close();
         library.close();
         work.shutdownNow();
         if (page != null) {

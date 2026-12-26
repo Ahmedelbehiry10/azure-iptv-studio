@@ -166,7 +166,8 @@ final class Player implements androidx.media3.common.Player.Listener {
                 exo.setPlaybackSpeed((float) Math.min(3, Math.max(0.25, ask.getDouble("v"))));
                 break;
             case "fit":
-                shape.setResizeMode(ask.optBoolean("crop") ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                // Filled means that every part of the picture is still there: nothing is cut off.
+                shape.setResizeMode(ask.optBoolean("fill") ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
                 break;
             case "words":
                 words.setFractionalTextSize(0.055f * (float) Math.min(2, Math.max(0.5, ask.getDouble("v"))));

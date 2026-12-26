@@ -57,3 +57,12 @@ test('the word of a subscription stays with the phone, and a server cannot send 
 test('a question to the reader beside the page never covers the number that its answer comes back under',()=>{
  for(const m of file('mobile/www/library.js').matchAll(/ask\('[a-z]+',(\{[^}]*\})/g))assert.doesNotMatch(m[1],/(?:^\{|,)\s*(?:id|op)\s*[,:}]/,m[0]);
 });
+test('the film fills the screen without losing a part of the picture, and only lying down',()=>{
+ const p=java('Player'),w=file('mobile/www/watch.js');assert.match(p,/RESIZE_MODE_FILL/);assert.doesNotMatch(p,/RESIZE_MODE_ZOOM/);assert.match(w,/\{fill:fill&&wide\(\)\}/);
+ assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/zap','القناة اللي قبلها'/);
+});
+test('every reason that a television gives has words on the phone, and the page never tells it the subscription',()=>{
+ const w=file('mobile/www/watch.js'),far=w.slice(w.indexOf('FAR={'),w.indexOf('};',w.indexOf('FAR={'))),t=java('Tv');
+ for(const why of ['format','away','unasked','noanswer','lost','screen'])assert.match(far,new RegExp('\\b'+why+':'),why);
+ assert.match(t,/"tv-code"/);assert.match(java('Relay'),/guest\.equals\(ask\.peer\)/);assert.match(java('TvPage'),/ask\.host\.equals\(at\)/);
+});

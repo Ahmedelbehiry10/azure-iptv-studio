@@ -12,6 +12,9 @@ def pages = tasks.register('pages', Sync) {
         include 'nova-search.js'
         into 'www/shared'
     }
+    // The page for the browser of a television is the one of the Windows app too.
+    from('../../../desktop/tv-page.js') { into 'tv' }
+    from('../../../public/vendor/hls.min.js') { into 'tv' }
 }
 
 android {
@@ -22,7 +25,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.1.0'
+        versionName = '1.2.0'
     }
     signingConfigs {
         release {
@@ -39,6 +42,7 @@ android {
         release { signingConfig = System.getenv('SIGNING_STORE') ? signingConfigs.release : signingConfigs.debug }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    testOptions { unitTests.returnDefaultValues = true }
     sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('pages').get().asFile] } }
 }
 tasks.named('preBuild') { dependsOn pages }
@@ -50,4 +54,6 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.11.2'
     implementation 'androidx.media3:media3-exoplayer-hls:1.11.2'
     implementation 'androidx.media3:media3-ui:1.11.2'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
 }

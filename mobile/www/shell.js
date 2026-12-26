@@ -32,6 +32,8 @@ export const shell={
  play:x=>ask('play',x),film:(cmd,x={})=>quiet('film',{...x,cmd}),stop:()=>quiet('stop'),
  /** Where the film shows through the page. Nothing means everywhere. */
  place:(at,ground)=>quiet('place',{...at,ground}),
+ /* ---- the televisions of the home ---- */
+ tvs:()=>ask('tvs').then(m=>m.list||[]),tv:x=>ask('tv',x),tvDo:(cmd,v=0)=>quiet('tv-do',{cmd,v}),tvStop:()=>quiet('tv-stop'),mirror:()=>ask('mirror').then(m=>!!m.ok,()=>false),
  level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };
