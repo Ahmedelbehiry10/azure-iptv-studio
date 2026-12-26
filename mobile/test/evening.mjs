@@ -1,7 +1,7 @@
 // An evening on an Android phone: the installed app joins a room of this computer, sees the film, talks and leaves.
 // Needs `adb` with one device, the app installed, and Chrome. node mobile/test/evening.mjs OUTPUT_FOLDER
 import {execFileSync,spawn} from 'node:child_process';
-import {mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
+import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {createParty} from '../../desktop/party.mjs';
@@ -20,10 +20,13 @@ async function pageOf(port,which=()=>true){
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const web=await serveMobile(),room=await createParty(ip),own=(action,x={})=>room.handle({token:room.owner,action,...x}),say=data=>own('social',{data});
 const chrome=spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--remote-debugging-port=9333','--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'host-')),web.url+'mark.svg'],{stdio:'ignore'});
-let shots=0,phone,running=true;const shot=name=>writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
+let shots=0,phone,talk,running=true;/** What the computer under the emulator says, for an emulator that goes away by itself. */
+const under=()=>['free -m','ps aux --sort=-rss | cut -c1-150 | head -12','sudo dmesg | tail -40','ls -la /tmp/android-runner'].map(c=>{try{return '$ '+c+'\n'+execFileSync('sh',['-c',c],{timeout:9000});}catch(e){return c+' '+e.message;}}).join('\n');
+const lived=()=>{try{return execFileSync('sh',['-c','ps -C qemu-system-x86_64-headless,qemu-system-x86_64 -o rss=,etimes= ; free -m | sed -n 2p'],{timeout:5000}).toString().trim().replace(/\s+/g,' ');}catch{return 'gone';}};const steps=[],watch=setInterval(()=>steps.push(new Date().toISOString().slice(11,19)+' '+lived()),3000);const shot=name=>writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
 const report={};
 try{
  const host=await pageOf(9333,p=>p.url.includes('mark.svg'));
+ await until('the page of the host',()=>host.run(()=>document.readyState==='complete'&&location.pathname==='/mark.svg'));
  const art=await host.run(()=>{
   const make=()=>document.createElementNS('http://www.w3.org/1999/xhtml','canvas'),c=make();c.width=640;c.height=360;const x=c.getContext('2d');let t=0;
   const draw=()=>{t++;const g=x.createLinearGradient(0,0,640,360);g.addColorStop(0,'#2b1408');g.addColorStop(.5,'#c2622a');g.addColorStop(1,'#f3d38f');x.fillStyle=g;x.fillRect(0,0,640,360);x.fillStyle='#fff6dc';x.beginPath();x.arc(320+Math.sin(t/30)*180,150,46,0,7);x.fill();x.fillStyle='#120a06';x.beginPath();x.moveTo(0,360);for(let i=0;i<=640;i+=40)x.lineTo(i,270+Math.sin(i/70+t/40)*26);x.lineTo(640,360);x.fill();};draw();setInterval(draw,50);
@@ -40,7 +43,9 @@ try{
  // Android explains the full screen once to every person, in a window of its own that takes the first press of back.
  adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');
  for(const p of ['RECORD_AUDIO','CAMERA'])adb('shell','pm','grant',APP,'android.permission.'+p);
- adb('logcat','-c');adb('shell','am','start','-W','-n',APP+'/.MainActivity');
+ // The other apps of a slow emulator may stop answering. Their windows are not part of this evening.
+ adb('shell','settings','put','global','hide_error_dialogs','1');
+ adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));adb('shell','am','start','-W','-n',APP+'/.MainActivity');
  const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);
  phone=await pageOf(9334);report.webview=await phone.run(()=>navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]);
  await until('the first screen',()=>phone.run(()=>document.body.dataset.s==='empty'));await sleep(5000);shot('home');
@@ -66,5 +71,5 @@ try{
  report.problems=phone.problems;
  if(report.film.paused||report.problems.length||!report.lying||report.small.paused||report.small.moved<=0||!/تحفة/.test(report.small.said))throw Error('not right');
  report.result='PASSED';
-}catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');}catch{}try{writeFileSync(path.join(out,'log.txt'),adb('logcat','-d','-t','600'));}catch{}}
-running=false;writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();own('stop');chrome.kill();web.close();setTimeout(()=>process.exit(),500);
+}catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{writeFileSync(path.join(out,'host.txt'),steps.join('\n')+'\n'+under());}catch{}try{shot('failed');}catch{}}
+running=false;clearInterval(watch);talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();try{own('stop');}catch{}chrome.kill();web.close();setTimeout(()=>process.exit(),500);
