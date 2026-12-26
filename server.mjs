@@ -34,6 +34,7 @@ import { Readable } from 'node:stream';
 import { readXmltv, programmesFor, channelKey } from './desktop/xmltv.mjs';
 import {sportsBoard} from './desktop/sports-board.mjs';
 import {matchReminders} from './desktop/sports-remind.mjs';
+import {sportsTables} from './desktop/sports-tables.mjs';
 import {crestStore} from './desktop/crests.mjs';
 import { spawn } from 'node:child_process';
 import { normalizeXtreamItems, flattenEpisodes, isDirectDownloadExtension, episodeFilename, safeFilename } from './public/shared/nova-core.js';
@@ -111,6 +112,7 @@ const enrichment=publicMetadata({resolveIdentity:(name,options)=>identityIndex.r
 const crest=crestStore();
 const sports=sportsBoard({dir:DATA_DIR,fetchImpl:(...args)=>metadataSource(...args)});
 const remind=matchReminders({dir:DATA_DIR,board:sports});
+const tables=sportsTables({dir:DATA_DIR,board:sports,fetchImpl:(...args)=>metadataSource(...args)});
 /** The matches renew themselves: shortly after the start, every twenty minutes, and sooner after a time without the internet. */
 let sportsAt=0;const renewSports=(force=false)=>{if(!force&&Date.now()-sportsAt<(sports.state().trouble?4:19)*60000)return;sportsAt=Date.now();return sports.wanted().then(yes=>yes&&sports.renew()).catch(()=>{});};
 setTimeout(renewSports,20000).unref();const sportsTimer=setInterval(()=>void renewSports(),5*60000);sportsTimer.unref();
@@ -1425,6 +1427,8 @@ async function route(req, res) {
     if(req.method==='POST'&&path==='/api/sports/remind')return json(res,await remind.set(await readJson(req,2000)));
     if(req.method==='POST'&&path==='/api/sports/fix')return json(res,await sports.fix(await readJson(req,4000)));
     if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,{...menu,remind:await remind.view()});}
+    if(req.method==='GET'&&path==='/api/sports/table')return json(res,await tables.table(reqUrl.searchParams.get('league')||''));
+    if(req.method==='GET'&&path==='/api/sports/team')return json(res,await tables.results(reqUrl.searchParams.get('league')||'',reqUrl.searchParams.get('team')||''));
     if(req.method==='GET'&&path==='/api/sports/live')return json(res,await sports.live());
     if(req.method==='GET'&&path==='/api/sports/matches'){const got=await sports.matches({everything:reqUrl.searchParams.get('all')==='1',...(reqUrl.searchParams.get('past')==='1'?{from:Date.now()-48*36e5}:{})});return json(res,{...got,matches:await remind.mark(got.matches)});}
     if(req.method==='GET'&&path==='/api/sports/crest'){try{const {data,type}=await crest(reqUrl.searchParams.get('u')||'');res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});return res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});return res.end();}}

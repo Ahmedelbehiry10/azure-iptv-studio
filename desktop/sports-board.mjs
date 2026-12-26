@@ -1,6 +1,6 @@
 // The matches of the coming month: fetched from the public pages, joined, kept on this computer and renewed by themselves.
 import {readFile,writeFile,rename} from 'node:fs/promises';import {join} from 'node:path';
-import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,nextOf,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf,idFromName} from './sports-leagues.mjs';import {joinMatches,team,nationOf} from './sports-join.mjs';import {NATIONS,ZONES} from './national-teams.mjs';import {readChannel} from '../public/shared/sports-channels.js';
+import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,nextOf,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf,idFromName} from './sports-leagues.mjs';import {joinMatches,team,nationOf,SEED} from './sports-join.mjs';import {hasTable} from './sports-tables.mjs';import {NATIONS,ZONES} from './national-teams.mjs';import {readChannel} from '../public/shared/sports-channels.js';
 const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
 /** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
 export const freshFor=(ahead,live=false)=>live?45e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
@@ -61,7 +61,7 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books=
   const hasTeam=m=>mine.teams.length>0&&[m.home,m.away].some(t=>t&&!t.name.includes('|')&&mine.teams.some(x=>playsFor(x,m,t))),follows=m=>mine.leagues.includes(m.league)||hasTeam(m);
   const infos=new Map();
   const leagueInfo=id=>{const l=byId.get(id)||infos.get(id)||findLeague(id);if(l)infos.set(id,l);return l;},findLeague=id=>[...new Set([...data.names,...Object.values(data.fg).flatMap(d=>d.rows.map(r=>r.league)),...Object.values(data.yk).flatMap(d=>d.rows.map(r=>r.league))])].map(leagueOf).find(l=>l.id===id)||null;
-  const card=({id,name,en,group,country,sport,nations,q})=>({id,name,en,group,country,sport,...(nations?{nations}:{}),...(q?{q}:{})});
+  const card=({id,name,en,group,country,sport,nations,q})=>({id,name,en,group,country,sport,...(hasTable(byId.get(id))?{table:true}:{}),...(nations?{nations}:{}),...(q?{q}:{})});
   /** What the person can choose from: what is being played or begins within the month, and whatever is already chosen. */
   async function menu(){
     await load();const now=clock(),count=new Map();for(const m of all())if(m.start>now-3*HOUR){const c=count.get(m.league)||{count:0,next:m.start,live:0};c.count++;c.live+=m.state==='live';count.set(m.league,c);}
@@ -100,5 +100,6 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books=
     if(channel){const f={profile:s(channel.profile,80),id:s(String(channel.id??''),120),name:s(channel.name,160)};if(!f.profile||!f.id||!f.name||/:\/\//.test(f.id+f.name))throw Error('bad channel');rest[key]=f;}
     mine={...mine,fixes:Object.fromEntries(Object.entries(rest).slice(-300))};await save(MINE,mine);return mine.fixes;
   }
-  return {all:async()=>{await load();return all();},follows,hasTeam,state:()=>({busy:Boolean(busy),trouble}),menu,matches,live,choose,fix,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
+  const arabic=en=>data.known[team(en)]||SEED[team(en)]||'';
+  return {all:async()=>{await load();return all();},arabic,follows,hasTeam,state:()=>({busy:Boolean(busy),trouble}),menu,matches,live,choose,fix,renew,async wanted(){await load();return mine.picked;},flush:()=>{clearTimeout(saving);return save(FILE,data);}};
 }

@@ -45,7 +45,7 @@ const soon=()=>{clearTimeout(timer);timer=setTimeout(tell,40);clearTimeout(late)
 /** The picture of the wall: the chosen film at home and in its own page, the one pointed at in a section. */
 function which(){
   if(talking())return document.querySelector('.orbit-card.is-lit img')||document.querySelector('.orbit-card img');
-  if(shown('detailsModal'))return layer(document.querySelector('.film-scene'));if(view()==='home')return layer(main?.querySelector('.is-living'));if(view()==='sports')return main?.querySelector('.sp-stage:not([hidden]) .sp-wide[src]')||null;if(view()==='party')return main?.querySelector('.pp-now-film img,.party-screen img:not([hidden])')||null;if(view()==='settings'||view()==='live')return null;
+  if(shown('detailsModal'))return layer(document.querySelector('.film-scene'));if(view()==='home')return layer(main?.querySelector('.is-living'));if(view()==='sports')return main?.querySelector('.sp-view:not(.is-tables) .sp-stage:not([hidden]) .sp-wide[src]')||null;if(view()==='party')return main?.querySelector('.pp-now-film img,.party-screen img:not([hidden])')||null;if(view()==='settings'||view()==='live')return null;
   return [...(main?.querySelectorAll('.media-card img,.nova-unified-poster img')||[])].find(i=>i.src===pointed)||main?.querySelector('.media-card .poster img,.nova-unified-poster img');
 }
 function choose(){

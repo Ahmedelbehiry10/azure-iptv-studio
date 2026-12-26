@@ -10,7 +10,7 @@ const on=()=>root.dataset.world==='stark',still=()=>root.dataset.motion==='off'|
 const sharp=r=>{const w=r.width||innerWidth,h=r.height||innerHeight,k=Math.min(devicePixelRatio||1,3840/w,2160/h);return {w:Math.round(w*k),h:Math.round(h*k)};};
 const shown=id=>{const el=document.getElementById(id);return Boolean(el)&&!el.classList.contains('hidden');},view=()=>nav?.querySelector('.nav-item.active[data-view]')?.dataset.view||'home',talking=()=>root.dataset.orbit==='on';
 /** In the sports section he holds the picture of the match that the section presents. */
-const match=()=>view()==='sports'?main?.querySelector('.sp-stage:not([hidden])')?.dataset.tall||'':'',placeOf=()=>match()?'match':PLACES[view()]||'section';
+const match=()=>view()==='sports'?main?.querySelector('.sp-view:not(.is-tables) .sp-stage:not([hidden])')?.dataset.tall||'':'',placeOf=()=>match()?'match':PLACES[view()]||'section';
 const where=()=>diving&&cards.length||talking()?'hall':diving||shown('detailsModal')?'film':placeOf();
 function open(){
   if(worker||failed)return;
