@@ -18,5 +18,5 @@ if(!globalThis.InfinityShell){
   'tv-do'(m){if(m.cmd==='seek')far.t=m.v;if(m.cmd==='louder')far.v=Math.max(0,Math.min(100,far.v+m.v));if(m.cmd==='play'||m.cmd==='pause'){far.want=far.playing=m.cmd==='play';}tell('tv',far);return {};},'tv-stop'(){far=null;return {};},mirror:()=>({ok:false}),
   level:m=>({v:Math.max(0,Math.min(1,.5+m.by))}),shrink:()=>({ok:false})
  };
- (port.sent=[]);port.postMessage=async raw=>{const m=JSON.parse(raw);port.sent.push(m);let r={};try{r=local[m.op]?await local[m.op](m):['signal','accounts','join','part'].includes(m.op)?await (await fetch('/__shell',{method:'POST',body:raw})).json():{};}catch(e){r={error:'line'};}back({...r,id:m.id});};
+ (port.sent=[]);port.postMessage=async raw=>{const m=JSON.parse(raw);port.sent.push(m);let r={};try{r=local[m.op]?await local[m.op](m):['signal','accounts','join','part','cloud','share-film'].includes(m.op)?await (await fetch('/__shell',{method:'POST',body:raw})).json():{};}catch(e){r={error:'line'};}back({...r,id:m.id});};
 }

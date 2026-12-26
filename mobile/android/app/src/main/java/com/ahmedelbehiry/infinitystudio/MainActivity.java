@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
+    private static final String STEPS = "https://github.com/Ahmedelbehiry10/azure-iptv-studio/blob/design/royal-gold/cloud/README.md";
     private static final int ASK_DEVICES = 1, PICK = 2;
     private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
@@ -78,6 +79,10 @@ public final class MainActivity extends Activity {
     private Library library;
     private Player player;
     private Tv tv;
+    private Cloud cloud;
+    /** Hands the film of an evening to the page, on this phone only. */
+    private volatile Relay near;
+    private int turn;
     private JavaScriptReplyProxy line;
     private String link = "";
     private PermissionRequest asked;
@@ -109,6 +114,7 @@ public final class MainActivity extends Activity {
         frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.rgb(11, 8, 6));
         accounts = new Accounts(this);
+        cloud = new Cloud(this);
         library = new Library(this, accounts);
         player = new Player(this, work, this::tell);
         tv = new Tv(name -> {
@@ -152,6 +158,7 @@ public final class MainActivity extends Activity {
         // A page that starts again knows nothing of a film that still runs.
         player.stop();
         quit();
+        unshare();
         page = new WebView(this);
         // The film is behind the page, which leaves its own ground out while one runs.
         page.setBackgroundColor(Color.TRANSPARENT);
@@ -291,6 +298,69 @@ public final class MainActivity extends Activity {
             case "mirror":
                 back.put("ok", mirror());
                 break;
+            case "cloud":
+                work.execute(() -> {
+                    try {
+                        String cmd = ask.getString("cmd");
+                        if ("forget".equals(cmd)) cloud.forget();
+                        back.put("cloud", "save".equals(cmd) ? cloud.save(ask.getString("address"), ask.optString("key")) : "open".equals(cmd) ? cloud.open() : cloud.state());
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        fail(back, Cloud.word(e));
+                    }
+                    say(to, back);
+                });
+                return;
+            case "share-film": {
+                player.stop();
+                quit();
+                int mine = ++turn;
+                List<String> ways;
+                Map<String, String> headers = new HashMap<>();
+                try {
+                    ways = ways(ask, headers);
+                } catch (IOException e) {
+                    fail(back, "gone");
+                    break;
+                }
+                work.execute(() -> {
+                    try {
+                        Relay.Source found = Relay.find(ways, ask.optBoolean("live"), headers, accounts.hosts());
+                        synchronized (this) {
+                            // Another film was chosen while this one was looked for.
+                            if (mine != turn) throw new IOException("other");
+                            if (near == null) {
+                                java.net.InetAddress here = java.net.InetAddress.getByName("127.0.0.1");
+                                near = new Relay(here, here.getHostAddress(), null);
+                                near.front = "https://" + HOST + "/near";
+                            }
+                            back.put("url", near.film(found)).put("mime", found.mime);
+                        }
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        String m = String.valueOf(e.getMessage());
+                        fail(back, m.matches("gone|refused|server|other") ? m : "line");
+                    }
+                    say(to, back);
+                });
+                return;
+            }
+            case "share-stop":
+                unshare();
+                break;
+            case "send":
+                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, ask.getString("text")), null));
+                break;
+            case "copy": {
+                ClipboardManager board = getSystemService(ClipboardManager.class);
+                if (board != null) board.setPrimaryClip(ClipData.newPlainText("Infinity Studio", ask.getString("text")));
+                break;
+            }
+            case "steps":
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(STEPS)));
+                } catch (android.content.ActivityNotFoundException none) {
+                    fail(back, "none");
+                }
+                break;
             case "stop":
                 player.stop();
                 break;
@@ -311,11 +381,10 @@ public final class MainActivity extends Activity {
 
     /* ---- the film of the subscription, which the phone plays under the page ---- */
 
-    /** With the number of a television the film goes there, and this phone lets go of it: many subscriptions allow one line. */
-    private void play(JSONObject ask, String screen) throws JSONException, IOException {
+    /** Where the film of a question may be found, and what its server wants to hear. */
+    private List<String> ways(JSONObject ask, Map<String, String> headers) throws JSONException, IOException {
         JSONObject account = accounts.find(ask.getString("account"));
         if (account == null) throw new IOException("gone");
-        Map<String, String> headers = new HashMap<>();
         String agent = ask.optString("ua"), from = ask.optString("rf"), own = ask.optString("u");
         if (!agent.isEmpty()) headers.put("User-Agent", agent.replaceAll("[^\\x20-\\x7e]", ""));
         if (!from.isEmpty()) headers.put("Referer", from.replaceAll("[^\\x21-\\x7e]", ""));
@@ -323,6 +392,13 @@ public final class MainActivity extends Activity {
         if ("xtream".equals(account.getString("kind"))) ways.addAll(Accounts.film(account, ask.getString("type"), ask.getString("i"), ask.optString("e")));
         if (!own.isEmpty()) ways.add(Net.address(null, own).toString());
         if (ways.isEmpty()) throw new IOException("address");
+        return ways;
+    }
+
+    /** With the number of a television the film goes there, and this phone lets go of it: many subscriptions allow one line. */
+    private void play(JSONObject ask, String screen) throws JSONException, IOException {
+        Map<String, String> headers = new HashMap<>();
+        List<String> ways = ways(ask, headers);
         if (screen.isEmpty()) {
             quit();
             player.play(ask, ways, headers, accounts.hosts());
@@ -332,6 +408,12 @@ public final class MainActivity extends Activity {
         String title = ask.optString("title", "Infinity Studio");
         TvService.show(this, title.substring(0, Math.min(200, title.length())));
         tv.play(screen, ask.getString("token"), title, ask.optBoolean("live"), Math.max(0, ask.optDouble("at", 0)), Math.max(0, ask.optDouble("whole", 0)), ways, headers, accounts.hosts());
+    }
+
+    private synchronized void unshare() {
+        turn++;
+        if (near != null) near.close();
+        near = null;
     }
 
     private void quit() {
@@ -576,6 +658,8 @@ public final class MainActivity extends Activity {
                 }
             }
             if ("https".equals(url.getScheme()) && HOST.equals(url.getHost())) {
+                Relay film = near;
+                if (film != null && path != null && path.startsWith("/near/")) return part(film, path.substring(5), from.getRequestHeaders());
                 WebResourceResponse of = library.answer(url);
                 if (of != null) return of;
             }
@@ -590,6 +674,61 @@ public final class MainActivity extends Activity {
             view.destroy();
             open();
             return true;
+        }
+    }
+
+    /** A part of the film of an evening. For the page it comes from the app itself, so that it may be sent on. */
+    private static WebResourceResponse part(Relay film, String path, Map<String, String> asked) {
+        HttpURLConnection line = null;
+        try {
+            line = (HttpURLConnection) new java.net.URL(film.base + path).openConnection();
+            line.setConnectTimeout(5000);
+            line.setReadTimeout(30000);
+            line.setRequestProperty("Accept-Encoding", "identity");
+            String range = "";
+            for (Map.Entry<String, String> h : asked.entrySet()) if ("range".equalsIgnoreCase(h.getKey())) range = h.getValue();
+            if (!range.isEmpty()) line.setRequestProperty("Range", range);
+            int status = line.getResponseCode();
+            if (status < 200 || status > 299) throw new IOException("part");
+            Map<String, String> back = new HashMap<>(Map.of("Cache-Control", "no-store"));
+            for (String k : new String[]{"Content-Length", "Content-Range", "Accept-Ranges"}) if (line.getHeaderField(k) != null) back.put(k, line.getHeaderField(k));
+            HttpURLConnection open = line;
+            boolean cut = status == 206;
+            java.io.InputStream in = new java.io.FilterInputStream(line.getInputStream()) {
+                private boolean begun;
+
+                @Override
+                public int available() {
+                    return 0;
+                }
+
+                /** The server has begun at the right place already, and the page's engine wants to go there once more. */
+                @Override
+                public long skip(long n) throws IOException {
+                    return cut && !begun ? n : super.skip(n);
+                }
+
+                @Override
+                public int read() throws IOException {
+                    begun = true;
+                    return super.read();
+                }
+
+                @Override
+                public int read(byte[] b, int at, int n) throws IOException {
+                    begun = true;
+                    return super.read(b, at, n);
+                }
+
+                @Override
+                public void close() {
+                    open.disconnect();
+                }
+            };
+            return new WebResourceResponse(String.valueOf(line.getContentType()).split(";")[0], null, status, cut ? "Partial Content" : "OK", back, in);
+        } catch (IOException | RuntimeException gone) {
+            if (line != null) line.disconnect();
+            return new WebResourceResponse("text/plain", "utf-8", 502, "Gone", Map.of(), new ByteArrayInputStream(new byte[0]));
         }
     }
 
@@ -682,6 +821,7 @@ public final class MainActivity extends Activity {
         unregisterReceiver(keys);
         player.stop();
         quit();
+        unshare();
         tv.close();
         library.close();
         work.shutdownNow();

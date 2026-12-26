@@ -6,11 +6,21 @@ import {Readable} from 'node:stream';
 import {pathToFileURL} from 'node:url';
 const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2'};
 export async function serveMobile(port=0){
- const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
+ let cloud=null;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
  const shell={
   async signal({base,seat,body}){if(!/^http:\/\/(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+:\d+$/.test(base))throw Error('address');const r=await fetch(base+'/signal',{method:'POST',headers:{Origin:base,'Content-Type':'application/json','X-Seat':seat},body});return {status:r.status,text:await r.text()};},
   accounts:()=>({list:accounts.map(shown)}),
   async join(m){const a={id:(accounts.length+1).toString(16).padStart(12,'0'),name:m.name||'اشتراكي',kind:m.kind,url:m.url,user:m.user,pass:m.pass,until:0,lines:0};if(m.kind==='xtream'){const r=await fetch(api(a)).catch(()=>null);if(!r)return {error:'line'};const u=(await r.json().catch(()=>({}))).user_info;if(!u)return {error:'server'};if(!u.auth)return {error:'refused'};a.until=Number(u.exp_date)||0;a.lines=Number(u.max_connections)||0;}else if(!(await (await fetch(m.url)).text()).includes('#EXT'))return {error:'list'};accounts.push(a);return {account:shown(a)};},
+  // The server of the evenings, as Cloud.java speaks with it.
+  async cloud(m){
+   const call=async(c,path)=>{const r=await fetch(c.address+path,{method:'POST',headers:{Authorization:'Bearer '+c.key}}).catch(()=>{throw Error('line');});if(!r.ok)throw Error({403:'refused',409:'busy',507:'full'}[r.status]||'server');return r.json();},told=(c,u)=>({ready:true,address:c.address,used:u.used,limit:u.limit});
+   try{
+    if(m.cmd==='forget')cloud=null;if(m.cmd==='save'){const address=m.address.replace(/\/$/,''),c={address,key:m.key||(cloud?.address===address?cloud.key:'')};if(!/^https?:\/\/[^/]+$/.test(address))throw Error('address');if(!/^[0-9a-f]{64}$/.test(c.key))throw Error('key');const u=await call(c,'/usage');cloud=c;return {cloud:told(c,u)};}
+    if(m.cmd==='open'){if(!cloud)throw Error('none');const {owner,invite}=await call(cloud,'/create');return {cloud:{base:cloud.address,owner,invite}};}
+    return {cloud:cloud?told(cloud,await call(cloud,'/usage')):{ready:false}};
+   }catch(e){return m.cmd==='state'?{cloud:{ready:true,address:cloud.address,why:e.message}}:{error:e.message};}
+  },
+  async 'share-film'(m){const {address}=shell.play(m),r=await fetch(address,{headers:{Range:'bytes=0-9'}}).catch(()=>null);return r?.ok?{url:'/__film?u='+encodeURIComponent(address),mime:r.headers.get('content-type')}:{error:r?'gone':'line'};},
   part({account}){const k=accounts.findIndex(a=>a.id===account);if(k>=0)accounts.splice(k,1);return {};},
   play(m){const a=accounts.find(a=>a.id===m.account);return {address:m.u||`${a.url}/${m.type}/${a.user}/${a.pass}/${m.i}.${m.type==='live'?'mp4':m.e}`};}
  };
@@ -21,6 +31,7 @@ export async function serveMobile(port=0){
    const list=/^\/api\/([0-9a-f]{12})\/([a-z_]+)$/.exec(pathname);
    if(list){const a=accounts.find(a=>a.id===list[1]),r=await fetch(list[2]==='list'?a.url:api(a,list[2])+(q.size?'&'+q:''));res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'});res.write(JSON.stringify({status:r.status,why:r.ok?'':'server'})+'\n');return r.ok?Readable.fromWeb(r.body).pipe(res):res.end();}
    if(pathname.startsWith('/pic/')||pathname==='/__film'){const r=await fetch(q.get('u'),{headers:req.headers.range?{Range:req.headers.range}:{}}),h={};for(const k of ['content-type','content-length','content-range','accept-ranges'])if(r.headers.get(k))h[k]=r.headers.get(k);res.writeHead(r.status,h);const s=Readable.fromWeb(r.body);s.on('error',()=>res.destroy());res.on('close',()=>s.destroy());return s.pipe(res);}
+   if(pathname==='/party/hls.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('../public/vendor/hls.min.js',import.meta.url)));}
    if(pathname==='/dev-shell.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('./dev-shell.js',import.meta.url)));}
    const name=pathname==='/'?'index.html':pathname.slice(1);if(!/^(?:party\/(?:scenes\/)?|shared\/)?[a-z-]+\.[a-z0-9]+$/.test(name))throw Error('name');
    let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-shell.js"></script><script type="module"');

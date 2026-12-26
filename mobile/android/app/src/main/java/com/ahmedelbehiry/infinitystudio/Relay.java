@@ -66,6 +66,8 @@ final class Relay {
     private static final Pattern INSIDE = Pattern.compile("URI=\"([^\"]+)\"");
 
     final String base;
+    /** What stands before the names that are given out. It is `base`, but the page of this app comes in through a door of its own. */
+    volatile String front;
     /** The only device that gets an answer. Empty until a browser has given its code. */
     volatile String guest;
     /** When the television last asked for the film. */
@@ -92,6 +94,7 @@ final class Relay {
         }
         door = made == null ? bind(local, 0) : made;
         base = "http://" + local.getHostAddress() + ":" + door.getLocalPort();
+        front = base;
         hands.execute(() -> {
             while (!shut) try {
                 Socket s = door.accept();
@@ -184,7 +187,7 @@ final class Relay {
     private String ticket(String address, String end) {
         synchronized (tickets) {
             String had = known.get(address);
-            if (had != null) return base + prefix + had;
+            if (had != null) return front + prefix + had;
             if (tickets.size() >= MOST) {
                 // The first one is the film itself and stays.
                 var all = tickets.entrySet().iterator();
@@ -195,7 +198,7 @@ final class Relay {
             String made = word(12) + end;
             tickets.put(made, address);
             known.put(address, made);
-            return base + prefix + made;
+            return front + prefix + made;
         }
     }
 

@@ -1,27 +1,29 @@
 /* Infinity Studio in the hand: the invitation, the ticket, the seat and the room. One film surface goes through all of them. */
 import {read,enter} from './invite.js';
 import {room} from './room.js';
+import {hostRoom,cloudWhy} from './host.js';
+import {matrix} from './party/qr.js';
 import {shell} from './shell.js';
 import {pages,paintHome,paintShelf,paintLive,paintFind,paintTitle,paintJoin,accountsPart,refresh,showLead,showTitle} from './pages.js';
-import {lib} from './library.js';
+import {lib,pic} from './library.js';
 import {watch,place,wakeKeys} from './watch.js';
 import {el,button,round,face,letter,tint,seats,choice,sheet,closeSheet,note,icon} from './ui.js';
 const body=document.body,html=document.documentElement,ui=document.querySelector('#ui'),film=document.querySelector('#film'),video=film.querySelector('video'),wideScreen=()=>innerWidth>innerHeight||innerWidth>=760;
 const LOOKS=[['cinema','السينما'],['gold','الليلي'],['stark','ستارك'],['gate','البوابة'],['grid','الفضائي'],['gallery','المعرض'],['day','النهاري']];
 const kept=(k,d)=>{try{return {...d,...JSON.parse(localStorage.getItem('infinity.'+k)||'{}')};}catch{return d;}},save=(k,v)=>{try{localStorage.setItem('infinity.'+k,JSON.stringify(v));}catch{}};
-const me=kept('me',{name:'',avatar:0}),pref=kept('pref',{look:'cinema',fit:'crop',text:'normal',small:'on'});let nights=kept('nights',{list:[]}).list.filter(n=>n&&n.at);
-let invite=null,line=null,about={},live=null,now='home',from=[],lying=false,stream=null,tonight=null;
+const me=kept('me',{name:'',avatar:0}),pref=kept('pref',{look:'cinema',fit:'crop',text:'normal',small:'on',send:'mid',door:'ask',lobby:false});let nights=kept('nights',{list:[]}).list.filter(n=>n&&n.at);
+let invite=null,line=null,about={},live=null,now='home',from=[],lying=false,stream=null,tonight=null,boss=null,plan=null,server=null;
 
 /* ---- the screens ---- */
 const section=name=>{const s=el('section','s-'+name);ui.append(s);return s;},bar=(...parts)=>{const b=el('div','bar');b.append(...parts);return b;},gap=()=>el('span','round');
 const pale=look=>['day','gallery'].includes(look),logo=()=>{const i=new Image();i.className='logo';i.alt='Infinity Studio';i.src=pale(html.dataset.look)?'logo-day.svg':'logo.svg';return i;};
-const dock=()=>el('div','dock-gap'),ROOTS={home:'home',movies:'movies',series:'series',live:'live',empty:'empty',invite:'empty',nights:'empty',me:''};
-const tabs=el('nav','dock g'),TABS=[['home','house','الرئيسية'],['movies','reel','أفلام'],['series','shows','مسلسلات'],['live','tv','قنوات'],['empty','seat','السهرة']];tabs.setAttribute('aria-label','أقسام التطبيق');tabs.append(el('i'));for(const [k,i,l] of TABS){const b=button('',l,'',()=>go(k==='empty'&&invite?'invite':k));b.dataset.k=k;b.innerHTML=icon(i)+l;tabs.append(b);}
+const dock=()=>el('div','dock-gap'),ROOTS={home:'home',movies:'movies',series:'series',live:'live',empty:'empty',invite:'empty',nights:'empty',host:'empty',server:'empty',me:''};
+const tabs=el('nav','dock g'),TABS=[['home','house','الرئيسية'],['movies','reel','أفلام'],['series','shows','مسلسلات'],['live','tv','قنوات'],['empty','seat','السهرة']];tabs.setAttribute('aria-label','أقسام التطبيق');tabs.append(el('i'));for(const [k,i,l] of TABS){const b=button('',l,'',()=>go(k!=='empty'?k:boss?'room':invite?'invite':k));b.dataset.k=k;b.innerHTML=icon(i)+l;tabs.append(b);}
 const myFace=()=>{const b=face({name:me.name||'أنا',avatar:me.avatar},'mine');const w=button('round',"أنا",'',()=>go('me'));w.setAttribute('aria-label','أنا');w.replaceChildren(b);return w;};
-const S=Object.fromEntries(['home','movies','series','live','find','title','join','watch','empty','scan','invite','seat','room','nights','me'].map(n=>[n,section(n)]));
+const S=Object.fromEntries(['home','movies','series','live','find','title','join','watch','empty','scan','invite','seat','room','nights','host','server','me'].map(n=>[n,section(n)]));
 
 {const mid=el('div','start'),ways=el('div','ways'),way=(i,t,s,go)=>{const b=el('button','way g');b.type='button';b.innerHTML=icon(i);const w=el('span','',t);w.append(el('small','',s));b.append(w);b.onclick=go;return b;};
- ways.append(way('scan','امسح الكود','من شاشة صاحبك',()=>go('scan')),way('link','الصق الرابط','لو وصلك في رسالة',paste));mid.append(el('h1','','السهرة تبدأ بدعوة'),el('p','soft','افتح الدعوة اللي وصلتك، وهتدخل على طول'),ways);S.empty.append(bar(logo(),round('time','سهراتي',()=>go('nights'))),mid,dock('empty'));}
+ ways.append(way('scan','امسح الكود','من شاشة صاحبك',()=>go('scan')),way('link','الصق الرابط','لو وصلك في رسالة',paste));mid.append(el('h1','','السهرة تجمعنا'),el('p','soft','شغّل فيلم من اشتراكك وصحابك يتفرجوا معاك، أو ادخل سهرة وصلتك دعوتها'),button('main','ابدأ سهرة','',()=>{plan=null;go('host');}),ways);const top=bar(logo(),el('span','ends'));top.lastChild.append(round('globe','سيرفر السهرة',()=>go('server')),round('time','سهراتي',()=>go('nights')));S.empty.append(top,mid,dock('empty'));}
 {const eye=el('div','eye'),cam=el('video');cam.muted=cam.playsInline=true;cam.className='cam';eye.append(el('i'));S.scan.append(cam,bar(round('home','رجوع',back),el('h2','','امسح كود الدعوة'),gap()),eye,el('p','','وجّه الكاميرا على الكود اللي في شاشة السهرة'),button('main','الصق رابط بدل الكود','',paste));}
 
 /** Reads the clipboard, and where that is refused gives a place to paste in. */
@@ -53,7 +55,7 @@ function dark(){scanning++;camera?.getTracks().forEach(t=>t.stop());camera=null;
 
 /* ---- the invitation ---- */
 function open(text){
- const got=read(text);if(!got)return false;
+ const got=read(text);if(!got)return false;if(boss){note('انهي سهرتك الأول');return true;}
  if(live){if(got.token===invite?.token)return true;leave(false);}
  line?.close(false);invite=got;about={};fresh();const asked=line;
  paintInvite();go('invite');
@@ -86,12 +88,59 @@ function paintSeat(){
  s.replaceChildren(bar(round('home','رجوع',back),el('h2','','تذكرتك'),gap()),name,tick);
 }
 
+/* ---- an evening from this phone ---- */
+const giga=b=>new Intl.NumberFormat('ar-EG',{maximumFractionDigits:b<1e10?1:0}).format(b/1e9),used=s=>`استعملت ${giga(s.used)} من ${giga(s.limit)} جيجا مجانية الشهر ده`;
+async function askServer(){try{server=await shell.cloud('state');}catch{server={ready:false};}return server;}
+function paintServer(){
+ const s=S.server,f=el('form','card g'),field=(label,x)=>{const l=el('label','',label),i=el('input');Object.assign(i,{dir:'ltr',autocapitalize:'none',spellcheck:false,autocomplete:'off',...x});l.append(i);f.append(l);return i;},state=el('p','state','بنتأكد من الاتصال');f.noValidate=true;f.append(state);
+ const at=field('عنوان السيرفر',{type:'url',placeholder:'https://…'}),key=field('مفتاح السيرفر',{type:'password',placeholder:'٦٤ حرف ورقم'}),paste=button('row','الصق المفتاح','link',async()=>{const t=(await shell.paste().catch(()=>'')).trim();if(/^[0-9a-f]{64}$/i.test(t))key.value=t;else note('اللي نسخته مش مفتاح سيرفر');});paste.append(document.createTextNode('الصق المفتاح'));
+ const b=button('main','جرّب واحفظ','',()=>{}),gone=button('row is-bad','امسح البيانات','',()=>sheet('تمسح بيانات السيرفر؟',box=>box.append(el('p','soft','هتتمسح من الموبايل ده بس'),button('row is-bad','أيوه، امسحها','',async()=>{closeSheet();server=await shell.cloud('forget').catch(()=>server);paintServer();}),button('row','لأ، سيبها','',()=>closeSheet()))));b.type='submit';
+ const tell=()=>{const x=server;state.classList.toggle('is-bad',!!x?.why);state.classList.toggle('is-good',!!x?.ready&&!x.why);state.textContent=!x?'بنتأكد من الاتصال':!x.ready?'لسه ما اتكتبتش بيانات':x.why?cloudWhy({message:x.why}):'متوصل. '+used(x);gone.hidden=!x?.ready;if(x?.ready){if(!at.value)at.value=x.address;key.placeholder='محفوظ';}};
+ f.append(paste,b);f.onsubmit=async e=>{e.preventDefault();document.activeElement?.blur();b.disabled=true;b.textContent='بنجرّب…';try{server=await shell.cloud('save',{address:at.value.trim(),key:key.value.trim()});key.value='';note('اشتغل، والبيانات اتحفظت');if(from.at(-1)==='host')back();}catch(err){note(cloudWhy(err));}b.disabled=false;b.textContent='جرّب واحفظ';tell();};
+ const list=el('div','list me');list.append(f,el('p','soft','المفتاح بيتحفظ مقفول على الموبايل ده، ومش بيظهر تاني. نفس السيرفر اللي بتستعمله في تطبيق الويندوز ينفع هنا'),button('row','إزاي أجهّز السيرفر؟','',()=>shell.steps()),gone,dock());
+ s.replaceChildren(bar(round('home','رجوع',back),el('h2','','سيرفر السهرة'),gap()),list);tell();askServer().then(tell);
+}
+function paintHost(){
+ const s=S.host,r=plan?.row,f=el('form','card g'),label=el('label','','اسمك في الغرفة'),input=el('input'),state=el('button','row state');state.type='button';state.onclick=()=>go('server');f.noValidate=true;
+ input.value=me.name;input.maxLength=32;input.placeholder='اكتب اسمك';input.autocomplete='nickname';label.append(input);
+ const film=el('div','tonight'),name=el('strong','',r?r.t:'هتختاره من جوا الغرفة');name.dir='auto';film.append(el('span','soft','فيلم السهرة'),name);
+ const b=button('main','افتح الغرفة','',()=>{});b.type='submit';const set=(k,v)=>{pref[k]=v;save('pref',pref);};
+ f.append(label,choice('باب الغرفة',[['ask','بموافقتي'],['open','مفتوح']],pref.door,v=>set('door',v)),choice('الفيلم يبدأ',[[false,'على طول'],[true,'لما الكل يجهز']],pref.lobby,v=>set('lobby',v)),choice('جودة الفيلم عند صحابك',[['low','توفير'],['mid','عالية'],['high','أعلى']],pref.send,v=>set('send',v)),state,b,el('p','soft','الفيلم بيطلع من موبايلك مرة واحدة مهما كان عدد صحابك. الأفضل تكون على واي فاي. اعرض اللي عندك إذن تشاركه بس'));
+ const tell=()=>{const x=server;state.classList.toggle('is-bad',!!x&&(!x.ready||!!x.why));state.textContent=!x?'بنتأكد من السيرفر':!x.ready?'اكتب بيانات سيرفر السهرة':x.why?cloudWhy({message:x.why}):used(x);};
+ f.onsubmit=async e=>{
+  e.preventDefault();me.name=input.value.trim();if(!me.name){input.focus();return note('اكتب اسمك الأول');}save('me',me);input.blur();if(server&&!server.ready)return go('server');
+  b.disabled=true;b.textContent='بنفتح الغرفة…';watch.stop();video.muted=false;let made=null;
+  try{made=await hostRoom({video,name:me.name,look:pref.look,wait:pref.lobby,level:pref.send,door:pref.door,changed:what=>{if(!boss||boss!==made)return;live?.asks();if(what!=='members'){hang();}else if(now!=='room'&&boss.asking.length)note(boss.asking[0].name+' عايز يدخل السهرة');dress();},over:text=>{out(false);wear(pref.look);poster('');go('empty');note(text);}});}
+  catch(err){b.disabled=false;b.textContent='افتح الغرفة';return note(cloudWhy(err));}
+  boss=made;line=made.line;invite={link:made.url,token:''};about={title:'',place:'',host:''};const first=plan?.start;plan=null;from=[];sitDown();dress();if(first)first();else setTimeout(()=>boss===made&&inviteSheet(),700);
+ };
+ s.replaceChildren(bar(round('home','رجوع',back),el('h2','','جهّز السهرة'),gap()),Object.assign(el('div','list me')));s.lastChild.append(film,f,dock());if(r)poster(pic(r.l,720));tell();askServer().then(tell);
+}
+/** The picture of what plays, behind the room and while it is being opened. */
+const hang=()=>{const l=boss?.film?.row.l;poster(l?pic(l,720):'');};
+function inviteSheet(){
+ const text=()=>(boss.film?`تعالى نتفرج سوا على ${boss.film.row.t}`:'تعالى نتفرج سوا')+'\n'+boss.url;
+ sheet('ادعي صحابك',box=>{const c=el('canvas','code'),rows=matrix(boss.url),n=rows.length+4,u=Math.max(3,Math.floor(560/n));c.width=c.height=n*u;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#140c08';rows.forEach((row,j)=>row.forEach((on,i)=>{if(on)x.fillRect((i+2)*u,(j+2)*u,u,u);}));c.setAttribute('role','img');c.setAttribute('aria-label','كود الدعوة');
+  box.append(c,el('p','soft','يمسحوا الكود من شاشتك، أو يفتحوا الرابط من أي مكان'),button('main','ابعت الدعوة','',()=>shell.send(text())),button('row','انسخ الرابط','',()=>{shell.copy(boss.url);note('الرابط اتنسخ');}));});
+}
+/** A few titles that the guests choose from. */
+function voteSheet(){
+ if(live.state?.votes&&!live.state.votes.closed)return note('في تصويت مفتوح. اقفله الأول');const picked=new Set();
+ sheet('نتفرج على إيه بعده؟',async box=>{
+  const list=el('div','pick-list'),b=button('main','ابدأ التصويت','',()=>{line.social({op:'openVote',options:[...picked]}).catch(()=>{});closeSheet();});b.disabled=true;box.append(el('p','soft','اختار من ٢ لـ ٥'),list,b);
+  const f=await lib.front().catch(()=>null),seen=new Set();for(const r of [...lib.loved('movie'),...lib.loved('series'),...(f?.lead||[]),...(f?.shelves||[]).flatMap(x=>x.rows)]){const t=r.t.trim().slice(0,80);if(!t||seen.has(t)||seen.size>=24)continue;seen.add(t);const w=el('button','row');w.type='button';const n=el('span','',t);n.dir='auto';w.append(n);w.setAttribute('role','checkbox');w.setAttribute('aria-checked','false');w.onclick=()=>{if(picked.has(t))picked.delete(t);else if(picked.size<5)picked.add(t);w.setAttribute('aria-checked',String(picked.has(t)));b.disabled=picked.size<2;};list.append(w);}
+ });
+}
+/** The way back to the room while the person looks for a film. */
+const evening=button('far g','','',()=>go('room'));evening.innerHTML=icon('seat');evening.append(el('span'));body.append(evening);
+function dress(){const on=!!boss&&!['room','fill'].includes(now);body.classList.toggle('is-hosting',!!boss);evening.classList.toggle('is-on',on);if(on)evening.lastChild.textContent=boss.asking.length?boss.asking[0].name+' عايز يدخل السهرة':boss.film?.row.t?`ارجع للسهرة · ${boss.film.row.t}`:'ارجع للسهرة';}
+
 /* ---- the room ---- */
 function sitDown(){
  watch.stop(); tonight={at:Date.now(),title:about.title||'',place:about.place||'',host:about.host||'',art:'',link:invite.link};
- live=room({root:S.room,video,line,pref,left:()=>leave(),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
-  if(what==='full')full();if(what==='turn'){lying=!lying;shell.turn(lying);}if(what==='small')shrink();if(what==='word')whisper(v);
-  if(what==='state'){if(v.look)wear(v.look);if(!v.film&&stream){video.hidden=true;}else if(v.film&&stream&&video.hidden&&video.videoWidth)video.hidden=false;for(const k of ['title','place'])if(v[k])tonight[k]=v[k];if(v.host?.name)tonight.host=v.host.name;setTimeout(tellFloat);}
+ live=room({root:S.room,video,line,pref,boss,left:()=>leave(),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
+  if(what==='full')full();if(what==='turn'){lying=!lying;shell.turn(lying);}if(what==='small')shrink();if(what==='word')whisper(v);if(what==='invite')inviteSheet();if(what==='vote')voteSheet();if(what==='pick'){go(lib.now?'home':'join');if(lib.now)note('اختار اللي هتتفرجوا عليه');}
+  if(what==='state'){if(boss)dress();else if(v.look)wear(v.look);if(boss);else if(!v.film&&stream){video.hidden=true;}else if(v.film&&stream&&video.hidden&&video.videoWidth)video.hidden=false;for(const k of ['title','place'])if(v[k])tonight[k]=v[k];if(v.host?.name&&!boss)tonight.host=v.host.name;setTimeout(tellFloat);}
  }});
  shell.awake(true);fit();go('room');
 }
@@ -133,7 +182,7 @@ function remember(){
 function snap(){if(!tonight||video.hidden||!video.videoWidth)return;const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
 setInterval(snap,15000);
 function out(tell){
- if(live){snap();remember();}live?.close();live=null;tonight=null;line?.close(tell);line=null;stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}tellFloat();
+ if(live){snap();remember();}live?.close();live=null;tonight=null;line?.close(tell);line=null;if(boss){boss=null;invite=null;about={};dress();}stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}tellFloat();
 }
 function leave(home=true){out(true);invite=null;about={};if(home){wear(pref.look);poster('');go('empty');}}
 /** The line is gone. The invitation stays, so one tap asks for the seat again. */
@@ -159,13 +208,13 @@ function paintMe(){
 }
 
 /* ---- going from one to the other ---- */
-const PARTY=['empty','scan','invite','seat','room','fill','nights'];
+const PARTY=['host','server','empty','scan','invite','seat','room','fill','nights'];
 function go(s,back=false){
  if(s===now&&s!=='home')return;if(now==='scan'&&s!=='scan')dark();closeSheet();
  // A page that stands over another one is left to where it was opened from.
- if(!back&&['find','title','join','me','nights'].includes(s)&&s!==now&&now!=='watch')from.push(now);if(ROOTS[s]&&!['me','nights'].includes(s))from=[];
- const was=now;now=s;document.body.dataset.s=s;if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
- if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='nights')paintNights();if(s==='me')paintMe();if(s==='scan')scan();
+ if(!back&&['find','title','join','me','nights','host','server'].includes(s)&&s!==now&&now!=='watch')from.push(now);if(ROOTS[s]&&!['me','nights','host','server'].includes(s))from=[];
+ const was=now;now=s;dress();document.body.dataset.s=s;if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
+ if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='room'&&boss&&was!=='fill')hang();if(s==='host')paintHost();if(s==='server')paintServer();if(s==='nights')paintNights();if(s==='me')paintMe();if(s==='scan')scan();
  if(s==='home'){paintHome();showLead();}if(s==='movies')show1('movie',was);if(s==='series')show1('series',was);if(s==='live'){if(was!=='watch'||!S.live.firstChild)paintLive();}if(s==='find'&&!back)paintFind();if(s==='join')paintJoin();if(s==='title'){showTitle();if(back||was==='watch')paintTitle(false);}
  const tab=ROOTS[s];tabs.classList.toggle('is-on',s in ROOTS);TABS.forEach(([k],n)=>{const b=tabs.children[n+1];if(k===tab){b.setAttribute('aria-current','page');tabs.style.setProperty('--n',n);}else b.removeAttribute('aria-current');});tabs.classList.toggle('is-none',!tab);
  edges();place();
@@ -176,7 +225,7 @@ const edges=()=>floats||shell.bars(!(now==='fill'||now==='watch'||now==='room'&&
 function back(){
  if(document.querySelector('.view')){document.querySelector('.view').remove();return;}
  if(closeSheet())return;if(now==='watch')return watch.leave();if(now==='fill')return go('room');if(now==='room')return live?live.ask():go('empty');if(now==='seat')return go('invite');if(now==='scan')return go(invite?'invite':'empty');
- if(['find','title','join','me','nights'].includes(now))return go(from.pop()||'home',true);
+ if(['find','title','join','me','nights','host','server'].includes(now))return go(from.pop()||(['host','server'].includes(now)?'empty':'home'),true);
  if(now==='invite'){line?.close(false);line=null;invite=null;wear(pref.look);poster('');return go('empty');}if(now==='home')shell.leave();else go('home');
 }
 function wear(look){if(!LOOKS.some(l=>l[0]===look)||html.dataset.look===look&&body.dataset.worn)return;body.dataset.worn='1';html.dataset.look=look;for(const i of document.querySelectorAll('.logo'))i.src=pale(look)?'logo-day.svg':'logo.svg';document.querySelector('meta[name=theme-color]').content=getComputedStyle(html).getPropertyValue('--night').trim();edges();}
@@ -198,7 +247,7 @@ const turned=()=>{place();if(floats)return;if(now==='fill'&&wideScreen())go('roo
 shell.on('back',back);shell.on('link',m=>{if(m.text&&!open(m.text))note('الرابط ده مش دعوة سهرة');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hidden&&video.paused&&live?.state?.clock?.playing)video.play().catch(()=>{});});
 body.append(tabs);
-const app={S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),home:()=>{from=[];now==='home'?paintHome():go('home');}};
+const app={get hosting(){return !!boss;},share:x=>{go('room');return boss.share(x);},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),home:()=>{from=[];now==='home'?paintHome():go('home');}};
 pages(app);watch.set(app);wear(pref.look);poster('');fit();go('home');
 shell.ready().then(link=>{if(link&&!open(link))note('الرابط ده مش دعوة سهرة');});
 lib.start().then(any=>{if(now==='home')paintHome();if(any&&(!lib.full||lib.old))refresh();});

@@ -55,6 +55,7 @@ jobs:
           - { trial: evening, device: tablet, profile: pixel_c }
           - { trial: library, device: phone, profile: pixel_6 }
           - { trial: library, device: tablet, profile: pixel_c }
+          - { trial: host, device: phone, profile: pixel_6 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,7 +67,7 @@ jobs:
         with:
           name: test-app
       - name: Get the maker of the films of the trial
-        if: matrix.trial == 'library'
+        if: matrix.trial != 'evening'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Let the emulator use the processor
         run: |

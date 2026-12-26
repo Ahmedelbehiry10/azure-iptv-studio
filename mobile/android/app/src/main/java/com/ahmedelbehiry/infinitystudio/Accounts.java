@@ -217,13 +217,13 @@ final class Accounts {
         return maker.generateKey();
     }
 
-    private static String lock(String text) throws GeneralSecurityException, IOException {
+    static String lock(String text) throws GeneralSecurityException, IOException {
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE, key());
         return Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + "." + Base64.encodeToString(c.doFinal(text.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
     }
 
-    private static String unlock(String kept) throws GeneralSecurityException, IOException {
+    static String unlock(String kept) throws GeneralSecurityException, IOException {
         String[] two = kept.split("\\.");
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, Base64.decode(two[0], Base64.NO_WRAP)));

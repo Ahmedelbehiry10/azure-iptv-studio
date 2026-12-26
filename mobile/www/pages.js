@@ -102,7 +102,7 @@ function chanRow(r){
 /** Plays a channel in the screen over the list. A phone on its side has room for the film only. */
 export async function tune(r){
  lib.last({i:r.i,acc:lib.now.id});for(const x of S.live.querySelectorAll('.chan'))x.classList.toggle('is-on',x.dataset.i===r.i);
- watch.tune(r,{step:d=>{const k=order.findIndex(x=>x.i===watch.row?.i);if(order.length>1)tune(order[(k+d+order.length)%order.length]);}});paintStage();if(innerHeight<=520&&innerWidth>innerHeight&&app.now()!=='watch')app.go('watch');
+ watch.tune(r,{step:d=>{const k=order.findIndex(x=>x.i===watch.row?.i);if(order.length>1)tune(order[(k+d+order.length)%order.length]);}});paintStage();if(watch.row&&innerHeight<=520&&innerWidth>innerHeight&&app.now()!=='watch')app.go('watch');
 }
 async function paintStage(){
  const box=S.live.querySelector('.tv');if(!box)return;const r=watch.row?.k==='live'?watch.row:null;S.live.classList.toggle('has-tv',!!r);if(!r)return watch.place();
@@ -156,8 +156,9 @@ export async function paintTitle(fresh=true){
  const {r}=title,mine=fresh?++titleTurn:titleTurn,s=S.title;let {a}=title,season=title.season;
  const scroll=el('div','scroll'),body=el('div','about'),h=el('h1','',r.t),facts=el('p','soft facts-line'),act=el('div','acts'),plot=el('p','plot is-waiting'),rest=el('div','rest'),seen=()=>lib.seen(r);h.dir='auto';h.classList.toggle('is-long',r.t.length>22);
  const main=button('main','','',()=>{if(r.k==='movie')watch.open({...r,e:title.a?.ext||r.e},{at:resumeAt(seen())});else if(title.a?.seasons.length)playShow(r,title.a.seasons);else note('لسه بنقرا الحلقات');});
- const word=()=>{const x=seen();main.textContent=r.k==='movie'?resumeAt(x)?`كمّل من ${watch.clock(x.t)}`:'شغّل الفيلم':x?.ep?x.done?'الحلقة اللي بعدها':`كمّل الحلقة ${count(x.ep.e)}`:'ابدأ من أول حلقة';};
+ const word=()=>{const x=seen();main.textContent=app.hosting?'شغّله للسهرة':r.k==='movie'?resumeAt(x)?`كمّل من ${watch.clock(x.t)}`:'شغّل الفيلم':x?.ep?x.done?'الحلقة اللي بعدها':`كمّل الحلقة ${count(x.ep.e)}`:'ابدأ من أول حلقة';};
  const heart=round('heart','في قايمتك',()=>{const on=lib.love(r);heart.setAttribute('aria-pressed',String(on));note(on?'بقى في قايمتك':'اتشال من قايمتك');});heart.setAttribute('aria-pressed',String(lib.loves(r)));act.append(main,heart);word();
+ if(!app.hosting)act.append(round('seat','اتفرج مع صحابك',()=>app.evening(r,()=>main.onclick())));
  if(r.k==='movie'){if(resumeAt(seen()))act.append(round('again','من الأول',()=>watch.open(r,{at:0})));
   lib.copies('movie',r.i).then(c=>{if(mine!==titleTurn||c.length<2||!act.isConnected)return;act.append(round('copies','النسخ',()=>sheet('اختار النسخة',box=>{for(const x of c){const b=el('button','row');b.type='button';const t=el('span'),n=el('strong','',[x.h?x.h===2160?'4K':x.h+'p':'',x.dub].filter(Boolean).join(' · ')||'نسخة');const m=el('small','',x.raw);m.dir='auto';t.append(n,m);b.append(t);b.setAttribute('aria-current',String(x.i===r.i));b.onclick=()=>{closeSheet();watch.open(x,{at:resumeAt(lib.seen(x))||resumeAt(seen())});};box.append(b);}})));});}
  const stand=art(r,480);stand.classList.add('stand');s.classList.toggle('is-upright',!a?.wide);body.append(h,facts,act,plot,rest);scroll.append(el('div','peek'),stand,body);const kept=fresh?0:s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(scroll,app.bar(round('home','رجوع',()=>app.back()),el('span')));

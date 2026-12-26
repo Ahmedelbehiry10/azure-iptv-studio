@@ -5,12 +5,16 @@ def pages = tasks.register('pages', Sync) {
     into layout.buildDirectory.dir('pages')
     from('../../www') { into 'www' }
     from('../../../public/party') {
-        include 'rtc.js', 'call.js', 'voice.js', 'gate.js', 'mic.js', 'media.js', 'wire.js', 'lounge.js', 'scene.js', '*.woff2', 'scenes/*.webp'
+        include 'rtc.js', 'call.js', 'voice.js', 'gate.js', 'mic.js', 'media.js', 'wire.js', 'lounge.js', 'scene.js', 'online.js', 'qr.js', '*.woff2', 'scenes/*.webp'
         into 'www/party'
     }
     from('../../../public/shared') {
         include 'nova-search.js'
         into 'www/shared'
+    }
+    from('../../../public/vendor/hls.min.js') {
+        rename { 'hls.js' }
+        into 'www/party'
     }
     // The page for the browser of a television is the one of the Windows app too.
     from('../../../desktop/tv-page.js') { into 'tv' }
@@ -25,7 +29,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.2.0'
+        versionName = '1.3.0'
     }
     signingConfigs {
         release {

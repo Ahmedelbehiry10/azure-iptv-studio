@@ -1,0 +1,98 @@
+/* The evening of the person who holds this phone. The film of their own subscription plays here, goes up once to their own server, and from there to every guest.
+ * To room.js this is a line like the one of a guest; what only the host may do is beside it. */
+import {onlineParty} from './party/online.js';
+import {relayCall} from './party/voice.js';
+import {shell} from './shell.js';
+import {lib} from './library.js';
+import {note} from './ui.js';
+const WHY={line:'النت قطع أو السيرفر مش بيرد',refused:'السيرفر رفض التشغيل. ممكن الاشتراك شغال على جهاز تاني',gone:'الملف ده مش موجود على السيرفر',server:'السيرفر عنده مشكلة دلوقتي',format:'النوع ده مش بيتشارك من الموبايل. جرّب نسخة تانية',locked:'الفيديو ده محمي ومش بيتشارك'},HLS='application/vnd.apple.mpegurl';
+export const CLOUD={refused:'مفتاح السيرفر مش مظبوط',busy:'في غرفة مفتوحة بالفعل. استنى ثواني وجرّب تاني',full:'خلص الاستهلاك المجاني للشهر ده',server:'سيرفر السهرة مش بيرد دلوقتي',line:'مش واصلين للسيرفر. راجع الإنترنت والعنوان',address:'العنوان لازم يبدأ بـ https ومن غير حاجة بعده',key:'المفتاح ٦٤ حرف ورقم. انسخه كله',none:'اكتب بيانات السيرفر الأول',keep:'الموبايل مقدرش يحفظ البيانات'};
+export const cloudWhy=e=>CLOUD[e?.message]||CLOUD.line;
+let maker=null;
+/** Channels come in a list of parts, and this reads it. It is only fetched when a channel is shared. */
+const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
+
+export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over}){
+ let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,stillAt=0,kept=0,heard=0;
+ const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
+ const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
+ function end(text){if(closed)return;close(false);over(text);}
+
+ /* ---- the film ---- */
+ const place=()=>({t:shown?video.currentTime||0:0,length:shown&&!film?.live&&Number.isFinite(video.duration)?video.duration:0,playing:shown&&!video.paused&&!video.ended&&video.readyState>2});
+ async function clock(now=false){
+  if(!shown)return;const n=place(),at=performance.now(),due=said&&(said.playing?said.t+(at-said.at)/1000:said.t);
+  if(!now&&said&&said.playing===n.playing&&said.length===Math.round(n.length)&&Math.abs(due-n.t)<1.5&&at-said.at<15000)return;
+  said={t:n.t,at,playing:n.playing,length:Math.round(n.length)};await act({op:'clock',...n});
+ }
+ function keep(whole=false){if(!film||film.live||!shown||!(video.duration>60))return;kept=Date.now();lib.mark(film.row,whole?video.duration:video.currentTime,video.duration,film.ep||null);}
+ /** Takes the film off. The guests are told only when no other one follows at once. */
+ function off(quick=false){
+  keep();hls?.destroy();hls=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
+  clearTimeout(leaving);if(had)leaving=setTimeout(()=>{if(!shown)say({op:'film',on:false});},quick?0:1800);
+ }
+ function fail(why){if(closed)return;off();busy=false;error=WHY[why]||WHY.line;changed();}
+ async function share(next){
+  const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row;
+  try{
+   const {url:from,mime}=await shell.shareFilm({account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live});if(mine!==turn||closed)return;
+   video.srcObject=null;video.crossOrigin='anonymous';video.muted=false;
+   if(mime===HLS){
+    const Hls=await parts();if(mine!==turn||closed)return;if(!Hls.isSupported())return fail('format');let tries=0;hls=new Hls({enableWorker:true,liveSyncDurationCount:3,maxBufferLength:20,backBufferLength:20});const own=hls;
+    own.on(Hls.Events.ERROR,(_,e)=>{if(!e.fatal||own!==hls)return;if(++tries>4)return fail(e.type===Hls.ErrorTypes.NETWORK_ERROR?'line':'format');if(e.type===Hls.ErrorTypes.NETWORK_ERROR)setTimeout(()=>own===hls&&own.startLoad(),1200);else if(e.type===Hls.ErrorTypes.MEDIA_ERROR)own.recoverMediaError();else fail('format');});own.loadSource(from);own.attachMedia(video);
+   }else video.src=from;
+   if(next.at>0)video.addEventListener('loadedmetadata',()=>{if(mine===turn)video.currentTime=Math.min(next.at,Math.max(0,(video.duration||next.at)-5));},{once:true});
+   video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زرار التشغيل عشان الفيلم يبدأ');});
+  }catch(e){if(mine===turn&&e.message!=='other')fail(e.message);}
+ }
+ function attach(){
+  if(closed||shown||!film||video.srcObject||video.readyState<2||!video.videoWidth)return;
+  if(!video.captureStream)return fail('locked');try{stream=video.captureStream();}catch{return fail('locked');}if(!stream.getVideoTracks().length)return;
+  clearTimeout(leaving);shown=true;busy=false;error='';video.hidden=false;stillAt=performance.now()+2500;heard=performance.now()+5000;
+  say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s} · الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});
+  if(waiting&&!film.live){held=true;video.pause();}clock(true).catch(()=>{});changed();
+ }
+ /** A small still of the film for the invitation. A black one says nothing, so the next is tried soon. */
+ function still(){
+  if(!shown||performance.now()<stillAt)return;stillAt=performance.now()+60000;const c=document.createElement('canvas'),k=Math.min(1,960/video.videoWidth);c.width=Math.round(video.videoWidth*k);c.height=Math.round(video.videoHeight*k);
+  try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;for(let i=0;i<p.length;i+=1604){sum+=p[i]+p[i+1]+p[i+2];n+=3;}if(sum/n<18){stillAt=performance.now()+6000;return;}for(const q of [.72,.55,.4]){const file=c.toDataURL('image/jpeg',q).split(',')[1];if(file.length<=120000){say({op:'art',file});break;}}}catch{stillAt=Infinity;}
+ }
+ const run=on=>{if(!shown)return;stay=0;if(on)video.play().catch(()=>{});else video.pause();},seek=t=>{if(!shown||film.live||!Number.isFinite(video.duration))return;video.currentTime=Math.max(0,Math.min(video.duration-1,t));};
+ function steer({act:what,t,who}){
+  if(what==='play'||what==='pause')run(what==='play');
+  if(what==='seek'&&t!=null)seek(t);
+  // Back to where a friend stopped, and on again when they are there.
+  if(what==='wait'){const p=social?.people.find(p=>p.number===who);if(p?.late){seek(p.late.from);video.pause();stay=who;stayed=performance.now();}}
+ }
+ const moved=()=>{if(video.srcObject)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);const {eps,ep,row}=film,k=eps?eps.indexOf(ep):-1;if(k>=0&&k<eps.length-1)share({row,eps,ep:eps[k+1],at:0});else{off(true);film=null;changed();}},broke=()=>{if(film&&video.error&&video.getAttribute('src'))fail(video.error.code===2?'line':'format');},ruled=()=>{attach();if(onBreak||held)video.pause();};
+ const EARS=[['playing',ruled],['loadeddata',ruled],['play',ruled],['pause',moved],['playing',moved],['seeked',moved],['ended',ended],['error',broke]];for(const [e,f] of EARS)video.addEventListener(e,f);
+
+ /* ---- the pulse of the room ---- */
+ function took(s){
+  if(!s?.people)return s;social=s;
+  if(s.paused&&!onBreak){onBreak=true;again=!video.paused;video.pause();}else if(!s.paused&&onBreak){onBreak=false;if(again)run(true);}
+  if(waiting&&s.phase==='live'){waiting=false;if(held){held=false;run(true);}}
+  for(const a of s.asks||[])if(a.seq>answered){answered=a.seq;const p=s.people.find(p=>p.number===a.number);steer(a);if(p)note(p.name+' '+({play:'شغّل الفيلم',pause:'وقّف الفيلم',wait:'طلب تستنوا'}[a.act]||'حرّك الفيلم'));}
+  if(stay&&performance.now()-stayed>2500){const p=s.people.find(p=>p.number===stay);if(!p||p.here)run(true);}return s;
+ }
+ async function beat(){
+  try{
+   await clock();still();if(shown&&Date.now()-kept>10000)keep();
+   if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!stream.getAudioTracks().length||video.webkitAudioDecodedByteCount===0)note('صوت النسخة دي نوع الموبايل مش بيعرفه. جرّب نسخة تانية');}
+   const r=await net.api('poll',owner);if(closed)return;misses=0;took(r.social);const before=members.map(m=>m.id+m.admitted).join();members=r.members;
+   if(door==='open')for(const m of members)if(!m.admitted)admit(m.id);
+   if(before!==members.map(m=>m.id+m.admitted).join())changed('members');net.cast(r.social.phase==='live'&&members.some(m=>m.admitted));
+  }catch(e){if(closed)return;if(e.status===410||e.status===403||++misses>3)return end('السهرة قفلت. النت قطع عندك فترة');}
+  if(!closed)timer=setTimeout(beat,1000);
+ }
+ const admit=id=>say({op:'admit',id}),refuse=id=>net.api('remove',owner,{id}).catch(()=>{});
+ function close(tell=true){
+  if(closed)return;off(true);clearTimeout(leaving);closed=true;turn++;clearTimeout(timer);for(const [e,f] of EARS)video.removeEventListener(e,f);video.removeAttribute('crossorigin');shell.shareStop();if(tell)net.api('stop').catch(()=>{});else net.close();
+ }
+ const line={online:true,call:()=>relayCall(line.social),close,async social(data){if(data.op==='ask'){steer(data);await clock(true);data={op:'see'};}return took(await act(data));}};
+ for(const d of [{op:'look',look},...(wait?[{op:'lobby'}]:[]),{op:'film',on:false},{op:'me',name}])await act(d);
+ beat();
+ return {line,url,share,admit,refuse,get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},
+  get asking(){return members.filter(m=>!m.admitted);},id:number=>members.find(m=>m.admitted&&m.number===number)?.id,
+  retry:()=>film&&share({...film,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},next:()=>ended()};
+}

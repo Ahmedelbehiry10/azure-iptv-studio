@@ -26,8 +26,8 @@ export const watch={
  set(x){S=x.S;app=x;shell.on('film',m=>{const n=JSON.parse(m.text);if(n.token===token)hear(n);});shell.on('tv',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token)n.gone&&!n.error?far():hear({...n,error:n.error||''});});shell.on('tv-code',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token){tv.at=n.at.replace('http://','');tv.code=n.code;paint();}});shell.on('tv-refused',m=>{if(m.text==='stopped')far();else note('التليفزيون ده مش بيدعم الأمر ده');});
   addEventListener('resize',fit);shell.on('tracks',m=>{const n=JSON.parse(m.text);if(n.token===token){tracks=n;const a=n.audio||[];if(a.length&&!a.some(t=>t.can))note('الموبايل ده مش بيعرف صوت النسخة دي. جرّب نسخة تانية');}});build();},
  /** A film or an episode, over the whole screen. */
- open(r,{ep:e=null,eps:all=null,at=0}={}){keep();row=r;ep=e;eps=all;live=false;step=null;fill=app.pref.film==='fill';if(app.now()!=='watch')came=app.now();app.poster(pic(r.l,720));app.go('watch');if(!wide()&&!tv)lie(true);start(at);paint();wakeKeys();},
- tune(r,{step:go}){keep();row=r;ep=eps=null;live=true;step=go;fill=app.pref.film==='fill';came='live';if(tv)app.poster(pic(r.l,720));shell.awake(true);start(0);paint();},
+ open(r,{ep:e=null,eps:all=null,at=0}={}){if(app.hosting)return app.share({row:r,ep:e,eps:all,at});keep();row=r;ep=e;eps=all;live=false;step=null;fill=app.pref.film==='fill';if(app.now()!=='watch')came=app.now();app.poster(pic(r.l,720));app.go('watch');if(!wide()&&!tv)lie(true);start(at);paint();wakeKeys();},
+ tune(r,{step:go}){if(app.hosting)return app.share({row:r,live:true});keep();row=r;ep=eps=null;live=true;step=go;fill=app.pref.film==='fill';came='live';if(tv)app.poster(pic(r.l,720));shell.awake(true);start(0);paint();},
  toggle(){if(!row)return;if(f.error)return start(live?0:f.t);const on=f.want??true;f.want=!on;does(on?'pause':'play');paint();},
  pause(){if(row&&!tv)shell.film('pause');},
  /** The whole screen, lying down, whatever the lock of the phone says. */
