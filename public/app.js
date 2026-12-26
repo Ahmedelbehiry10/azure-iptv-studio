@@ -3805,17 +3805,24 @@ function renderSettings() {
     <section class="studio-section azure-update-section" id="azureUpdates"><div class="studio-section-head"><span class="studio-section-icon">${icon('refresh')}</span><div><h2>التحديثات</h2><p>التطبيق بيتأكد إن كل نسخة جديدة موقّعة من صاحب التطبيق قبل ما يثبّتها.</p></div></div></section>
     <section class="studio-section"><div class="studio-section-head"><span class="studio-section-icon">${icon('keyboard')}</span><div><h2>اختصارات الكيبورد</h2></div></div><div class="shortcut-grid">${[['Ctrl + K','البحث'],['Ctrl + Space',smartText('كلّم المساعد','Talk to the assistant')],['Space','تشغيل / إيقاف'],['← / →','تقديم / تأخير'],['M','كتم الصوت'],['F','ملء الشاشة'],['P','صورة داخل صورة'],['Esc','إغلاق المشغل'],['PgUp / PgDn','القناة السابقة / التالية']].map(([k,v]) => `<div><kbd dir="ltr">${e(k)}</kbd><span>${e(v)}</span></div>`).join('')}</div></section></div>`;
   configureHome();assistant.mount();partyCloud.mount();backups.mount();sports.mount($('#azureSports'));
-  const nav=$('.settings-jump');
+  const nav=$('.settings-jump'),keepSection=sectionKeeper(nav,$('.studio-groups'));
   for(const [i,section] of [...document.querySelectorAll('.studio-groups > section')].entries()){
     section.id ||= 'control-section-'+i;
     const button=document.createElement('button');
     button.type='button';button.textContent=section.querySelector('h2').textContent;
-    button.onclick=()=>{section.scrollIntoView({block:'start'});section.querySelector('input,select,button')?.focus({preventScroll:true});};
+    button.onclick=()=>{keepSection(section);section.querySelector('input,select,button')?.focus({preventScroll:true});};
     nav.append(button);
   }
   $('#settingsImport')?.addEventListener('change', importSettings);
   const coverage=()=>request('/api/ratings/coverage').then(x=>{const target=$('#coverageState');if(target)target.textContent=label('عناوين المكتبة')+' '+number(x.total)+' · '+label('تم فحص')+' '+number(x.checked)+' · '+label('بتقييم منشور')+' '+number(x.rated);});coverage().catch(()=>{});
   request('/api/ratings/config').then(s=>updateRatingKeyRows(s)).catch(()=>{});readKeyFacts();
+}
+/** Opens a section of the settings and keeps it in front while the ones above it are still filling, until the person moves the page. */
+function sectionKeeper(nav,groups){
+  let kept=null;const align=()=>{if(kept?.isConnected&&kept.offsetParent)kept.scrollIntoView({block:'start',behavior:'instant'});};
+  const watch=new ResizeObserver(align),ends=['wheel','touchstart','pointerdown','keydown'];
+  const free=()=>{kept=null;delete nav.dataset.kept;watch.disconnect();for(const name of ends)removeEventListener(name,free,true);};
+  return section=>{free();kept=section;nav.dataset.kept=section.id;align();watch.observe(groups);for(const s of groups.children)watch.observe(s);for(const name of ends)addEventListener(name,free,{capture:true,passive:true});dispatchEvent(new Event('scroll'));};
 }
 function exportSettings() {
   saveTextFile(JSON.stringify({ application: 'Infinity Studio', version: 1, settings }, null, 2),

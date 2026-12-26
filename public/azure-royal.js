@@ -297,6 +297,9 @@
     }
     // At the very bottom the last section is current even if it is short.
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) current = [...buttons].reverse().find(b => { const s = document.getElementById(b.dataset.royalFor); return s && !s.hidden && s.offsetParent; }) || current;
+    // The one that was pressed stays marked, also when it is too near the end to come to the top.
+    const kept = view.querySelector(':scope > .settings-jump')?.dataset.kept;
+    if (kept) current = buttons.find(b => b.dataset.royalFor === kept) || current;
     buttons.forEach(b => b.classList.toggle('royal-on', b === current));
   };
   let queued = false;
