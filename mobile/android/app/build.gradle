@@ -10,12 +10,14 @@ def pages = tasks.register('pages', Sync) {
     }
     from('../../../public/shared') {
         include 'nova-search.js', 'follow.js', 'media-identity.js', 'series-seasons.js', 'cast-search.js', 'multilingual.js', 'discovery-intent.js', 'sports-channels.js', 'sports-ask.js'
+        include 'collections.js', 'nova-settings.js', 'app-hands.js', 'talk.js', 'speech-script.js', 'speech-pcm.js', 'microphone-capture.js', 'echo-filter.js', 'voice-search.js', 'conversation.js'
         into 'www/shared'
     }
     // What the internet knows of a title is asked for by the parts of the Windows app.
     from('../../../desktop') {
         include 'public-metadata.mjs', 'localized-story.mjs', 'cast-photos.mjs', 'title-identity.mjs', 'web-discovery.mjs'
         include 'sports-board.mjs', 'sports-remind.mjs', 'sports-sources.mjs', 'sports-leagues.mjs', 'sports-join.mjs', 'national-teams.mjs', 'xmltv.mjs'
+        include 'assistant-chat.mjs', 'smart-search.mjs', 'library-filters.mjs', 'gemini-live.mjs', 'ai-client.mjs'
         // On the phone the words of Node come from mobile/www/node.
         Map names = new groovy.json.JsonSlurper().parse(file('../../names.json')) as Map
         inputs.file('../../names.json')
@@ -40,7 +42,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.4.0'
+        versionName = '1.6.0'
     }
     signingConfigs {
         release {

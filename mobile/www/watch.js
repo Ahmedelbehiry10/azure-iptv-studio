@@ -33,6 +33,22 @@ export const watch={
  /** The whole screen, lying down, whatever the lock of the phone says. */
  full(){if(!row)return;if(app.now()!=='watch'){came=app.now();app.go('watch');}if(!wide()&&!tv)lie(true);wakeKeys();},
  stop(){if(!row)return;keep();row=ep=eps=null;token='';live=false;if(tv){tv=null;shell.tvStop();}shell.stop();shell.awake(false);place();app.floatChanged();},
+ duck(on){if(row&&!tv)shell.film('duck',{on});},
+ /** What the assistant does with the player. */
+ async act(cmd,v=0,text=''){
+  if(!row)return {ok:false,error:'Nothing is playing.'};const say=()=>({ok:true,playing:row.t,...(ep?{season:ep.s,episode:ep.e}:{}),paused:f.want===false,...(live?{live:true}:{at_minute:Math.floor(f.t/60),minutes:Math.round((f.d||0)/60)}),...(tv?{on_television:tv.name}:{}),...(f.error?{problem:'It does not play.'}:{})}),no=why=>({ok:false,error:why});
+  const track=async kind=>{const all=(tracks[kind]||[]).filter(t=>t.can);if(kind==='text'&&/^(off|none|لا|بدون|من غير|اقفل)/i.test(text)){shell.film('track',{kind,k:'off'});return {ok:true};}const w=text.toLowerCase(),want=/عرب|arab/.test(w)?/عرب|^ar/i:/نجليز|engl/.test(w)?/نجليز|^en/i:/فرنس|fren/.test(w)?/فرنس|^fr/i:/ترك|turk/.test(w)?/ترك|^tr/i:null,hit=all.find(t=>want?want.test(t.lang)||want.test(t.name):w&&(t.lang+' '+t.name).toLowerCase().includes(w));if(!hit)return {ok:false,error:all.length?'Not in this copy.':'This copy has none.',there_are:all.map(t=>t.lang||t.name)};shell.film('track',{kind,k:hit.k});return {ok:true,chosen:hit.lang||hit.name};};
+  const sound=async by=>{if(tv)shell.tvDo('louder',by*100);else{const at=await shell.level('sound',by);return {ok:true,volume:Math.round((at??0)*100)};}return {ok:true};};
+  switch(cmd){
+   case 'status':return say();case 'pause':if(f.want!==false)watch.toggle();return {ok:true};case 'resume':if(f.want===false||f.error)watch.toggle();return {ok:true};
+   case 'forward':case 'back':if(live)return no('A live channel cannot be moved.');jump((cmd==='back'?-1:1)*(v||10));return {ok:true};case 'seek':if(live)return no('A live channel cannot be moved.');seek(Math.max(0,v*60));return {ok:true};case 'restart':if(live)return no('A live channel cannot be moved.');seek(0);return {ok:true};
+   case 'next':case 'previous':if(live){if(!step)return no('There is no list of channels here.');step(cmd==='next'?1:-1);return {ok:true};}if(!eps?.[eps.indexOf(ep)+(cmd==='next'?1:-1)])return no('There is no such episode.');next(cmd==='next'?1:-1);return say();
+   case 'next_channel':case 'previous_channel':if(!live||!step)return no('No channel is playing from a list.');step(cmd==='next_channel'?1:-1);return {ok:true};
+   case 'volume':{const at=await shell.level('sound',0);return at===null?no('Not possible here.'):sound(v/100-at);}case 'louder':return sound(.15);case 'quieter':return sound(-.15);case 'mute':return sound(-1);case 'unmute':return sound(.4);
+   case 'fullscreen':watch.full();return {ok:true};case 'speed':if(live)return no('Not for a live channel.');fast=Math.max(.5,Math.min(2,v||1));shell.film('speed',{v:fast});return {ok:true};case 'captions':return track('text');case 'audio':return track('audio');
+   case 'small_window':app.shrink();return {ok:true};case 'television':screens();return {ok:true,note:'The list is open. The person chooses the television.'};case 'close':if(app.now()==='watch')watch.leave();else watch.stop();return {ok:true};
+  }return no('Not possible here.');
+ },
  /** Leaves the whole screen. A channel goes on in the screen over its list. */
  leave(){closeSheet();lie(false);clearTimeout(idle);if(live&&came==='live'){app.go('live');return;}const to=came==='watch'?'home':came;if(!tv)this.stop();app.go(to);},
  place

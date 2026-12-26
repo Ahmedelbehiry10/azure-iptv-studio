@@ -1,1 +1,1 @@
-{"'node:fs/promises'":"'../node/fs.js'","'node:path'":"'../node/path.js'","'node:zlib'":"'../node/zlib.js'","'../public/shared/":"'../shared/"}
+{"'./chatgpt-login.mjs'":"'../node/login.js'","'node:fs/promises'":"'../node/fs.js'","'node:path'":"'../node/path.js'","'node:zlib'":"'../node/zlib.js'","'../public/shared/":"'../shared/"}

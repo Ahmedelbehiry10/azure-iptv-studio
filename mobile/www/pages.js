@@ -140,7 +140,7 @@ export function paintFind(){
 const resumeAt=s=>s&&!s.done&&s.t>30?s.t:0;
 function flat(seasons){return seasons.flatMap(x=>x.list);}
 /** Goes on from where the person stopped. A show opens its next episode. */
-async function resume(r){
+export async function resume(r){
  if(r.k==='movie')return watch.open(r,{at:resumeAt(lib.seen(r))});
  note('بنفتح الحلقة');const a=await lib.about(r).catch(()=>null);if(!a?.seasons.length)return openTitle(r);playShow(r,a.seasons);
 }
@@ -149,6 +149,12 @@ function playShow(r,seasons,ep){
  if(s?.ep&&all[k].i===s.ep.i){if(s.done&&!ep)k=Math.min(k+1,all.length-1);else at=resumeAt(s);}
  watch.open(r,{ep:all[k],eps:all,at});
 }
+/** One episode by its numbers. Says what is missing when it cannot be told. */
+export async function playPart(r,season,number){
+ const a=await lib.about(r).catch(()=>null),all=flat(a?.seasons||[]);if(!all.length)return {ok:false,error:'The episodes could not be read.'};const fit=all.filter(x=>(!season||x.s===season)&&(!number||x.e===number)),many=[...new Set(fit.map(x=>x.s))];
+ if(!fit.length)return {ok:false,error:'That episode is not in the library.',seasons:a.seasons.map(s=>s.n).slice(0,20)};if(!season&&many.length>1)return {ok:false,choice_needed:'More than one season has this episode.',seasons:many};playShow(r,a.seasons,fit[0]);return {ok:true,playing:r.t,season:fit[0].s,episode:fit[0].e};
+}
+export const openNow=()=>title?.r||null;
 export function openTitle(r,from){
  title={r,a:null};const go=()=>{paintTitle();app.go('title');app.poster(pic(r.l,720));};
  if(!from||!document.startViewTransition||calm.matches)return go();

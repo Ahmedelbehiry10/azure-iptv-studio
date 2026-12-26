@@ -40,6 +40,8 @@ export async function serveMobile(port=0){
    const name=pathname==='/'?'index.html':pathname.slice(1);if(!/^(?:party\/(?:scenes\/)?|shared\/|desktop\/|node\/)?[a-z-]+\.[a-z0-9]+$/.test(name))throw Error('name');
    let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:name.startsWith('desktop/')?'../'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-shell.js"></script><script type="module"');
    if(name.startsWith('desktop/')){file=String(file);for(const [a,b] of NAMES)file=file.replaceAll(a,b);}
+   // A trial has a Gemini of its own on this computer.
+   if(process.env.GEMINI&&/^desktop\/|^index/.test(name))file=String(file).replaceAll('wss://generativelanguage.googleapis.com',process.env.GEMINI.replace('http','ws')).replaceAll('https://generativelanguage.googleapis.com',process.env.GEMINI);
    res.writeHead(200,{'Content-Type':TYPES[name.split('.').pop()]||'application/octet-stream','Cache-Control':'no-store'});res.end(file);
   }catch{if(!res.headersSent)res.writeHead(404);res.end();}
  });

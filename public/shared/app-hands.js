@@ -16,16 +16,18 @@ export function hidePrivate(value,accounts=[]){
   let s=String(value||'');accounts.forEach((name,i)=>{if(name&&name.trim().length>1)s=s.replace(new RegExp('(?<![\\p{L}\\p{N}])'+name.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu'),'اشتراك '+(i+1));});
   return s.replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi,'…').replace(/\S+@\S+\.\S+/g,'…').replace(/•{2,}\S*/g,'•').replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g,'…').replace(/\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+|\/\S*)/gi,'…').replace(/\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b/gi,'…');
 }
-export function appHands({accounts=()=>[],talkUi='#talkScene,.talk-mini,[data-talk]',lastWords=()=>({turn:0,words:''}),settle=450}={}){
+/** `over` gives the layers of another page than the one of Windows, and `hidden` its private fields. */
+export function appHands({over=null,hidden=()=>false,accounts=()=>[],talkUi='#talkScene,.talk-mini,[data-talk]',lastWords=()=>({turn:0,words:''}),settle=450}={}){
   let list=[],asked=null,agreed=0;const doc=document;
   const seen=el=>el.isConnected&&!el.closest('[hidden],.hidden')&&(el.checkVisibility?.({visibilityProperty:true})??true)&&el.getClientRects().length>0;
   /** Only what lies on top can be pressed, as for a person. */
   function layers(){
+    if(over)return over();
     const pop=[...doc.querySelectorAll(':popover-open')],dialog=[...doc.querySelectorAll('dialog[open]')].at(-1);if(dialog)return [dialog];
     const shown=id=>{const n=doc.getElementById(id);return n&&!n.classList.contains('hidden')?n:null;},mini=doc.body.classList.contains('mini-playback'),player=shown('playerModal'),top=shown('profileModal')||(mini?null:player)||shown('detailsModal');
     return top?[...pop,top]:[...pop,...(player?[player]:[]),...[doc.querySelector('#globalResults:not([hidden])')||doc.querySelector('#mainView'),doc.querySelector('.sidebar'),doc.querySelector('header')].filter(Boolean)];
   }
-  const secret=el=>el.type==='password'||el.type==='file'||Boolean(el.closest('[data-assistant-key]'))||/url|user|pass|key|token|pin|secret|epg|notes/i.test(el.id+' '+(el.name||''))&&el.matches('input,textarea')&&Boolean(el.closest('#profileModal,form,.settings-row,dialog'))&&!/search|query/i.test(el.id);
+  const secret=el=>hidden(el)||el.type==='password'||el.type==='file'||Boolean(el.closest('[data-assistant-key]'))||/url|user|pass|key|token|pin|secret|epg|notes/i.test(el.id+' '+(el.name||''))&&el.matches('input,textarea')&&Boolean(el.closest('#profileModal,form,.settings-row,dialog'))&&!/search|query/i.test(el.id);
   const byHand=el=>el.matches('[data-assistant=connect],[data-assistant=other],[data-tv-pin],[type=submit]')&&Boolean(el.closest('#profileForm,[data-assistant-key],dialog'))||el.matches('[data-assistant=connect],[data-assistant=other]')||el.matches('[data-drive=connect]');
   function nameOf(el){
     const by=el.getAttribute('aria-labelledby')?.split(' ').map(id=>doc.getElementById(id)?.textContent||'').join(' '),label=el.labels?.[0]&&el.labels[0].cloneNode(true);label?.querySelectorAll('select,option,input,textarea').forEach(n=>n.remove());

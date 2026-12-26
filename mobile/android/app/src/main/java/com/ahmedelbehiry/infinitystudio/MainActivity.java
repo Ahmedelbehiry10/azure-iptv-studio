@@ -296,6 +296,18 @@ public final class MainActivity extends Activity {
             case "tv-stop":
                 quit();
                 break;
+            case "mind":
+                work.execute(() -> {
+                    try {
+                        Mind mind = new Mind(this);
+                        if (ask.has("key")) mind.save(ask.getString("key"));
+                        back.put("key", mind.key());
+                    } catch (IOException | JSONException e) {
+                        fail(back, "key");
+                    }
+                    say(to, back);
+                });
+                return;
             case "mirror":
                 back.put("ok", mirror());
                 break;
@@ -362,7 +374,7 @@ public final class MainActivity extends Activity {
                 if (ask.getJSONArray("list").length() > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED && hasWindowFocus()) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, ASK_NEWS);
                 break;
             case "web":
-                if (Library.known(ask.getString("url")) || ask.getString("url").matches("https://(www\\.imdb\\.com/title|www\\.tvmaze\\.com/shows)/.*")) try {
+                if (Library.known(ask.getString("url")) || "https://aistudio.google.com/apikey".equals(ask.getString("url")) || ask.getString("url").matches("https://(www\\.imdb\\.com/title|www\\.tvmaze\\.com/shows)/.*")) try {
                     startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(ask.getString("url"))));
                 } catch (android.content.ActivityNotFoundException none) {
                     fail(back, "none");

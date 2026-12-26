@@ -1,0 +1,154 @@
+/* The assistant on the phone: closed until it is called. Then a ball of light listens, talks and holds up posters that turn with its words. */
+import {shell} from './shell.js';
+import {lib,pic} from './library.js';
+import {watch} from './watch.js';
+import {helpSports} from './sports.js';
+import {openTitle,resume,playPart,openNow} from './pages.js';
+import {orb} from './orb.js';
+import {el,button,round,sheet,closeSheet,note,icon} from './ui.js';
+import {talker} from './shared/talk.js';
+import {spots} from './shared/speech-script.js';
+import {appHands} from './shared/app-hands.js';
+const REASONS={'no-key':'محتاج مفتاح Gemini الأول',denied:'جوجل رفض المفتاح. راجعه في صفحة «أنا»',limit:'الحد المجاني بتاع النهارده خلص عند جوجل. جرّب كمان شوية',credit:'رصيد المفتاح خلص عند جوجل','none-listed':'المفتاح ده مالوش موديل مناسب',offline:'مفيش إنترنت دلوقتي',service:'خدمة جوجل مش بترد دلوقتي. جرّب تاني',permission:'اسمح بالمايك من إعدادات الموبايل، أو اكتبلي',microphone:'المايك مش شغال. اكتبلي',quiet:'قفلت لما سكتنا. ناديني وقت ما تحب'};
+const why=r=>REASONS[r]||REASONS.service,KIND={movie:'فيلم',series:'مسلسل',live:'قناة'},BYE=/^(?:سلام|باي|خلاص|شكرا|شكرًا|اقفل|اسكت|مع السلامه|مع السلامة|bye|goodbye|stop)(?:\s+(?:خلاص|باي|سلام|يا\s+\S+|you))?[.!؟\s]*$/i,START=[['رشّحلي فيلم لليلة','find'],['ماتشات النهارده','ball'],['كمّل اللي كنت بتفرج عليه','play'],['عندك إيه كوميدي حلو؟','smile']];
+let app,worker=null,serial=0,ear=null,key='',ready=null;const waits=new Map();
+const line=()=>{if(!worker){worker=new Worker('mind.js',{type:'module'});worker.onmessage=({data})=>{if(data.talk)return ear?.(data.talk);const w=waits.get(data.id);waits.delete(data.id);w?.(data.ok);};worker.onerror=()=>{for(const w of waits.values())w({ok:false,reason:'service'});waits.clear();};}return worker;};
+const ask=(op,x={})=>new Promise(ok=>{const id=++serial;waits.set(id,ok);line().postMessage({...x,op,id});}),tell=(op,x={},give=[])=>line().postMessage({...x,op},give);
+const speaker=()=>localStorage.getItem('infinity.speaker')||'Kore';
+const armed=()=>ready||=shell.mind().catch(()=>'').then(async k=>{key=k;if(k)await ask('key',{key:k});return !!k;});
+
+/* ---- what it shows ---- */
+const box=el('div','mind'),veil=el('i','veil'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),form=el('form','talk-line'),input=el('input','seek'),call=button('call g','نادي المساعد','',()=>open());
+const ball=orb(canvas);let on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',beat=0,turns=0,lastHeard='';
+const nameOf=r=>r.type==='match'?helpSports.nameOf(r.match):r.t,ways=r=>r.type==='match'?[r.match.home?.name,r.match.away?.name,r.match.title].filter(Boolean):[r.t],keyOf=r=>r.type==='match'?'m'+r.match.id:r.k+r.i;
+/** Numbers the titles. One that was found before keeps its number. */
+const keep=rows=>rows.map(row=>{let k=found.findIndex(f=>keyOf(f)===keyOf(row));if(k<0)k=found.push(row)-1;else found[k]=row;return {ref:k+1,row};});
+const at=ref=>ref?found[ref-1]||null:shelf.length&&on&&!small?shelf[lit]?.row:app.now()==='title'?openNow():helpSports.front()?{type:'match',match:helpSports.front()}:watch.row;
+function open(){if(on&&small){small=false;paint();return;}if(on)return;on=true;small=false;document.activeElement?.blur?.();app.look=document.documentElement.dataset.look;ball.look(app.look);paint();ball.on();armed().then(k=>{if(!on)return;if(k)talk.start();else paint();});}
+function paint(){
+ document.body.classList.toggle('has-mind',on&&!small);box.classList.toggle('is-on',on);box.classList.toggle('is-small',small);box.classList.toggle('has-cards',!small&&shelf.length>0);box.dataset.now=now;box.inert=!on;call.classList.toggle('is-on',!on&&['home','movies','series','live','sports','title','find'].includes(app.now())&&!app.hosting);
+ ball.think(now==='thinking'||now==='opening');starts.hidden=small||!!shelf.length||messages.length>0||!!said.textContent||!key;setup.hidden=small||ready===null||!!key||!on;form.hidden=!key;const live=['listening','speaking','thinking','opening'].includes(now)&&talk.on;mic.classList.toggle('is-live',live&&!talk.muted);mic.setAttribute('aria-pressed',String(live&&!talk.muted));mic.setAttribute('aria-label',live?talk.muted?'افتح المايك':'اقفل المايك':'اتكلم');
+ const st=hint||({opening:'لحظة واحدة',listening:talk.muted?'المايك مقفول':'سامعك',thinking:'بفكّر',speaking:''})[now]||'';if(state.textContent!==st)state.textContent=st;
+}
+const state=el('p','state-word soft'),mic=button('round mic g','اتكلم','mic',()=>{if(!talk.on)return void talk.start();talk.mute(!talk.muted);paint();}),setup=el('div','setup');
+/** The words that were heard so far. Long talk scrolls away upwards. */
+function caption(words,me=false){if(me){mine.textContent=words;if(words)said.textContent='';}else{said.textContent=words.slice(-260).replace(/([.!؟?])(?=[^\s.!؟?\d…])/g,'$1 ');said.dir='auto';said.scrollTop=said.scrollHeight;}starts.hidden=true;}
+
+/* ---- the posters ---- */
+function show(rows){
+ if(!rows.length)return;shelf=rows;lit=0;pointed='';byHand=false;openRef=0;small=false;ring.replaceChildren(...rows.map(({row},k)=>{const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.decoding='async';i.onload=()=>c.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}));
+ box.classList.remove('is-dealt');void ring.offsetWidth;light(0);requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('is-dealt')));paint();
+}
+function light(k){
+ const many=shelf.length,loop=many>3;lit=loop?(k%many+many)%many:Math.max(0,Math.min(many-1,k));[...ring.children].forEach((c,n)=>{let d=n-lit;if(loop)d=((d+Math.floor((many-1)/2))%many+many)%many-Math.floor((many-1)/2);const a=Math.abs(d),s=Math.sign(d);c.style.setProperty('--x',s*(a?.62+.34*(a-1):0));c.style.setProperty('--turn',-s*Math.min(1,a)*34+'deg');c.style.setProperty('--z',-a);c.style.zIndex=20-a;c.classList.toggle('is-lit',!d);c.classList.toggle('is-far',a>2);c.tabIndex=d?-1:0;});
+ const {row}=shelf[lit]||{};if(!row)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;const i=el('i');if(src)i.style.backgroundImage=`url("${src}")`;veil.append(i);for(const x of [...veil.children].slice(0,-1))setTimeout(()=>x.remove(),900);}
+ const h=el('strong','',nameOf(row));h.dir='auto';const facts=el('small','soft',row.type==='match'?'':[KIND[row.k],row.y,row.r?'★ '+row.r.toFixed(1):''].filter(Boolean).join('  ·  ')),b=round('play','شغّل '+nameOf(row),()=>act(()=>play(row)));b.classList.add('is-main');acts.replaceChildren(el('span'),b);acts.firstChild.append(h,facts);
+}
+let from=null,moved=false;
+ring.onpointerdown=e=>{from=e.clientX;moved=false;};ring.onpointermove=e=>{if(from===null)return;const d=e.clientX-from;if(Math.abs(d)>34){moved=true;byHand=true;light(lit+(d<0?-1:1));from=e.clientX;}};ring.onpointerup=ring.onpointercancel=ring.onpointerleave=()=>{from=null;setTimeout(()=>{moved=false;},30);};
+const act=async go=>{const r=await go();if(r&&!r.ok)note(r.choice_needed?'اختار القناة من صفحة الماتش':'مش متاح دلوقتي');};
+function into(row){shrink();if(row.type==='match')helpSports.open(row.match);else if(row.k==='live')void play(row);else openTitle(row);}
+/** The page under it comes to the front, and the assistant goes on in a small line of glass. */
+function shrink(){if(on&&!small){small=true;paint();}}
+async function play(row,season=0,episode=0,words=''){
+ if(row.type==='match'){const r=await helpSports.play(row.match,words);if(r.ok)shrink();return r;}
+ if(row.k==='series'&&(season||episode)){const r=await playPart(row,season,episode);if(r.ok)shrink();return r;}
+ shrink();if(row.k==='live'){watch.tune(row);watch.full();}else await resume(row);return {ok:true,playing:row.t};
+}
+
+/* ---- the titles follow the voice ---- */
+const names=()=>{const seen=new Set(),out=[];for(const {ref,row} of [...shelf,...found.map((row,k)=>({ref:k+1,row}))])for(const name of ways(row))if(!seen.has(name)){seen.add(name);out.push({ref,name});}return out;};
+function bring(ref){if(small&&openRef)return;const k=shelf.findIndex(s=>s.ref===ref);if(k>=0){if(k!==lit)light(k);}else if(found[ref-1])show([{ref,row:found[ref-1]}]);}
+let read={k:'',hits:[]};
+function follow(words,to){
+ if(heard)heardDone();if(to<reached)openAt=led.at=0;reached=to;answer=words;const end=words.slice(to).search(/\s/);caption(end<0?words:words.slice(0,to+end));ball.level(.3+Math.random()*.55);
+ const id=found.length+words;if(read.k!==id)read={k:id,hits:spots(words,names())};const hit=read.hits.filter(h=>h.at<=to+2).at(-1);if(!hit||byHand||led.ref&&led.ref!==hit.ref&&hit.at-led.at<90||small)return;const k=hit.at+':'+hit.ref;if(pointed!==k){pointed=k;bring(hit.ref);}
+}
+const heardDone=()=>{const w=heard.trim();heard='';if(w){lastHeard=w;turns++;messages.push({role:'user',content:w});}},saidDone=()=>{const w=answer.trim();if(w)messages.push({role:'assistant',content:w});answer='';};
+
+/* ---- what it does ---- */
+const brief=(row,ref)=>row.type==='match'?{ref,...helpSports.brief(row.match)}:{ref,name:row.t,type:row.k,...(row.y?{year:+row.y}:{}),...(row.r?{rating:row.r}:{}),...(row.g?{genres:row.g}:{}),...(lib.loves(row)?{in_favorites:true}:{})};
+const hands=appHands({over:()=>{const s=document.querySelector('.back .sheet');if(s)return [s];const p=app.S[app.now()==='fill'?'room':app.now()];return [p,document.querySelector('.dock')].filter(Boolean);},hidden:x=>['url','password'].includes(x.type)||!!x.closest('.s-join,.s-server,.setup,.mind-key'),accounts:()=>lib.accounts.map(a=>a.name),talkUi:'.mind,.call',lastWords:()=>({turn:turns,words:lastHeard})});
+const PAGE={evening:'empty',search:'find'};
+async function run(step,_,stage=go=>go()){
+ const t=step.tool,row=['play','details','favorite','show'].includes(t)?at(step.ref):null;if(['play','details','favorite','show'].includes(t)&&!row)return {ok:false,error:'There is no title with that number. Use find first, or matches for sports.'};
+ if(t==='find'){
+  if(!lib.full)return {ok:false,error:'The library is empty: the person has to add their subscription first, or it is still being read.'};const r=await lib.seek(step.find),kept=keep(r.rows.slice(0,12));if(kept.length)stage(()=>show(kept));
+  return {ok:true,total:r.total,titles:kept.map(({ref,row})=>brief(row,ref)),...(r.lack?.length?{not_here:r.lack}:{})};
+ }
+ if(t==='matches'){const {rows=[],...r}=await helpSports.look({when:step.when,text:step.text}),kept=keep(rows.map(match=>({type:'match',match})));if(kept.length)stage(()=>show(kept));return {...r,...(r.ok?{matches:kept.map(({ref,row})=>brief(row,ref))}:{})};}
+ if(t==='recent'){const kept=keep(lib.going().slice(0,8).map(s=>s.row));if(kept.length)stage(()=>show(kept));return {ok:true,titles:kept.map(({ref,row})=>{const s=lib.seen(row);return {...brief(row,ref),...(s?.ep?{season:s.ep.s,episode:s.ep.e}:{}),stopped_at_minute:Math.floor((s?.t||0)/60)};})};}
+ if(t==='show'){
+  const ref=found.indexOf(row)+1;stage(()=>{byHand=false;led={ref,at:reached};bring(ref);});let about='';if(row.type!=='match'&&row.k!=='live')about=(await Promise.race([lib.about(row).catch(()=>null),new Promise(ok=>setTimeout(ok,2500))]))?.plot||'';return {ok:true,...brief(row,ref),...(about?{about:about.slice(0,700)}:{})};
+ }
+ if(t==='cards'){if(!shelf.length)return {ok:false,error:'No posters are on the screen.'};byHand=true;light(lit+(step.move==='previous'?-1:1));return {ok:true,in_front:brief(shelf[lit].row,shelf[lit].ref)};}
+ if(t==='play')return play(row,step.season,step.episode,step.text);
+ if(t==='details'){openRef=step.ref;into(row);return {ok:true};}
+ if(t==='favorite'){if(row.type==='match')return {ok:false,error:'For a team or a competition use app with follow_sport.'};return {ok:true,in_favorites:lib.love(row)};}
+ if(t==='player')return watch.act(step.player,step.value,step.text);
+ if(t==='theme'){if(!step.look)return {ok:false,error:'Unknown look.'};app.dress(step.look);return {ok:true};}
+ if(t==='page'){shrink();if(app.now()==='watch')watch.leave();app.go(PAGE[step.page]||step.page);return {ok:true};}
+ if(['look','press','write'].includes(t)){shrink();await new Promise(ok=>setTimeout(ok,60));return t==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:t==='press'?hands.press(step.control,step.confirmed,step.text):hands.write(step.control,step.text);}
+ if(t==='app'){
+  const a=step.action;if(a==='back'){if(!small)shrink();else app.back();return {ok:true};}if(a==='follow_sport'||a==='unfollow_sport')return helpSports.follow(step.text,a==='follow_sport');
+  if(a==='remind_match'||a==='forget_match'){const m=at(step.ref);return m?.type==='match'?helpSports.remind(m.match,a==='remind_match'):{ok:false,error:'There is no match with that number. Use matches first.'};}
+  if(a==='follow'||a==='unfollow'){const r=at(step.ref);if(r?.k!=='series')return {ok:false,error:'Only a series can be followed.'};if(lib.now.kind!=='xtream')return {ok:false,error:'This subscription does not tell of new episodes.'};if(!!lib.follows(r)!==(a==='follow'))await lib.follow(r);return {ok:true,following:!!lib.follows(r)};}
+  if(['scroll_down','scroll_up','top','bottom'].includes(a)){shrink();return hands.scroll(a);}return {ok:false,error:'Unknown action.'};
+ }
+ if(t==='end'){soon();return {ok:true};}return {ok:true};
+}
+const context=()=>{const look=document.documentElement.dataset.look,manner={stark:'butler',gate:'guide'}[look],out={page:app.now()};if(manner)out.manner=manner;if(watch.on)out.playing=watch.row.t;if(on&&!small&&shelf[lit])out.pointed_at={ref:shelf[lit].ref,name:nameOf(shelf[lit].row)};else if(app.now()==='title'&&openNow())out.open_page={ref:0,name:openNow().t,type:openNow().k};return out;};
+
+/* ---- speaking ---- */
+const talk=talker({language:()=>'ar',history:()=>messages,now:context,answer:async()=>{},run,
+ api:{talk(op,x){if(op==='arm')return armed().then(k=>({mode:'gemini',reason:k?'':'no-key'}));if(op==='start')return ask('start',{...x,speaker:speaker()});if(op==='result'){tell('result',{call:x.id,name:x.name,response:x.response});return Promise.resolve();}if(op==='text'){tell('text',{text:x});return Promise.resolve();}if(op==='stop'){if(worker)tell('stop');return Promise.resolve();}return Promise.resolve();},onTalk(go){ear=go;return()=>{if(ear===go)ear=null;};},talkAudio(pcm){tell('audio',{pcm},[pcm.buffer]);},voiceTranscribe:async()=>''},
+ on:{film:()=>watch.on&&!watch.tv,aloud:()=>true,duck:low=>watch.duck(low),level:v=>{if(now==='listening')ball.level(Math.min(1,v*7));},goodbye:()=>false,heardAll(){},failed(){},
+  heard(words,late){if(late){heard+=words;return;}saidDone();heard+=words;byHand=false;caption(heard.trim(),true);clearTimeout(bye);const w=heard.trim();if(BYE.test(w))bye=setTimeout(()=>{if(heard.trim()===w||!heard)finish();},900);},spoken:follow,turn(){heardDone();saidDone();led={ref:0,at:0};pointed='';},cut(words){answer=words;saidDone();},
+  state(name,{reason='',mode=''}={}){
+   // There is no voice of its own on the phone: without the line, the person types.
+   if(mode==='local'){hint=why(reason);talk.end();now='asleep';paint();return;}
+   now=name;if(name==='asleep'){if(reason&&reason!=='ended'){hint=why(reason);if(reason==='quiet'){finish();note(why(reason));return;}}}else hint='';paint();
+  }}});
+let bye=0;
+/** The last words are still heard, then everything is as it was. */
+function soon(){let spoke=false;const t0=Date.now();clearInterval(ending);ending=setInterval(()=>{if(now==='speaking'){spoke=true;return;}if(spoke||Date.now()-t0>(talk.on?4500:1900))finish();},300);}
+function finish(){clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();veil.replaceChildren();hung='';},450);}
+
+/* ---- typing ---- */
+async function type(words){
+ words=words.trim();if(!words)return;hint='';byHand=false;caption(words,true);messages.push({role:'user',content:words});lastHeard=words;turns++;if(talk.type(words))return;
+ typing?.abort();const stop=typing=new AbortController(),me=busy={};now='thinking';paint();
+ try{for(let k=0;k<12;k++){
+  const r=await ask('step',{messages,now:context(),speaker:speaker()});if(stop.signal.aborted||busy!==me)return;
+  if(!r.ok){messages.pop();hint=why(r.reason);if(r.reason!=='no-key')await plain(words);return;}
+  const {step}=r;messages.push({role:'assistant',content:r.wrote});if(step.say){said.textContent=step.say;ball.level(.8);const hits=spots(step.say,names()),refs=[...new Set(hits.map(h=>h.ref))];refs.slice(0,5).forEach((ref,n)=>setTimeout(()=>{if(busy===me||!busy)if(!byHand&&on&&!small)bring(ref);},300+n*2300));}
+  if(step.tool==='none')return;const result=await run(step).catch(e=>({ok:false,error:String(e.message||e).slice(0,200)}));if(busy!==me)return;messages.push({role:'user',content:'[app] '+JSON.stringify(result).slice(0,6000)});
+  if(step.tool==='end'||result.ok&&step.say&&['play','details','page','player','favorite','theme','app'].includes(step.tool)&&step.player!=='status')return;
+ }}finally{if(busy===me){busy=null;now='asleep';paint();}}
+}
+/** Without the model, what was typed is looked for as it stands. */
+async function plain(words){const m=helpSports.asked(words);if(m){const r=await helpSports.look({when:m.when||'today',text:m.text}).catch(()=>({}));if(r.rows?.length)return show(keep(r.rows.map(match=>({type:'match',match}))));}const r=await lib.seek({type:'all',titles:[words]}).catch(()=>null);if(r?.rows.length)show(keep(r.rows.slice(0,12)));}
+
+/* ---- the key ---- */
+function keyForm(done){
+ const f=el('form','mind-key'),i=el('input'),b=button('main','جرّب واحفظ','',()=>{});b.type='submit';f.noValidate=true;Object.assign(i,{type:'password',dir:'ltr',autocomplete:'off',placeholder:'مفتاح Gemini'});i.setAttribute('aria-label','مفتاح Gemini');
+ const paste=button('row','الصق المفتاح','',async()=>{const t=(await shell.paste().catch(()=>'')).trim();if(/^[\w.-]{20,300}$/.test(t))i.value=t;else note('اللي نسخته مش مفتاح');});f.append(button('row','هات مفتاح مجاني من جوجل','',()=>shell.web('https://aistudio.google.com/apikey')),paste,i,b);
+ f.onsubmit=async e=>{e.preventDefault();const k=i.value.trim();if(!/^[\w.-]{20,300}$/.test(k))return note('الصق المفتاح كله');b.disabled=true;b.textContent='بنجرّب…';const r=await ask('test',{key:k});b.disabled=false;b.textContent='جرّب واحفظ';if(!r.ok)return note(why(r.reason));await shell.mind(k).catch(()=>{});i.value='';ready=null;await armed();note('المساعد جاهز');done();};return f;
+}
+function part(){
+ const g=el('div','mind-part'),b=button('row','','',()=>sheet('المساعد',box=>{
+  if(key)box.append(el('p','soft','المفتاح محفوظ مقفول على الموبايل ده، وبيروح لجوجل بس'),button('row','اتكلم معاه','',()=>{closeSheet();open();}));else box.append(el('p','soft','بيسمعك ويرد عليك بصوته، ويدوّر ويشغّل. محتاج مفتاح مجاني من حسابك في جوجل، ونفس مفتاح تطبيق الويندوز ينفع'));
+  const v=el('div','choice'),l=el('div');v.append(el('span','','صوته'),l);l.setAttribute('role','radiogroup');l.setAttribute('aria-label','صوته');for(const [k,t] of [['Kore','بنت'],['Charon','راجل']]){const c=button('',t,'',()=>{localStorage.setItem('infinity.speaker',k);for(const x of l.children)x.setAttribute('aria-checked',String(x===c));});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(speaker()===k));l.append(c);}box.append(v);
+  if(key)box.append(button('row is-bad','امسح المفتاح','',async()=>{await shell.mind('').catch(()=>{});ready=null;await armed();closeSheet();tellPart();}));else box.append(keyForm(()=>{closeSheet();tellPart();}));
+ })),tellPart=()=>{b.textContent=key?'المساعد جاهز':'شغّل المساعد';};g.append(el('h2','','المساعد'),b);tellPart();armed().then(tellPart);return g;
+}
+
+export function helper(x){
+ app=x;box.setAttribute('role','dialog');box.setAttribute('aria-label','المساعد');said.setAttribute('aria-live','polite');canvas.className='orb';canvas.setAttribute('aria-hidden','true');
+ Object.assign(input,{type:'text',placeholder:'أو اكتبلي',enterKeyHint:'send',autocomplete:'off'});input.setAttribute('aria-label','اكتب للمساعد');form.append(round('close','اقفل المساعد',()=>finish()),input,mic);form.onsubmit=e=>{e.preventDefault();const w=input.value;input.value='';input.blur();void type(w);};
+ starts.append(...START.map(([t,i])=>{const b=button('start-of g',t,'',()=>void type(t));b.insertAdjacentHTML('afterbegin',icon(i));return b;}));setup.append(el('h2','','المساعد بيسمعك ويرد عليك'),el('p','soft','محتاج مفتاح Gemini مجاني من حسابك في جوجل. نفس مفتاح تطبيق الويندوز ينفع هنا'),keyForm(()=>{paint();talk.start();}),button('row','مش دلوقتي','',()=>finish()));
+ canvas.onclick=()=>{if(small){small=false;paint();}else if(talk.on)talk.hush();else if(key)talk.start();};
+ const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
+ return {open,back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
+}

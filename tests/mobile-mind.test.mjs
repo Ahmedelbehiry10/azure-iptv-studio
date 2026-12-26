@@ -1,0 +1,37 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+const at=p=>new URL('../'+p,import.meta.url),file=p=>readFileSync(at(p),'utf8'),data=s=>'data:text/javascript,'+encodeURIComponent(s);
+/** A module of the page, with the parts that stand beside it in the app. */
+const page=(name,more=[])=>{let s=file('mobile/www/'+name).replace(/(['"])\.\/(desktop|shared)\/([a-z-]+\.m?js)\1/g,(_,q,d,n)=>JSON.stringify(at((d==='shared'?'public/':'')+d+'/'+n).href));for(const [a,b] of more)s=s.replace(a,b);return data(s);};
+const m=await import(page('manners.js')),chat=await import('../desktop/assistant-chat.mjs');
+
+test('the phone has the character of the assistant, without the things that only Windows has',()=>{
+ const how={history:[],speaker:'Charon'},windows=chat.spokenRules(2026,{...how,now:{}}),phone=m.rules({page:'home'},how);
+ for(const x of m.ELSEWHERE){const l=windows.split('\n').find(l=>l.startsWith(x));assert.ok(l,x);assert.ok(!phone.includes(l),x);}
+ assert.match(phone,/player on Android/);assert.doesNotMatch(phone,/a Windows player|a mouse, a keyboard/);assert.match(m.written({page:'home'},'Kore'),/ten to\s+fifteen real works/);
+});
+test('each tool of the phone has a name of its own, and a typed step knows the same ones',()=>{
+ const names=m.tools[0].functionDeclarations.map(f=>f.name),typed=m.schema.properties.do.anyOf.map(x=>x.properties.tool.enum[0]);
+ assert.equal(new Set(names).size,names.length);assert.deepEqual(names.filter(n=>n!=='show').sort(),typed.filter(n=>n!=='none').sort());for(const gone of ['setting','playlist','fill','news'])assert.ok(!names.includes(gone),gone);
+ const run=file('mobile/www/helper.js');for(const n of names)assert.ok(run.includes(`'${n}'`),n);for(const p of m.PAGES)assert.ok(file('mobile/www/app.js').includes(`'${{evening:'empty',search:'find'}[p]||p}'`),p);
+ for(const l of m.LOOKS)assert.ok(file('mobile/www/look.css').includes(`[data-look=${l}]`),l);
+});
+test('what the model asks for is held within bounds',()=>{
+ const s=m.stepOf('find',{type:'game',titles:['Dark (2017)',7,'<b>x','',null],genres:['comedy','nothing'],year_from:3000,rating_min:99,sort:'newest'});
+ assert.deepEqual(s.find,{type:'all',titles:['Dark (2017)','7','b x'],genres:['comedy'],from:0,to:0,rating:0,sort:'new'});
+ assert.equal(m.stepOf('page',{page:'settings'}).page,'home');assert.equal(m.stepOf('app',{action:'delete_all'}).action,'');assert.equal(m.stepOf('theme',{look:'x'}).look,'');assert.equal(m.stepOf('play',{ref:2}).ref,2);
+ assert.equal(m.stepIn({say:'أهو',do:{tool:'page',page:'sports'}}).page,'sports');assert.equal(m.stepIn({say:'x'}).tool,'none');
+});
+test('the key goes to Google only, is locked on the phone, and is not in the page or its store',()=>{
+ const mind=file('mobile/www/mind.js'),helper=file('mobile/www/helper.js'),java=file('mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Mind.java');
+ assert.deepEqual([...file('mobile/www/index.html').matchAll(/https:\/\/[^\s;"]+/g)].map(x=>x[0]),['https://generativelanguage.googleapis.com']);
+ for(const [,host] of file('desktop/gemini-live.mjs').matchAll(/(?:https|wss):\/\/([^/'"]+)/g))assert.equal(host,'generativelanguage.googleapis.com');
+ assert.match(java,/Accounts\.lock\(text\)/);assert.doesNotMatch(java,/Log\./);assert.doesNotMatch(helper,/localStorage\.setItem\('[^']*key/);assert.doesNotMatch(mind,/localStorage|console\./);
+ assert.match(helper,/type:'password'/);assert.match(helper,/hidden:x=>\['url','password'\]/);
+});
+test('the works that the model names are looked for in the library, and the missing ones are told',async()=>{
+ const search=data(file('public/shared/nova-search.js')),c=await import(data(file('mobile/www/catalog.js').replace("'./shared/nova-search.js'",JSON.stringify(search))));
+ const row=(i,n,x={})=>({i,n,c:'1',l:'',r:0,a:+i,...x}),s=c.shelf('movie',[row('1','Inception (2010)',{r:8.8}),row('2','EN - Interstellar (2014) [4K]',{r:8.6}),row('3','الفيل الأزرق (2014)',{r:8}),row('4','Old One (1950)',{r:5})],[{id:'1',name:'x'}]);
+ const src=file('mobile/www/store.js'),a=src.indexOf(' seek({'),b=src.indexOf('\n copies:',a),seek=(await import(data(`export default (parts,genresOf)=>({${src.slice(a,b)}}).seek`))).default({movie:s},()=>[]);
+ const r=seek({type:'movie',titles:['Inception (2010)','The Matrix (1999)','الفيل الأزرق (2014)','Interstellar (2014)','Heat (1995)']});assert.deepEqual(r.rows.map(x=>x.i),['1','3','2']);assert.deepEqual(r.lack,['The Matrix (1999)','Heat (1995)']);
+ assert.deepEqual(seek({type:'movie',from:2000,rating:8.5,sort:'best'}).rows.map(x=>x.i),['1','2']);assert.equal(seek({type:'movie',titles:['Old One'],from:2000}).rows.length,0);
+});

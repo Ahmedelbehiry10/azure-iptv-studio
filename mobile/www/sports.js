@@ -3,8 +3,8 @@ import {lib,pic} from './library.js';
 import {shell} from './shell.js';
 import {watch} from './watch.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
-import {firstChoice} from './shared/sports-channels.js';
-import {inFront,untilStart,plainWords,minutesAr} from './shared/sports-ask.js';
+import {firstChoice,readChannel,nameHas} from './shared/sports-channels.js';
+import {inFront,untilStart,plainWords,minutesAr,askedFor,wantedWords,sportsRequest} from './shared/sports-ask.js';
 let worker=null,serial=0;const waits=new Map();
 const ask=(op,x={})=>{
  if(!worker){worker=new Worker('matches.js',{type:'module'});worker.onmessage=({data})=>{if(data.event)return came(data.done);const w=waits.get(data.id);waits.delete(data.id);if(w)data.error?w.no(Error(data.error)):w.ok(data.ok);};}
@@ -143,4 +143,40 @@ export async function todayRail(){
  if(!await ask('renew').catch(()=>false))return null;data??=await ask('matches').catch(()=>null);if(!data)return null;if(!Object.keys(shows).length)await load();const list=inFront(data.matches.filter(m=>!all||m.mine),{order:order(),most:8});if(!list.length)return null;
  return list.map(m=>{const b=el('button','duel-go');b.type='button';b.append(duel(m));b.onclick=()=>{app.go('sports');setTimeout(()=>openMatch(m),420);};return b;});
 }
+let whole=null,knew=0;
+async function know(){
+ if(!whole||Date.now()-knew>60000||whole.busy){[menu,whole]=await Promise.all([ask('menu'),ask('matches',{everything:true})]);for(const end=Date.now()+9000;whole.busy&&!whole.matches.length&&Date.now()<end;){await new Promise(ok=>setTimeout(ok,900));whole=await ask('matches',{everything:true});}knew=Date.now();data??=whole;ask('renew').catch(()=>{});}
+}
+const nameOf=m=>m.home&&m.away?`${m.home.name} - ${m.away.name}`:m.title,plainDay=ms=>({0:'today',1:'tomorrow','-1':'yesterday'})[away(ms)]||new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long'}).format(ms),clockOf=ms=>new Date(ms).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+/** What the assistant asks of the matches. */
+export const helpSports={
+ nameOf,duel:m=>duel(m,true),open(m){app.go('sports');setTimeout(()=>openMatch(m),420);},asked:sportsRequest,
+ /** The match that stands first on the page, when the page is open. */
+ front:()=>app.now()==='sports'&&data?inFront(data.matches.filter(m=>!all||m.mine),{order:order(),most:1})[0]||null:null,
+ async look({when='today',text=''}){
+  await know();if(!menu.mine.picked&&!wantedWords(text).length)return {ok:false,error:'The person has not chosen any competitions yet. Ask which leagues or teams they like, then use app with follow_sport for each.'};
+  const how={text,leagues:whole.leagues,order:order(),follows:m=>!!m.mine},list=askedFor(whole.matches,{...how,when}),rows=list.slice(0,10),next=list.length?null:askedFor(whole.matches.filter(m=>m.start>Date.now()),{...how,when:'month'}).sort((a,b)=>a.start-b.start)[0];
+  if(lib.sizes.live)shows={...shows,...await lib.tv({matches:[...rows,...(next?[next]:[])].map(({id,league,channels})=>({id,league,channels})),fixes:whole.fixes,seen:whole.seen}).catch(()=>({}))};
+  return {ok:true,total:list.length,rows,...(next?{next:this.brief(next)}:{}),...(whole.busy?{note:'The list is still being gathered; more may come.'}:whole.trouble?{note:'The sources do not answer now, so scores may be old.'}:{})};
+ },
+ brief(m){
+  const tv=shows[m.id]||[],t=tv.find(c=>c.group)||tv[0],open=['soon','live'].includes(m.state);
+  return {type:'match',name:nameOf(m),competition:whole?.leagues[m.league]?.name||'',when:`${plainDay(m.start)} ${m.unsure?'time not confirmed':clockOf(m.start)}`,state:{live:'on now',over:'finished',off:'postponed or cancelled',soon:'not started'}[m.state],...(told(m)&&m.home?{score:`${m.home.name} ${m.score[0]}, ${m.away.name} ${m.score[1]}`}:{}),...(m.state==='live'&&m.minute?{minute:m.minute}:{}),...(!open?{}:t?{channel:t.fixed&&t.group?t.group.name:t.name,channel_is:t.fixed?'chosen by the person':t.sure?'announced':'only expected, not announced yet',can_play:t.group?true:t.choices.length?'the channel has to be chosen':false}:{channel:'not announced',can_play:false})};
+ },
+ async play(m,words=''){
+  if(!['soon','live'].includes(m.state))return {ok:false,error:m.state==='over'?'This match is over.':'This match was postponed or cancelled.'};const tv=shows[m.id]||[],every=tv.flatMap(c=>c.group?[{c,g:c.group}]:c.choices.map(g=>({c,g})));
+  if(!every.length)return {ok:false,error:tv.length?'The channel is not in the subscription.':'No channel is known for this match. The person can choose one in the sheet of the match.',...(tv.length?{channel:tv.map(c=>c.name)}:{})};
+  const w=plainWords(words),asked=w&&readChannel(words),hit=w&&(asked&&every.find(x=>readChannel(x.g.name)?.key===asked.key)||every.find(x=>nameHas(x.g.name,words)))||every.find(x=>x.c.group);if(!hit)return {ok:false,choice_needed:'Which channel? The match is not announced on a certain one.',channels:every.slice(0,14).map(x=>x.g.name)};
+  const o=hit.g.options.find(o=>o.q&&(' '+w+' ').includes(' '+plainWords(o.q)+' '))||first(hit.g);if(!hit.c.group)await ask('fix',{key:hit.c.fix,channel:{profile:lib.now.id,id:o.row.i,name:o.row.t}}).catch(()=>{});play(hit.g,o);
+  return {ok:true,channel:hit.g.name,...(o.q?{quality:o.q}:{}),...(m.start-Date.now()>9e5?{note:`The match begins ${plainDay(m.start)} at ${clockOf(m.start)}; the channel shows something else until then.`}:{})};
+ },
+ async remind(m,on){if(on&&m.state!=='soon')return {ok:false,error:'This match has already begun or is over.'};await ring(m,on);return {ok:true,[on?'will_remind_of':'no_reminder_for']:nameOf(m)};},
+ async follow(text,on){
+  menu=await ask('menu');const words=wantedWords(text);if(!words.length)return {ok:false,error:'Say which competition or team.'};
+  const score=(...names)=>{let best=0;for(const n of names.filter(Boolean)){const p=wantedWords(n);if(words.every(w=>p.some(x=>x===w||w.length>3&&x.startsWith(w))))best=Math.max(best,p.length===words.length?3:1);}return best;};
+  const found=[...menu.leagues.map(l=>({kind:'leagues',id:l.id,name:l.name,n:score(l.name,l.en)})),...menu.teams.map(t=>({kind:'teams',id:t.id,name:t.land?`${t.name} (${t.land})`:t.name,n:Math.max(score(t.name),t.land?score(t.name+' '+t.land):0)}))].filter(x=>x.n).sort((a,b)=>b.n-a.n||a.name.length-b.name.length),best=found.filter(x=>x.n===found[0].n);
+  if(!found.length)return {ok:false,error:menu.busy?'The teams are still being gathered. Try again in a moment.':'No competition or team with that name is playing within the month.'};if(best.length>1)return {ok:false,choice_needed:'Several have this name.',choices:best.slice(0,8).map(x=>x.name)};
+  const hit=best[0],m={leagues:new Set(menu.mine.leagues),teams:new Set(menu.mine.teams)};on?m[hit.kind].add(hit.id):m[hit.kind].delete(hit.id);await ask('choose',{leagues:[...m.leagues],teams:[...m.teams]});knew=0;data=null;plan();if(app.now()==='sports')paintSports();return {ok:true,[on?'following':'no_longer_following']:hit.name};
+ }
+};
 export function sports(x){S=x.S;app=x;setInterval(look,60000);setTimeout(()=>ask('renew').then(on=>on&&plan()).catch(()=>{}),6000);setInterval(()=>{if(!document.hidden)ask('renew').catch(()=>{});},5*60000);}

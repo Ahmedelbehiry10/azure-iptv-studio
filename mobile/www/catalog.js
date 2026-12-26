@@ -92,6 +92,8 @@ export function shelf(type,rows,cats){
   /** The rows of these works, each known by one of its names and its year. */
   match(list){all();if(!titles){titles=new Map();for(let k=0;k<rows.length;k++){const m=neat(rows[k].n),t=plain(m.title),x=[k,Number(rows[k].y||m.year)||0];if(titles.has(t))titles.get(t).push(x);else titles.set(t,[x]);}}
    const out=[],seen=new Set();for(const w of list)for(const n of [w.name,...w.aliases||[]]){const hit=(titles.get(plain(n||''))||[]).find(([k,y])=>!w.year||!y||Math.abs(y-w.year)<=1);if(!hit)continue;if(!seen.has(hit[0])){seen.add(hit[0]);out.push(show(hit[0]));}break;}return out;},
+  /** Those that pass, each film once, in the order that was asked for. */
+  some(test,{sort='',n=40}={}){const out=[];let total=0;for(const k of order({sort}))if(test(rows[k],names[k])){total++;if(out.length<n)out.push(show(k));}return {total,rows:out};},
   one(i){all();const k=byId.get(i);return k===undefined?null:show(k);},
   counts(){const m=new Map();for(const r of rows)for(const c of r.cs||[r.c])m.set(c,(m.get(c)||0)+1);return cats.filter(c=>m.get(c.id)).map(c=>({...c,n:m.get(c.id)}));}
  };

@@ -169,6 +169,10 @@ final class Player implements androidx.media3.common.Player.Listener {
                 // Filled means that every part of the picture is still there: nothing is cut off.
                 shape.setResizeMode(ask.optBoolean("fill") ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
                 break;
+            case "duck":
+                // While the assistant is spoken with, the film goes on softly.
+                exo.setVolume(ask.optBoolean("on") ? 0.18f : 1f);
+                break;
             case "words":
                 words.setFractionalTextSize(0.055f * (float) Math.min(2, Math.max(0.5, ask.getDouble("v"))));
                 break;
