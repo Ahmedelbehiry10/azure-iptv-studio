@@ -115,3 +115,29 @@ test('LAN mode does not transport microphone packets',async t=>{
  assert.equal((await send({token:id,action:'social',data})).status,403);
  assert.throws(()=>r.handle({token:r.owner,action:'social',data}),/HTTPS/);
 });
+test('two parts of the room that lower the film share one memory of its volume',()=>{
+ const video={volume:0.8},a=ducking(video),b=ducking(video);
+ a.lower(500);b.lower(500,0);assert.equal(video.volume,0);
+ b.restore();assert.equal(video.volume,0.8);assert.equal(a.active,false);
+});
+test('a quiet voice that passed the gate is sent, and only silence is kept back',()=>{
+ let Worker;const blocks=[];
+ class AudioWorkletProcessor{constructor(){this.port={postMessage(){}}}}
+ runInNewContext(readFileSync(new URL('../public/party/mic.js',import.meta.url),'utf8'),{AudioWorkletProcessor,registerProcessor:(_name,value)=>{Worker=value},sampleRate:16000,Int16Array,Math});
+ const worker=new Worker();worker.port={postMessage:data=>blocks.push(data.slice())};
+ for(let i=0;i<25;i++)worker.process([[Float32Array.from({length:128},(_,j)=>0.006*Math.sin(2*Math.PI*300*(i*128+j)/16000))]]);
+ assert.equal(blocks.length,1);
+ for(let i=0;i<25;i++)worker.process([[new Float32Array(128)]]);
+ assert.equal(blocks.length,1);
+});
+test('the relayed call outlives a failed answer and plays no piece twice',async t=>{
+ const {relayCall}=await import('../public/party/voice.js'),started=[];let asked=0;
+ globalThis.AudioContext=class{currentTime=0;destination={};createGain(){return {gain:{},connect:x=>x}}async resume(){}close(){}
+  createBuffer(){return {copyToChannel(){}}}createBufferSource(){return {connect(){},start:at=>started.push(at)}}};
+ t.after(()=>{delete globalThis.AudioContext});
+ const frame=seq=>({seq,number:1,pcm}),call=relayCall(async()=>{asked++;if(asked===2)throw Error('line');return {after:2,frames:asked<4?[frame(1),frame(2)]:[]};});
+ let ended=false;await call.start({heard(){},failed(){ended=true}});
+ await new Promise(ok=>setTimeout(ok,1100));call.stop();
+ assert.ok(asked>=4);assert.equal(ended,false);
+ assert.equal(started.length,2);assert.ok(started[0]>=0.2);assert.ok(Math.abs(started[1]-started[0]-0.2)<1e-9);
+});

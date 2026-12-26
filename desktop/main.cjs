@@ -534,9 +534,12 @@ async function createWindow() {
       const headers=Object.fromEntries(Object.entries(detail.responseHeaders||{}).filter(([k])=>k.toLowerCase()!=='access-control-allow-origin'));answer({responseHeaders:{...headers,'Access-Control-Allow-Origin':['*']}});
     });
     session.defaultSession.setDisplayMediaRequestHandler((request,answer)=>{const own=Date.now()<playingUntil&&request.frame===window?.webContents.mainFrame;playingUntil=0;try{answer(own?{video:request.frame,audio:'loopback'}:{});}catch{}});
-    session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
+    // Copying an invitation or a report: only the app's own page, and only writing, never reading what the person copied.
+    const ownCopy=(wc,permission,url)=>permission==='clipboard-sanitized-write'&&wc===window?.webContents&&typeof url==='string'&&(url===origin||url.startsWith(origin+'/'));
+    session.defaultSession.setPermissionCheckHandler((wc,permission,url,detail)=>ownCopy(wc,permission,url)||trustedMic(wc,permission,url)&&['audio','unknown',undefined].includes(detail.mediaType));
     session.defaultSession.setPermissionRequestHandler((wc,permission,answer,detail)=>{
       if(permission==='display-capture')return answer(wc===window?.webContents&&Date.now()<playingUntil);
+      if(ownCopy(wc,permission,detail.requestingUrl))return answer(true);
       answer(trustedMic(wc,permission,detail.requestingUrl)&&detail.mediaTypes?.length===1&&detail.mediaTypes[0]==='audio');
     });
     window.webContents.on('will-attach-webview', event => event.preventDefault());

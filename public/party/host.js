@@ -241,7 +241,7 @@ start.onclick=async()=>{
   r.chat=lounge({root:document.body,video,online:!!r.online,call:r.call&&{transport:r.call},request:data=>r.api('social',owner,{data}),film:{now:()=>page.now(),toggle:on=>page.toggle(on),seek:t=>page.seek(t)},host:{
    copy:async()=>{try{await navigator.clipboard.writeText(url);return true}catch{return false}},
    remove:id=>{r.peers.get(id)?.close();r.peers.delete(id);r.api('remove',owner,{id}).catch(()=>status('تعذرت الإزالة'))},
-   quality:level=>quality(r,level),stop:()=>stop(),home:()=>page.home(),pick:()=>page.pick(),player:()=>page.player(),away:()=>page.away?.()}});
+   quality:level=>quality(r,level),stop:()=>stop(),home:()=>page.home(),pick:()=>page.pick(),vote:()=>page.vote?.(),player:()=>page.player(),tracks:page.tracks&&(()=>page.tracks()),away:()=>page.away?.()}});
   try{r.quality=JSON.parse(localStorage.getItem('infinity.party.view')||'{}').send}catch{}
   r.chat.art(hall.art||'');r.chat.find('[data-pop=door]').append(door);door.hidden=false;
   import('./ticket.js').then(({ticket,drawCode})=>{

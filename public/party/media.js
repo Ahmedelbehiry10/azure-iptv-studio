@@ -20,17 +20,19 @@ export async function picture(file){
  }finally{URL.revokeObjectURL(url);}
 }
 /** Records one voice message. `tell` hears the seconds and the loudness; `full` runs when the longest time is reached. */
-export async function recorder(tell,full){
+export async function recorder(tell,full,quiet=false){
+ // In a quiet room nothing has to be taken out of the voice. Taking a film out of it cuts words.
  let device;
- try{await window.novaDesktop?.partyMic?.(true);device=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});}finally{await window.novaDesktop?.partyMic?.(false);}
+ try{await window.novaDesktop?.partyMic?.(true);device=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:!quiet,noiseSuppression:true,autoGainControl:true},video:false});}finally{await window.novaDesktop?.partyMic?.(false);}
  // AAC is heard by every phone and browser; the other one is for browsers that cannot write it.
  const type=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
  const audio=new AudioContext(),meter=audio.createAnalyser(),data=new Float32Array(1024);meter.fftSize=1024;audio.createMediaStreamSource(device).connect(meter);audio.resume().catch(()=>{});
- const rec=new MediaRecorder(device,{...(type?{mimeType:type}:{}),audioBitsPerSecond:32000}),parts=[],levels=[],begin=performance.now();rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data);};
- const seconds=()=>(performance.now()-begin)/1000;let over=false;
+ const rec=new MediaRecorder(device,{...(type?{mimeType:type}:{}),audioBitsPerSecond:32000}),parts=[],levels=[],begin=performance.now();const seconds=()=>(performance.now()-begin)/1000;let over=false;let bytes=0;rec.ondataavailable=e=>{if(!e.data.size)return;parts.push(e.data);bytes+=e.data.size;if(bytes>MEDIA.bytes-40000&&!over)full();};
+ 
  const timer=setInterval(()=>{meter.getFloatTimeDomainData(data);let sum=0;for(const v of data)sum+=v*v;const loud=Math.min(1,Math.sqrt(sum/data.length)*7);levels.push(loud);tell(seconds(),loud);if(seconds()>=MEDIA.seconds-1)full();},100);
  const close=()=>{over=true;clearInterval(timer);device.getTracks().forEach(t=>t.stop());audio.close();};
- rec.start();
+ // In pieces of a second, so that a long message ends by itself before it is too big for the room.
+ rec.start(1000);
  return {cancel(){if(over)return;close();if(rec.state!=='inactive')rec.stop();},
   async finish(){
    if(over)return null;const length=Math.min(MEDIA.seconds,seconds());const done=new Promise(ok=>rec.onstop=ok);rec.stop();close();await done;if(length<.6)return null;

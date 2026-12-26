@@ -1,16 +1,23 @@
+/** Lowers the film while somebody speaks and brings it back. One for each player, since two of them would each keep the lowered volume of the other. */
+const ducks=new WeakMap();
 export function ducking(video){
- let normal,low,timer;
+ if(ducks.has(video))return ducks.get(video);
+ let normal,low,timer;const holds=new Map(),moved=()=>Math.abs(video.volume-low)>0.001;
  function restore(){
-  clearTimeout(timer);
-  if(normal!==undefined&&Math.abs(video.volume-low)<0.001)video.volume=normal;
+  clearTimeout(timer);holds.clear();
+  if(normal!==undefined&&!moved())video.volume=normal;
   normal=undefined;
  }
- return {restore,get active(){return normal!==undefined},lower(ms){
-  if(normal===undefined||Math.abs(video.volume-low)>0.001){
-   normal=video.volume;low=normal*0.32;video.volume=low;
-  }
-  clearTimeout(timer);timer=setTimeout(restore,ms);
+ function settle(){
+  clearTimeout(timer);const now=performance.now();for(const [part,end] of holds)if(end<=now)holds.delete(part);
+  if(!holds.size)return restore();
+  low=normal*Math.min(...holds.keys());video.volume=low;timer=setTimeout(()=>moved()?restore():settle(),Math.min(...holds.values())-now+1);
+ }
+ const duck={restore,get active(){return normal!==undefined},lower(ms,part=0.32){
+  if(normal===undefined||moved()){holds.clear();normal=video.volume;}
+  holds.set(part,Math.max(holds.get(part)||0,performance.now()+ms));settle();
  }};
+ ducks.set(video,duck);return duck;
 }
 /** The slider of the microphone: at 0 only a loud voice passes, at 100 nearly everything. */
 export const floorOf=sensitivity=>10**((-20-0.45*Math.min(100,Math.max(0,sensitivity)))/20);
@@ -36,27 +43,36 @@ export function loudness(el){
 }
 /** The call through the relay, for guests who are not on this network. */
 export function relayCall(request){
- let audio,master,volume=1,processor,source,timer,serial=0,after=0;const queue=[],times=new Map();
- function stop(){serial++;clearTimeout(timer);queue.length=0;times.clear();if(processor){processor.port.onmessage=null;processor.disconnect();processor=null;}source?.disconnect();source=null;audio?.close();audio=null;}
+ let audio,master,volume=1,processor,source,timer,serial=0,after=0;const queue=[],people=new Map(),got=new Set();
+ function stop(){serial++;clearInterval(timer);queue.length=0;people.clear();got.clear();after=0;if(processor){processor.port.onmessage=null;processor.disconnect();processor=null;}source?.disconnect();source=null;audio?.close();audio=null;}
  function play(frame){
   const pcm=new Int16Array(Uint8Array.from(atob(frame.pcm),c=>c.charCodeAt(0)).buffer),buffer=audio.createBuffer(1,3200,16000);
   buffer.copyToChannel(Float32Array.from(pcm,n=>n/32768),0);
   const node=audio.createBufferSource();node.buffer=buffer;node.connect(master);
-  const at=Math.max(times.get(frame.number)||0,audio.currentTime+0.03);if(at-audio.currentTime>0.8)return;
-  node.start(at);times.set(frame.number,at+0.2);
+  // The pieces come unevenly over the internet. Each voice waits a little before it begins, and longer when it ran dry, so no word is cut.
+  let p=people.get(frame.number);if(!p)people.set(frame.number,p={next:0,wait:0.24});const now=audio.currentTime;
+  if(p.next<now+0.01){if(p.next&&now-p.next<0.15)p.wait=Math.min(0.7,p.wait+0.1);p.next=now+p.wait;}
+  if(p.next-now>1.4)return;
+  node.start(p.next);p.next+=0.2;
  }
  return {stop,volume(v){volume=v;if(master)master.gain.value=v},async start({stream,heard,failed}){
   stop();const mine=serial;audio=new AudioContext({sampleRate:16000});master=audio.createGain();master.gain.value=volume;master.connect(audio.destination);await audio.resume();
   if(stream){
    await audio.audioWorklet.addModule(new URL('./mic.js',import.meta.url));if(mine!==serial)return;
-   processor=new AudioWorkletNode(audio,'party-mic');processor.port.onmessage=({data})=>{queue.push(btoa(String.fromCharCode(...new Uint8Array(data.buffer))));if(queue.length>3)queue.shift();};
+   processor=new AudioWorkletNode(audio,'party-mic');processor.port.onmessage=({data})=>{queue.push(btoa(String.fromCharCode(...new Uint8Array(data.buffer))));if(queue.length>4)queue.shift();};
    source=audio.createMediaStreamSource(stream);source.connect(processor);const silent=audio.createGain();silent.gain.value=0;processor.connect(silent).connect(audio.destination);
   }
-  const loop=async()=>{
-   try{const state=await request({op:'voice',blocks:queue.splice(0,3),after});if(mine!==serial)return;if(!Array.isArray(state.frames))throw Error();after=state.after;for(const f of state.frames)play(f);if(state.frames.length)heard();}
-   catch{if(mine===serial){stop();failed();}return;}
-   timer=setTimeout(loop,150);
-  };void loop();
+  // A question does not wait for the answer of the one before it, so a slow line makes the voice late and not broken.
+  let asked=0,open=0,good=performance.now();
+  timer=setInterval(async()=>{
+   if(open>=5||!queue.length&&performance.now()-asked<170)return;open++;asked=performance.now();
+   try{
+    const state=await request({op:'voice',blocks:queue.splice(0,3),after});if(mine!==serial)return;if(!Array.isArray(state.frames))throw Error();
+    good=performance.now();after=Math.max(after,state.after);const fresh=state.frames.filter(f=>!got.has(f.seq));
+    for(const f of fresh){got.add(f.seq);play(f);}if(got.size>400)for(const s of got){got.delete(s);if(got.size<=200)break;}if(fresh.length)heard();
+   }catch{if(mine===serial&&performance.now()-good>12000){stop();failed();}}
+   finally{open--;}
+  },50);
  }};
 }
 const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/><path class="off" d="M4 4l16 16"/></svg>',END='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c5-5 11-5 16 0l-3 2-2.5-2.5h-5L7 17z"/></svg>';
@@ -74,7 +90,10 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
  const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
  let gate,device,inside=false,stream,open=false,blocked=false,serial=0,disposed=false;
+ let lasting=0;
  function level({level,open:through}){
+  // The film goes down while this person talks too: what the loudspeakers play is what cuts a voice in the microphone.
+  lasting=through&&open&&level>floorOf(sound.mic)*1.6?lasting+1:0;if(lasting>2&&auto.checked)duck.lower(700);
   const m=find('.callMeter'),db=20*Math.log10(Math.max(level,1e-5));m.querySelector('i').style.width=Math.min(100,Math.max(0,(db+65)/0.45))+'%';m.classList.toggle('is-open',through&&open);pill?.querySelector('.callMic').classList.toggle('is-heard',through&&open);
  }
  function paint(){

@@ -78,15 +78,17 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
    return {owner,invite,used:used.bytes,limit:LIMIT};
   },
   async usage(secret){await allowed(secret);return {used:await count(),limit:LIMIT};},
-  async call(token,action,data={}){
+  async call(token,action,data={},from=''){
    const w=who(token),r=room;if(!data||typeof data!=='object')throw no(400);
    if(!w)throw no(410);
+   from=/^[A-Z]{2}$/.test(from)&&from!=='XX'?from:'';
+   if(w==='host'&&from)r.social.from(from);
    if(w==='host')return host(r,action,data);
    if(w==='guest')return guest(r,token,action,data);
    if(action==='peek')return r.social.peek();
    if(action!=='join')throw no(403);
    // No limit on viewers. Only requests that the host has not answered are bounded, so a leaked link cannot fill the memory.
    if([...r.guests.values()].filter(g=>!g.admitted).length>=200)throw no(409);
-   const id=key();r.guests.set(id,{avatar:data.avatar,name:String(data.name||'ضيف').slice(0,32),last:now()});return {id};
+   const id=key();r.guests.set(id,{avatar:data.avatar,name:String(data.name||'ضيف').slice(0,32),last:now(),country:from});return {id};
   }};
 }

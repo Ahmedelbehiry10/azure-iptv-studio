@@ -51,7 +51,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
    <div class="pr-mid-keys"><button type="button" class="pr-round pr-quiet pr-jump" data-jump="-10" aria-label="${say('رجوع 10 ثواني','Back 10 seconds')}">${svg('back')}</button><button type="button" class="pr-play"></button><button type="button" class="pr-round pr-quiet pr-jump" data-jump="10" aria-label="${say('تقديم 10 ثواني','Forward 10 seconds')}">${svg('next')}</button></div>
    <div class="pr-title"><h1 dir="auto"><bdi></bdi></h1><p dir="auto"><bdi></bdi></p></div></div></div>
  <div class="pr-pop" data-pop="call" hidden><h3>${say('المكالمة والصوت','Call and sound')}</h3><div class="micArea"></div></div>
- ${host?`<div class="pr-pop" data-pop="door" hidden></div><div class="pr-pop pr-menu" data-pop="more" hidden></div>`:''}<div class="pr-pop pr-menu" data-pop="face" hidden></div><div class="pr-pop" data-pop="set" hidden></div><div class="pr-pop pr-menu" data-pop="people" hidden></div>
+ ${host?`<div class="pr-pop" data-pop="door" hidden></div><div class="pr-pop pr-menu" data-pop="more" hidden></div><div class="pr-pop" data-pop="tracks" hidden></div>`:''}<div class="pr-pop pr-menu" data-pop="face" hidden></div><div class="pr-pop" data-pop="set" hidden></div><div class="pr-pop pr-menu" data-pop="people" hidden></div>
  <p class="pr-note" role="alert" hidden></p></div>
  <aside class="pr-side" aria-label="${say('الشات','Chat')}"><header><h2 dir="auto"></h2><button type="button" class="pr-count" data-open="people"></button></header><div class="pr-votes"></div><div class="pr-log" role="log" tabindex="0"></div>
  <div class="pr-moods"></div><div class="pr-write"><div class="pr-names" role="listbox" aria-label="${say('اختار اسم','Choose a name')}" hidden></div><div class="pr-emoji" hidden></div>
@@ -180,11 +180,13 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
    choice(pop,say('جودة البث للضيوف','Quality for the guests'),'send',[['high',say('أعلى جودة','Best')],['mid',say('متوازن','Balanced')],['low',say('شبكة ضعيفة','Weak network')]],'',v=>host.quality?.(v));
   }else if(document.pictureInPictureEnabled&&video){const b=act(pop,say('الفيلم في شباك صغير','Film in a small window'),()=>video.requestPictureInPicture().catch(()=>note(say('المتصفح رفض','The browser refused'))),'pr-pill pr-wide');b.disabled=video.hidden;}
  }
+ /** The country that somebody watches from, as the network of the internet room gives it. Nothing nearer than that is known. */
+ const land=code=>{try{return code?new Intl.DisplayNames([document.documentElement.lang||'ar'],{type:'region'}).of(code):'';}catch{return '';}};
  function people(){
   const pop=find('[data-pop=people]');pop.replaceChildren();const h=document.createElement('h3');h.textContent=say(`${state.people.length+1} في الغرفة`,`${state.people.length+1} in the room`);pop.append(h);
   for(const p of [person(0),...state.people]){
    const b=document.createElement('button'),f=document.createElement('i'),t=document.createElement('span'),n=document.createElement('bdi'),w=document.createElement('small');b.type='button';b.className='pr-person';f.dataset.tint=p.avatar;f.textContent=initial(p.name);n.textContent=p.name;
-   w.textContent=[!p.number?say('صاحب الغرفة','Host'):state.moderator===p.number?say('مشرف','Moderator'):'',p.self?say('أنت','You'):'',state.inside?.includes(p.number)?say('في المكالمة','In the call'):'',p.late?say('متأخر ','Behind ')+lateText(p.late.by,arabic()):''].filter(Boolean).join(' · ');
+   w.textContent=[!p.number?say('صاحب الغرفة','Host'):state.moderator===p.number?say('مشرف','Moderator'):'',p.self?say('أنت','You'):'',state.inside?.includes(p.number)?say('في المكالمة','In the call'):'',land(p.country),p.late?say('متأخر ','Behind ')+lateText(p.late.by,arabic()):''].filter(Boolean).join(' · ');
    t.append(n,w);b.append(f,t);b.onclick=()=>about(p.number);pop.append(b);
   }
  }
@@ -204,7 +206,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const width=line.clientWidth,size=box.classList.contains("is-phone")?30:34,rows=[...line.querySelectorAll('.pr-face')].map(el=>{const p=person(Number(el.dataset.seat)),l=p?.late;return {id:el,apart:!!l?.away&&now.length>0,part:now.length?(l?.away?l.from:part*now.length)/now.length:0};});
   for(const [el,x] of faceSpots(rows,width,size))el.style.transform=`translateX(${x.toFixed(1)}px)`;
  }
- const person=n=>n?state?.people.find(p=>p.number===n):{number:0,name:state?.host?.name||'',avatar:'h',self:!!host};
+ const person=n=>n?state?.people.find(p=>p.number===n):{number:0,name:state?.host?.name||'',avatar:'h',self:!!host,country:state?.host?.country};
 
  /* ---- the faces and what can be done with one ---- */
  function faces(){
@@ -237,11 +239,23 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   box.dispatchEvent(new CustomEvent('party-pop',{detail:opened}));wake();
  }
  find('[data-tab]').onclick=()=>{const was=opened;show('');if(!was&&box.classList.contains('is-reel'))setChat(!chat);};find('.pr-heart').onclick=ev=>ev.currentTarget.setAttribute('aria-expanded',String(box.classList.toggle('is-moody')));for(const b of box.querySelectorAll('[data-open]'))b.onclick=()=>{if(b.dataset.open==='more')more();if(b.dataset.open==='set')settings();if(b.dataset.open==='people')people();if(b.dataset.open==='door'&&opened!=='door')host.copy().then(ok=>{if(!ok)return;b.textContent=say('اللينك اتنسخ','Link copied');setTimeout(()=>{b.textContent=say('دعوة','Invite')},1800);});show(b.dataset.open);};
+ /** Sound, subtitles and quality of the film, chosen here without leaving the room. */
+ function tracks(){
+  const pop=find('[data-pop=tracks]'),{groups,file}=host.tracks();pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('الترجمة والجودة','Subtitles and quality');pop.append(h);
+  for(const g of groups){
+   const box=document.createElement('div'),line=document.createElement('h4');line.textContent=g.title;box.className='pr-list';box.setAttribute('role','radiogroup');box.setAttribute('aria-label',g.title);
+   for(const o of g.rows){const b=document.createElement('button');b.type='button';b.dir='auto';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(o.id===g.value));b.textContent=o.label;b.onclick=()=>{g.set(o.id);for(const x of box.children)x.setAttribute('aria-checked',String(x===b));};box.append(b);}
+   pop.append(line,box);
+  }
+  act(pop,say('حمّل ملف ترجمة من جهازك','Load a subtitle file'),()=>file(),'pr-pill pr-wide');
+  const small=document.createElement('small');small.textContent=say('الترجمة بتظهر عندك أنت بس. الجودة والصوت بيتغيروا عند الكل.','Subtitles show only for you. Quality and sound change for everybody.');pop.append(small);
+ }
  function more(){
   const pop=find('[data-pop=more]');pop.replaceChildren();
   act(pop,state?.film?say('غيّر الفيلم','Change the film'):say('اختار الفيلم','Choose the film'),()=>host.pick());
+  const poll=state?.votes;if(poll&&!poll.closed)act(pop,say('اقفل التصويت','Close the vote'),()=>send({op:'closeVote',vote:poll.id}));else if(host.vote)act(pop,say('تصويت على الفيلم الجاي','Vote on the next film'),()=>host.vote());
   if(state?.film&&state.phase==='live')act(pop,state.paused?say('كمّلوا الفيلم','Continue'):say('استراحة جماعية','Take a break'),()=>send({op:'break',paused:!state.paused}));
-  if(state?.film)act(pop,say('الترجمة والجودة (المشغّل)','Subtitles and quality (player)'),()=>host.player());
+  if(state?.film)act(pop,say('الترجمة والجودة','Subtitles and quality'),()=>{if(!host.tracks)return host.player();tracks();show('tracks');});
   act(pop,say('إنهاء الغرفة','End the room'),()=>{pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('تقفل الغرفة على الكل؟','Close the room for everybody?');pop.append(h);act(pop,say('أيوه، اقفلها','Yes, close it'),()=>host.stop(),'is-bad');act(pop,say('لأ، كمّل','No, go on'),()=>{});setTimeout(()=>show('more'));},'is-bad');
  }
  const lock=find('.pr-lock');lock.onclick=()=>{if(host)send({op:'share',all:!state.shared});};
@@ -267,6 +281,8 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  }
  function votes(){
   const poll=state.votes,area=find('.pr-votes'),key=JSON.stringify([poll,state.manager]);if(seen.votes===key)return;seen.votes=key;area.replaceChildren();if(!poll||seen.hide===poll.id)return;
+  // The vote stands in the chat, so a hidden chat comes back for it, once.
+  if(!poll.closed&&seen.asked!==poll.id){seen.asked=poll.id;if(!chat)setChat(true);}
   const all=poll.options.reduce((n,o)=>n+o.count,0),top=Math.max(...poll.options.map(o=>o.count)),h=document.createElement('h3');h.textContent=poll.closed?say('نتيجة التصويت','The result'):say('نتفرج على إيه بعده؟','What do we watch next?');area.append(h);
   poll.options.forEach((o,choice)=>{const b=document.createElement('button');b.type='button';b.className='pr-vote'+(o.mine?' is-mine':'')+(poll.closed&&top&&o.count===top?' is-top':'');b.disabled=poll.closed;b.style.setProperty('--part',all?o.count/all:0);b.setAttribute('aria-pressed',String(o.mine));const s=document.createElement('span'),n=document.createElement('b');s.dir='auto';s.textContent=o.text;n.textContent=o.count;b.append(s,n);b.onclick=()=>send({op:'vote',vote:poll.id,choice});area.append(b);});
   if(state.manager&&!poll.closed)act(area,say('اقفل التصويت','Close the vote'),()=>send({op:'closeVote',vote:poll.id}),'pr-text');
@@ -347,9 +363,9 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  input.oninput=()=>{key();suggest();};input.onblur=()=>setTimeout(()=>{if(document.activeElement!==input)names.hidden=true;},180);
  input.onkeydown=ev=>{if(ev.key==='Escape'&&(!names.hidden||!emoji.hidden)){ev.stopPropagation();names.hidden=true;openEmoji(false);}else if((ev.key==='Enter'||ev.key==='Tab')&&!names.hidden){ev.preventDefault();names.firstChild.click();}};
  find('form').onsubmit=ev=>{ev.preventDefault();if(input.value.trim()){send({op:'chat',text:input.value});openEmoji(false);}};
- async function post(make){
+ async function post(make,words=say('الصورة دي ما اتبعتتش. جرّب صورة تانية','This picture could not be sent. Try another one')){
   if(sending)return;sending=true;box.classList.add('is-sending');
-  try{const what=await make();if(what&&!disposed)await send({op:'send',...what});}catch{note(say('الصورة دي ما اتبعتتش. جرّب صورة تانية','This picture could not be sent. Try another one'));}
+  try{const what=await make();if(what&&!disposed)await send({op:'send',...what});}catch{note(words);}
   finally{sending=false;box.classList.remove('is-sending');}
  }
  find('[data-do=image]').onclick=()=>picker.click();picker.onchange=()=>{const f=picker.files[0];picker.value='';if(f)post(()=>picture(f));};
@@ -362,11 +378,11 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(tape||starting)return;if(state?.blocked)return note(say('المشرف كتمك','The moderator muted you'));
   // The browser gives the microphone only to a secure page: the sheet of the call has the way there.
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){if(call?.move){show('call');voice?.join(true);}else note(say('المتصفح ده ما بيفتحش المايك','This browser cannot open the microphone'));return;}
-  starting=true;openEmoji(false);const wave=bar.querySelector('.wave'),time=bar.querySelector('b');wave.replaceChildren();time.textContent='0:00';
-  try{const got=await recorder((s,loud)=>{time.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');const i=document.createElement('i');i.style.height=Math.max(3,loud*26)+'px';wave.append(i);while(wave.childElementCount>60)wave.firstChild.remove();},()=>done());if(disposed)return got.cancel();tape=got;recording(true);}
+  starting=true;openEmoji(false);playing?.pause();ducks?.lower(4000,0);const quiet=!video||video.paused||video.muted||video.volume<.01,wave=bar.querySelector('.wave'),time=bar.querySelector('b');wave.replaceChildren();time.textContent='0:00';
+  try{const got=await recorder((s,loud)=>{ducks?.lower(500,0);time.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');const i=document.createElement('i');i.style.height=Math.max(3,loud*26)+'px';wave.append(i);while(wave.childElementCount>60)wave.firstChild.remove();},()=>done(),quiet);if(disposed)return got.cancel();tape=got;recording(true);}
   catch{note(say('المايك مش متاح. راجع الإذن','The microphone is not available. Check the permission'));}finally{starting=false;}
  }
- function done(){const t=tape;if(!t)return;recording(false);post(()=>t.finish());}
+ function done(){const t=tape;if(!t)return;recording(false);const made=t.finish();post(()=>made,say('الرسالة الصوتية ما اتبعتتش. جرّب تاني','The voice message was not sent. Try again'));}
  find('form .pr-send').addEventListener('click',ev=>{if(ev.currentTarget.type==='button')record();});
  find('[data-do=done]').onclick=done;find('[data-do=drop]').onclick=()=>{tape?.cancel();recording(false);input.focus();};
  import('./voice.js').then(v=>{if(video&&!disposed)ducks=v.ducking(video);});key();

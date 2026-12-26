@@ -34,13 +34,14 @@ export class Room{
  async fetch(req){
   const {pathname}=new URL(req.url),{room}=this;
   if(pathname!=='/room')try{return answer(200,await room[pathname==='/create'?'create':'usage'](req.headers.get('Authorization').slice(7)));}catch(e){return answer(e.status||500);}
-  let token=req.headers.get('Sec-WebSocket-Protocol');if(!room.who(token))return answer(410);
+  // Cloudflare itself writes the country of the connection. Only its two letters are used, and they go with the room.
+  const from=req.headers.get('CF-IPCountry')||'';let token=req.headers.get('Sec-WebSocket-Protocol');if(!room.who(token))return answer(410);
   const [mine,theirs]=Object.values(new WebSocketPair());theirs.accept();
   theirs.addEventListener('message',async({data})=>{
    let n=0;const say=what=>{try{theirs.send(JSON.stringify({n,...what}));}catch{}};
    try{
     if(typeof data!=='string'||data.length>room.size(token))return say({error:413});
-    const m=JSON.parse(data);n=Number(m.n)||0;const result=await room.call(token,m.action,m.data);
+    const m=JSON.parse(data);n=Number(m.n)||0;const result=await room.call(token,m.action,m.data,from);
     if(m.action==='join')token=result.id;say({result});
    }catch(e){say({error:e.status||400});}
   });

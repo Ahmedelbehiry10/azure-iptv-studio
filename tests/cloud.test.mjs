@@ -71,3 +71,10 @@ test('the details of the server are typed by hand, tried, then kept',async t=>{
  const before=asked.length;await assert.rejects(c.save({address:'https://y.test',key:''}));assert.equal(asked.length,before);
  await assert.rejects(c.save({address:'https://x.test',key:other}));assert.deepEqual(await c.state(),kept);assert.deepEqual(await c.forget(),{ready:false});assert.deepEqual(await c.state(),{ready:false});
 });
+test('the room tells which country each one watches from, and takes nothing but two letters from the network',async()=>{
+ const r=await open({}),{room,owner,invite}=r;
+ const {id}=await room.call(invite,'join',{name:'A',country:'FR'},'EG');await room.call(owner,'social',{op:'admit',id},'AE');
+ const odd=await room.call(invite,'join',{name:'B'},'<b>');await room.call(owner,'social',{op:'admit',id:odd.id},'XX');
+ const seen=await room.call(id,'social',{op:'see'},'EG');
+ assert.equal(seen.host.country,'AE');assert.deepEqual(seen.people.map(p=>p.country),['EG','']);
+});
