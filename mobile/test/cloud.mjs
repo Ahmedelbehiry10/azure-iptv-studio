@@ -1,4 +1,5 @@
 // The server of the internet evenings on this computer: the real room and the real page of the guest, with a page of Chrome in the place of the SFU.
+import {guestFile} from '../../public/party/social.js';
 import http from 'node:http';
 import {createHash,randomBytes} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -24,7 +25,7 @@ function words(socket,hear){
  socket.on('error',()=>{});
 }
 export async function cloudHere(run,{host='127.0.0.1',port=0}={}){
- const key=randomBytes(32).toString('hex'),store=new Map(),TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',webp:'image/webp'};let n=0,last='';
+ const key=randomBytes(32).toString('hex'),store=new Map(),TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',webp:'image/webp',svg:'image/svg+xml'};let n=0,last='';
  const room=cloudRoom({hash:await digest(key),store:{get:async k=>store.get(k),put:async(k,v)=>void store.set(k,v)},async sfu(path,body){
   if(path==='/sessions/new')return {sessionId:'s'+(++n)};const id=path.split('/')[2],sdp=body?.sessionDescription?.sdp,what=path.endsWith('renegotiate')?'answer':body.tracks[0].location==='local'?'publish':'pull';
   try{const r=await run(inside,what,id,sdp||'',body.tracks||[]);return {sessionDescription:{type:what==='pull'?'offer':'answer',sdp:r.sdp},tracks:r.tracks};}catch(e){console.log('sfu',what,e.message);return null;}
@@ -33,7 +34,7 @@ export async function cloudHere(run,{host='127.0.0.1',port=0}={}){
   const path=new URL(req.url,'http://x').pathname;
   try{
    if(req.method==='POST'){const r=await room[path==='/create'?'create':'usage']((req.headers.authorization||'').slice(7));last=r.invite||last;res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(r));}
-   const name=path==='/'?'cloud/guest.html':path==='/guest.js'?'cloud/guest.js':'public/party'+path;if(!/^[a-z/-]+\.[a-z0-9]+$/.test(name))throw Object.assign(Error('name'),{status:404});
+   const name=guestFile(path)||'public/party'+path;if(!/^[a-z/-]+\.[a-z0-9]+$/.test(name))throw Object.assign(Error('name'),{status:404});
    const file=await readFile(new URL('../../'+name,import.meta.url)).catch(()=>{throw Object.assign(Error('name'),{status:404});});res.writeHead(200,{'Content-Type':TYPES[name.split('.').pop()]});res.end(file);
   }catch(e){res.writeHead(e.status||500);res.end('{}');}
  });

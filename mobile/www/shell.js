@@ -35,14 +35,15 @@ export const shell={
  /* ---- the televisions of the home ---- */
  tvs:()=>ask('tvs').then(m=>m.list||[]),tv:x=>ask('tv',x),tvDo:(cmd,v=0)=>quiet('tv-do',{cmd,v}),tvStop:()=>quiet('tv-stop'),mirror:()=>ask('mirror').then(m=>!!m.ok,()=>false),
  /* ---- an evening from this phone ---- */
- cloud:(cmd,x={})=>ask('cloud',{...x,cmd}).then(m=>m.cloud),shareFilm:x=>ask('share-film',x),shareStop:()=>quiet('share-stop'),studio:(cmd,t=0)=>quiet('studio',{cmd,t}),send:text=>quiet('send',{text}),copy:text=>port?quiet('copy',{text}):navigator.clipboard.writeText(text).catch(()=>{}),steps:()=>quiet('steps'),
+ cloud:(cmd,x={})=>ask('cloud',{...x,cmd}).then(m=>m.cloud),shareFilm:x=>ask('share-film',x),shareStop:()=>quiet('share-stop'),studio:(cmd,t=0,x={})=>quiet('studio',{...x,cmd,t}),send:text=>quiet('send',{text}),copy:text=>port?quiet('copy',{text}):navigator.clipboard.writeText(text).catch(()=>{}),steps:()=>quiet('steps'),
  /** The key of the assistant: read, or written when one is given. */
  mind:key=>ask('mind',key===undefined?{}:{key}).then(m=>m.key||''),
  /** The ears and the voice of the phone itself, for when Google's are not there. `listen` ends with what was said. */
  listen:tongue=>ask('listen',{tongue}),deaf:()=>quiet('deaf'),speak:(text,tongue)=>ask('speak',{text,tongue}),hush:()=>quiet('hush'),
  /* ---- the films that are kept on the phone ---- */
  save:x=>ask('save',x),saves:()=>ask('saves').then(m=>m.list||[],()=>[]),saveDo:(save,cmd)=>ask('save-do',{save,cmd}),
- follow:list=>quiet('follow',{list}),remind:list=>quiet('remind',{list}),web:url=>quiet('web',{url}),
+ follow:list=>quiet('follow',{list}),/** Each part of the app has a list of its own, and the phone is given all of them. */
+ remind(list,of='matches'){let all={};try{all=JSON.parse(localStorage.getItem('infinity.bells')||'{}');}catch{}all[of]=list;try{localStorage.setItem('infinity.bells',JSON.stringify(all));}catch{}quiet('remind',{list:Object.values(all).flat().filter(x=>x?.at>Date.now()-60000).sort((a,b)=>a.at-b.at)});},web:url=>quiet('web',{url}),
  level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

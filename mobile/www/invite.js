@@ -17,8 +17,8 @@ const refused=(status,why)=>Object.assign(Error(why||'refused'),{status});
 /** `film(stream)` is called whenever the picture comes, also after a broken line. */
 export function enter(invite,events){return invite.kind==='home'?home(invite,events):wide(invite,events);}
 
-function home({base,token:door},{film,lost}){
- let seat=door,pc=null,timer,closed=false,misses=0,broken=0;
+function home({base,token:door,seat:had},{film,lost,move=()=>{}}){
+ let secure='',seat=had||door,pc=null,timer,closed=false,misses=0,broken=0;
  const send=async(action,extra={})=>{
   const big=extra.data?.op==='send',{status,text}=await shell.signal(base,seat,JSON.stringify({token:seat,action,...extra}),big?30000:8000);
   if(status!==200)throw refused(status);return JSON.parse(text);
@@ -40,7 +40,11 @@ function home({base,token:door},{film,lost}){
  }
  return {online:false,call:()=>guestCall(send),
   peek:()=>send('peek').catch(e=>e.status?{}:{away:true}),
-  async join(who){seat=door;const {id}=await send('join',who);seat=id;look();},
+  async join(who){seat=door;const r=await send('join',who);seat=r.id;secure=r.secure||'';look();},
+  /** The seat that this guest already has, on the secure page of the same room. */
+  async resume(){const r=await send('resume');secure=r.secure||'';look();},
+  /** A plain page is not given the microphone by a browser. The room has a secure one, and the seat goes with the guest. */
+  get move(){return !secure||isSecureContext?undefined:async()=>{await send('moving');move();closed=true;clearTimeout(timer);drop();location.href=secure+'/#'+door+'~'+seat;};},
   async social(data){try{return await send('social',{data});}catch(e){if(e.status===403)lost();throw e;}},
   close(tell=true){if(closed)return;closed=true;clearTimeout(timer);drop();if(tell&&seat!==door)send('leave').catch(()=>{});}};
 }

@@ -24,7 +24,7 @@ export async function serveMobile(port=0){
    }catch(e){return m.cmd==='state'?{cloud:{ready:true,address:cloud.address,why:e.message}}:{error:e.message};}
   },
   // As Studio.java does it, with ffmpeg: H.264 and the two ears of the sound, in parcels.
-  studio(m){const f=deck;if(!f)return {};const at=()=>f.t+(f.on?(Date.now()-f.since)/1000:0);f.t=m.cmd==='seek'?m.t:at();f.since=Date.now();if(m.cmd!=='seek')f.on=m.cmd==='play';f.start?.();return {};},
+  studio(m){const f=deck;if(!f||m.cmd==='track')return {};const at=()=>f.t+(f.on?(Date.now()-f.since)/1000:0);f.t=m.cmd==='seek'?m.t:at();f.since=Date.now();if(m.cmd!=='seek')f.on=m.cmd==='play';f.start?.();return {};},
   async 'share-film'(m){if(m.studio){deck?.stop?.();deck={address:shell.play(m).address,t:m.at||0,since:Date.now(),on:true,token:m.studio};return {url:'/__studio'};}const {address}=shell.play(m),r=await fetch(address,{headers:{Range:'bytes=0-9'}}).catch(()=>null);return r?.ok?{url:'/__film?u='+encodeURIComponent(address),mime:r.headers.get('content-type')}:{error:r?'gone':'line'};},
   part({account}){const k=accounts.findIndex(a=>a.id===account);if(k>=0)accounts.splice(k,1);return {};},
   play(m){const a=accounts.find(a=>a.id===m.account);return {address:m.u||`${a.url}/${m.type}/${a.user}/${a.pass}/${m.i}.${m.type==='live'?'mp4':m.e}`};}

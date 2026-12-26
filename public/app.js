@@ -4017,6 +4017,7 @@ function finishPlayback(p,knownDuration){
     persistPlaybackProgress(checkpointChanges(p));
   }
   clearPlaybackNotice();
+  if(evening.over(()=>playCinemaQueueOffset(1)))return;
   if(settings.autoNext && !p.dismissNextUp && playCinemaQueueOffset(1))return;
   if(settings.autoNext && !queueEdited && !p.explicitQueue && !p.dismissNextUp && p.nextEpisode){play(p.item,'series',p.nextEpisode.id,p.nextEpisode.container_extension||'mp4',{episodeEntries:p.episodeEntries});return;}
   updateNextUp();if($('#watchNextUp').hidden)showPlaybackNotice('انتهى التشغيل',false);
@@ -4385,6 +4386,8 @@ const listNamed=words=>{const w=aliasKey(words||'');return lists.all.find(p=>ali
 const sameTitle=(name,words)=>{const a=aliasKey(plainTitle(name||'')),b=aliasKey(plainTitle(words||''));return Boolean(b)&&(a===b||a.includes(b));};
 const listRow=w=>({...w.sources[0],type:w.type,profile:w.sources[0].profile||app.activeProfile,name:w.name||w.sources[0].name});
 const appControl={
+  /** The room of the watch party, for the assistant. */
+  party:(act,works,names)=>evening.act(act,works.map(listRow),names),get partyNow(){return evening.told;},
   /** What would be lost, in words, when that cannot be brought back; otherwise nothing. */
   playlistLoss(act,name,works,title){
     const p=listNamed(name)||(!name&&lists.all.length===1?lists.all[0]:null);if(!p)return '';if(act==='delete')return 'the whole playlist '+p.name+' ('+p.rows.length+')';
@@ -4549,7 +4552,7 @@ async function playList(items,key=''){
 const lists=createPlaylists({e,icon,label,toast,number,request,getCatalog,getCategories,load:loadLocal,save:saveLocal,saveFile:saveTextFile,play:playList,
  profiles:()=>app.profiles,active:()=>app.activeProfile,picture:historyArt,search:(items,type,query)=>compileSearch(query).search(items,type).map(hit=>hit.row),
  episodes:async row=>flattenEpisodes((await request(makeUrl('/api/info',{profile:row.profile,type:'series',id:row.id}))).episodes||{}),download:text=>enqueueStudioList({text})});
-const evening=createPartyPage({e,icon,label,toast,number,party,getCatalog,load:loadLocal,save:saveLocal,active:()=>app.activeProfile,lang:()=>settings.language,picture:item=>settings.images?historyArt(item):'',play:playList,
+const evening=createPartyPage({e,icon,label,toast,number,party,getCatalog,load:loadLocal,save:saveLocal,lists:()=>lists.all,active:()=>app.activeProfile,lang:()=>settings.language,picture:item=>settings.images?historyArt(item):'',play:playList,
  search:(items,type,query)=>compileSearch(query).search(items,type).map(hit=>hit.row),translate:el=>el&&translateInterface(el,settings.language),open:()=>setView('party'),
  small:()=>{if(cinemaOpen()&&!miniMode)miniState(true);},focus:syncWindowFocus,home:()=>void setView('home'),covered:()=>cinemaOpen()&&!miniMode||!$('#profileModal').classList.contains('hidden')||!$('#detailsModal').classList.contains('hidden')||!!document.querySelector('dialog[open]'),
  now:()=>({t:cinemaPosition(),length:cinemaSeekable()?cinemaDuration():0,playing:cinemaOpen()&&cinemaPlaying()}),toggle:on=>{if(cinemaOpen()&&cinemaPlaying()!==on)toggleCinemaPlay();},seek:seekCinemaTo,full:()=>{if(cinemaOpen()&&miniMode)miniState(false);},

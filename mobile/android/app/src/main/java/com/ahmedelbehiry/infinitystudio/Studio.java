@@ -27,6 +27,8 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
+import androidx.media3.common.text.Cue;
+import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
@@ -149,6 +151,24 @@ final class Studio implements androidx.media3.common.Player.Listener {
         tell();
     }
 
+    /** Another language of the sound, or words of the film: "off" is none, and "2:0" is one of the tracks that were told. */
+    void choose(String kind, String key) {
+        if (exo == null || !("audio".equals(kind) || "text".equals(kind))) return;
+        Player.choose(exo, kind, key);
+    }
+
+    /** The words of the film. The page writes them over the picture. */
+    @Override
+    public void onCues(CueGroup now) {
+        StringBuilder words = new StringBuilder();
+        for (Cue one : now.cues) if (one.text != null) words.append(words.length() > 0 ? "\n" : "").append(one.text);
+        try {
+            ear.tell("studio-words", new JSONObject().put("token", token).put("words", words.toString()).toString());
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     void stop() {
         closed = true;
         main.removeCallbacksAndMessages(null);
@@ -167,6 +187,7 @@ final class Studio implements androidx.media3.common.Player.Listener {
 
     @Override
     public void onTracksChanged(Tracks now) {
+        ear.tell("studio-tracks", Player.tracks(token, now));
         if (now.containsType(C.TRACK_TYPE_VIDEO) && !now.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) fail("format");
     }
 

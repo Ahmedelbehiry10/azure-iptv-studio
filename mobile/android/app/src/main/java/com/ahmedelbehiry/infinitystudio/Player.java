@@ -177,19 +177,19 @@ final class Player implements androidx.media3.common.Player.Listener {
                 words.setFractionalTextSize(0.055f * (float) Math.min(2, Math.max(0.5, ask.getDouble("v"))));
                 break;
             case "track":
-                choose(ask.getString("kind"), ask.getString("k"));
+                choose(exo, ask.getString("kind"), ask.getString("k"));
                 break;
             default:
         }
         tell();
     }
 
-    private static int kind(String name) {
+    static int kind(String name) {
         return "text".equals(name) ? C.TRACK_TYPE_TEXT : "video".equals(name) ? C.TRACK_TYPE_VIDEO : C.TRACK_TYPE_AUDIO;
     }
 
     /** "" is by itself, "off" is none, and "2:0" is one of the tracks that were told. */
-    private void choose(String name, String key) {
+    static void choose(ExoPlayer exo, String name, String key) {
         int type = kind(name);
         var how = exo.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type, "off".equals(key));
         if (key.matches("\\d+:\\d+")) {
@@ -201,8 +201,8 @@ final class Player implements androidx.media3.common.Player.Listener {
         exo.setTrackSelectionParameters(how.build());
     }
 
-    @Override
-    public void onTracksChanged(Tracks now) {
+    /** The languages and the pictures of a film, for the page. */
+    static String tracks(String token, Tracks now) {
         try {
             JSONObject out = new JSONObject().put("token", token);
             for (String name : new String[]{"audio", "text", "video"}) {
@@ -218,10 +218,15 @@ final class Player implements androidx.media3.common.Player.Listener {
                 }
                 out.put(name, list);
             }
-            ear.tell("tracks", out.toString());
+            return out.toString();
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
+    }
+
+    @Override
+    public void onTracksChanged(Tracks now) {
+        ear.tell("tracks", tracks(token, now));
         if (now.containsType(C.TRACK_TYPE_VIDEO) && !now.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) fail("format");
     }
 

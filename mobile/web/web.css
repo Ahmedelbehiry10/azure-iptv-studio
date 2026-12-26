@@ -1,0 +1,8 @@
+/* What only a browser needs. Everything else is the look of the app. */
+.hear{position:fixed;z-index:12;left:50%;top:calc(var(--st) + 70px);translate:-50%;min-height:48px;padding:0 22px;border-radius:24px;font-weight:500;color:#fff;--glass:rgba(0,0,0,.4);--rim:rgba(255,255,255,.24)}
+.seat-app{display:grid;place-items:center;min-height:46px;border-radius:calc(var(--r) + 4px);box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--text);font-weight:500;text-decoration:none}.seat-word{font-size:13.5px;color:var(--soft)}
+#ui{position:absolute;inset:0}
+@media(hover:hover){button{transition:background .2s,scale .2s}.s-room :is(.round,.tool):hover{background-color:rgba(255,255,255,.18)}.row:hover{background:color-mix(in srgb,var(--text) 15%,transparent)}.s-room .talk{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}}
+@media(hover:hover) and (min-width:760px){.is-idle .s-room{cursor:none}.is-idle .s-room .under{opacity:0}}
+/* a computer: the ticket is a card, not half of the screen */
+@media(min-width:1000px) and (min-height:560px){.s-seat .tick{inset:50% 60px auto auto;width:min(480px,40vw);translate:0 -50%;border-radius:30px}body[data-s=seat] #film{inset:0;border-radius:0}.s-seat .name{left:auto;right:auto;inset-inline-end:60px;bottom:70px;width:42%}[dir=rtl] .s-seat .name{left:60px;right:auto}}

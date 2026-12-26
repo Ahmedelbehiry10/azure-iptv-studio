@@ -249,6 +249,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(step.tool==='app'){
       const a=step.action;if(!a)return {ok:false,error:'Unknown action.'};
       if(['download','follow'].includes(a)){const w=at(step.ref);if(!w)return {ok:false,error:'There is no title with that number. Use find first.'};if(a==='follow')await leavePage();return control[a](w,step.season,step.episode);}
+      if(/^(?:vote|next)_/.test(a)){
+        const words=String(step.text||'').trim(),numbers=/^[\d\s,،]+$/.test(words),refs=[step.ref,...(numbers?words.match(/\d+/g).map(Number):[])].filter(Boolean);
+        return control.party(a,refs.map(n=>found[n-1]).filter(w=>w&&w.type!=='match'),words&&!numbers?words.split('|').map(x=>x.trim()).filter(Boolean).slice(0,5):[]);
+      }
       if(a==='minimize'){await api?.talk?.('minimize');return {ok:true};}
       if(a==='remind_match'||a==='forget_match'){const w=at(step.ref)||front();if(w?.type!=='match')return {ok:false,error:'There is no match with that number. Use matches first.'};if(a==='remind_match'&&w.match.state!=='soon')return {ok:false,error:'This match has already begun or is over.'};await sports.remind(w.match,a==='remind_match');return {ok:true,[a==='remind_match'?'will_remind_of':'no_reminder_for']:w.name};}
       if(a==='follow_sport'||a==='unfollow_sport')return sports.follow(step.text,a==='follow_sport');
@@ -262,7 +266,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     return {ok:true};
   }
   // In the workshop theme the assistant speaks like the computer of the house.
-  const context=()=>{const c=seen();const manner={stark:'butler',gate:'guide'}[document.documentElement.dataset.world],more={...(manner?{manner}:{}),...(news?.unread?{news:'today\'s report is waiting'}:{})};return Object.keys(more).length?{...(c||{}),...more}:c;};
+  const context=()=>{const c=seen();const manner={stark:'butler',gate:'guide'}[document.documentElement.dataset.world],more={...(manner?{manner}:{}),...(news?.unread?{news:'today\'s report is waiting'}:{}),...(control.partyNow||{})};return Object.keys(more).length?{...(c||{}),...more}:c;};
   const seen=()=>{const n=player.now(),lit=!over()&&scene.lit;if(inside())return {...(n||{}),open_page:{ref:0,name:opened().name,type:opened().type}};return lit?{...(n||{}),pointed_at:{ref:lit,name:nameOf(found[lit-1])}}:!n&&sports.onTables()?{sports_page:sports.onTables()}:!n&&front()?{sports_page:{match_in_front:{ref:0,name:front().name}}}:n;};
 
   // --- typed conversation

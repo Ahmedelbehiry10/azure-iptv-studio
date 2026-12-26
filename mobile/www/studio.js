@@ -11,8 +11,9 @@ export function parcels(take){
 }
 let serial=0;
 export async function studio(ask,{changed,failed}){
- const token='s'+(++serial)+Date.now().toString(36),s={t:ask.at||0,length:0,playing:false,want:true,ended:false},stop=new AbortController();let at=performance.now(),closed=false,eye=null,made=null,writer=null,ink=null,next=0;
+ const token='s'+(++serial)+Date.now().toString(36),s={t:ask.at||0,length:0,playing:false,want:true,ended:false};let tracks=null,words='';const stop=new AbortController();let at=performance.now(),closed=false,eye=null,made=null,writer=null,ink=null,next=0;
  shell.on('studio',m=>{const n=JSON.parse(m.text);if(closed||n.token!==token)return;at=performance.now();Object.assign(s,{t:n.t,length:n.d,playing:n.playing,want:n.want});if(n.error)return void failed(n.error);const over=n.ended&&!s.ended;s.ended=n.ended;changed(over?'ended':'');});
+ shell.on('studio-tracks',m=>{const n=JSON.parse(m.text);if(closed||n.token!==token)return;tracks=n;changed('tracks');});shell.on('studio-words',m=>{const n=JSON.parse(m.text);if(closed||n.token!==token)return;words=n.words;changed('words');});
  const {url}=await shell.shareFilm({...ask,studio:token});
  const sound=new AudioContext(),out=sound.createMediaStreamDestination();sound.resume().catch(()=>{});
  if(globalThis.MediaStreamTrackGenerator){made=new MediaStreamTrackGenerator({kind:'video'});writer=made.writable.getWriter();}
@@ -30,7 +31,7 @@ export async function studio(ask,{changed,failed}){
  }
  const playing=new Set(),hush=()=>{for(const n of playing)try{n.stop();}catch{}playing.clear();next=0;};
  (async()=>{try{const read=(await fetch(url,{signal:stop.signal})).body.getReader(),cut=parcels(p=>p.kind===1?picture(p):voice(p));for(;;){const {done,value}=await read.read();if(done||closed)break;cut(value);}}catch{}if(!closed)failed('line');})();
- return {stream,state:s,get t(){return s.t+(s.playing?(performance.now()-at)/1000:0);},
+ return {stream,state:s,get tracks(){return tracks;},get words(){return words;},track(kind,k){if(kind==='text'&&words){words='';changed('words');}shell.studio('track',0,{kind,k});},get t(){return s.t+(s.playing?(performance.now()-at)/1000:0);},
   play(){s.want=true;shell.studio('play');},pause(){s.want=false;s.playing=false;hush();shell.studio('pause');},seek(t){hush();s.t=t;at=performance.now();s.ended=false;shell.studio('seek',t);},
   close(){if(closed)return;closed=true;stop.abort();hush();if(eye&&eye.state!=='closed')eye.close();writer?.close().catch(()=>{});made.stop();sound.close();}};
 }

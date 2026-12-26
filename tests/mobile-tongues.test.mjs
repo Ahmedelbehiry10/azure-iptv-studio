@@ -7,7 +7,7 @@ test('Every line of the phone is there in the four other languages',()=>{
  assert.ok(WORDS.length>600);
 });
 test('What the pages write is known in every language',()=>{
- const missing=[];for(const f of ['app','pages','room','watch','downloads','share','host','helper','sports','ui']){const src=fs.readFileSync(new URL(`../mobile/www/${f}.js`,import.meta.url),'utf8');
+ const missing=[];for(const f of ['app','pages','room','watch','ballot','lists','downloads','share','host','helper','sports','ui']){const src=fs.readFileSync(new URL(`../mobile/www/${f}.js`,import.meta.url),'utf8');
   for(const m of src.matchAll(/(?:note|button|round|sheet|choice|way)\((?:'[a-z -]*',)?'([^'\\]+)'/g))if(arabic.test(m[1]))for(const k of ['en','fr','it','es']){tongue.set(k);if(arabic.test(say(m[1])))missing.push(k+' '+m[1]);}}
  assert.deepEqual(missing,[]);tongue.set('en');assert.equal(say('الموسم 2 · الحلقة 5'),'Season 2 · Episode 5');assert.equal(say('باقي 12 دقيقة'),'12 min left');
 });

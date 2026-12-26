@@ -1,11 +1,12 @@
 // Cloudflare: one Durable Object keeps the room, the SFU carries the film, and the pages of the guests come from this repository.
 import {cloudRoom} from './room.js';
+import {guestFile} from '../public/party/social.js';
 // The last three are this program itself: reading them puts them in KV, from where an update can be sent without a computer.
-const PAGES={'/':'cloud/guest.html','/guest.js':'cloud/guest.js','/w':'cloud/watch.html','/watch.js':'cloud/watch.js','/_/worker.js':'cloud/worker.js','/_/room.js':'cloud/room.js','/_/social.js':'public/party/social.js'},FILES=/^\/(?:(?:lounge|media|voice|mic|gate|scene|map|world|wire|rtc)\.js|lounge\.css|alexandria(?:-ar)?\.woff2|scenes\/[a-z-]+\.webp)$/;
-const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',webp:'image/webp'},memory=new Map();
+const PAGES={'/w':'cloud/watch.html','/watch.js':'cloud/watch.js','/_/worker.js':'cloud/worker.js','/_/room.js':'cloud/room.js','/_/social.js':'public/party/social.js'},FILES=/^\/(?:media\.js|alexandria(?:-ar)?\.woff2|scenes\/[a-z-]+\.webp)$/;
+const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',woff2:'font/woff2',webp:'image/webp',svg:'image/svg+xml'},memory=new Map();
 /** A file of the guest page, of the one commit that SOURCE names. It is kept here after the first time. */
 async function page(path,env){
- const name=PAGES[path]||(FILES.test(path)?'public/party'+path:'');if(!name)return new Response('',{status:404});
+ const name=PAGES[path]||guestFile(path)||(FILES.test(path)?'public/party'+path:'');if(!name)return new Response('',{status:404});
  const id=env.SOURCE+'/'+name;let body=memory.get(id)||await env.PAGES.get(id,'arrayBuffer');
  if(!body){
   const r=await fetch('https://raw.githubusercontent.com/'+env.REPO+'/'+id);if(!r.ok)return new Response('',{status:502});

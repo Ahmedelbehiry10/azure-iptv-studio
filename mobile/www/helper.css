@@ -28,3 +28,5 @@ body:is([data-s=watch],[data-s=title]) .mind.is-small{inset-block:calc(var(--st)
 @media(prefers-reduced-motion:reduce){.summon i::after,.mind-card.is-lit .pic::after{animation:none}.mind-card,.orb{transition-duration:.01s}}
 /* The tails of the letters stay whole. */
 .seek,.mind-key input,.ask-link input,.card input,.tick input{line-height:1.7}
+.tally{position:relative;justify-content:center;max-width:460px;min-height:46px;margin-top:12px;text-align:center;color:var(--accent)}.tally[hidden]{display:none}.is-voting .mind-acts .round[aria-pressed=true]{background:#2f8f5b;color:#fff}
+body.is-hosting .summon{margin-bottom:62px}

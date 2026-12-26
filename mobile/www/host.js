@@ -6,6 +6,7 @@ import {shell} from './shell.js';
 import {lib} from './library.js';
 import {note} from './ui.js';
 import {studio} from './studio.js';
+import {titleOf} from './lists.js';
 const WHY={line:'النت قطع أو السيرفر مش بيرد',refused:'السيرفر رفض التشغيل. ممكن الاشتراك شغال على جهاز تاني',gone:'الملف ده مش موجود على السيرفر',server:'السيرفر عنده مشكلة دلوقتي',format:'النوع ده مش بيتشارك من الموبايل. جرّب نسخة تانية',locked:'الفيديو ده محمي ومش بيتشارك'},HLS='application/vnd.apple.mpegurl';
 export const CLOUD={refused:'مفتاح السيرفر مش مظبوط',busy:'في غرفة مفتوحة بالفعل. استنى ثواني وجرّب تاني',full:'خلص الاستهلاك المجاني للشهر ده',server:'سيرفر السهرة مش بيرد دلوقتي',line:'مش واصلين للسيرفر. راجع الإنترنت والعنوان',address:'العنوان لازم يبدأ بـ https ومن غير حاجة بعده',key:'المفتاح ٦٤ حرف ورقم. انسخه كله',none:'اكتب بيانات السيرفر الأول',keep:'الموبايل مقدرش يحفظ البيانات'};
 export const cloudWhy=e=>CLOUD[e?.message]||CLOUD.line;
@@ -13,8 +14,8 @@ let maker=null;
 /** Channels come in a list of parts, and this reads it. It is only fetched when a channel is shared. */
 const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
 
-export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over}){
- let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,stillAt=0,kept=0,heard=0,deck=null,begun=0;
+export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
+ let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,stillAt=0,kept=0,heard=0,deck=null,begun=0,queue=[];
  const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
  function end(text){if(closed)return;close(false);over(text);}
@@ -30,7 +31,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  function keep(whole=false){const n=place();if(!film||film.live||!shown||!(n.length>60))return;kept=Date.now();lib.mark(film.row,whole?n.length:n.t,n.length,film.ep||null);}
  /** Takes the film off. The guests are told only when no other one follows at once. */
  function off(quick=false){
-  keep();begun=0;hls?.destroy();hls=null;deck?.close();deck=null;if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
+  keep();begun=0;hls?.destroy();hls=null;deck?.close();deck=null;words('');if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
   clearTimeout(leaving);if(had)leaving=setTimeout(()=>{if(!shown)say({op:'film',on:false});},quick?0:1800);
  }
  function fail(why){if(closed)return;off();busy=false;error=WHY[why]||WHY.line;changed();}
@@ -38,7 +39,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
   try{
    if(next.studio){
-    const d=await studio({...what,at:next.at||0},{changed:e=>{if(deck!==d)return;if(e==='ended')ended();else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn)fail(e);}});
+    const d=await studio({...what,at:next.at||0},{changed:e=>{if(deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn)fail(e);}});
     if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زرار التشغيل عشان الفيلم يبدأ');});return;
    }
    const {url:from,mime}=await shell.shareFilm(what);if(mine!==turn||closed)return;begun=performance.now();
@@ -66,13 +67,23 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  const run=on=>{if(!shown)return;stay=0;if(on)going();else halt();},seek=t=>{if(!shown||film.live)return;const n=place();if(!n.length)return;t=Math.max(0,Math.min(n.length-1,t));if(deck)deck.seek(t);else video.currentTime=t;};
  /** The page could not take the film apart: the player of the app tries, once for each film. */
  const other=why=>{if(!film)return;if(!film.studio&&shell.native&&globalThis.VideoDecoder){const n=place();share({...film,studio:true,at:film.live?0:n.t||film.at||0});}else fail(why);};
+ /* ---- what comes after this film ---- */
+ const told=()=>{say({op:'queue',items:queue.map(x=>({t:titleOf(x).slice(0,100)}))});changed('queue');};
+ /** The rest of a show that came from the line is played first. Otherwise the line goes before the next episode. */
+ function after(){const {eps,ep,row,run}=film||{},k=eps?eps.indexOf(ep):-1;if(k>=0&&k<eps.length-1&&(run||!queue.length))return void share({row,eps,ep:eps[k+1],at:0,run});if(queue.length)return void take(0);off(true);film=null;busy=false;error='';changed();}
+ async function take(n){
+  const [x]=queue.splice(n,1);told();if(!x)return;if(x.row.acc&&x.row.acc!==lib.now?.id){note('ده من اشتراك تاني');return queue.length?take(0):undefined;}
+  if(x.row.k!=='series'||x.ep)return share({row:x.row,ep:x.ep||null,live:x.row.k==='live',at:0});
+  const all=((await lib.about(x.row).catch(()=>null))?.seasons||[]).flatMap(s=>s.list);if(closed)return;if(all.length)return share({row:x.row,ep:all[0],eps:all,at:0,run:true});note(`حلقات «${x.row.t}» ما وصلتش من السيرفر`);if(queue.length)return take(0);
+ }
+ function put(rows){const was=queue.length,first=!film&&!busy;queue.push(...rows.slice(0,60-was));if(first)void take(0);else told();return queue.length-was;}
  function steer({act:what,t,who}){
   if(what==='play'||what==='pause')run(what==='play');
   if(what==='seek'&&t!=null)seek(t);
   // Back to where a friend stopped, and on again when they are there.
   if(what==='wait'){const p=social?.people.find(p=>p.number===who);if(p?.late){seek(p.late.from);halt();stay=who;stayed=performance.now();}}
  }
- const moved=()=>{if(video.srcObject&&!deck)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);const {eps,ep,row}=film,k=eps?eps.indexOf(ep):-1;if(k>=0&&k<eps.length-1)share({row,eps,ep:eps[k+1],at:0});else{off(true);film=null;changed();}},broke=()=>{if(film&&video.error&&video.getAttribute('src')){if(video.error.code===2)fail('line');else other('format');}},ruled=()=>{attach();if(onBreak||held)halt();};
+ const moved=()=>{if(video.srcObject&&!deck)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);after();},broke=()=>{if(film&&video.error&&video.getAttribute('src')){if(video.error.code===2)fail('line');else other('format');}},ruled=()=>{attach();if(onBreak||held)halt();};
  const EARS=[['playing',ruled],['loadeddata',ruled],['play',ruled],['pause',moved],['playing',moved],['seeked',moved],['ended',ended],['error',broke]];for(const [e,f] of EARS)video.addEventListener(e,f);
 
  /* ---- the pulse of the room ---- */
@@ -104,5 +115,8 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  beat();
  return {line,url,share,admit,refuse,get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},
   get asking(){return members.filter(m=>!m.admitted);},id:number=>members.find(m=>m.admitted&&m.number===number)?.id,
-  retry:()=>film&&share({...film,studio:false,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},next:()=>ended()};
+  retry:()=>film&&share({...film,studio:false,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},
+  get queue(){return queue;},put,take,next(){if(shown)keep();after();},move(n,to){if(to<0||to>=queue.length)return;queue.splice(to,0,...queue.splice(n,1));told();},drop(n){queue.splice(n,1);told();},clear(){queue=[];told();},
+  /** The languages inside the film. The page cannot see them: the player of the app reads them, and the film begins again at the same place. */
+  get tracks(){return deck?deck.tracks:null;},readTracks(){if(film&&!film.studio)share({...film,studio:true,at:film.live?0:place().t||film.at||0});},track(kind,k){deck?.track(kind,k);}};
 }

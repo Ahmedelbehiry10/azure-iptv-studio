@@ -76,8 +76,8 @@ export function relayCall(request){
  }};
 }
 const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/><path class="off" d="M4 4l16 16"/></svg>',END='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c5-5 11-5 16 0l-3 2-2.5-2.5h-5L7 17z"/></svg>';
-/** Joins and leaves the call. Once inside, the microphone stays open until the person closes it. `move` opens the secure page. */
-export function voiceControls(root,transport,video,{stage,move}={}){
+/** Joins and leaves the call. Once inside, the microphone stays open until the person closes it. `move` opens the secure page, and `ask` brings these controls in sight when the person has to choose. */
+export function voiceControls(root,transport,video,{stage,move,ask}={}){
  const el=document.createElement('div');el.className='voiceBar';
  el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>ادخل المكالمة</span></button><button type="button" class="callHear">اسمع بس</button></div>
  <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button><label><input type="checkbox" checked> وطّي صوت الفيلم وقت الكلام</label></div>
@@ -118,7 +118,7 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  function leave(text=''){serial++;transport.stop();gate?.close();gate=null;for(const s of [stream,device])s?.getTracks().forEach(t=>t.stop());stream=device=null;inside=open=false;duck.restore();note.textContent=text;draw();}
  async function join(speak){
   if(disposed)return;const asked=speak&&!blocked;
-  if(asked&&!navigator.mediaDevices?.getUserMedia){if(move)find('.callMove').hidden=false;else note.textContent='المتصفح ده ما بيفتحش المايك. تقدر تسمع بس';return;}
+  if(asked&&!navigator.mediaDevices?.getUserMedia){if(move){find('.callMove').hidden=false;ask?.();}else note.textContent='المتصفح ده ما بيفتحش المايك. تقدر تسمع بس';return;}
   leave('بيدخل المكالمة…');const mine=serial;let got=null,through=null,text='';
   if(asked)try{await window.novaDesktop?.partyMic?.(true);got=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});through=await gated(got,floorOf(sound.mic),level);}
    catch{got?.getTracks().forEach(t=>t.stop());got=null;text='المايك مش متاح، راجع الإذن. إنت سامع المجموعة دلوقتي';}finally{await window.novaDesktop?.partyMic?.(false);}

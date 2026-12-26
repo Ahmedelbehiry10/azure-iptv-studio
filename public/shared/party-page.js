@@ -8,8 +8,13 @@ export const cleanPast=list=>(Array.isArray(list)?list:[]).filter(p=>p&&Number.i
 /** The evening that is told about now: it begins within ten minutes and was not told before. */
 export const duePlan=(plans,now)=>plans.find(p=>!p.told&&p.at-now<=600000&&p.at-now>-900000)||null;
 
+const LINE=60;
+/** What plays after this film, in its order. */
+export const moved=(list,n,to)=>{if(n<0||n>=list.length||to<0||to>=list.length)return list;const out=[...list];out.splice(to,0,...out.splice(n,1));return out;};
+
 export function createPartyPage(h){
   const {e,icon,label:t,toast,party}=h;
+  let line=[],running=null,starting=false;
   let sheet=null,theatre=false,plans=cleanPlans(h.load(PLANS,[])),past=cleanPast(h.load(PAST,[]));
   let balloting=false,chosen=null,voting=new Map(),find={type:'movie',query:'',sources:null,rows:[],count:24,state:''},planning=null,shown=false,seq=0,was={},armed='';
   const root=()=>shown?document.querySelector('#partyPage'):null,part=s=>(sheet?.isConnected&&sheet.querySelector(s))||root()?.querySelector(s);
@@ -22,7 +27,9 @@ export function createPartyPage(h){
 
   /* ---- the finder ---- */
   const tile=i=>{const k=keyOf(i),on=chosen&&keyOf(chosen)===k,v=voting.has(k);
-    return `<li class="pp-tile${on?' is-on':''}${v?' is-vote':''}"><button type="button" class="pp-pick" data-pp="${balloting?'ballot':'pick'}" data-key="${e(k)}" aria-pressed="${balloting?v:!!on}">${poster(i)}<strong dir="auto">${e(i.name)}</strong></button>${party.state.open?`<button type="button" class="pp-ballot" data-pp="ballot" data-key="${e(k)}" aria-pressed="${v}" aria-label="ضيفه للتصويت" title="ضيفه للتصويت">${icon(v?'check':'plus')}</button>`:''}</li>`;};
+    return `<li class="pp-tile${on?' is-on':''}${v?' is-vote':''}"><button type="button" class="pp-pick" data-pp="${balloting?'ballot':'pick'}" data-key="${e(k)}" aria-pressed="${balloting?v:!!on}">${poster(i)}<strong dir="auto">${e(i.name)}</strong></button>${party.state.open?plus(i,k,balloting?v:line.some(x=>keyOf(x)===k)):''}</li>`;};
+  /** Beside a poster: into the vote while one is made, otherwise behind the film that plays. */
+  const plus=(i,k,on)=>{const [act,name]=balloting?['ballot','ضيفه للتصويت']:['line','ضيفه للي جاي'];return `<button type="button" class="pp-ballot" data-pp="${act}" data-key="${e(k)}" aria-pressed="${on}" aria-label="${name}" title="${name}">${icon(on?'check':'plus')}</button>`;};
   function finder(){return `<section class="pp-find" id="ppFind"><div class="pp-bar"><h2>${t(balloting?'تصويت على الفيلم الجاي':'فيلم السهرة')}</h2><div class="pp-kinds" role="tablist">${Object.entries(KINDS).map(([k,[name]])=>`<button type="button" role="tab" data-pp="kind:${k}" aria-selected="${find.type===k}">${name}</button>`).join('')}</div><label class="pp-search">${icon('search')}<input type="search" id="ppQuery" autocomplete="off" placeholder="دوّر على فيلم أو مسلسل أو قناة" value="${e(find.query)}"></label></div><p class="pp-hint"></p><ol class="pp-tiles"></ol><div class="pp-more"></div><div class="pp-tray" hidden></div></section>`;}
   function paintTiles(){
     const box=part('.pp-tiles');if(!box)return;
@@ -77,7 +84,7 @@ export function createPartyPage(h){
   }
   function changed(s){
     badge(s);
-    if(s.over){past=cleanPast([s.over,...past]);h.save(PAST,past);ballots=new Map();voting.clear();offered=0;}
+    if(s.over){past=cleanPast([s.over,...past]);h.save(PAST,past);ballots=new Map();voting.clear();offered=0;line=[];running=null;}
     if(s.open&&!was.open){
       was.open=true;was.phase=s.phase;
       // The film that was chosen starts when its room opens. Whatever plays already moves into the room.
@@ -108,10 +115,15 @@ export function createPartyPage(h){
   }
   addEventListener('resize',dock);
   function badge(s){const b=document.querySelector('.nav-item[data-view=party]');if(!b)return;b.classList.toggle('has-room',s.open);if(s.waiting)b.dataset.waiting=s.waiting;else delete b.dataset.waiting;}
-  /** Plays for everybody, inside the room. */
-  async function start(item){
+  /* ---- what comes after the film ---- */
+  const told=()=>{party.say({op:'queue',items:line.map(i=>({t:text(i.name,100)}))}).catch(()=>{});party.room?.next?.();if(sheet?.classList.contains('is-up')&&!balloting)paintTiles();};
+  function put(items){const add=items.filter(i=>i?.id!=null).slice(0,LINE-line.length),free=!party.state.film&&!starting;if(!add.length)return 0;line=[...line,...add.map(i=>({...i}))];if(free)void take(0);else told();return add.length;}
+  async function take(n=0){const i=line[n];if(!i)return false;line=line.filter((_,k)=>k!==n);told();await start(i,true);return true;}
+  /** Plays for everybody, inside the room. `inLine` tells that it came from the line of the evening. */
+  async function start(item,inLine=false){
+    running=inLine?item:null;starting=true;
     pick(false);party.room?.note(t('بنجهّز الفيلم'));party.room?.art(picture(item));const keep=setInterval(()=>theatre&&h.small(),40);
-    try{await h.play([{...item}]);}catch(error){toast(error.message||t('تعذر التشغيل'),true);}finally{if(theatre)h.small();clearInterval(keep);}
+    try{await h.play([{...item}]);}catch(error){toast(error.message||t('تعذر التشغيل'),true);}finally{if(theatre)h.small();clearInterval(keep);starting=false;}
   }
   const rowOf=key=>find.rows.find(i=>keyOf(i)===key);
   function invite(p){return [p.name||t('سهرة'),p.film?.name,when(p.at),t('هبعتلك رابط الغرفة وقتها')].filter(Boolean).join('\n');}
@@ -124,8 +136,9 @@ export function createPartyPage(h){
     else if(name==='pick'){const i=rowOf(el.dataset.key);if(!i)return;if(s.open)return void start(i);chosen=chosen&&keyOf(chosen)===keyOf(i)?null:i;party.dress(chosen?picture(chosen):'',chosen?.name||'');paintTiles();if(planning)paintEvenings();h.translate(part('.pp-find'));}
     else if(name==='unpick'){chosen=null;party.dress('','');paintTiles();}
     else if(name==='ballot'){const i=rowOf(el.dataset.key),k=el.dataset.key;if(!i)return;if(voting.has(k))voting.delete(k);else if(voting.size<5)voting.set(k,i);else return toast(t('التصويت لحد خمسة أفلام'));paintTiles();h.translate(part('.pp-find'));}
+    else if(name==='line'){const i=rowOf(el.dataset.key),n=line.findIndex(x=>keyOf(x)===el.dataset.key);if(!i)return;if(n>=0){line=line.filter((_,k)=>k!==n);told();}else if(put([i]))party.room?.note(t('بقى في اللي جاي')+': '+i.name);h.translate(part('.pp-find'));}
     else if(name==='ballot-clear'){voting.clear();paintTiles();}
-    else if(name==='vote'){const list=[...voting.values()];ballots=new Map(list.map(i=>[text(i.name,80),i]));if(s.votes&&!s.votes.closed)return toast(t('في تصويت مفتوح. اقفله الأول'));party.say({op:'openVote',options:[...ballots.keys()]}).then(()=>{voting.clear();paintTiles();pick(false);},()=>toast(t('تعذر تحديث الغرفة'),true));}
+    else if(name==='vote')void openVote();
     else if(name==='plan'){const n=new Date();planning={name:'',day:n.getHours()<21?0:1,time:21*60};paintEvenings();part('.pp-plan-form input')?.focus();}
     else if(name==='plan-close'){planning=null;paintEvenings();}
     else if(name==='day'||name==='hour'){planning.name=part('.pp-plan-form [name=name]').value;if(name==='day')planning.day=Number(arg);else planning.time=Number(arg)*60;paintEvenings();}
@@ -133,6 +146,22 @@ export function createPartyPage(h){
     else if(name==='drop'){if(armed!==arg){armed=arg;return paintEvenings();}armed='';plans=plans.filter(p=>p.id!==arg);keep();paintEvenings();}
     else if(name==='forget'){if(armed!=='past'){armed='past';return paintEvenings();}armed='';past=[];keep();paintEvenings();}
     else if(name==='begin')begin(arg);
+  }
+  async function openVote(){
+    const s=party.state,list=[...voting.values()];if(s.votes&&!s.votes.closed){toast(t('في تصويت مفتوح. اقفله الأول'));return {ok:false,error:'A vote is already open. It has to be closed first.'};}
+    ballots=new Map(list.filter(i=>i.id!=null).map(i=>[text(i.name,80),i]));const options=[...new Set(list.map(i=>text(i.name,80)))];
+    try{const r=await party.say({op:'openVote',options});if(r?.error)return {ok:false,error:r.error};voting.clear();paintTiles();pick(false);return {ok:true,started:options};}catch{toast(t('تعذر تحديث الغرفة'),true);return {ok:false,error:'The room did not answer.'};}
+  }
+  /** What the assistant does in the room. `items` are titles of the library, `names` plain words. */
+  async function act(what,items=[],names=[]){
+    const s=party.state,choices=()=>[...voting.values()].map(i=>i.name);if(!s.open)return {ok:false,error:'No watch party is open. The page party opens one.'};
+    if(what==='next_play')return await take(0)?{ok:true}:{ok:false,error:'Nothing waits after this film.'};
+    if(what==='next_add'){if(!items.length)return {ok:false,error:'Give the refs of the titles in "text", such as 1,3. Use find first.'};put(items);return {ok:true,after_this_film:line.map(i=>i.name)};}
+    if(s.votes&&!s.votes.closed)return {ok:false,error:'A vote is already open in the room. It has to be closed first.'};
+    if(what==='vote_start')return voting.size<2?{ok:false,error:'A vote needs at least two choices.',choices:choices()}:openVote();
+    const rows=[...items,...names.map(n=>({id:null,type:'movie',profile:'',name:text(n,80)}))],full=[];if(!rows.length)return {ok:false,error:'Give the refs of the titles in "text", such as 1,3, or plain names split by |.'};
+    for(const i of rows){const same=[...voting].find(([,x])=>text(x.name,80)===text(i.name,80))?.[0];if(what==='vote_remove')voting.delete(same);else if(!same){if(voting.size<5)voting.set(i.id==null?'name|'+i.name:keyOf(i),i);else full.push(i.name);}}
+    pick(true,true);paintTiles();return {ok:full.length<rows.length,choices:choices(),...(full.length?{not_added:full,note:'A vote has five choices at most.'}:{}),...(voting.size<2?{note:'At least two choices are needed.'}:{})};
   }
   async function begin(id){
     const p=plans.find(x=>x.id===id);if(!p)return;if(!root())await h.open();
@@ -148,9 +177,15 @@ export function createPartyPage(h){
   document.addEventListener('error',ev=>{if(ev.target.tagName==='IMG'&&ev.target.closest?.(':is(#partyPage,#partySheet)'))ev.target.remove();},true);
   party.connect({now:h.now,toggle:h.toggle,seek:h.seek,home:h.home,player:h.full,tracks:h.tracks&&(()=>{const all=h.tracks();return {...all,groups:all.groups.map(g=>({...g,set(id){
     // Another source may open the large player for a moment: the film stays in the room.
-    const keep=setInterval(()=>theatre&&h.small(),40);setTimeout(()=>clearInterval(keep),6000);g.set(id);}}))};}),away:()=>!theatre||h.covered(),pick:wanted=>{pick(true);if(typeof wanted==='string'&&wanted){const q=part('#ppQuery');if(q){q.value=wanted;q.dispatchEvent(new Event('input',{bubbles:true}));}}},vote:()=>pick(true,true),show(){void h.open();},place:()=>plans.find(p=>Math.abs(p.at-Date.now())<3*3600000)?.name||(h.lang()==='en'?when(Date.now(),{weekday:'long'})+' '+t('سهرة').toLowerCase():t('سهرة')+' '+when(Date.now(),{weekday:'long'})).replace(/^يوم /,'')});
+    const keep=setInterval(()=>theatre&&h.small(),40);setTimeout(()=>clearInterval(keep),6000);g.set(id);}}))};}),away:()=>!theatre||h.covered(),pick:wanted=>{pick(true);if(typeof wanted==='string'&&wanted){const q=part('#ppQuery');if(q){q.value=wanted;q.dispatchEvent(new Event('input',{bubbles:true}));}}},vote:()=>pick(true,true),
+    next:{get list(){return line.map(i=>i.name);},play:n=>void take(n),move(n,to){line=moved(line,n,to);told();},drop(n){line=line.filter((_,k)=>k!==n);told();},add:()=>pick(true),
+      get saved(){return h.lists().filter(p=>p.rows.length).map(p=>({name:p.name,count:p.rows.length,go:()=>put(p.rows)}));}},show(){void h.open();},place:()=>plans.find(p=>Math.abs(p.at-Date.now())<3*3600000)?.name||(h.lang()==='en'?when(Date.now(),{weekday:'long'})+' '+t('سهرة').toLowerCase():t('سهرة')+' '+when(Date.now(),{weekday:'long'})).replace(/^يوم /,'')});
   party.on(changed);
   document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&sheet?.classList.contains('is-up')){ev.preventDefault();ev.stopImmediatePropagation();pick(false);}},true);
   setInterval(()=>{const p=duePlan(plans,Date.now());if(!p)return;p.told=true;keep();h.remind({name:p.name||t('سهرة'),when:when(p.at,{hour:'numeric',minute:'2-digit'}),open:()=>begin(p.id)});},20000);
-  return {render,leave(){if(theatre)exit();shown=false;party.place(null);},get plans(){return plans;}};
+  return {render,act,
+    /** The film is over. True when the line of the evening goes on; `more` plays the next episode of a show that came from it. */
+    over(more){if(!party.state.open||!line.length)return false;if(running?.type==='series'&&more())return true;void take(0);return true;},
+    get told(){const s=party.state;return s.open?{party:{after_this_film:line.slice(0,10).map(i=>i.name),vote_choices:[...voting.values()].map(i=>i.name),vote_open:!!s.votes&&!s.votes.closed}}:null;},
+    leave(){if(theatre)exit();shown=false;party.place(null);},get plans(){return plans;}};
 }

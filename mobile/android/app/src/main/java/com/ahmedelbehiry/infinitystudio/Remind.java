@@ -60,7 +60,7 @@ public final class Remind extends BroadcastReceiver {
 
     private static void tell(Context from, JSONObject match) {
         NotificationManager say = from.getSystemService(NotificationManager.class);
-        say.createNotificationChannel(new NotificationChannel(ROOM, "مواعيد الماتشات", NotificationManager.IMPORTANCE_HIGH));
+        say.createNotificationChannel(new NotificationChannel(ROOM, "المواعيد", NotificationManager.IMPORTANCE_HIGH));
         PendingIntent open = PendingIntent.getActivity(from, 12, new Intent(from, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         say.notify("match", match.optString("id").hashCode(), new Notification.Builder(from, ROOM).setSmallIcon(R.drawable.play).setContentTitle(match.optString("title")).setContentText(match.optString("text")).setContentIntent(open).setAutoCancel(true).build());
     }

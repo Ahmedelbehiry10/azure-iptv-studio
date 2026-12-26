@@ -8,7 +8,7 @@ export {MEDIA};
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[],media=new Map(),erased=[];let mediaSeq=0;
- let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,pollId=0,wishes=[],wishId=0;
+ let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,pollId=0,queue=[],wishes=[],wishId=0;
  function voice(data,person){
   const time=now();person.called=time;
   const users=[host,...admitted()];
@@ -77,7 +77,7 @@ export function socialRoom(guests,now=Date.now){
   const film_=clock&&{t:at(),length:clock.length,playing:clock.playing};
   return {title,sub,place,look,clock:film_,shared,control:!g||shared||g.number===moderator,...(g?{}:{asks}),host:{name:host.name,country:host.country||''},inside:[host,...people].filter(p=>p.called!==undefined&&now()-p.called<3000).map(p=>p.number||0),
    speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
-   moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,wishes:wishes.map(w=>({...w})),
+   queue:queue.map(x=>({...x})),moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,wishes:wishes.map(w=>({...w})),
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
    people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,country:p.country||'',blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,late:late(p)})),
@@ -115,6 +115,8 @@ export function socialRoom(guests,now=Date.now){
   }
   if(!g&&op==='look'&&LOOKS.includes(data.look))look=data.look;
   if(!g&&op==='art')art=typeof data.file==='string'&&data.file.length<=ART&&/^[A-Za-z0-9+\/]+={0,2}$/.test(data.file)?data.file:null;
+  // What the host plays after this film, in its order. Only the names.
+  if(!g&&op==='queue'&&Array.isArray(data.items))queue=data.items.filter(x=>typeof x?.t==='string'&&x.t.trim()).slice(0,60).map(x=>({t:x.t.trim().slice(0,100)}));
   if(!g&&op==='share')shared=data.all===true;
   if(!g&&op==='me')host.name=String(data.name||'').trim().slice(0,32)||'المضيف';
   if(op==='forget'&&target&&(!g||g.number===moderator)){target.missed=null;}
@@ -177,3 +179,10 @@ export function socialRoom(guests,now=Date.now){
  }
  return {act,/** The country of the host, two letters. */from(code){host.country=code;},view,peek,admit,get look(){return look},live(){tick();return phase==='live'}};
 }
+/** The files that the page of a guest is made of, by the address that a browser asks for. It is the room of the app itself. */
+export function guestFile(path){
+ if(path==='/')return 'mobile/web/page.html';const own=/^\/app\/((?:room|ui|invite)\.js|(?:look|app|room|watch)\.css|logo(?:-day)?\.svg)$/.exec(path);if(own)return 'mobile/www/'+own[1];
+ const web=/^\/app\/((?:web|shell|tongue)\.js|web\.css)$/.exec(path);if(web)return 'mobile/web/'+web[1];
+ const party=/^\/app\/party\/((?:lounge|media|voice|call|mic|gate|scene|map|world|wire|rtc)\.js|alexandria(?:-ar)?\.woff2|scenes\/[a-z-]+\.webp)$/.exec(path);return party?'public/party/'+party[1]:'';
+}
+export const GUEST=['/',...['web.js','room.js','ui.js','invite.js','shell.js','tongue.js','look.css','app.css','room.css','watch.css','web.css','logo.svg','logo-day.svg',...['lounge','media','voice','call','mic','gate','scene','map','world','wire','rtc'].map(n=>'party/'+n+'.js'),'party/alexandria.woff2','party/alexandria-ar.woff2',...SCENES.map(s=>'party/'+s)].map(n=>'/app/'+n)];

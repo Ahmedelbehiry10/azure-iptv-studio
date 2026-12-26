@@ -679,4 +679,106 @@ export const WORDS=`
 ترجمة {}|Subtitles {}|Sous-titres {}|Sottotitoli {}|Subtítulos {}
 النسخة دي مفيهاش ترجمة منفصلة|This copy has no separate subtitles|Pas de sous-titres séparés|Nessun sottotitolo separato|Esta copia no tiene subtítulos aparte
 عادية|Normal|Normale|Normale|Normal
+خليها في معاد تاني|Plan it for another time|Prévoir pour plus tard|Programmala per dopo|Planificar para otro momento
+قايمة السهرة|The evening's line-up|Programme de la soirée|Scaletta della serata|Programa de la velada
+مفيش حاجة في القايمة، فهتشتغل الحلقة {} بعد دي|Nothing is lined up, so episode {} comes next|Rien de prévu : l'épisode {} suivra|Niente in scaletta: segue l'episodio {}|No hay nada en la lista: seguirá el episodio {}
+ضيف أفلام وحلقات، وكل واحد يشتغل لوحده أول ما اللي قبله يخلص|Add films and episodes; each starts by itself when the one before it ends|Ajoutez films et épisodes : chacun démarre à la fin du précédent|Aggiungi film ed episodi: ognuno parte quando finisce il precedente|Añade películas y episodios: cada uno empieza al acabar el anterior
+ضيف من المكتبة|Add from the library|Ajouter depuis la bibliothèque|Aggiungi dalla libreria|Añadir de la biblioteca
+ضيف للي جاي|Add to what comes next|Ajouter à la suite|Aggiungi alla scaletta|Añadir a lo siguiente
+القايمة دي اتملت|This list is full|Cette liste est pleine|Questa lista è piena|Esta lista está llena
+هات قايمة محفوظة|Bring a saved playlist|Prendre une playlist enregistrée|Usa una playlist salvata|Traer una lista guardada
+هيشتغل دلوقتي|It starts now|Ça démarre maintenant|Parte adesso|Empieza ahora
+«{}» بقى في اللي جاي|“{}” is lined up next|« {} » est ajouté à la suite|“{}” è in scaletta|«{}» está en lo siguiente
+{} عناوين بقوا في اللي جاي|{} titles are lined up next|{} titres ajoutés à la suite|{} titoli in scaletta|{} títulos en lo siguiente
+ضيفه للي جاي|Add it to what comes next|L'ajouter à la suite|Aggiungilo alla scaletta|Añadirlo a lo siguiente
+شغّله دلوقتي|Play it now|Le lancer maintenant|Riproducilo ora|Reproducir ahora
+لغة الصوت والترجمة|Audio and subtitles|Audio et sous-titres|Audio e sottotitoli|Audio y subtítulos
+بنقرا لغات الفيلم|Reading the film's languages|Lecture des langues du film|Leggo le lingue del film|Leyendo los idiomas
+الفيلم هيقف ثواني عشان نقرا اللغات اللي فيه، وبعدين يكمّل من نفس المكان|The film stops for a few seconds to read its languages, then goes on from the same place|Le film s'arrête quelques secondes pour lire ses langues, puis reprend au même endroit|Il film si ferma pochi secondi per leggere le lingue, poi riprende da lì|La película para unos segundos para leer sus idiomas y sigue en el mismo punto
+اقرا اللغات|Read the languages|Lire les langues|Leggi le lingue|Leer los idiomas
+النسخة دي فيها صوت واحد|This copy has one audio track|Une seule piste audio ici|Questa copia ha un solo audio|Esta copia tiene un solo audio
+الصوت بيتغير عند الكل، والترجمة بتظهر عندك أنت|The audio changes for everybody; the subtitles show only for you|L'audio change pour tous ; les sous-titres ne s'affichent que chez vous|L'audio cambia per tutti; i sottotitoli li vedi solo tu|El audio cambia para todos; los subtítulos solo los ves tú
+سهرة في معاد|A planned evening|Une soirée prévue|Una serata programmata|Una velada planificada
+احفظ المعاد|Save the time|Enregistrer la date|Salva l'orario|Guardar la hora
+اسم السهرة أو الفيلم|Name of the evening or the film|Nom de la soirée ou du film|Nome della serata o del film|Nombre de la velada o la película
+اسم السهرة|Name of the evening|Nom de la soirée|Nome della serata|Nombre de la velada
+معاد السهرة|Time of the evening|Date de la soirée|Orario della serata|Hora de la velada
+اختار معاد لسه ما جاش|Choose a time that is still to come|Choisissez une date à venir|Scegli un orario futuro|Elige una hora futura
+هنفكّرك قبلها بـ ١٠ دقايق|We will remind you 10 minutes before|Rappel 10 minutes avant|Ti avviseremo 10 minuti prima|Te avisaremos 10 minutos antes
+السهرة قربت|The evening is near|La soirée approche|La serata si avvicina|La velada se acerca
+سهرتنا|Our evening|Notre soirée|La nostra serata|Nuestra velada
+ابدأ السهرة دلوقتي|Start the evening now|Commencer maintenant|Inizia la serata ora|Empezar la velada ahora
+ابعت المعاد لصحابك|Send the time to your friends|Envoyer la date aux amis|Manda l'orario agli amici|Enviar la hora a tus amigos
+غيّر المعاد|Change the time|Changer la date|Cambia orario|Cambiar la hora
+الغي السهرة|Cancel the evening|Annuler la soirée|Annulla la serata|Cancelar la velada
+جهّز سهرة في معاد|Plan an evening|Prévoir une soirée|Programma una serata|Planificar una velada
+اخفي الشات|Hide the chat|Masquer le chat|Nascondi la chat|Ocultar el chat
+الشات شفاف فوق الفيلم|See-through chat over the film|Chat transparent sur le film|Chat trasparente sul film|Chat transparente sobre la película
+اظهر الشات|Show the chat|Afficher le chat|Mostra la chat|Mostrar el chat
+اللي جاي|Up next|À suivre|A seguire|A continuación
+الخريطة|Map|Carte|Mappa|Mapa
+دوس «ابدأوا الفيلم» لما تحبوا|Press “Start the film” when you like|Appuyez sur « Lancer le film » quand vous voulez|Premi “Avvia il film” quando volete|Pulsa «Empezar la película» cuando queráis
+مستنيين الباقي|Waiting for the others|On attend les autres|Aspettiamo gli altri|Esperando a los demás
+مستنيين صحابك|Waiting for your friends|On attend vos amis|Aspettiamo i tuoi amici|Esperando a tus amigos
+الفيلم جاهز ومستني حد يدخل|The film is ready and waits for somebody to come in|Le film est prêt, on attend quelqu'un|Il film è pronto, manca solo qualcuno|La película está lista, falta que entre alguien
+كل واحد فاتح منين|Where everyone watches from|D'où chacun regarde|Da dove guarda ognuno|Desde dónde ve cada uno
+الخريطة مش راضية تفتح|The map did not open|La carte ne s'ouvre pas|La mappa non si apre|El mapa no se abre
+لسه مفيش حاجة بعد الفيلم ده|Nothing is lined up after this film yet|Rien de prévu après ce film|Niente dopo questo film, per ora|Aún no hay nada después de esta película
+صاحب السهرة لسه بيختار|The host is still choosing|L'hôte choisit encore|L'ospite sta ancora scegliendo|El anfitrión aún está eligiendo
+شوفنا على الخريطة|See us on the map|Nous voir sur la carte|Guardaci sulla mappa|Vernos en el mapa
+قايمة السهرة: اللي جاي|Line-up: what comes next|Programme : à suivre|Scaletta: a seguire|Programa: lo siguiente
+شكل الشات|Chat style|Style du chat|Stile della chat|Estilo del chat
+شفاف خالص|Fully clear|Transparent|Trasparente|Transparente
+زجاجي|Glass|Verre|Vetro|Cristal
+أوضح|Clearer|Plus lisible|Più leggibile|Más claro
+دوّر على فيلم أو مسلسل|Search films and series|Chercher un film ou une série|Cerca un film o una serie|Buscar películas y series
+خلي المساعد يختار معاك|Choose with the assistant|Choisir avec l'assistant|Scegli con l'assistente|Elegir con el asistente
+ضيفه بالاسم ده|Add it by this name|L'ajouter sous ce nom|Aggiungilo con questo nome|Añadirlo con este nombre
+اكتب اسم اللي عايز تصوّت عليه|Type the name of what to vote on|Écrivez le titre à soumettre au vote|Scrivi il titolo da votare|Escribe el título para votar
+اكتب اسم اللي بتدوّر عليه|Type the name of what you look for|Écrivez le titre cherché|Scrivi il titolo che cerchi|Escribe el título que buscas
+التصويت لحد خمس اختيارات|A vote has five choices at most|Cinq choix au maximum|Al massimo cinque scelte|Cinco opciones como máximo
+التصويت بدأ|The vote is open|Le vote est ouvert|Il voto è aperto|La votación está abierta
+شيل {}|Remove {}|Retirer {}|Togli {}|Quitar {}
+اختار من ٢ لـ ٥، من مكتبتك أو بأي اسم|Choose 2 to 5, from your library or by any name|Choisissez-en 2 à 5, de la bibliothèque ou par nom|Scegline da 2 a 5, dalla libreria o per nome|Elige de 2 a 5, de tu biblioteca o por nombre
+ابدأ التصويت على {}|Start the vote on {}|Lancer le vote sur {}|Avvia il voto su {}|Empezar la votación de {}
+مساحة الحفظ خلصت. امسح قايمة قديمة|No room left to save. Remove an old playlist|Plus de place. Supprimez une ancienne playlist|Spazio esaurito. Elimina una vecchia playlist|Sin espacio. Borra una lista antigua
+بنجهّز القايمة|Preparing the playlist|Préparation de la playlist|Preparo la playlist|Preparando la lista
+اللي في القايمة مش من الاشتراك الشغال|These titles belong to another subscription|Ces titres sont d'un autre abonnement|Questi titoli sono di un altro abbonamento|Estos títulos son de otra suscripción
+عنوان واحد|1 title|1 titre|1 titolo|1 título
+عنوانين|2 titles|2 titres|2 titoli|2 títulos
+{} عناوين|{} titles|{} titres|{} titoli|{} títulos
+{} عنوان|{} titles|{} titres|{} titoli|{} títulos
+قدّمه خطوة|Move up|Monter|Sposta su|Subir
+أخّره خطوة|Move down|Descendre|Sposta giù|Bajar
+شيله من القايمة|Remove from the list|Retirer de la liste|Togli dalla lista|Quitar de la lista
+احفظ|Save|Enregistrer|Salva|Guardar
+مثال: أفلام الخميس|For example: Friday films|Par exemple : films du vendredi|Per esempio: film del venerdì|Por ejemplo: cine del viernes
+اسم القايمة|Playlist name|Nom de la playlist|Nome della playlist|Nombre de la lista
+بقى في «{}»|Added to “{}”|Ajouté à « {} »|Aggiunto a “{}”|Añadido a «{}»
+ضيفه على قايمة|Add to a playlist|Ajouter à une playlist|Aggiungi a una playlist|Añadir a una lista
+قايمة جديدة|New playlist|Nouvelle playlist|Nuova playlist|Lista nueva
+موجود فيها|Already in it|Déjà dedans|Già presente|Ya está dentro
+لسه ما عملتش قوايم. افتح أي فيلم ودوس على زرار القايمة|No playlists yet. Open a film and press the playlist button|Pas encore de playlist. Ouvrez un film et touchez le bouton playlist|Nessuna playlist. Apri un film e premi il tasto playlist|Aún no hay listas. Abre una película y pulsa el botón de lista
+شغّل القايمة|Play the playlist|Lire la playlist|Riproduci la playlist|Reproducir la lista
+ضيف أفلام ومسلسلات|Add films and series|Ajouter films et séries|Aggiungi film e serie|Añadir películas y series
+ضيف للقايمة|Add to the playlist|Ajouter à la playlist|Aggiungi alla playlist|Añadir a la lista
+اسم القايمة ومسحها|Rename or delete the playlist|Renommer ou supprimer la playlist|Rinomina o elimina la playlist|Renombrar o borrar la lista
+غيّر الاسم|Rename|Renommer|Rinomina|Cambiar el nombre
+امسح القايمة|Delete the playlist|Supprimer la playlist|Elimina la playlist|Borrar la lista
+تمسح القايمة؟|Delete the playlist?|Supprimer la playlist ?|Eliminare la playlist?|¿Borrar la lista?
+الأفلام نفسها هتفضل في مكتبتك|The films themselves stay in your library|Les films restent dans votre bibliothèque|I film restano nella libreria|Las películas siguen en tu biblioteca
+من اشتراك تاني|From another subscription|D'un autre abonnement|Da un altro abbonamento|De otra suscripción
+القايمة فاضية. دوس + وضيف اللي نفسك فيه|The playlist is empty. Press + and add what you like|La playlist est vide. Touchez + pour ajouter|La playlist è vuota. Premi + e aggiungi|La lista está vacía. Pulsa + y añade
+اعمل قايمة لأفلامك أو لحلقات ورا بعض، وشغّلها كلها بدوسة، لوحدك أو في السهرة|Make a playlist of films or episodes and play it with one press, alone or in the evening|Créez une playlist de films ou d'épisodes et lancez-la d'un geste, seul ou en soirée|Crea una playlist di film o episodi e avviala con un tocco, da solo o in serata|Haz una lista de películas o episodios y ponla con un toque, a solas o en la velada
+ده من اشتراك تاني|This belongs to another subscription|C'est d'un autre abonnement|È di un altro abbonamento|Es de otra suscripción
+حلقات «{}» ما وصلتش من السيرفر|The episodes of “{}” did not arrive|Les épisodes de « {} » ne sont pas arrivés|Gli episodi di “{}” non sono arrivati|Los episodios de «{}» no llegaron
+اللي بعده في القايمة|Next in the playlist|Suivant dans la playlist|Prossimo nella playlist|Siguiente de la lista
+ضيفه للي جاي أو لقايمة|Add to what comes next or to a playlist|Ajouter à la suite ou à une playlist|Aggiungi alla scaletta o a una playlist|Añadir a lo siguiente o a una lista
+ضيف الحلقة على قايمة أو ابعتها|Add the episode to a playlist or send it|Ajouter l'épisode à une playlist ou l'envoyer|Aggiungi l'episodio a una playlist o invialo|Añadir el episodio a una lista o enviarlo
+في التصويت {} · راجع وابدأ|{} in the vote · check and start|{} au vote · vérifier et lancer|{} nel voto · controlla e avvia|{} en la votación · revisar y empezar
+دوس + على اللي عايز تصوّت عليه|Press + on what to vote on|Touchez + sur ce que vous proposez|Premi + su ciò che vuoi votare|Pulsa + en lo que quieras votar
+شيله من التصويت: {}|Remove from the vote: {}|Retirer du vote : {}|Togli dal voto: {}|Quitar de la votación: {}
+ضيفه للتصويت: {}|Add to the vote: {}|Ajouter au vote : {}|Aggiungi al voto: {}|Añadir a la votación: {}
+محتاجين اختيارين على الأقل|At least two choices are needed|Il faut au moins deux choix|Servono almeno due scelte|Hacen falta al menos dos opciones
+ضفته للتصويت|Added to the vote|Ajouté au vote|Aggiunto al voto|Añadido a la votación
 `.trim().split('\n').map(line=>line.split('|'));

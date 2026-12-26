@@ -68,7 +68,7 @@ for(const mode of ['LAN','cloud'])test(mode+' guest isolation, membership, readi
   const path=local?'signal':action;
   return fetch(origin+'/'+path,{method:'POST',headers:{origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,token,...args})});
  }
- if(local)for(const path of ['/lounge.css','/lounge.js']){
+ if(local)for(const path of ['/app/room.css','/app/web.js']){
   const res=await fetch(origin+path);assert.equal(res.status,200);
   assert.match(res.headers.get('content-type'),path.endsWith('css')?/css/:/javascript/);
  }

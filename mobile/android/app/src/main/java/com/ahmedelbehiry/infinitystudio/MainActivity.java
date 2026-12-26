@@ -430,7 +430,8 @@ public final class MainActivity extends Activity {
                 return;
             }
             case "studio":
-                studio.act(ask.getString("cmd"), ask.optDouble("t", 0));
+                if ("track".equals(ask.getString("cmd"))) studio.choose(ask.getString("kind"), ask.getString("k"));
+                else studio.act(ask.getString("cmd"), ask.optDouble("t", 0));
                 break;
             case "share-stop":
                 unshare();
