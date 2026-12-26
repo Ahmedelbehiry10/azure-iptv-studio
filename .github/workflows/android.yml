@@ -69,13 +69,16 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        timeout-minutes: 14
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.profile }}
           disable-animations: false
-          script: adb install test.apk && node mobile/test/evening.mjs evening
+          cores: 4
+          ram-size: 4096M
+          script: adb install test.apk && node mobile/test/evening.mjs evening ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
