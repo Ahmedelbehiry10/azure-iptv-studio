@@ -13,8 +13,10 @@ export function cairo(y,mo,d,h=0,mi=0){
 }
 const DAYS=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo'});export const cairoDay=(ms=Date.now())=>DAYS.format(ms);
 /** Before, on, over, or not at its hour. */
-export const stateOf=said=>/انتهت|انتهى/.test(said)?'over':/[أؤ]جل|أجيل|لغي|لغى|إلغاء|ألغ|توقف/.test(said)?'off':/لم تبدأ|بعد قليل|^$/.test(said)?'soon':'live';
-const score=s=>{const m=words(s).match(/\d+/);return m?Number(m[0]):null;};
+export const stateOf=said=>/انتهت|انتهى/.test(said)?'over':/[أؤ]جل|أجيل|انسحاب|لغي|لغى|إلغاء|ألغ|توقف/.test(said)?'off':/لم تبدأ|بعد قليل|^$/.test(said)?'soon':'live';
+const score=s=>{const m=words(s).replace(/\(\s*\d*\s*\)/g,' ').match(/\d+/);return m?Number(m[0]):null;};
+/** Penalties stand in brackets beside the goals: "(4) 1". */
+const pens=s=>{const m=words(s).match(/\(\s*(\d+)\s*\)/);return m?Number(m[1]):null;};
 export function readFilgoal(html){
   const live=new Map();
   try{for(const m of JSON.parse(html.match(/todayMatches = (\[[\s\S]*?\]);\s/)?.[1]||'[]')){const c=m.CurrentMatchStatus||{};live.set(String(m.Id),{said:c.MatchStatusName||'',minute:c.IsCounterEnabled?(c.TimeElapsedBeforeStatus||0)+(c.TimeElapsed?.Minutes||0):null,most:c.MatchStatusMaxTime||null,home:m.HomeScore,away:m.AwayScore,week:m.WeekOrRound||''});}}catch{}
@@ -24,15 +26,18 @@ export function readFilgoal(html){
   for(const part of body.split(/(?=<h6)|(?=<div class="cin_cntnr)/)){
     const head=part.match(/^<h6[^>]*>\s*<span>([\s\S]*?)<\/span>/);if(head){league={name:words(head[1])};continue;}
     if(!part.startsWith('<div class="cin_cntnr')||!league)continue;
-    const id=part.match(/href="\/matches\/(\d+)/)?.[1],when=part.match(/(\d\d)-(\d\d)-(\d{4})\s*-\s*(\d\d):(\d\d)/),names=[...part.matchAll(/<strong>([\s\S]*?)<\/strong>/g)].map(m=>words(m[1])),logos=[...part.matchAll(/<img[^>]+src="([^"]+)"/g)].map(m=>https(m[1])),marks=[...part.matchAll(/<b>([\s\S]*?)<\/b>/g)].map(m=>score(m[1]));
+    const id=part.match(/href="\/matches\/(\d+)/)?.[1],when=part.match(/(\d\d)-(\d\d)-(\d{4})\s*-\s*(\d\d):(\d\d)/),names=[...part.matchAll(/<strong>([\s\S]*?)<\/strong>/g)].map(m=>words(m[1])),logos=[...part.matchAll(/<img[^>]+src="([^"]+)"/g)].map(m=>https(m[1])),bold=[...part.matchAll(/<b>([\s\S]*?)<\/b>/g)].map(m=>m[1]),marks=bold.map(score),shoot=bold.slice(0,2).map(pens);
     if(!id||!when||names.length<2)continue;
     const [,d,mo,y,h,mi]=when.map(Number),note=k=>words(part.match(new RegExp('#'+k+'"><\\/use><\\/svg>([\\s\\S]*?)<\\/span>'))?.[1]),now=live.get(id),said=now?.said||words(part.match(/class="status[^"]*">([\s\S]*?)<\/span>/)?.[1]);
-    rows.push({id:'fg'+id,league:league.name,start:cairo(y,mo,d,h,mi),home:{name:names[0],logo:logos[0]||''},away:{name:names[1],logo:logos[1]||''},state:stateOf(said),said,minute:now?.minute??null,score:[now?.home??marks[0]??null,now?.away??marks[1]??null],channels:note('fb_screen').split(/\s*[,،/]\s*/).filter(Boolean),ground:note('fb_field'),round:now?.week||''});
+    rows.push({id:'fg'+id,league:league.name,start:cairo(y,mo,d,h,mi),home:{name:names[0],logo:logos[0]||''},away:{name:names[1],logo:logos[1]||''},state:stateOf(said),said,minute:now?.minute??null,score:[now?.home??marks[0]??null,now?.away??marks[1]??null],...(shoot.length===2&&shoot.every(n=>n!==null)?{pens:shoot}:{}),channels:note('fb_screen').split(/\s*[,،/]\s*/).filter(Boolean),ground:note('fb_field'),round:now?.week||''});
   }
   return rows;
 }
-/** Every competition that the site follows this season, for the lists that the person chooses from. */
-export const leaguesOfFilgoal=html=>[...(html.match(/id="dd-champions"[\s\S]*?<\/select>/)?.[0]||'').matchAll(/<option value="\d+">([\s\S]*?)<\/option>/g)].map(m=>words(m[1])).filter(Boolean);
+const choices=(html,id)=>[...(html.match(new RegExp('id="'+id+'"[\\s\\S]*?<\\/select>'))?.[0]||'').matchAll(/<option value="(\d+)"[^>]*>([\s\S]*?)<\/option>/g)].map(m=>[m[1],words(m[2])]).filter(x=>x[1]);
+/** Every competition that the site follows this season, for the lists that the person chooses from; and the numbers of their pages, which change with the season. */
+export const pagesOfFilgoal=html=>choices(html,'dd-champions'),leaguesOfFilgoal=html=>pagesOfFilgoal(html).map(x=>x[1]);
+/** The rounds of one competition, in their order. */
+export const roundsOfFilgoal=html=>choices(html,'dd-weeks');
 export function readYallakora(html,day){
   const rows=[],[y,mo,d]=day.split('-').map(Number);
   for(const card of html.split(/<div class="\d+ matchCard/).slice(1)){

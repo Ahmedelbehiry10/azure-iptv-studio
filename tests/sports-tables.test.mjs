@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,rm} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join} from 'node:path';
-import {toneOf,readStandings,readYallakoraTable,learnNames,readRounds,knockoutMonths,hasTable,sportsTables} from '../desktop/sports-tables.mjs';import {team} from '../desktop/sports-join.mjs';import {byId} from '../desktop/sports-leagues.mjs';
+import {toneOf,readStandings,readYallakoraTable,readFilgoalTable,readFilgoalRounds,slugOf,joinRounds,learnNames,readRounds,knockoutMonths,hasTable,sportsTables} from '../desktop/sports-tables.mjs';import {team} from '../desktop/sports-join.mjs';import {readFilgoal} from '../desktop/sports-sources.mjs';import {byId} from '../desktop/sports-leagues.mjs';
 import {groupName,sortRows,treeOf,roundName} from '../public/shared/sports-tables-view.js';
 const entry=(id,name,rank,p,w,d,l,f,a,pts,note)=>({team:{id:String(id),displayName:name,logos:[{href:`https://a.example/${id}.png`}]},...(note?{note:{description:note}}:{}),stats:Object.entries({rank,gamesPlayed:p,wins:w,ties:d,losses:l,pointsFor:f,pointsAgainst:a,points:pts}).map(([name,value])=>({name,value}))});
 const standings=(...groups)=>({children:groups.map(([name,entries])=>({name,standings:{seasonDisplayName:'2026-27 X',entries}}))});
@@ -42,4 +42,29 @@ test('the page names groups and rounds, sorts, and makes a tree of what fits one
   const rows=[{place:1,goals:5,against:1,points:9},{place:2,goals:7,against:6,points:7}];assert.deepEqual(sortRows(rows,'goals').map(r=>r.place),[2,1]);assert.deepEqual(sortRows(rows,'against').map(r=>r.place),[1,2]);assert.deepEqual(sortRows(rows,'diff').map(r=>r.place),[1,2]);
   const ro=(slug,n)=>({slug,ties:Array(n).fill({})}),x=treeOf([ro('first-round',40),ro('round-of-16',8),ro('quarterfinals',4),ro('3rd-place-match',1),ro('final',1)]);assert.deepEqual([x.early.length,x.tree.length,x.third.slug],[1,3,'3rd-place-match']);
   assert.equal(hasTable(byId.get('eng1')),true);assert.equal(hasTable(undefined),false);
+});
+const fgRow=(place,name,n)=>`<div class="fg_rw active"> <div class="fg_cl t1">${place}</div> <div class="fg_cl t2 "> <a href="/teams/${place}/x"> <img src="//semedia.filgoal.com/${place}.png" /> ${name} </a> </div> ${n.map(x=>`<div class="fg_cl t3 ex">${x}</div>`).join(' ')} </div>`;
+const fgTable=rows=>`<div class="mc-block"> <div class="fg_tbl a arg"> <div class="fg_rw"> <div class="fg_cl t1">الترتيب</div> </div> ${rows.join('')} </div></div>`;
+const fgMatch=(home,h,away,a,day)=>`<div class="cin_cntnr"> <a href="/matches/${day.replace(/\D/g,'')}/x"> <div class="c-i-next"> <div class="f"> <a href="/teams/1/x"> <img src="//semedia.filgoal.com/1.png"> <strong>${home}</strong> </a> <b><text> </text> ${h} </b> </div> <div class="m"> <a href="/matches/1/x"> <span class="status over">انتهت</span> </a> </div> <div class="s"> <a href="/teams/2/x"> <img src="//semedia.filgoal.com/2.png"> <strong>${away}</strong> </a> <b><text> </text> ${a}</b> </div> </div> <div class="match-aux"> <span> ${day} - 17:00 </span> </div> </a> </div>`;
+test('FilGoal gives a table, or the groups in place of the table of everybody',()=>{
+  const title='<title>FilGoal | الدوري المصري - 2027/2026</title>',a=fgRow(1,'بيراميدز',[12,5,7,11,0,1,25,4,34]),b=fgRow(2,'تونس | تحت 17',[12,6,6,8,1,3,23,12,27]),one=readFilgoalTable(title+fgTable([a,b]));
+  assert.equal(one.season,'2026/2027');assert.deepEqual(one.groups.map(g=>g.rows.map(r=>[r.name,r.played,r.won,r.drawn,r.lost,r.points])),[[['بيراميدز',12,11,1,0,34],['تونس',12,8,3,1,27]]]);assert.equal(one.groups[0].rows[0].logo,'https://semedia.filgoal.com/1.png');
+  const cup=readFilgoalTable(title+fgTable([a,b])+'<h3>ترتيب المجموعة الأولى</h3> '+fgTable([a])+'<h3>ترتيب المجموعة الثانية</h3> '+fgTable([b]));assert.deepEqual(cup.groups.map(g=>[g.name,g.rows.length]),[['Group A',1],['Group B',1]]);assert.deepEqual(readFilgoalTable(title+fgTable([])).groups,[]);
+});
+test('the rounds of a cup are named, joined over two legs and settled by penalties',()=>{
+  assert.deepEqual(['دور الــ 32','دور ربع النهائي','دور نصف النهائي','النهائي','الدور التمهيدي الثالث','الدور الثاني','الأسبوع 34','دور المجموعات'].map(slugOf),['round-of-32','quarterfinals','semifinals','final','preliminary-3','second-round','','']);
+  const head='<h6><span>كأس مصر</span></h6> ',semi=readFilgoal(head+fgMatch('أ س','1','ب ص','0','01-10-2026')+fgMatch('ب ص','(5) 1','أ س','(4) 0','08-10-2026')),last=readFilgoal(head+fgMatch('ب ص','(2) 0','ج ع','(3) 0','20-10-2026'));assert.deepEqual(last[0].score,[0,0]);assert.deepEqual(last[0].pens,[2,3]);
+  const got=readFilgoalRounds([{name:'دور نصف النهائي',rows:semi},{name:'النهائي',rows:last},{name:'الأسبوع 3',rows:last}]);assert.deepEqual(got.map(r=>[r.slug,r.ties.length]),[['semifinals',1],['final',1]]);assert.equal(got[0].ties[0].legs.length,2);assert.equal(got[0].ties[0].teams[got[0].ties[0].winner].name,'ب ص');assert.equal(got[1].ties[0].teams[got[1].ties[0].winner].name,'ج ع');
+});
+test('the Egyptian league is read where it has begun, and zeros never take its place',async()=>{
+  const dir=await mkdtemp(join(tmpdir(),'tables-'));try{
+    let now=Date.UTC(2027,0,9),silent=false;const list='<select id="dd-champions"><option value="77">الدوري المصري</option></select>',body=x=>({ok:true,status:200,text:async()=>x,json:async()=>({})}),zeros='<table></table>';
+    const fetchImpl=async url=>{if(url.includes('yallakora'))return body(zeros);if(silent)throw Error('offline');if(url.endsWith('/matches/'))return body(list);if(url.includes('/championships/77/standings/'))return body('<title>2027/2026</title>'+fgTable([fgRow(1,'الأهلي',[12,6,6,8,1,3,23,12,27])]));return body('');};
+    const t=sportsTables({dir,board:{all:async()=>[],arabic:()=>''},fetchImpl,clock:()=>now}),a=await t.table('egy1');assert.equal(a.groups[0].rows[0].points,27);silent=true;now+=40*6e4;assert.equal((await t.table('egy1')).groups[0].rows[0].points,27);await t.flush();
+  }finally{await rm(dir,{recursive:true,force:true});}
+});
+test('the rounds of two sources are one tree, each round from the one that has more of it',()=>{
+  const day=864e5,tie=(a,b,state)=>({teams:[a,b],legs:[{state,start:day,score:[1,0]}],winner:null}),x=(id,name,en='')=>({id,name,en}),own=[{slug:'round-of-32',start:30*day,ties:[tie(x('1','','Inter'),x('2','','Genoa'),'over')]},{slug:'final',start:90*day,ties:[tie(x('1','','Inter'),x('','',''),'soon')]}];
+  const cup=[{slug:'first-round',start:31*day,ties:[tie(x('fa','إنتر'),x('fb','جنوى'),'over'),tie(x('fc','بارما'),x('fd','كومو'),'over')]}],got=joinRounds(own,cup,t=>({Inter:'إنتر'})[t.en]||''),one=joinRounds([own[0],{slug:'second-round',start:60*day,ties:own[0].ties},own[1]],[{...cup[0],ties:cup[0].ties.slice(0,1)}],t=>({Inter:'إنتر',Genoa:'جنوى'})[t.en]||'');assert.deepEqual(one.map(r=>[r.slug,r.ties[0].teams[0].id]),[['first-round','fa'],['final','fa']]);
+  assert.deepEqual(got.map(r=>[r.slug,r.ties.length]),[['first-round',2],['final',1]]);assert.equal(got[1].ties[0].teams[0].id,'fa');assert.equal(joinRounds(own,[]),own);
 });
