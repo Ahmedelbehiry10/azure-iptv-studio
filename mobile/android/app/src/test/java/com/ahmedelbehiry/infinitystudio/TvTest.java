@@ -263,7 +263,7 @@ public class TvTest {
     @Test
     public void castPlaysTriesAnotherNameAndTellsTheEnd() throws Exception {
         String at = "http://" + ME + ":" + seller();
-        File store = File.createTempFile("tv", ".p12");
+        File store = File.createTempFile("tv-keys", ".p12");
         assertTrue(store.delete());
         Process made = new ProcessBuilder(System.getProperty("java.home") + "/bin/keytool", "-genkeypair", "-alias", "tv", "-keyalg", "RSA", "-dname", "CN=tv", "-storetype", "PKCS12", "-keystore", store.getPath(), "-storepass", "test12", "-keypass", "test12").redirectErrorStream(true).start();
         made.getInputStream().readAllBytes();
