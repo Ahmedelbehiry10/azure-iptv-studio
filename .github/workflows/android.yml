@@ -50,9 +50,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        device: [phone, tablet]
+        way: [plain34, novulkan35, novulkan34, lavapipe35]
         include:
           - { device: phone, profile: pixel_6 }
           - { device: tablet, profile: pixel_c }
+          - { way: plain34, api: 34, gpu: swiftshader_indirect }
+          - { way: novulkan35, api: 35, gpu: swiftshader_indirect -feature -Vulkan }
+          - { way: novulkan34, api: 34, gpu: swiftshader_indirect -feature -Vulkan }
+          - { way: lavapipe35, api: 35, gpu: lavapipe }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,7 +77,8 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 14
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.profile }}
@@ -82,5 +89,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: evening-${{ matrix.device }}
+          name: evening-${{ matrix.device }}-${{ matrix.way }}
           path: evening
