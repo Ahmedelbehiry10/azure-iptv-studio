@@ -31,6 +31,14 @@ export function faceSpots(rows,width,size=34,gap=6){
 }
 const initial=name=>Array.from(String(name).trim())[0]?.toUpperCase()||'؟';
 
+/** On an Android phone the page of the invitation can hand it to the app. The app reads the link again by its own rules. */
+export function appDoor(form,invite,{agent=navigator.userAgent,origin=location.origin}={}){
+ const home=/^[0-9a-f]{48}$/.test(invite)&&origin.startsWith('http://'),wide=/^[0-9a-f]{64}$/.test(invite);
+ if(!/Android/.test(agent)||!home&&!wide)return null;
+ const a=document.createElement('a'),p=document.createElement('p');a.className='seat-app';a.textContent='افتح في تطبيق Infinity Studio';a.href='infinity-studio://open?link='+encodeURIComponent(origin+'/#'+invite);p.className='seat-word';p.hidden=true;p.setAttribute('role','status');p.textContent='لو التطبيق مش متسطب عندك، كمّل من هنا عادي';
+ // Nothing tells a page that an app is missing, but a phone that opened one hides the page.
+ a.onclick=()=>setTimeout(()=>{if(!document.hidden)p.hidden=false;},1600);form.append(a,p);return a;
+}
 export function lounge({root,video,request,online=false,call=null,film=null,host=null,leave=null,status=null}){
  const box=document.createElement('section');box.className='pr'+(host?' is-host':' is-guest');box.setAttribute('aria-label',say('غرفة المشاهدة','Watch room'));
  box.innerHTML=`<canvas class="pr-air" width="48" height="27" aria-hidden="true"></canvas><div class="pr-stage"><img class="pr-art" alt="" hidden><div class="pr-frame" aria-hidden="true"></div><div class="pr-shade" aria-hidden="true"></div>

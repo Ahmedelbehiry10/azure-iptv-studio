@@ -3,17 +3,26 @@ package com.ahmedelbehiry.infinitystudio;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.app.PictureInPictureParams;
+import android.app.RemoteAction;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.drawable.Icon;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Rational;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.PermissionRequest;
@@ -29,6 +38,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -56,6 +66,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
     private static final int ASK_DEVICES = 1, PICK = 2;
+    private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
     private final ExecutorService work = Executors.newFixedThreadPool(4);
     private FrameLayout frame;
@@ -66,6 +77,16 @@ public final class MainActivity extends Activity {
     private ValueCallback<Uri[]> picking;
     private Insets edges = Insets.NONE;
     private boolean bars = true;
+    /** The film as the page last told of it: whether the small window may open by itself, and what its keys do. */
+    private JSONObject film = new JSONObject();
+    private boolean small, shown;
+    private final BroadcastReceiver keys = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context from, Intent what) {
+            String key = what.getStringExtra("key");
+            if (key != null) tell("act", key);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -82,7 +103,11 @@ public final class MainActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
-        link = invitation(getIntent());
+        small = getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+        ContextCompat.registerReceiver(this, keys, new IntentFilter(PRESSED), ContextCompat.RECEIVER_NOT_EXPORTED);
+        // Coming back from the list of recent apps brings the old invitation again. It was seen already.
+        boolean seen = saved != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
+        link = seen ? "" : invitation(getIntent());
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) open();
         else {
             TextView old = new TextView(this);
@@ -131,7 +156,7 @@ public final class MainActivity extends Activity {
         JSONObject back = new JSONObject().put("id", ask.getInt("id"));
         switch (ask.getString("op")) {
             case "ready":
-                back.put("link", link);
+                back.put("link", link).put("small", small);
                 link = "";
                 tellEdges();
                 break;
@@ -169,6 +194,13 @@ public final class MainActivity extends Activity {
             case "bars":
                 bars = ask.optBoolean("on", true);
                 showBars(ask.optBoolean("pale"));
+                break;
+            case "float":
+                film = ask;
+                dressWindow();
+                break;
+            case "shrink":
+                back.put("ok", shrink());
                 break;
             case "leave":
                 moveTaskToBack(true);
@@ -224,11 +256,78 @@ public final class MainActivity extends Activity {
         return text == null ? "" : text.subSequence(0, Math.min(4000, text.length())).toString();
     }
 
+    /* ---- the small window over other apps ---- */
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        shown = true;
+    }
+
+    @Override
+    protected void onStop() {
+        shown = false;
+        super.onStop();
+    }
+
+    private PictureInPictureParams window() {
+        // Android takes no window that is narrower or wider than this.
+        double shape = Math.min(2.35, Math.max(0.43, film.optDouble("w", 16) / Math.max(1, film.optDouble("h", 9))));
+        PictureInPictureParams.Builder made = new PictureInPictureParams.Builder().setAspectRatio(new Rational((int) Math.round(shape * 1000), 1000));
+        List<RemoteAction> all = new ArrayList<>();
+        boolean playing = film.optBoolean("playing");
+        all.add(key("play", 1, playing ? R.drawable.pause : R.drawable.play, playing ? "إيقاف" : "تشغيل"));
+        String mic = film.optString("mic");
+        if (!mic.isEmpty()) all.add(key("mic", 2, "on".equals(mic) ? R.drawable.mic : R.drawable.mic_off, "on".equals(mic) ? "اقفل المايك" : "افتح المايك"));
+        made.setActions(all);
+        // A window of the phone that asks something is no reason to shrink.
+        if (Build.VERSION.SDK_INT >= 31) made.setAutoEnterEnabled(leaves()).setSeamlessResizeEnabled(true);
+        return made.build();
+    }
+
+    private boolean leaves() {
+        return film.optBoolean("on") && asked == null && picking == null;
+    }
+
+    private RemoteAction key(String name, int code, int icon, String title) {
+        PendingIntent press = PendingIntent.getBroadcast(this, code, new Intent(PRESSED).setPackage(getPackageName()).putExtra("key", name), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return new RemoteAction(Icon.createWithResource(this, icon), title, title, press);
+    }
+
+    private void dressWindow() {
+        if (small) setPictureInPictureParams(window());
+    }
+
+    private boolean shrink() {
+        if (!small || !film.optBoolean("can")) return false;
+        try {
+            return enterPictureInPictureMode(window());
+        } catch (IllegalStateException refused) {
+            return false;
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (Build.VERSION.SDK_INT < 31 && leaves()) shrink();
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean in, Configuration now) {
+        super.onPictureInPictureModeChanged(in, now);
+        // The window was opened to the full app, or it was shut.
+        tell("float", in ? "on" : shown ? "off" : "closed");
+    }
+
     /* ---- an invitation that another app hands over ---- */
 
     private static String invitation(Intent from) {
-        if (from == null || !Intent.ACTION_SEND.equals(from.getAction())) return "";
-        String text = from.getStringExtra(Intent.EXTRA_TEXT);
+        if (from == null) return "";
+        String text = null;
+        Uri to = from.getData();
+        if (Intent.ACTION_SEND.equals(from.getAction())) text = from.getStringExtra(Intent.EXTRA_TEXT);
+        else if (Intent.ACTION_VIEW.equals(from.getAction()) && to != null && to.isHierarchical() && "infinity-studio".equals(to.getScheme())) text = to.getQueryParameter("link");
         return text == null ? "" : text.substring(0, Math.min(4000, text.length()));
     }
 
@@ -309,6 +408,7 @@ public final class MainActivity extends Activity {
                 }
                 if (asked != null) asked.deny();
                 asked = ask;
+                dressWindow();
                 requestPermissions(missing.toArray(new String[0]), ASK_DEVICES);
             });
         }
@@ -316,17 +416,20 @@ public final class MainActivity extends Activity {
         @Override
         public void onPermissionRequestCanceled(PermissionRequest ask) {
             if (asked == ask) asked = null;
+            dressWindow();
         }
 
         @Override
         public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> done, FileChooserParams how) {
             if (picking != null) picking.onReceiveValue(null);
             picking = done;
+            dressWindow();
             try {
                 startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), PICK);
                 return true;
             } catch (android.content.ActivityNotFoundException none) {
                 picking = null;
+                dressWindow();
                 return false;
             }
         }
@@ -354,6 +457,7 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, names, results);
         PermissionRequest ask = asked;
         asked = null;
+        dressWindow();
         if (code == ASK_DEVICES && ask != null) grant(ask);
     }
 
@@ -364,10 +468,12 @@ public final class MainActivity extends Activity {
         Uri one = result == RESULT_OK && data != null ? data.getData() : null;
         picking.onReceiveValue(one == null ? null : new Uri[]{one});
         picking = null;
+        dressWindow();
     }
 
     @Override
     protected void onDestroy() {
+        unregisterReceiver(keys);
         work.shutdownNow();
         if (page != null) {
             frame.removeView(page);

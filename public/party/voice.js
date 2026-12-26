@@ -113,5 +113,5 @@ export function voiceControls(root,transport,video,{stage,move}={}){
  find('.callJoin').onclick=()=>join(true);find('.callHear').onclick=()=>join(false);find('.callGo').onclick=()=>move?.();
  for(const b of [el,pill])if(b){b.querySelector('.callMic').onclick=press;b.querySelector('.callEnd').onclick=()=>leave();}
  auto.onchange=()=>{if(!auto.checked)duck.restore();};draw();
- return {restrict(value){value=!!value;if(blocked===value)return;blocked=value;toggle(false);},join,get inside(){return inside;},dispose(){leave();disposed=true;video.removeEventListener('volumechange',follow);film.close();pill?.remove();el.remove();}};
+ return {restrict(value){value=!!value;if(blocked===value)return;blocked=value;toggle(false);},join,get inside(){return inside;},/** '' without a microphone, else whether others hear it. */get mic(){return stream&&!blocked?open?'on':'off':'';},press(){if(stream)toggle(!open);},dispose(){leave();disposed=true;video.removeEventListener('volumechange',follow);film.close();pill?.remove();el.remove();}};
 }

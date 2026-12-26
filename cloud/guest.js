@@ -1,7 +1,8 @@
-import {lounge} from './lounge.js';
+import {lounge,appDoor} from './lounge.js';
 import {description} from './rtc.js';
 import {wire} from './wire.js';
 const $=s=>document.querySelector(s),video=$('video'),form=$('form'),message=$('main>p[role=status]'),root=$('main');
+appDoor(form,location.hash.slice(1));
 let chat,line,pc=null,seen=0,busy=false,again=0,misses=0,done=false;
 function close(text){
  if(done)return;

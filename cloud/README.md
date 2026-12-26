@@ -17,4 +17,6 @@ Cloudflare gives 1,000 GB a month of the SFU without charge. The room counts wha
 3. `wrangler secret put SFU_SECRET`, then `wrangler deploy`.
 4. In the app: Settings, Watching over the internet, then the address and the host key. They are tried, and kept in `party-cloud.json` in the data folder.
 
+A shorter address: a second worker with a service binding to this one, `export default {fetch:(req,env)=>env.PARTY.fetch(req)}`. Both addresses lead to the same room, and the count of the month stays in one place.
+
 Checks: `node --test tests/cloud.test.mjs`

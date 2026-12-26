@@ -12,7 +12,11 @@ export const shell={
  native:!!port,
  on(event,go){ears.set(event,go);},
  /** The shell answers with what waited for the page to be ready: the invitation that opened the app. */
- ready:()=>ask('ready').then(m=>m.link||'',()=>''),
+ ready:()=>ask('ready').then(m=>{shell.small=!!m.small;return m.link||'';},()=>''),
+ /** Whether this phone can keep the film in a small window over other apps. */
+ small:false,
+ /** What the small window would show, so that the phone can open it by itself when the person goes away. */
+ float:what=>quiet('float',what),shrink:()=>ask('shrink').then(m=>!!m.ok,()=>false),
  async signal(base,seat,body,ms=9000){
   if(port)return ask('signal',{base,seat,body,ms});
   const r=await fetch('/__signal',{method:'POST',body:JSON.stringify({base,seat,body}),signal:AbortSignal.timeout(ms)});return {status:r.status,text:await r.text()};

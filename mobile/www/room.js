@@ -141,21 +141,21 @@ export function room({root,video,line,pref,keep,change,left}){
   if(p.late&&steers())rows.push(['ارجعوا لمكانه',()=>bring(p)]);if(n&&state.manager&&!p.self)rows.push([p.blocked?'السماح بالكلام':'كتم الصوت',()=>send({op:'restrict',number:n,blocked:!p.blocked})]);
   sheet(p.name,box=>{const s=el('p','soft',p.late?'متأخر '+lateText(p.late.by):!n?'صاحب السهرة':state.film?'بيتفرج معاك':'في الغرفة');box.append(s);for(const [t,go] of rows)box.append(button('row',t,'',()=>{closeSheet();go();}));});
  }
- const ask=()=>sheet('تخرج من السهرة؟',box=>box.append(button('main','كمّل السهرة','',()=>closeSheet()),button('row is-bad','اخرج','',()=>{closeSheet();left();})));
+ const ask=()=>sheet('تخرج من السهرة؟',box=>box.append(button('main','كمّل السهرة','',()=>closeSheet()),...(shell.small&&!video.hidden?[button('row','كمّل في نافذة صغيرة','',()=>change('small'))]:[]),button('row is-bad','اخرج','',()=>{closeSheet();left();})));
 
  function render(next){
   const first=!state;state=next;base=performance.now();body.classList.add('is-in');
   $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`+(state.place&&state.film&&state.title?` · \u2068${state.title}\u2069`:'');
   if(blocked!==state.blocked){blocked=state.blocked;voice.restrict(!!blocked);}change('state',state);crowd();middle();asks();
   const low=log.scrollHeight-log.scrollTop-log.clientHeight<70;let fresh=false;
-  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);}
+  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);if(!first&&!person(m.number)?.self)change('word',m);}
   for(const seq of state.erased||[])log.querySelector(`[data-seq="${seq}"]`)?.remove();
   if(fresh&&(low||first))log.scrollTop=log.scrollHeight;phase=state.phase;tick();
  }
  function wake(){body.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(body.classList.contains('is-running')&&!document.querySelector('.back')&&document.activeElement!==input&&!body.classList.contains('is-waiting'))body.classList.add('is-idle');else wake();},3400);}
  root.addEventListener('pointerdown',wake);const clock=setInterval(tick,250);key();middle();wake();pulse();
  const low=()=>{log.scrollTop=log.scrollHeight;},settle=new ResizeObserver(low);settle.observe(log);
- return {ask,middle,get state(){return state;},get inside(){return voice.inside;},
+ return {ask,middle,get state(){return state;},get inside(){return voice.inside;},toggle,get running(){return play.dataset.is==='true';},get mic(){return voice.mic;},pressMic:()=>voice.press(),
   /** The sound may wait for the first touch. */
   close(){over=true;clearTimeout(timer);settle.disconnect();clearTimeout(idle);clearInterval(clock);clearInterval(counting);tape?.cancel();playing?.pause();ducks.restore();files.close();voice.dispose();closeSheet();sound.remove();root.replaceChildren();body.classList.remove('is-in','is-idle','is-running','is-waiting','is-typing');}};
 }

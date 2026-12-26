@@ -44,8 +44,9 @@ try{
  const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);
  phone=await pageOf(9334);report.webview=await phone.run(()=>navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]);
  await until('the first screen',()=>phone.run(()=>document.body.dataset.s==='empty'));await sleep(5000);shot('home');
- // The invitation comes from another app, as when a friend sends it in a chat.
- adb('shell','am','start','-a','android.intent.action.SEND','-t','text/plain','--es','android.intent.extra.TEXT',`'${room.url}'`,'-n',APP+'/.MainActivity');
+ // The invitation comes from another app: from a chat on the phone, and from the page of the invitation on the tablet.
+ if(process.argv[3]==='tablet')adb('shell','am','start','-a','android.intent.action.VIEW','-c','android.intent.category.BROWSABLE','-d',`'infinity-studio://open?link=${encodeURIComponent(room.url)}'`);
+ else adb('shell','am','start','-a','android.intent.action.SEND','-t','text/plain','--es','android.intent.extra.TEXT',`'${room.url}'`,'-n',APP+'/.MainActivity');
  await until('the invitation',()=>phone.run(()=>document.body.dataset.s==='invite'&&document.querySelector('.s-invite h1')?.textContent));await sleep(2500);shot('invite');
  await phone.run(()=>document.querySelector('.s-invite .main').click());await sleep(4000);
  await phone.run(()=>{const i=document.querySelector('.s-seat input');i.value='منى';i.dispatchEvent(new Event('input',{bubbles:true}));});shot('ticket');await phone.run(()=>document.querySelector('.s-seat .main').click());
@@ -57,8 +58,13 @@ try{
  adb('shell','input','keyevent','4');await until('back to the room',()=>phone.run(()=>document.body.dataset.s==='room'));
  await phone.run(()=>document.querySelector('.slot .callMic').click());report.call=await until('the call',()=>phone.run(()=>/مفتوح/.test(document.querySelector('.slot .callMic').textContent)&&'open'),20000).catch(e=>e.message);await sleep(800);shot('call');
  await phone.run(()=>document.querySelector('.s-room [aria-label^="لف"]')?.click());await sleep(3500);report.lying=await phone.run(()=>innerWidth>innerHeight);report.size=await phone.run(()=>innerWidth+'x'+innerHeight);shot('lying');
+ // Home: the film goes on in a small window over the other apps, and comes back whole.
+ const small=on=>phone.run(on=>document.body.classList.contains('is-float')===on&&[document.querySelector('#film video').currentTime,innerWidth+'x'+innerHeight,document.querySelector('#film video').paused],on),pinned=()=>/mWindowingMode=pinned|windowingMode=pinned|mode=pinned/.test(adb('shell','dumpsys','activity','activities').toString());
+ adb('shell','input','keyevent','3');const [t1,box]=await until('the small window',()=>small(true));await until('the window of Android',pinned,8000);say({op:'chat',text:'المشهد ده تحفة'});await sleep(2500);shot('small');
+ const [t2,,still]=await small(true);report.small={size:box,moved:+(t2-t1).toFixed(1),paused:still,said:await phone.run(()=>document.querySelector('.small p').textContent)};
+ adb('shell','am','start','-n',APP+'/.MainActivity');await until('the whole app',()=>small(false));await sleep(2500);shot('whole');report.after=await phone.run(()=>innerWidth+'x'+innerHeight+' '+document.body.dataset.s);
  report.problems=phone.problems;
- if(report.film.paused||report.problems.length||!report.lying)throw Error('not right');
+ if(report.film.paused||report.problems.length||!report.lying||report.small.paused||report.small.moved<=0||!/تحفة/.test(report.small.said))throw Error('not right');
  report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');}catch{}try{writeFileSync(path.join(out,'log.txt'),adb('logcat','-d','-t','600'));}catch{}}
 running=false;writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();own('stop');chrome.kill();web.close();setTimeout(()=>process.exit(),500);

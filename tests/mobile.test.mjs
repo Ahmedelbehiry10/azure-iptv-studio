@@ -4,6 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {socialRoom} from '../public/party/social.js';
 import {createParty} from '../desktop/party.mjs';
 import {cloudServer} from './fixtures/cloud-server.mjs';
+import {appDoor} from '../public/party/lounge.js';
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const source=file('mobile/www/invite.js');
 // The reader of invitations has no need of a browser; the rest of its file does.
@@ -42,6 +43,15 @@ test('the shell opens one origin, keeps its key out of the repository and speaks
  assert.match(main,/Collections\.singleton\("https:\/\/" \+ HOST\)/);assert.match(main,/setAllowFileAccess\(false\)/);assert.match(main,/!HOST\.equals\(ask\.getOrigin\(\)\.getHost\(\)\)/);
  assert.doesNotMatch(main,/addJavascriptInterface/);assert.match(room,/setInstanceFollowRedirects\(false\)/);assert.match(room,/HOME\.matcher\(base\)\.matches\(\)/);
  assert.doesNotMatch(file('mobile/android/app/build.gradle'),/storePassword = '/);
+});
+test('the page of an invitation offers the app on an Android phone, with a link that the app takes',()=>{
+ const made=[],document={createElement:()=>({setAttribute(){}})},form={append:(...x)=>made.push(...x)},old=globalThis.document;globalThis.document=document;
+ try{
+  const agent='Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140',go=(token,origin,who=agent)=>appDoor(form,token,{agent:who,origin});
+  for(const link of [home,wide]){const {origin,hash}=new URL(link),a=go(hash.slice(1),origin);assert.ok(a.href.startsWith('infinity-studio://open?link='));assert.equal(read(new URL(a.href).searchParams.get('link')).link,link);}
+  assert.equal(go('a1'.repeat(24),'http://192.168.1.7:51234','Mozilla/5.0 (iPhone)'),null);assert.equal(go('a1'.repeat(24),'https://192.168.1.7:51235'),null);assert.equal(go('"><img>','http://192.168.1.7:51234'),null);
+ }finally{globalThis.document=old;}
+ const manifest=file('mobile/android/app/src/main/AndroidManifest.xml');assert.match(manifest,/android:scheme="infinity-studio" android:host="open"/);assert.match(manifest,/supportsPictureInPicture="true"/);
 });
 test('the door of an online room shows the invitation before a seat is asked for',async()=>{
  const secret='ab'.repeat(32),{room}=await cloudServer(secret,{}),{owner,invite}=await room.create(secret);

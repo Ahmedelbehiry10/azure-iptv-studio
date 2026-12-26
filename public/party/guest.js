@@ -1,10 +1,11 @@
-import {lounge} from './lounge.js';
+import {lounge,appDoor} from './lounge.js';
 let chat;
 import {description} from './rtc.js';
 import {guestCall} from './call.js';
 const $=s=>document.querySelector(s),video=$('video'),form=$('form'),msg=$('main>p[role=status]'),root=$('main');
 // The secure page is given the seat that the guest already has, and the invite in case that seat is gone.
 const [invite,seat]=location.hash.slice(1).split('~');history.replaceState(null,'','#'+invite);
+if(!seat)appDoor(form,invite);
 let secure,moved=false,token=seat||invite,pc,timer,done=false;
 const send=async(action,extra={})=>{
  const r=await fetch('/signal',{method:'POST',headers:{'Content-Type':'application/json','X-Seat':token},body:JSON.stringify({token,action,...extra}),keepalive:action==='leave',signal:AbortSignal.timeout(extra.data?.op==='send'?30000:8000)});
