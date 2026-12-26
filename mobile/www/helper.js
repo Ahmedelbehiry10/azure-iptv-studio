@@ -36,7 +36,7 @@ function caption(words,me=false){if(me){mine.textContent=words;if(words)said.tex
 
 /* ---- the posters ---- */
 function show(rows){
- if(!rows.length)return;shelf=rows;lit=0;pointed='';byHand=false;openRef=0;small=false;ring.replaceChildren(...rows.map(({row},k)=>{const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.decoding='async';i.onload=()=>c.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}));
+ if(!rows.length)return;shelf=rows;lit=0;pointed='';byHand=false;openRef=0;small=false;ring.replaceChildren(...rows.map(({row},k)=>{const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.draggable=false;i.decoding='async';i.onload=()=>c.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}));
  box.classList.remove('is-dealt');void ring.offsetWidth;light(0);requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('is-dealt')));paint();
 }
 function light(k){

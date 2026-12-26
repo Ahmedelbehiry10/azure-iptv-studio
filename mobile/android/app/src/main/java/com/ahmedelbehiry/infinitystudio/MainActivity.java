@@ -690,6 +690,8 @@ public final class MainActivity extends Activity {
                 if (of != null) return of;
             }
             if ("blob".equals(url.getScheme()) || "data".equals(url.getScheme())) return null;
+            // The assistant speaks with Google itself, with the person's own key. It is the only place on the internet that the page reaches.
+            if ("https".equals(url.getScheme()) && "generativelanguage.googleapis.com".equals(url.getHost())) return null;
             return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Map.of(), new ByteArrayInputStream(new byte[0]));
         }
 
