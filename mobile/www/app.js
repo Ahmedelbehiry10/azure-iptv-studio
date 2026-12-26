@@ -115,7 +115,7 @@ function floated(how){
  floats=how==='on';body.classList.toggle('is-float',floats);clearTimeout(hushing);hushing=0;small.classList.remove('is-on');if(floats)closeSheet();
  // Shutting the window is a way to say "enough": no sound goes on, and nobody hears this phone any more.
  if(how==='closed'){video.pause();if(live?.mic==='on'){live.pressMic();note('قفلنا المايك لما قفلت النافذة الصغيرة');}}
- tellFloat();if(!floats)edges();
+ tellFloat();if(!floats){edges();live?.wake();}
 }
 for(const e of ['play','pause','resize','loadedmetadata'])video.addEventListener(e,()=>setTimeout(tellFloat));
 shell.on('float',m=>floated(m.text));shell.on('act',m=>{if(m.text==='play')live?.toggle();if(m.text==='mic')live?.pressMic();setTimeout(tellFloat,80);});

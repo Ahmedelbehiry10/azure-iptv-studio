@@ -65,9 +65,9 @@ try{
  await phone.run(()=>document.querySelector('.s-room [aria-label^="لف"]')?.click());await sleep(3500);report.lying=await phone.run(()=>innerWidth>innerHeight);report.size=await phone.run(()=>innerWidth+'x'+innerHeight);shot('lying');
  // Home: the film goes on in a small window over the other apps, and comes back whole.
  const small=on=>phone.run(on=>document.body.classList.contains('is-float')===on&&[document.querySelector('#film video').currentTime,innerWidth+'x'+innerHeight,document.querySelector('#film video').paused],on),pinned=()=>/mWindowingMode=pinned|windowingMode=pinned|mode=pinned/.test(adb('shell','dumpsys','activity','activities').toString());
- adb('shell','input','keyevent','3');const [t1,box]=await until('the small window',()=>small(true));await until('the window of Android',pinned,8000);say({op:'chat',text:'المشهد ده تحفة'});await sleep(2500);shot('small');
+ await phone.run(()=>document.querySelector('.sheet header .round')?.click());adb('shell','input','keyevent','3');const [t1,box]=await until('the small window',()=>small(true));await until('the window of Android',pinned,8000);say({op:'chat',text:'المشهد ده تحفة'});await until('the word in the small window',()=>phone.run(()=>document.querySelector('.small.is-on p')?.textContent.includes('تحفة')),20000);await sleep(600);shot('small');
  const [t2,,still]=await small(true);report.small={size:box,moved:+(t2-t1).toFixed(1),paused:still,said:await phone.run(()=>document.querySelector('.small p').textContent)};
- adb('shell','am','start','-n',APP+'/.MainActivity');await until('the whole app',()=>small(false));await sleep(2500);shot('whole');report.after=await phone.run(()=>innerWidth+'x'+innerHeight+' '+document.body.dataset.s);
+ adb('shell','am','start','-n',APP+'/.MainActivity');await until('the whole app',()=>small(false));await sleep(9000);await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));await sleep(1500);shot('whole');report.after=await phone.run(()=>innerWidth+'x'+innerHeight+' '+document.body.dataset.s);
  report.problems=phone.problems;
  if(report.film.paused||report.problems.length||!report.lying||report.small.paused||report.small.moved<=0||!/تحفة/.test(report.small.said))throw Error('not right');
  report.result='PASSED';
