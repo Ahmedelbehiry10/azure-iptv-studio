@@ -16,7 +16,7 @@ def pages = tasks.register('pages', Sync) {
     // What the internet knows of a title is asked for by the parts of the Windows app.
     from('../../../desktop') {
         include 'public-metadata.mjs', 'localized-story.mjs', 'cast-photos.mjs', 'title-identity.mjs', 'web-discovery.mjs'
-        include 'sports-board.mjs', 'sports-tables.mjs', 'sports-remind.mjs', 'sports-sources.mjs', 'sports-leagues.mjs', 'sports-join.mjs', 'national-teams.mjs', 'xmltv.mjs'
+        include 'sports-board.mjs', 'sports-tables.mjs', 'sports-live-table.mjs', 'sports-remind.mjs', 'sports-sources.mjs', 'sports-leagues.mjs', 'sports-join.mjs', 'national-teams.mjs', 'xmltv.mjs'
         include 'assistant-chat.mjs', 'smart-search.mjs', 'library-filters.mjs', 'gemini-live.mjs', 'ai-client.mjs'
         // On the phone the words of Node come from mobile/www/node.
         Map names = new groovy.json.JsonSlurper().parse(file('../../names.json')) as Map

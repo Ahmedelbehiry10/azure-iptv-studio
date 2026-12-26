@@ -3,7 +3,7 @@ import {readFile,writeFile,rename} from 'node:fs/promises';import {join} from 'n
 import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,nextOf,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf,idFromName} from './sports-leagues.mjs';import {joinMatches,team,nationOf,SEED} from './sports-join.mjs';import {hasTable} from './sports-tables.mjs';import {NATIONS,ZONES} from './national-teams.mjs';import {readChannel} from '../public/shared/sports-channels.js';
 const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
 /** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
-export const freshFor=(ahead,live=false)=>live?45e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
+export const freshFor=(ahead,live=false)=>live?30e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
 const REGION=/بطولات|^أفريقيا|آسيا|أوروبا|العالم|عالمية|الأمريكتين|شباب|دولي/,NATION='منتخب';
 /** `books`: 'mine' asks the third page only for what the person follows, for a line that is paid by its size. */
 export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books='all'}){
@@ -82,12 +82,14 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books=
     return {matches:list,leagues:info,seen,fixes:mine.fixes,at:data.at,busy:Boolean(busy),trouble,now:clock()};
   }
   /** While the person looks: today's page again by the minute, only when something they follow is on or about to begin. */
+  let quick=null;
   async function live(wants=follows){
     await load();const now=clock(),hot=all().filter(m=>wants(m)&&m.state!=='over'&&m.state!=='off'&&m.start<now+10*6e4&&m.start>now-4*HOUR);
-    if(hot.length&&!busy){
+    // The goals do not wait for the gathering of the whole month, which goes on beside them.
+    if(hot.length)await(quick||=(async()=>{
       const alone=hot.filter(m=>!m.id.startsWith('fg')),book=id=>{const l=byId.get(id);return l?.espn?id:byId.get(l?.of)?.espn?l.of:'';},booked=new Set(alone.map(m=>book(m.league)).filter(Boolean));for(const id of booked)await handbook(byId.get(id),true).catch(()=>{});
       const second=alone.some(m=>!book(m.league));if(second||alone.length<hot.length){await day(0,true,second);if(hot.some(m=>cairoDay(m.start)<dayAt(0)))await day(-1,true,second);}
-    }
+    })().finally(()=>{quick=null;}));
     return {hot:hot.length>0,...await matches({from:now-6*HOUR,to:now+DAY})};
   }
   async function choose({leagues,teams}){

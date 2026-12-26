@@ -1,6 +1,6 @@
 // The standings and the knockout rounds of the competitions, from the same public pages as the matches, kept on this computer.
 import {readFile,writeFile,rename} from 'node:fs/promises';import {join} from 'node:path';
-import {AGENT,readFilgoal,pagesOfFilgoal,roundsOfFilgoal} from './sports-sources.mjs';import {byId,leagueOf} from './sports-leagues.mjs';import {team,nationOf} from './sports-join.mjs';
+import {AGENT,readFilgoal,pagesOfFilgoal,roundsOfFilgoal} from './sports-sources.mjs';import {byId,leagueOf} from './sports-leagues.mjs';import {liveGroups,liveRounds} from './sports-live-table.mjs';import {team,nationOf} from './sports-join.mjs';
 const MIN=6e4,HOUR=60*MIN,FILGOAL='https://www.filgoal.com',API='https://site.api.espn.com/apis';
 /** What FilGoal has and ESPN has not. The site numbers its pages anew every season, so the numbers are read from its own list. */
 const FG=new Set('egy1 egy2 egycup egyleague egysuper uae1 uaecup uaeleague uaesuper qat1 qatcup qatuae mar1 marcup tun1 alg1 irq1 bhr1 syr1 jorcup ksasuper sui1 turcup tursuper rsa1 cafsuper cafclq cafccq afcon20q afcon17q'.split(' '));
@@ -115,7 +115,7 @@ export const hasTable=l=>Boolean(l&&l.sport==='football'&&(l.espn||YK[l.id]||FG.
 /** Raised whenever the sources or the way they are read change, so that tables kept by an older version are asked for anew. */
 const READER=2;
 export function sportsTables({dir,board,fetchImpl=fetch,clock=Date.now}){
-  const FILE=join(dir,'sports-tables-v1.json'),busy=new Map(),teams=new Map();let data={reader:READER,tables:{},names:{},learned:{},pages:{at:0,ids:{}}},loaded=null,saving=null;
+  const FILE=join(dir,'sports-tables-v1.json'),busy=new Map(),teams=new Map();let data={reader:READER,marks:{},tables:{},names:{},learned:{},pages:{at:0,ids:{}}},loaded=null,saving=null;
   const load=()=>loaded||=(async()=>{try{const was=JSON.parse(await readFile(FILE,'utf8'));data={...data,...was,reader:READER};
     // What an earlier way of reading kept is shown only if nothing newer comes.
     if(was.reader!==READER){data.learned={};for(const t of Object.values(data.tables))Object.assign(t,{at:0,roundsAt:0,cupAt:0});}}catch{}})();
@@ -165,13 +165,16 @@ export function sportsTables({dir,board,fetchImpl=fetch,clock=Date.now}){
     const old=data.tables[l.id],live=await hot(l.id);let trouble=false;
     if(!old||clock()-old.at>(live?2*MIN:30*MIN)){
       if(!busy.has(l.id))busy.set(l.id,fetchOne(l,old,live).then(x=>{data.tables[l.id]=x;keep();}).finally(()=>busy.delete(l.id)));
-      try{await busy.get(l.id);}catch(e){trouble=true;if(!old)throw Error('الجدول مش متاح دلوقتي. جرّب بعد شوية.',{cause:e});}
+      // While a match is on the goals are added to what is already here, and the source is read beside it.
+      const run=busy.get(l.id);if(live&&old&&clock()-old.at<10*MIN)run.catch(()=>{});else try{await run;}catch(e){trouble=true;if(!old)throw Error('الجدول مش متاح دلوقتي. جرّب بعد شوية.',{cause:e});}
     }
     if(['ucl','uel','uecl','cwc'].includes(l.id)&&HOMES.some(x=>clock()-(data.learned[x]||0)>30*24*HOUR))await Promise.race([taught(),new Promise(ok=>setTimeout(ok,7000).unref?.())]);
     // The crest of a team that the page did not give is the one of its matches.
-    const t=data.tables[l.id],crests=new Map();for(const m of await board.all())if(m.league===l.id)for(const s of [m.home,m.away])if(s?.logo)crests.set(team(s.name),s.logo);
+    const t=data.tables[l.id],own=(await board.all()).filter(m=>m.league===l.id),crests=new Map();for(const m of own)for(const s of [m.home,m.away])if(s?.logo)crests.set(team(s.name),s.logo);
     const dress=x=>{const y=named(x);return {...y,logo:y.logo||crests.get(team(y.name))||''};};
-    return {id:l.id,at:t.at,live,trouble,season:t.season,groups:t.groups.map(g=>({...g,rows:g.rows.map(dress)})),rounds:t.rounds.map(r=>({...r,ties:r.ties.map(x=>({...x,teams:x.teams.map(s=>s.en||s.name?dress(s):{...s,name:''})}))}))};
+    const rounds=liveRounds({rounds:t.rounds.map(r=>({...r,ties:r.ties.map(x=>({...x,teams:x.teams.map(s=>s.en||s.name?dress(s):{...s,name:''})}))})),matches:own,now:clock()});
+    data.marks||={};for(const [k,x] of Object.entries(data.marks))if(clock()-x.at>48*HOUR)delete data.marks[k];const known=Object.keys(data.marks).length,groups=liveGroups({groups:t.groups.map(g=>({...g,rows:g.rows.map(dress)})),rounds,matches:own,marks:data.marks,at:t.at,now:clock()});if(Object.keys(data.marks).length!==known)keep();
+    return {id:l.id,at:t.at,live,on:groups.some(g=>g.rows.some(r=>r.live))||rounds.some(r=>r.ties.some(x=>x.legs.some(y=>y.state==='live'))),trouble,season:t.season,groups,rounds};
   }
   /** The latest results of one team in the competition. */
   async function results(id,number){

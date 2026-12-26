@@ -181,3 +181,9 @@ html[data-motion=off] :is(.sp-alert,.sp-alert .sp-score,.sp-alert-time,.sp-bell 
 @media(max-width:1240px){.sp-one .sp-more{grid-template-columns:auto minmax(0,1fr)}.sp-one .sp-sum{grid-row:span 2}}
 @media(max-width:900px){.sp-table :is(.is-goals,.is-against,.is-won,.is-drawn,.is-lost){display:none}.sp-more{grid-template-columns:1fr}.sp-sum{flex-direction:row;border:0;padding:0}}
 html[data-motion=off] :is(.sp-more,.sp-wait i){animation:none}@media(prefers-reduced-motion:reduce){.sp-more,.sp-wait i{animation:none}}
+/* The table and the tree while their matches are on. */
+.sp-on b{font-weight:900;font-variant-numeric:tabular-nums}.sp-on small{font-size:11.5px;font-weight:700;opacity:.92}.sp-on:has(b){display:inline-flex;align-items:center;gap:7px;background:#666c78}.sp-on.is-won{background:#23794f}.sp-on.is-lost{background:#b13b33}
+.sp-step{display:block;margin-top:1px;font-size:11px;font-style:normal;font-weight:800;line-height:1;color:var(--t-up)}.sp-step.is-less{color:var(--t-down)}
+.sp-now-on{display:inline-flex;align-items:center;gap:6px;margin-inline-end:9px;padding:2px 10px;border-radius:99px;background:#b13b33;color:#fff;font-size:12.5px;font-weight:800}.sp-now-on::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;animation:sp-beat 1.4s ease-in-out infinite}@keyframes sp-beat{50%{opacity:.25}}
+.sp-table td.is-new bdi,.sp-tie b.is-new{border-radius:7px;animation:sp-new 2.6s ease-out}@keyframes sp-new{0%,35%{background:var(--control-fill);color:var(--control-on);box-shadow:0 0 0 5px var(--control-fill)}100%{background:transparent;box-shadow:0 0 0 5px transparent}}
+html[data-motion=off] .sp-now-on::before,html[data-motion=off] .is-new,html[data-motion=off] .is-new bdi{animation:none}@media(prefers-reduced-motion:reduce){.sp-now-on::before,.sp-table td.is-new bdi,.sp-tie b.is-new{animation:none}}

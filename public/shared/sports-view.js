@@ -116,7 +116,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
   async function load(now=turn){const got=await call('matches'+(everything?'?all=1':''));if(now!==turn)return;data=got;if(range==='table')tables.fresh();draw();}
   function beat(ms){clearTimeout(timer);const mine=turn;timer=setTimeout(async()=>{
     if(mine!==turn||!root?.isConnected)return;let wait=30000;
-    if(!document.hidden)try{if(data?.busy||!data?.matches.length)wait=6000;if(range==='table')tables.fresh();const live=await call('live');if(mine!==turn)return;if(live.hot||live.busy||data?.busy||live.at!==data?.at)await load(mine);if(!live.hot&&!live.busy)wait=60000;if(today!==dayKey(Date.now()))draw();}catch{wait=60000;}
+    if(!document.hidden)try{if(data?.busy||!data?.matches.length)wait=6000;const shown=range==='table'?tables.shown():'',live=await call('live'+(shown?'?league='+encodeURIComponent(shown):''));if(mine!==turn)return;if(live.hot||live.busy||data?.busy||live.at!==data?.at)await load(mine);if(range==='table')tables.fresh();if(!live.hot&&!live.busy)wait=60000;else if(range==='table')wait=Math.min(wait,12000);if(today!==dayKey(Date.now()))draw();}catch{wait=60000;}
     if(mine===turn)beat(wait);},ms);}
   const head=()=>`<div class="sp-head"><div><h1 class="sp-title">${e(L('الرياضة'))}</h1><p class="sp-said" role="status"></p></div>
     <div class="sp-range" role="group" aria-label="${e(L('المدة'))}">${[['day','اليوم'],['week','الأسبوع'],['month','الشهر'],['table','الترتيب']].map(([id,t])=>`<button type="button" data-sp="range" data-id="${id}">${e(L(t))}</button>`).join('')}</div>
@@ -139,7 +139,7 @@ export function sportsView({request,label:L,icon,e,toast,lang,profiles=()=>[],li
     view.addEventListener('input',ev=>{if(ev.target.dataset.sp==='rowfind')tables.typed(ev.target.value);});
     view.addEventListener('change',ev=>{if(ev.target.dataset.sp==='all'){everything=ev.target.checked;league='';load().catch(err=>toast(err.message));}});
     view.addEventListener('click',ev=>{const b=ev.target.closest('button[data-sp]');if(!b)return;const w=b.dataset.sp;
-      if(w==='range'){range=b.dataset.id;if(range==='table')tables.fresh();draw();}else if(range==='table'&&tables.press(w,b))return;else if(w==='league'){league=b.dataset.id;draw();}else if(w==='date'){picked=b.dataset.key;draw();}
+      if(w==='range'){range=b.dataset.id;if(range==='table'){tables.fresh();beat(200);}draw();}else if(range==='table'&&tables.press(w,b)){if(w==='tableof')beat(200);return;}else if(w==='league'){league=b.dataset.id;draw();}else if(w==='date'){picked=b.dataset.key;draw();}
       else if(w==='play'){const c=tvOf(matchOf(b.dataset.id))[Number(b.dataset.n)];if(c?.group)start(c.fixed?c.group.options[0]:firstChoice(c.group.options,liked()));}else if(w==='tv')tvMenu(matchOf(b.dataset.id),Number(b.dataset.n));
       else if(w==='bell'){const m=matchOf(b.dataset.id);b.disabled=true;remind(m,!m.bell).then(words=>toast(words)).catch(err=>toast(err.message,true)).finally(()=>{b.disabled=false;});}
       else if(w==='front'){if(range==='table'){range='week';draw();}stage.show(matchOf(b.dataset.id));scrollTo({top:0,behavior:'smooth'});}else if(w==='choose')choose();else if(w==='again')open(root);else if(w==='done'){(menu?.mine.picked?Promise.resolve():call('interests',{leagues:menu?.mine.leagues||[]})).then(()=>open(root)).catch(err=>toast(err.message));}});

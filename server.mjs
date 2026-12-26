@@ -1429,7 +1429,7 @@ async function route(req, res) {
     if(req.method==='GET'&&path==='/api/sports/menu'){const menu=await sports.menu();if(!menu.busy)sports.renew().catch(()=>{});return json(res,{...menu,remind:await remind.view()});}
     if(req.method==='GET'&&path==='/api/sports/table')return json(res,await tables.table(reqUrl.searchParams.get('league')||''));
     if(req.method==='GET'&&path==='/api/sports/team')return json(res,await tables.results(reqUrl.searchParams.get('league')||'',reqUrl.searchParams.get('team')||''));
-    if(req.method==='GET'&&path==='/api/sports/live')return json(res,await sports.live());
+    if(req.method==='GET'&&path==='/api/sports/live'){const id=reqUrl.searchParams.get('league');return json(res,await sports.live(id?m=>sports.follows(m)||m.league===id:undefined));}
     if(req.method==='GET'&&path==='/api/sports/matches'){const got=await sports.matches({everything:reqUrl.searchParams.get('all')==='1',...(reqUrl.searchParams.get('past')==='1'?{from:Date.now()-48*36e5}:{})});return json(res,{...got,matches:await remind.mark(got.matches)});}
     if(req.method==='GET'&&path==='/api/sports/crest'){try{const {data,type}=await crest(reqUrl.searchParams.get('u')||'');res.writeHead(200,{'Content-Type':type,'Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'});return res.end(data);}catch{res.writeHead(204,{'Cache-Control':'no-store'});return res.end();}}
   }

@@ -32,7 +32,7 @@ test('a table is kept, renewed sooner while a match is on, and shown when the so
     let now=Date.UTC(2027,0,9),asked=0,down=false,live=[];const board={all:async()=>live,arabic:en=>en==='Arsenal'?'أرسنال':''},reply=x=>({ok:true,status:200,json:async()=>x,text:async()=>x});
     const fetchImpl=async url=>{if(down)throw Error('offline');if(url.includes('/standings')){asked++;return reply(standings(['L',[entry(1,'Arsenal',1,16,11,4,1,28,14,37)]]));}if(url.includes('yallakora'))return reply(yk([]));return reply({leagues:[{calendar:[]}],events:[]});};
     const t=sportsTables({dir,board,fetchImpl,clock:()=>now}),a=await t.table('eng1');assert.equal(a.groups[0].rows[0].name,'أرسنال');await t.table('eng1');assert.equal(asked,1);
-    now+=5*6e4;await t.table('eng1');assert.equal(asked,1);live=[{league:'eng1',state:'live',start:now-6e4,home:{name:'x'},away:{name:'y'}}];await t.table('eng1');assert.equal(asked,2);
+    now+=5*6e4;await t.table('eng1');assert.equal(asked,1);live=[{league:'eng1',state:'live',start:now-6e4,home:{name:'x'},away:{name:'y'}}];await t.table('eng1');assert.equal(asked,2);await new Promise(ok=>setTimeout(ok,30));
     down=true;now+=60*6e4;const old=await t.table('eng1');assert.equal(old.trouble,true);assert.equal(old.groups.length,1);await t.flush();
     const again=sportsTables({dir,board,fetchImpl,clock:()=>now});assert.equal((await again.table('eng1')).groups[0].rows.length,1);await assert.rejects(again.table('esp1'));await assert.rejects(again.table('nope'));assert.deepEqual(await again.results('eng1','../x'),{results:[]});
   }finally{await rm(dir,{recursive:true,force:true});}
