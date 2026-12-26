@@ -48,3 +48,6 @@ body:is([data-s=movies],[data-s=series],[data-s=live],[data-s=find],[data-s=join
 @media(min-width:900px) and (min-height:560px){.s-live{flex-direction:row}.s-live>.side{width:56%}.has-tv .side{padding-top:var(--st)}.has-tv .side .bar{display:flex}.tv{padding-inline:38px 20px}.tv-line{padding-inline:4px}.s-live>.scroll{margin-top:calc(var(--st) + 4px)}.s-live .side .chips{flex-wrap:wrap;overflow-y:auto;max-height:40dvh}.about .eps,.about .rest{width:calc(100vw - 76px)}}
 /* a wide screen with an upright picture only: the picture whole at the side, and its colours behind */
 .stand{display:none}@media(orientation:landscape){.s-title.is-upright .stand{display:block;position:absolute;z-index:1;inset-block-start:calc(var(--st) + 10px);inset-inline-end:max(38px,7vw);width:min(27vw,42dvh);animation:rise .8s var(--go) backwards}.s-title.is-upright .scroll{z-index:1}.s-title.is-upright .stand{pointer-events:none;}body[data-s=title]:has(.s-title.is-upright) #film{filter:blur(30px) saturate(1.2);scale:1.1}}
+/* the tails of Arabic letters go below the line */
+:is(.lead,.about) h1{padding-bottom:.28em;margin-bottom:-.2em}
+body[data-s=watch] .s-live{transition:none}
