@@ -4,20 +4,21 @@ import {description,preferCard} from './rtc.js';
 import {lanAccessNotice} from '../shared/lan-access.js';
 import {safeTitle} from './ticket.js';
 import {hostCall} from './call.js';
+import {place} from './scene.js';
 const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElement('dialog');
 panel.id='partyPanel';
 panel.dir='rtl';
 panel.innerHTML=`<img class="party-back" alt="" hidden>
 <header class="party-head"><div><h2>مشاهدة جماعية</h2><p class="party-film" dir="auto"></p></div><form method="dialog"><button class="party-round" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></header>
-<div class="party-setup"><div class="party-hall" aria-hidden="true"><span class="party-screen"><img alt="" hidden><i></i></span><span class="party-seats"><i></i><i></i><i></i><i></i><i></i></span></div>
-<div class="party-form"><label class="party-name">اسمك في الغرفة <input id="partyName" maxlength="32" autocomplete="off" placeholder="المضيف"></label><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
-<label><input type="radio" name="partyWay" checked><span><strong>على نفس الشبكة</strong><small>أعلى جودة. استعملها على شبكة بتثق فيها</small></span></label>
-<label><input type="radio" name="partyWay" id="partyInternet"><span><strong>عبر الإنترنت</strong><small>لأي حد في أي مكان، عن طريق حسابك على كلاود فلاير</small></span></label></div>
+<div class="party-setup"><div class="party-hall" aria-hidden="true"><span class="party-screen"><img alt="" hidden><i></i></span></div><button type="button" class="party-now"><small>فيلم السهرة</small><strong dir="auto"></strong><span>اختار الفيلم</span></button>
+<div class="party-form"><h3>جهّز السهرة</h3><label class="party-name"><i class="party-me" aria-hidden="true"></i><span>اسمك في الغرفة</span><input id="partyName" maxlength="32" autocomplete="off" placeholder="المضيف"></label><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
+<label><input type="radio" name="partyWay" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a12 12 0 0 1 16 0M7 13.500a7.500 7.500 0 0 1 10 0M10 17a3 3 0 0 1 4 0"/></svg><strong>على نفس الشبكة</strong><small>أعلى جودة. استعملها على شبكة بتثق فيها</small></span></label>
+<label><input type="radio" name="partyWay" id="partyInternet"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5.500 5 11.500 0 17M12 3.500c-5 5.500-5 11.500 0 17"/></svg><strong>عبر الإنترنت</strong><small>لأي حد في أي مكان، عن طريق حسابك على كلاود فلاير</small></span></label></div>
 <label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label>
 <p class="party-cloud party-note" aria-live="polite" hidden></p><button type="button" class="party-cloud-edit" hidden>إعدادات كلاود فلاير</button><div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://party.example.workers.dev" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
 <section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة اللي هعرضه في السهرة</span></label>
 <label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ونبدأ كلنا مع بعض بعد عدّ تنازلي</span></label><button id="partyStart" class="party-main">افتح الغرفة</button></section>
-<p class="party-note"><span class="party-how">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.</span> اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></div></div>
+<details class="party-more"><summary>قبل ما تفتح الغرفة</summary><p class="party-note"><span class="party-how">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.</span> اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></details></div></div>
 <div class="party-door" hidden><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالموبايل وادخل على طول</figcaption></figure>
 <div class="party-link"><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy" class="party-main">نسخ الدعوة</button></div>
 <div class="party-ticket"></div></div>
@@ -27,6 +28,22 @@ const start=$('#partyStart'),entry=$('#partyEntry'),link=panel.querySelector('[r
 const line=panel.querySelector('[role=status]'),kept=[panel.querySelector('.party-setup'),line],door=panel.querySelector('.party-door');
 const status=text=>{line.textContent=text;if(room?.chat&&text)room.chat.note(text)};
 const myName=$('#partyName');myName.value=localStorage.getItem('infinity.party.name')||'';myName.onchange=()=>localStorage.setItem('infinity.party.name',myName.value.trim());
+const me=panel.querySelector('.party-me'),letter=()=>{me.textContent=[...(myName.value.trim()||'م')][0]};myName.addEventListener('input',letter);letter();
+/* Before the room opens, the page already stands in the place of the theme, and the film of the evening is on its screen. */
+const setup=panel.querySelector('.party-setup'),stage=setup.querySelector('.party-hall'),screen=stage.querySelector('.party-screen'),now=setup.querySelector('.party-now'),scene=place(stage);
+now.onclick=()=>document.querySelector('#ppFind')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+function hang(){
+ const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
+ const low=w<900;if(setup.classList.contains('is-low')!==low){setup.classList.toggle('is-low',low);requestAnimationFrame(hang);return;}
+ const d=document.documentElement.dataset,look=d.world||(d.theme==='light'?'day':'gold'),live=!screen.querySelector('img').hidden,ratio=look==='cinema'?966/589:16/9,room=low?w:w-setup.querySelector('.party-form').offsetWidth-28;
+ const fw=low?(now.offsetTop-44)*ratio:Math.min(room-72,(h-170)*ratio),fh=fw/ratio,x=(room-fw)/2,left=!low&&getComputedStyle(setup).direction==='rtl'?w-room+x:x,top=low?26:Math.max(34,(h-fh)/2-44);
+ Object.assign(screen.style,{left:left+'px',top:top+'px',width:fw+'px',height:fh+'px'});Object.assign(now.style,low?{left:'',top:'',width:''}:{left:left+'px',top:top+fh+20+'px',width:fw+'px'});
+ let film={left,top,width:fw,height:fh};
+ // The night hall has no light on an empty screen: until a film is chosen the camera looks at its lamps and seats.
+ if(look==='gold'&&!live){const s=(low?w/1500:h/768)*1.02;film={left:(low?0:left-x)+1040*s,top:-10+110*s,width:790*s,height:444*s};}
+ setup.dataset.look=look;setup.classList.toggle('has-film',live);scene.set(look,live,film,{left:0,right:w});
+}
+new ResizeObserver(hang).observe(stage);new MutationObserver(hang).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-world','dir']});
 let room,poster='',spot=null,over=null;
 video.addEventListener('azure-party-art',e=>{poster=e.detail;tell()});
 const watching=()=>!$('#playerModal').classList.contains('hidden');
@@ -50,8 +67,9 @@ let page={now:()=>({t:0,length:0,playing:false})};
 let hall={};
 function dress(){
  const art=watching()?poster:hall.art||'';
- panel.querySelector('.party-film').textContent=filmName()||hall.name||'';
- for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true};if(art&&i.src!==art)i.src=art}
+ const name=filmName()||hall.name||'';panel.querySelector('.party-film').textContent=name;now.querySelector('strong').textContent=name||'لسه ما اخترتش';now.querySelector('span').textContent=name?'غيّر الفيلم':'اختار الفيلم';
+ for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true;hang()};if(art&&i.src!==art)i.src=art}
+ hang();
 }
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
 for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=true;cloudLine.hidden=cloudEdit.hidden=!internet.checked;panel.ownerDocument.querySelector('.party-how').textContent=internet.checked?'ادعي أي عدد. الفيلم بيطلع من جهازك مرة واحدة، وكلاود فلاير بتوصّله لكل الضيوف. كل ضيف بياخد لحد 2.7 جيجا في الساعة من الرصيد المجاني.':'ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.';networkRow.hidden=internet.checked||network.options.length<2;if(internet.checked)cloud()};
