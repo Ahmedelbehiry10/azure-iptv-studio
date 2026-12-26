@@ -1209,10 +1209,11 @@ async function route(req, res) {
   }
   if(path.startsWith('/api/ai/'))await keysReady;
   if(path==='/api/ai/status'&&req.method==='GET')return json(res,await assistant.status());
+  if(path==='/api/ai/models'&&req.method==='GET')return json(res,await assistant.models());
   if(path.startsWith('/api/ai/')&&req.method==='POST'){
     const body=await readJson(req);
     if(path==='/api/ai/options')return json(res,await assistant.change(body));
-    if(path==='/api/ai/key'){await saveAssistantKey(body.source,body.key);return json(res,await assistant.status());}
+    if(path==='/api/ai/key'){await saveAssistantKey(body.source,body.key);if(body.source==='gemini')await assistant.change({free:false});return json(res,await assistant.status());}
     if(path==='/api/ai/test')return json(res,['chatgpt','local',...Object.keys(KEYED)].includes(body.source)?await assistant.test(body.source):{ok:false,reason:'service'});
     if(path==='/api/ai/names')return json(res,body.action==='start'?assistant.start(Math.min(20000,Math.max(1,Math.trunc(Number(body.agreed))||1))):body.action==='stop'?assistant.stop():await assistant.estimate());
     if(path==='/api/ai/chat'){

@@ -14,6 +14,10 @@ export function chooseModel(ids,quality='saver'){
   for(const re of order){const found=text.filter(id=>re.test(id)).sort((a,b)=>version(b)-version(a)||a.length-b.length)[0];if(found)return found;}
   return text[0]||'';
 }
+/** The models that can write an answer, the smallest first. One of an unknown kind comes after those that are known to be small. */
+const SIZES=[/luna|nano/i,/mini/i,/terra/i,/sol/i];
+const sizeOf=id=>{const n=SIZES.findIndex(re=>re.test(id));return n>=0?n:/astra|pro/i.test(id)?SIZES.length+1:SIZES.length;};
+export const smallestFirst=ids=>[...new Set(ids)].filter(id=>/^(?:gpt|o\d)/i.test(id)&&!/realtime|audio|image|transcri|tts|search|codex|embed/i.test(id)).sort((a,b)=>sizeOf(a)-sizeOf(b)||version(b)-version(a)||a.length-b.length);
 const newest=(ids,order,version)=>{for(const re of order){const found=ids.filter(id=>re.test(id)).sort((a,b)=>version(b)-version(a)||a.length-b.length)[0];if(found)return found;}return '';};
 export const chooseGemini=(ids,quality)=>newest(ids.filter(id=>/^gemini-/.test(id)&&!/image|tts|live|audio|embed|custom|robot|computer/i.test(id)),quality==='precise'?[/hydrogen/,/helium/,/flash(?!-lite)/,/flash-lite/]:[/flash-lite/,/flash/,/hydrogen/,/helium/],version);
 const claudeVersion=id=>{const m=/-(\d+)(?:-(\d{1,2}))?(?:-|$)/.exec(id);return m?Number(m[1])+Number(m[2]||0)/100:0;};
@@ -56,7 +60,7 @@ export async function readStream(body){
 const parse=text=>{try{const v=JSON.parse(String(text).replace(/^\s*```(?:json)?|```\s*$/g,''));if(v&&typeof v==='object')return v;}catch{}throw new AiError('service');};
 
 export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,claude=CLAUDE,clock=Date.now}={}){
-  const lists=new Map(),dropped=new Set();
+  const lists=new Map(),dropped=new Set(),refused=new Set();
   const call=async(url,options,ms,signal)=>{try{return await fetchImpl(url,{redirect:'error',...options,signal:AbortSignal.any([AbortSignal.timeout(ms),...(signal?[signal]:[])])});}catch{if(signal?.aborted)throw new AiError('cancelled');throw new AiError('offline');}};
   const body=async r=>{try{return JSON.parse((await r.text()).slice(0,2e6));}catch{return null;}};
   /** `who` keeps one account's models apart from another's. */
@@ -68,16 +72,20 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
     if(!ids.length)throw new AiError('not-eligible');
     lists.set(who,{ids,until:clock()+3600000});return ids;
   }
-  async function ask({token,who,quality,instructions,input,schema,flat,name='answer',signal}){
+  /** `model` is one that the person chose; with 'smallest' the smallest that answers is used. Without it, `quality` decides. */
+  async function ask({token,who,quality,model:wanted,instructions,input,schema,flat,name='answer',signal}){
     const again=async run=>{let key=await token();try{return await run(key);}catch(error){if(error.reason!=='denied')throw error;key=await token(true);return run(key);}};
     return again(async key=>{
-      const model=chooseModel(await models(key,who),quality);if(!model)throw new AiError('not-eligible');
-      for(let turn=0;turn<3;turn++){
+      const ids=await models(key,who),top=sizeOf(wanted==='smallest'?'sol':wanted||''),usable=()=>smallestFirst(ids).filter(id=>sizeOf(id)<=top&&!refused.has(who+' '+id)),fits=wanted?usable():[chooseModel(ids,quality)].filter(Boolean);
+      // A chosen model that the plan no longer gives is replaced by the smallest, never by a larger one.
+      const line=wanted&&fits.includes(wanted)?[wanted]:fits;if(!line.length)throw new AiError('not-eligible');let model=line.shift();
+      for(let turn=0;turn<4;turn++){
         const extra={reasoning:{effort:'low'},text:{format:{type:'json_schema',name,strict:true,schema}}};for(const k of dropped)delete extra[k];
         const r=await call(api+'/responses',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json',Accept:'text/event-stream'},body:JSON.stringify({model,instructions,input,store:false,stream:true,...extra})},45000,signal);
         if(r.ok){let out;try{out=await readStream(r.body);}catch(error){throw error instanceof AiError?error:new AiError(signal?.aborted?'cancelled':'offline');}return {data:parse(out.text),usage:out.usage,model};}
         const data=await body(r),param=String(data?.error?.param||'').split('.')[0];
         if(r.status===400&&param==='text'&&flat)throw new AiError('schema');
+        if(wanted&&[400,403,404].includes(r.status)&&(param==='model'||/model_not|unsupported_model/.test(String(data?.error?.code||'')))){refused.add(who+' '+model);if(!line.length)line.push(...usable());if(line.length){model=line.shift();continue;}}
         // An option that this model does not take is left out from then on.
         if(r.status===400&&['reasoning','text'].includes(param)&&!dropped.has(param)){dropped.add(param);continue;}
         throw new AiError(reasonOf(r.status,data));
@@ -125,6 +133,6 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
     const r=await call(local+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:instructions},...input],format:schema,stream:false,options:{temperature:0,num_predict:500}})},60000,signal);
     const data=await body(r);if(!r.ok)throw new AiError(flat?'schema':'service');return {data:parse(data?.message?.content),usage:{input:0,output:0},model};
   }
-  return {ask,askGemini,askClaude,askLocal,localModel,models,forget:()=>lists.clear()};
+  return {ask,askGemini,askClaude,askLocal,localModel,models,forget:()=>{lists.clear();refused.clear();}};
 }
 export const reasonFrom=error=>error instanceof AiError||error instanceof LoginError?error.reason:'service';

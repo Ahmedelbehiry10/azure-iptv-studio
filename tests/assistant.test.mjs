@@ -66,6 +66,15 @@ test('speech falls back to this computer, never to another key',async()=>{
   await s.spoke({heard:10,said:10},'limit');assert.equal((await s.voice()).reason,'limit');now+=601000;assert.equal((await s.voice()).mode,'gemini');
   await s.spoke({heard:3600*3,said:3600});assert.equal((await s.voice()).reason,'cap');
 });
+test('a free key is never stopped by the money limit, and the limit is told before it is reached',async()=>{
+  const key=s=>s==='gemini'?'g':'',spent={month:'2026-12',cost:1.2,asks:0,plan:0,voice:60},clock=()=>Date.UTC(2026,11,10,12),make=o=>service({key,clock,usage:spent,options:{cap:1,...o}});
+  assert.equal((await make({}).voice()).reason,'cap');const s=make({free:true});assert.equal((await s.voice()).mode,'gemini');
+  await s.spoke({heard:3600,said:3600});const st=await s.status();assert.equal(st.spent.cost,1.2);assert.equal(st.spent.voice,61);
+  await s.spoke({heard:1,said:1},'limit');assert.equal((await s.voice()).reason,'limit','the limit of Google still counts');
+  assert.equal((await make({cap:1.4}).voice()).reason,'cap-near');assert.equal((await make({cap:5}).voice()).reason,undefined);
+  const claude=service({key:()=>'k',clock,usage:spent,options:{cap:1,free:true,source:'claude'},client:{localModel:async()=>'',forget(){},askClaude:()=>assert.fail('the limit did not hold')}});
+  assert.equal((await claude.chat([{role:'user',content:'أهلا'}])).reason,'cap');
+});
 test('a typed step is answered by the chosen service only',async()=>{
   const asked=[],client={localModel:async()=>'',forget(){},askGemini:async r=>{asked.push(r);return {data:{say:'أهلا',tool:'none'},model:'m',usage:{input:1,output:1}};},ask:async()=>assert.fail('another service was asked')};
   const r=await service({client,key:()=>'k',options:{source:'gemini'}}).chat([{role:'user',content:'أهلا'}],null);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readPlan,searchWorks,planInput,emptyPlan,genresOf,planSchema} from '../desktop/smart-search.mjs';
-import {aiClient,chooseModel,chooseGemini,chooseClaude,priceOf,reasonOf} from '../desktop/ai-client.mjs';
+import {aiClient,chooseModel,smallestFirst,chooseGemini,chooseClaude,priceOf,reasonOf} from '../desktop/ai-client.mjs';
 import {aiService} from '../desktop/ai-service.mjs';
 import {browseWorks} from '../desktop/unified-catalog.mjs';
 
@@ -48,6 +48,15 @@ test('the newest small model is used and an option that it refuses is left out',
   const sent=[];const c=aiClient({fetchImpl:async(url,o)=>{if(url.endsWith('/models'))return J({models:[{slug:'gpt-6-luna',visibility:'list'},{slug:'gpt-9-luna',visibility:'hidden'}]});sent.push(JSON.parse(o.body));return sent.length===1?J({error:{code:'subscription_sharing_unsupported_capability',param:'reasoning.effort'}},400):done({ok:true});}});
   const r=await c.ask({token:async()=>'T',who:'a',instructions:'i',input:[],schema:{}});assert.deepEqual(r.data,{ok:true});assert.equal(r.model,'gpt-6-luna');assert.equal(sent[1].reasoning,undefined);assert.deepEqual([sent[1].store,sent[1].stream],[false,true]);
   for(const k of ['temperature','max_output_tokens','user','metadata','previous_response_id'])assert.ok(!(k in sent[1]));
+});
+test('on a plan the smallest model that works is used, or the chosen one, and never a larger one',async()=>{
+  const all=['gpt-6.3-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-5.6-luna','gpt-image-3'];assert.deepEqual(smallestFirst(all),['gpt-6-luna','gpt-5.6-luna','gpt-6.1-terra','gpt-6.2-sol','gpt-6.3-astra']);
+  const make=(ids,bad=[])=>{const used=[],c=aiClient({fetchImpl:async(url,o)=>{if(url.endsWith('/models'))return J({models:ids.map(slug=>({slug,visibility:'list'}))});const {model}=JSON.parse(o.body);used.push(model);return bad.includes(model)?J({error:{code:'model_not_found',param:'model'}},404):done({ok:true});}});return {used,go:model=>c.ask({token:async()=>'T',who:'a',quality:'precise',model,instructions:'',input:[],schema:{}}).then(r=>r.model)};};
+  assert.equal(await make(all).go('smallest'),'gpt-6-luna');assert.equal(await make(all).go('gpt-6.2-sol'),'gpt-6.2-sol');
+  const a=make(all,['gpt-6-luna']);assert.equal(await a.go('smallest'),'gpt-5.6-luna');assert.equal(await a.go('smallest'),'gpt-5.6-luna');assert.deepEqual(a.used,['gpt-6-luna','gpt-5.6-luna','gpt-5.6-luna']);
+  assert.equal(await make(all).go('gpt-6-terra'),'gpt-6-luna');await assert.rejects(make(['gpt-6.3-astra']).go('gpt-6.2-sol'),{reason:'not-eligible'});await assert.rejects(make(['gpt-6.3-astra']).go('smallest'),{reason:'not-eligible'});
+  const s=service({ask:async()=>({data:{genres:['comedy']},usage:{input:1,output:1},model:'x'})});await s.s.find('x',null);assert.equal(s.calls[0][1].model,'smallest');await s.s.change({model:'gpt-6.2-sol'});await s.s.change({model:'../x y'});await s.s.find('x',null);assert.equal(s.calls[1][1].model,'gpt-6.2-sol');
+  const k=service({ask:async()=>({data:{genres:['comedy']},usage:{input:1,output:1},model:'luna'}),key:'sk-abcdefghijklmnop',options:{source:'key'}});await k.s.find('x',null);assert.equal(k.calls[0][1].model,undefined);
 });
 test('an answer that breaks off or fails is an error with a plain reason',async()=>{
   const c=reply=>aiClient({fetchImpl:async url=>url.endsWith('/models')?J({data:[{id:'gpt-6-luna'}]}):reply()}).ask({token:async()=>'T',who:'a',instructions:'',input:[],schema:{}});

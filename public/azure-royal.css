@@ -1189,6 +1189,7 @@ html[data-theme] .chatgpt-button{border:1px solid var(--ink) !important;backgrou
 .assist-row>div:first-child{flex:1 1 320px;min-width:0}
 html[data-theme] #mainView#mainView .assist-row strong{font-size:15.5px}html[data-theme] #mainView#mainView .assist-row p{margin:3px 0 0;color:var(--quiet) !important;font-size:13.5px;line-height:1.75}
 .assist-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.assist-tools:empty{display:none}
+html[data-theme] #mainView#mainView #assistModel{width:270px !important;max-width:100%}
 .assist-pick{display:flex;padding:4px;border:1px solid var(--border);border-radius:20px;background:var(--elevated)}
 .assist-pick button{min-height:34px;padding:0 16px;border:0;border-radius:16px;background:none;color:var(--quiet);font-size:13.5px}
 .assist-pick button[aria-pressed=true]{background:var(--control-fill);color:var(--control-on);font-weight:600}

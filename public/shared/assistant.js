@@ -335,7 +335,9 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       state(name,{reason='',detail='',mode=''}={}){
         now=name;sleepWhy=name==='asleep'?reason:'';if(name==='asleep')hint='';
         else if(name==='listening'&&mode==='local'&&reason)hint=reason==='no-key'?text('سامعك بصوت ويندوز. للصوت الطبيعي حط مفتاح Gemini من الإعدادات','Listening, with a Windows voice. For a natural voice add a Gemini key in settings'):reason==='limit'?text('حد Gemini خلص دلوقتي، فبكمّل بصوت ويندوز','The Gemini limit is used up for now, so I go on with a Windows voice'):reasonText(reason,text)+' '+text('بكمّل بصوت ويندوز.','I go on with a Windows voice.')+(detail?' ('+detail+')':'');
-        else if(mode==='gemini')hint='';
+        else if(mode==='gemini')hint=reason==='cap-near'?text('قربت على حد الإنفاق الشهري. لو مفتاحك مجاني، علّم عليه في الإعدادات','You are close to the monthly limit. If your key is free, say so in settings'):'';
+        // The voice does not change without a word about it, and the way to change it back is beside it.
+        if(name==='listening'&&reason.startsWith('cap')){toast(reason==='cap'?text('المساعد وصل لحد الإنفاق الشهري، فالصوت بقى صوت ويندوز. غيّره من إعدادات المساعد','The assistant reached the monthly limit, so it now uses a Windows voice. Change this in its settings'):hint);scene.actions(`<button type="button" data-talk="settings">${e(text('إعدادات الحد','Limit settings'))}</button>`);}
         if(name==='asleep'&&reason==='quiet'){finish();if(!called.wake)toast(reasonText('quiet',text));return;}
         paint();if(['asleep','opening'].includes(name))wakeup.refresh();}}});
 
