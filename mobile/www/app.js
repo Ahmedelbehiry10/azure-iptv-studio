@@ -1,0 +1,157 @@
+/* Infinity Studio in the hand: the invitation, the ticket, the seat and the room. One film surface goes through all of them. */
+import {read,enter} from './invite.js';
+import {room} from './room.js';
+import {shell} from './shell.js';
+import {el,button,round,face,letter,tint,seats,choice,sheet,closeSheet,note,icon} from './ui.js';
+const body=document.body,html=document.documentElement,ui=document.querySelector('#ui'),film=document.querySelector('#film'),video=film.querySelector('video'),wideScreen=()=>innerWidth>innerHeight||innerWidth>=760;
+const LOOKS=[['cinema','السينما'],['gold','الليلي'],['stark','ستارك'],['gate','البوابة'],['grid','الفضائي'],['gallery','المعرض'],['day','النهاري']];
+const kept=(k,d)=>{try{return {...d,...JSON.parse(localStorage.getItem('infinity.'+k)||'{}')};}catch{return d;}},save=(k,v)=>{try{localStorage.setItem('infinity.'+k,JSON.stringify(v));}catch{}};
+const me=kept('me',{name:'',avatar:0}),pref=kept('pref',{look:'cinema',fit:'crop',text:'normal'});let nights=kept('nights',{list:[]}).list.filter(n=>n&&n.at);
+let invite=null,line=null,about={},live=null,now='empty',lying=false,stream=null,tonight=null;
+
+/* ---- the screens ---- */
+const section=name=>{const s=el('section','s-'+name);ui.append(s);return s;},bar=(...parts)=>{const b=el('div','bar');b.append(...parts);return b;},gap=()=>el('span','round');
+const pale=look=>['day','gallery'].includes(look),logo=()=>{const i=new Image();i.className='logo';i.alt='Infinity Studio';i.src=pale(html.dataset.look)?'logo-day.svg':'logo.svg';return i;};
+const dock=on=>{const n=el('nav','dock g');for(const [k,i,l] of [['empty','seat','السهرة'],['nights','time','سهراتي'],['me','me','أنا']]){const b=button('',l,'',()=>go(k==='empty'&&invite?'invite':k));b.innerHTML=icon(i)+l;if(k===on)b.setAttribute('aria-current','page');n.append(b);}return n;};
+const S=Object.fromEntries(['empty','scan','invite','seat','room','nights','me'].map(n=>[n,section(n)]));
+
+{const mid=el('div','start'),ways=el('div','ways'),way=(i,t,s,go)=>{const b=el('button','way g');b.type='button';b.innerHTML=icon(i);const w=el('span','',t);w.append(el('small','',s));b.append(w);b.onclick=go;return b;};
+ ways.append(way('scan','امسح الكود','من شاشة صاحبك',()=>go('scan')),way('link','الصق الرابط','لو وصلك في رسالة',paste));mid.append(el('h1','','السهرة تبدأ بدعوة'),el('p','soft','افتح الدعوة اللي وصلتك، وهتدخل على طول'),ways);S.empty.append(bar(logo()),mid,dock('empty'));}
+{const eye=el('div','eye'),cam=el('video');cam.muted=cam.playsInline=true;cam.className='cam';eye.append(el('i'));S.scan.append(cam,bar(round('home','رجوع',back),el('h2','','امسح كود الدعوة'),gap()),eye,el('p','','وجّه الكاميرا على الكود اللي في شاشة السهرة'),button('main','الصق رابط بدل الكود','',paste));}
+
+/** Reads the clipboard, and where that is refused gives a place to paste in. */
+async function paste(){
+ let text='';try{text=await shell.paste();}catch{}
+ if(open(text))return;
+ sheet('الصق رابط الدعوة',box=>{const f=el('form','ask-link'),i=el('input');i.type='url';i.dir='ltr';i.placeholder='https://';i.setAttribute('aria-label','رابط الدعوة');f.noValidate=true;const b=button('main','افتح الدعوة','',()=>{});b.type='submit';f.append(i,b);f.onsubmit=e=>{e.preventDefault();if(open(i.value))closeSheet();else note('ده مش رابط دعوة. انسخه كله من الرسالة');};box.append(el('p','soft','انسخ الرابط كله من الرسالة اللي وصلتك'),f);i.focus();});
+}
+
+/* ---- reading a code ---- */
+let camera=null,scanning=0;
+async function scan(){
+ const mine=++scanning,cam=S.scan.querySelector('.cam');
+ try{camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});}
+ catch{if(mine===scanning)note('الكاميرا مش متاحة. اسمح بيها، أو الصق الرابط');return;}
+ if(mine!==scanning)return dark();cam.srcObject=camera;await cam.play().catch(()=>{});
+ const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),eye='BarcodeDetector' in window&&!shell.native?new BarcodeDetector({formats:['qr_code']}):null;let wrong='';
+ while(mine===scanning){
+  await new Promise(ok=>setTimeout(ok,220));if(!cam.videoWidth||mine!==scanning)continue;
+  const side=Math.min(cam.videoWidth,cam.videoHeight)*.8,n=c.width=c.height=Math.min(640,Math.round(side));x.drawImage(cam,(cam.videoWidth-side)/2,(cam.videoHeight-side)/2,side,side,0,0,n,n);let text='';
+  try{
+   if(eye)text=(await eye.detect(c))[0]?.rawValue||'';
+   else{const p=x.getImageData(0,0,n,n).data;let s='';const line=new Uint8Array(n);for(let r=0;r<n;r++){for(let i=0;i<n;i++){const k=(r*n+i)*4;line[i]=(p[k]*77+p[k+1]*150+p[k+2]*29)>>8;}s+=String.fromCharCode(...line);}text=await shell.code(btoa(s),n,n);}
+  }catch{}
+  if(text&&mine===scanning&&!open(text)&&text!==wrong){wrong=text;note('الكود ده مش دعوة سهرة');}
+ }
+}
+function dark(){scanning++;camera?.getTracks().forEach(t=>t.stop());camera=null;S.scan.querySelector('.cam').srcObject=null;}
+
+/* ---- the invitation ---- */
+function open(text){
+ const got=read(text);if(!got)return false;
+ if(live){if(got.token===invite?.token)return true;leave(false);}
+ line?.close(false);invite=got;about={};fresh();const asked=line;
+ paintInvite();go('invite');
+ asked.peek().then(a=>{if(line!==asked)return;about=a;if(a.look)wear(a.look);if(a.art)poster('data:image/jpeg;base64,'+a.art);paintInvite();});return true;
+}
+function fresh(){const mine=line=enter(invite,{film:s=>mine===line&&show(s),lost:()=>mine===line&&lost()});}
+function paintInvite(){
+ const s=S.invite,low=el('div','low'),a=about;s.replaceChildren(bar(logo(),round('scan','امسح كود',()=>go('scan'))),low,dock('empty'));
+ if(a.away){low.append(el('h1','','مش واصلين للسهرة'),el('p','soft',invite.kind==='home'?'الدعوة دي على شبكة صاحبها. وصّل الموبايل على نفس الواي فاي وجرّب تاني':'راجع الإنترنت، أو اتأكد إن السهرة لسه مفتوحة'),button('main','جرّب تاني','',()=>open(invite.link)));}
+ else if(a.ended)low.append(el('h1','','السهرة قفلت'),el('p','soft','صاحبها أنهاها، أو النت قطع عندك'),button('main','ارجع للسهرة','',()=>open(invite.link)));
+ else{
+  if(a.live)low.append(el('span','live','السهرة شغالة دلوقتي'));low.append(el('h1','',a.place||(a.host?'سهرة '+a.host:'معاك دعوة')));
+  if(a.host){const who=el('div','who'),f=el('div','faces'),p=el('p','',a.title?a.host+' بيدعوك تتفرج على':a.host+' مستنيك في الغرفة');f.append(face({name:a.host,avatar:'h'}),...(a.faces||[]).slice(0,3).map(x=>face(x)));if(a.title){const t=el('strong','',a.title);t.dir='auto';p.append(t);}who.append(f,p);low.append(who);}
+  else low.append(el('p','soft','اختار اسمك وكرسيك، وصاحب السهرة هيدخّلك'));
+  low.append(button('main','اقطع تذكرتك','',()=>{paintSeat();go('seat');}));
+ }
+ const past=nights.filter(n=>n.art);if(past.length){low.append(el('h2','past-word','سهرات حضرتها'));const row=el('div','past');for(const n of past.slice(0,8)){const d=el('button');d.type='button';d.setAttribute('aria-label',n.title||'سهرة');d.style.backgroundImage=`url(${n.art})`;d.onclick=()=>go('nights');row.append(d);}low.append(row);}
+}
+function paintSeat(){
+ const s=S.seat,a=about,tick=el('form','tick g'),facts=el('div','facts'),name=el('div','name'),h=el('h1','',a.title||a.place||'سهرة خاصة');h.dir='auto';name.append(h);
+ for(const [k,v] of [['صاحب السهرة',a.host||'اللي دعاك'],['الغرفة',a.place||'سهرة خاصة'],['موجودين',a.count||'']])if(v!==''){const f=el('span','',k);const b=el('b','',v);b.dir='auto';f.append(b);facts.append(f);}
+ const label=el('label','','اسمك في الغرفة'),input=el('input');input.value=me.name;input.maxLength=32;input.placeholder='اكتب اسمك';input.autocomplete='nickname';input.enterKeyHint='go';label.append(input);
+ const pick=el('div','pick');pick.append(el('p','soft','اختار كرسيك'),seats(me.avatar,k=>{me.avatar=k;save('me',me);}));const b=button('main','ادخل السهرة','',()=>{});b.type='submit';tick.noValidate=true;
+ tick.append(facts,el('div','cut'),label,pick,b);tick.onsubmit=async e=>{
+  e.preventDefault();me.name=input.value.trim();if(!me.name){input.focus();return note('اكتب اسمك الأول');}save('me',me);b.disabled=true;input.blur();
+  // The first tap also lets the sound of the film start.
+  video.muted=false;try{await line.join({name:me.name,avatar:me.avatar});}catch(err){b.disabled=false;return note(err.status===429||err.status===409?'طلبك مستني الموافقة. جرّب كمان شوية':'الدعوة مش متاحة، أو السهرة خلصت');}
+  sitDown();
+ };
+ s.replaceChildren(bar(round('home','رجوع',back),el('h2','','تذكرتك'),gap()),name,tick);
+}
+
+/* ---- the room ---- */
+function sitDown(){
+ tonight={at:Date.now(),title:about.title||'',place:about.place||'',host:about.host||'',art:'',link:invite.link};
+ live=room({root:S.room,video,line,pref,left:()=>leave(),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
+  if(what==='full')full();if(what==='turn'){lying=!lying;shell.turn(lying);}
+  if(what==='state'){if(v.look)wear(v.look);if(!v.film&&stream){video.hidden=true;}else if(v.film&&stream&&video.hidden&&video.videoWidth)video.hidden=false;for(const k of ['title','place'])if(v[k])tonight[k]=v[k];if(v.host?.name)tonight.host=v.host.name;}
+ }});
+ shell.awake(true);fit();go('room');
+}
+function show(s){
+ stream=s;if(video.srcObject!==s)video.srcObject=s;video.hidden=false;live?.middle();
+ video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});note('المس الشاشة عشان الصوت يشتغل');addEventListener('pointerdown',()=>{video.muted=false;video.play().catch(()=>{});note('');},{once:true,capture:true});});
+}
+const fit=()=>{body.dataset.fit=pref.fit;body.classList.toggle('big-text',pref.text==='big');};
+function full(){if(wideScreen())body.classList.toggle('is-bare');else go(now==='fill'?'room':'fill');}
+/** A picture of the evening, taken from the film itself, for the list of the evenings. */
+function remember(){
+ if(!tonight||Date.now()-tonight.at<20000&&!tonight.art)return;
+ if(tonight.art)nights=[tonight,...nights.filter(n=>n.link!==tonight.link)].slice(0,24);save('nights',{list:nights});
+}
+function snap(){if(!tonight||video.hidden||!video.videoWidth)return;const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
+setInterval(snap,15000);
+function out(tell){
+ if(live){snap();remember();}live?.close();live=null;tonight=null;line?.close(tell);line=null;stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}
+}
+function leave(home=true){out(true);invite=null;about={};if(home){wear(pref.look);poster('');go('empty');}}
+/** The line is gone. The invitation stays, so one tap asks for the seat again. */
+function lost(){
+ if(!live){line?.close(false);return;}out(false);fresh();const asked=line;go('invite');
+ asked.peek().then(a=>{if(line!==asked)return;if(a.host)about=a;else about.ended=true;paintInvite();if(a.host)S.invite.querySelector('.low').prepend(el('span','live is-off','النت قطع لحظة. السهرة لسه شغالة'));});paintInvite();
+}
+
+/* ---- the evenings, and me ---- */
+function paintNights(){
+ const list=el('div','list');if(!nights.length)list.append(el('p','soft','كل سهرة تحضرها هتلاقيها هنا بصورة منها'));
+ for(const n of nights){const c=el('button','night');c.type='button';if(n.art)c.style.backgroundImage=`url(${n.art})`;const t=el('span'),s=el('strong','',n.title||n.place||'سهرة');s.dir='auto';t.append(s,el('small','',[n.host&&'مع '+n.host,new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long'}).format(n.at)].filter(Boolean).join(' · ')));c.append(t);
+  // A room lives for four hours at most.
+  c.onclick=()=>{if(Date.now()-n.at<4*3600000&&n.link)open(n.link);else sheet(n.title||'سهرة',box=>box.append(el('p','soft','السهرة دي خلصت'),button('row is-bad','امسحها من القايمة','',()=>{nights=nights.filter(x=>x!==n);save('nights',{list:nights});closeSheet();paintNights();})));};list.append(c);}
+ S.nights.replaceChildren(bar(el('h1','','سهراتي')),list,dock('nights'));
+}
+function paintMe(){
+ const list=el('div','list me'),label=el('label','','اسمك في السهرات'),input=el('input'),big=el('div','my-face');const draw=()=>{big.replaceChildren(face({name:me.name||'؟',avatar:me.avatar}));};draw();input.value=me.name;input.maxLength=32;input.placeholder='اكتب اسمك';input.oninput=()=>{me.name=input.value.trim();save('me',me);draw();};label.append(input);
+ const pick=el('div','pick');pick.append(el('p','soft','كرسيك'),seats(me.avatar,k=>{me.avatar=k;save('me',me);draw();}));
+ const looks=el('div','looks');looks.setAttribute('role','radiogroup');looks.setAttribute('aria-label','شكل التطبيق');for(const [k,t] of LOOKS){const b=el('button');b.type='button';b.dataset.look=k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(pref.look===k));b.append(el('span','',t));b.onclick=()=>{pref.look=k;save('pref',pref);wear(k);for(const x of looks.children)x.setAttribute('aria-checked',String(x===b));};looks.append(b);}
+ const p=el('div','g card');p.append(label,pick);list.append(big,p,el('h2','','شكل التطبيق'),el('p','soft','جوا السهرة بتشوف شكل صاحبها'),looks,choice('الفيلم في الشاشة الكبيرة',[['crop','مالي الشاشة'],['whole','الصورة كاملة']],pref.fit,v=>{pref.fit=v;save('pref',pref);fit();}),choice('حجم الكلام',[['normal','عادي'],['big','كبير']],pref.text,v=>{pref.text=v;save('pref',pref);fit();}));
+ S.me.replaceChildren(bar(el('h1','','أنا')),list,dock('me'));
+}
+
+/* ---- going from one to the other ---- */
+function go(s){
+ if(now==='scan'&&s!=='scan')dark();closeSheet();if(s==='nights')paintNights();if(s==='me')paintMe();if(s==='scan')scan();
+ now=s;body.dataset.s=s;edges();
+}
+/** The bars of the phone stay, but not over a film that fills the screen. */
+const edges=()=>shell.bars(!(now==='fill'||now==='room'&&innerHeight<=520&&innerWidth>innerHeight),pale(html.dataset.look)&&!['room','fill','scan'].includes(now));
+function back(){
+ if(document.querySelector('.view')){document.querySelector('.view').remove();return;}
+ if(closeSheet())return;if(now==='fill')return go('room');if(now==='room')return live?live.ask():go('empty');if(now==='seat')return go('invite');if(now==='scan'||now==='nights'||now==='me')return go(invite?'invite':'empty');
+ if(now==='invite'){line?.close(false);line=null;invite=null;wear(pref.look);poster('');return go('empty');}shell.leave();
+}
+function wear(look){if(!LOOKS.some(l=>l[0]===look)||html.dataset.look===look&&body.dataset.worn)return;body.dataset.worn='1';html.dataset.look=look;for(const i of document.querySelectorAll('.logo'))i.src=pale(look)?'logo-day.svg':'logo.svg';document.querySelector('meta[name=theme-color]').content=getComputedStyle(html).getPropertyValue('--night').trim();edges();}
+function poster(src){body.classList.toggle('has-art',!!src);html.style.setProperty('--art',src?`url("${src}")`:'var(--hall)');}
+
+/* ---- the light of the film, behind everything ---- */
+const air=document.querySelector('#aura').getContext('2d');let breathed=0,still=null;
+(function breathe(at=0){
+ requestAnimationFrame(breathe);if(at-breathed<100||document.hidden||!['seat','room','fill','invite'].includes(now))return;breathed=at;
+ if(!video.hidden&&video.videoWidth){if(video.paused)return;air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;return;}
+ const key=html.style.getPropertyValue('--art')+html.dataset.look;if(still===key)return;still=key;const m=/url\(["']?(.+?)["']?\)/.exec(getComputedStyle(film.firstElementChild).backgroundImage);if(!m)return;const i=new Image();i.onload=()=>{air.globalAlpha=1;air.drawImage(i,0,0,32,18);};i.src=m[1];
+})();
+const turned=()=>{if(now==='fill'&&wideScreen())go('room');if(!wideScreen())body.classList.remove('is-bare');if(document.activeElement?.tagName!=='INPUT')edges();};addEventListener('resize',turned);
+shell.on('back',back);shell.on('link',m=>{if(m.text&&!open(m.text))note('الرابط ده مش دعوة سهرة');});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hidden&&video.paused&&live?.state?.clock?.playing)video.play().catch(()=>{});});
+wear(pref.look);poster('');fit();go('empty');shell.ready().then(link=>{if(link&&!open(link))note('الرابط ده مش دعوة سهرة');});

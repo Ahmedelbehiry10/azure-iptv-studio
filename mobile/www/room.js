@@ -1,0 +1,161 @@
+/* The room in the hand. The rules are those of public/party/social.js, and this is only how a phone and a tablet show them. */
+import {picture,recorder,shelf,calling,named,EMOJI} from './party/media.js';
+import {voiceControls,ducking} from './party/voice.js';
+import {clockText,lateText,faceSpots} from './party/lounge.js';
+import {icon,el,button,round,face,tint,letter,choice,sheet,closeSheet,note} from './ui.js';
+import {shell} from './shell.js';
+const MOODS=['❤️','😂','👏','🔥','😮'];
+export function room({root,video,line,pref,keep,change,left}){
+ root.replaceChildren();root.innerHTML=`<div class="bar"><span class="ends"></span><button type="button" class="head"><h2 dir="auto"></h2><small></small></button><span class="ends"></span></div>
+ <div class="keys" dir="ltr"></div><div class="mid" role="status"><strong></strong><p></p><div></div></div>
+ <div class="under"><div class="asks"></div><div class="line" dir="ltr"><span class="at"></span><div class="track"><div class="on"></div><input type="range" min="0" max="1000" value="0" aria-label="مكان الفيلم"><i></i></div><span class="end"></span></div>
+ <div class="call g"><button type="button" class="open"><span class="faces"></span><span class="word">المكالمة</span></button><span class="slot"></span></div></div>
+ <div class="talk" role="log" tabindex="0"></div><div class="moods g"></div><div class="float" aria-hidden="true"></div>
+ <div class="write"><div class="names g" hidden></div><div class="emoji g" hidden></div><form class="box g"><input type="text" maxlength="240" autocomplete="off" enterkeyhint="send" aria-label="رسالة للغرفة" placeholder="اكتب للغرفة"></form>
+ <div class="tape g" hidden><i></i><b dir="ltr">0:00</b><span class="wave" dir="ltr"></span></div><button type="button" class="round mic"></button><input type="file" accept="image/*" hidden></div>`;
+ const $=s=>root.querySelector(s),body=document.body,log=$('.talk'),input=$('form input'),mid=$('.mid'),seek=$('.track input'),send_=$('.mic'),form=$('form'),tapeBox=$('.tape'),picker=$('[type=file]'),names=$('.names'),emoji=$('.emoji');
+ let state=null,base=0,last=0,serial=0,drawn=0,over=false,timer,idle,drag=null,frames=0,word='مستنيين صاحب السهرة يدخّلك',blocked,tape=null,starting=false,sending=false,counting,ends=0,playing=null,ducks=ducking(video),hideVote=0,votesKey='',phase='';
+ const [lead,tail]=root.querySelectorAll('.ends');lead.append(round('home','اخرج من السهرة',()=>ask()));tail.append(round('turn','لف الشاشة',()=>change('turn')),round('full','املى الشاشة',()=>change('full')));
+ const keys=$('.keys'),play=round('play','تشغيل',()=>toggle(),'g play');keys.append(round('back','رجوع 10 ثواني',()=>jump(-10),'jump'),play,round('next','تقديم 10 ثواني',()=>jump(10),'jump'));
+ for(const m of MOODS)$('.moods').append(button('',m,'',()=>send({op:'react',text:m})));
+ const smile=button('tool','إيموجي','smile',()=>openEmoji(emoji.hidden)),image=button('tool','ابعت صورة','image',()=>picker.click());form.append(image,smile);
+ const drop=button('tool','امسح التسجيل','bin',()=>{tape?.cancel();recording(false);});tapeBox.append(drop);
+
+ /* ---- the line to the room ---- */
+ async function send(data){
+  const n=++serial;
+  try{const s=await line.social(data);if(over||n<drawn)return;drawn=n;if(s.error)note(s.error);else if(data.op==='chat'&&input.value.trim()===data.text){input.value='';key();}if(!s.pending)render(s);}
+  catch{if(!over&&data.op!=='view')note('ما اتبعتتش. جرّب تاني');}
+ }
+ async function pulse(){
+  const q=video.getVideoPlaybackQuality?.().totalVideoFrames||0,moving=!video.hidden&&!video.paused&&(document.hidden||q!==frames);frames=q;
+  await send({op:'view',moving,here:!video.hidden&&!video.paused});if(!over)timer=setTimeout(pulse,950);
+ }
+ const person=n=>n?state?.people.find(p=>p.number===n):{number:0,name:state?.host?.name||'',avatar:'h'},self=()=>state?.people.find(p=>p.self);
+
+ /* ---- the film ---- */
+ function place(){const c=state?.clock;if(!c)return {t:0,length:0,playing:false};const t=c.t+(c.playing?(performance.now()-base)/1000:0);return {t:c.length?Math.min(t,c.length):t,length:c.length,playing:c.playing};}
+ const steers=()=>!!(state?.control&&state.film&&state.phase==='live'),steer=(act,t)=>{if(steers())send({op:'ask',act,...(t===undefined?{}:{t})});};
+ function toggle(){
+  if(!state?.control){if(video.hidden)return;if(video.paused)video.play().catch(()=>{});else video.pause();return void setTimeout(tick,60);}
+  if(state.paused&&state.manager)return void send({op:'break',paused:false});steer(place().playing?'pause':'play');
+ }
+ const jump=d=>{const n=place();if(n.length)steer('seek',Math.min(n.length-1,Math.max(0,n.t+d)));};
+ seek.oninput=()=>{drag=seek.value/1000;tick();};seek.onchange=()=>{const n=place(),t=drag*n.length;drag=null;if(n.length)steer('seek',t);};
+ function tick(){
+  if(over||!state)return;const n=place(),part=drag??(n.length?n.t/n.length:0),mine=!state.control,on=mine?!video.paused&&!video.hidden&&n.playing:n.playing;
+  if(play.dataset.is!==String(on)){play.dataset.is=on;play.innerHTML=icon(on?'pause':'play');}play.setAttribute('aria-label',on?mine?'وقّف عندي بس':'إيقاف':'تشغيل');
+  body.classList.toggle('is-running',on);keys.hidden=!state.film||state.phase!=='live'||video.hidden;for(const b of keys.querySelectorAll('.jump'))b.hidden=!steers()||!n.length;
+  if(drag===null)seek.value=Math.round(part*1000);seek.disabled=!steers()||!n.length;$('.track').style.setProperty('--at',(part*100).toFixed(2)+'%');
+  $('.line').hidden=!state.film;$('.line').classList.toggle('is-live',!n.length);$('.at').textContent=n.length?clockText(part*n.length):'مباشر';$('.end').textContent=n.length?clockText(n.length):'';
+  const row=$('.on'),width=row.clientWidth,all=[...row.children].map(f=>{const l=person(Number(f.dataset.seat))?.late;return {id:f,apart:!!l?.away&&n.length>0,part:n.length?(l?.away?l.from:part*n.length)/n.length:0};});
+  for(const [f,x] of faceSpots(all,width,28,-4))f.style.transform=`translateX(${x.toFixed(1)}px)`;
+ }
+ /** The faces that stand on the line, and those that speak in the call. */
+ function crowd(){
+  const row=$('.on'),have=new Map([...row.children].map(f=>[f.dataset.seat,f]));
+  for(const p of [person(0),...state.people]){const id=String(p.number);let f=have.get(id);have.delete(id);if(!f){f=el('button','face');f.type='button';f.dataset.seat=id;f.onclick=()=>about(p.number);row.append(f);}f.style.setProperty('--c',tint(p.avatar));f.textContent=letter(p.name);f.setAttribute('aria-label',p.name);f.classList.toggle('talks',!!state.speaking?.includes(p.number));f.classList.toggle('is-late',!!p.late?.away);}
+  for(const f of have.values())f.remove();
+  const inside=(state.inside||[]).map(person).filter(Boolean),area=$('.call .faces'),k=JSON.stringify([inside.map(p=>[p.number,p.name]),state.speaking]);
+  if(area.dataset.k!==k){area.dataset.k=k;area.replaceChildren(...inside.slice(0,5).map(p=>face(p,state.speaking?.includes(p.number)?'talks':'')));$('.call .word').textContent=!inside.length?'المكالمة':voice?.inside?'':inside.length===1?inside[0].name+' في المكالمة':inside.length+' في المكالمة';}
+ }
+
+ /* ---- the middle speaks only when there is no picture to see ---- */
+ function middle(){
+  let big='',small='',go=[];clearInterval(counting);
+  if(!state)big=word;
+  else if(state.phase==='countdown'){ends=performance.now()+state.remaining;small='الفيلم هيبدأ عند الكل مع بعض';if(state.manager)go=[['إلغاء العد',{op:'cancel'}]];const beat=()=>{const n=String(Math.max(1,Math.ceil((ends-performance.now())/1000))),b=mid.firstChild;if(b.textContent!==n){b.textContent=n;b.classList.remove('beat');void b.offsetWidth;b.classList.add('beat');}};if(phase!=='countdown')mid.firstChild.textContent='';beat();counting=setInterval(beat,120);big=null;}
+  else if(!state.film){big=state.host.name+' بيختار الفيلم';small='في الغرفة: '+[state.host.name,...state.people.map(p=>p.name)].join('، ');}
+  else if(state.phase==='lobby'){const ready=state.people.filter(p=>p.ready).length;big=ready===state.people.length?'الكل جاهز':`${ready} جاهزين من ${state.people.length}`;go.push([state.ready?'استنى، لسه':'أنا جاهز',{op:'ready',ready:!state.ready}]);if(state.canStart&&state.manager)go.push(['ابدأوا الفيلم',{op:'start'}]);}
+  else if(state.paused){big='استراحة';small='الفيلم مستنيكم';if(state.manager)go=[['كمّلوا',{op:'break',paused:false}]];}
+  else if(video.hidden)big='الفيلم بيوصل عندك';
+  const on=big!=='';body.classList.toggle('is-waiting',on);mid.classList.toggle('is-on',on);if(big!==null)mid.firstChild.textContent=big;mid.children[1].textContent=small;
+  const area=mid.lastChild,k=JSON.stringify(go);if(area.dataset.k!==k){area.dataset.k=k;area.replaceChildren(...go.map(([t,what])=>button('main',t,'',()=>send(what))));}
+ }
+ function asks(){
+  const rows=[];
+  if(steers())for(const p of state.people.filter(p=>p.late&&p.late.by>=15&&!p.self).slice(0,1))rows.push([`${p.name} متأخر ${lateText(p.late.by)}`,p.late.away?'استنّوه':'ارجعوا له',()=>bring(p)]);
+  const v=state.votes,key=JSON.stringify([rows.map(r=>r[0]+r[1]),v&&v.id!==hideVote?v:0,state.manager]),area=$('.asks');if(key===votesKey)return;votesKey=key;area.replaceChildren();
+  for(const [text,title,go] of rows){const r=el('div','ask g');r.append(el('span','',text),button('',title,'',go));area.append(r);}
+  if(!v||v.id===hideVote)return;const box=el('div','vote g'),all=v.options.reduce((n,o)=>n+o.count,0);box.append(el('h3','',v.closed?'نتيجة التصويت':'نتفرج على إيه بعده؟'));
+  v.options.forEach((o,n)=>{const b=el('button',o.mine?'is-mine':'');b.type='button';b.disabled=v.closed;b.style.setProperty('--part',all?o.count/all:0);const s=el('span','',o.text);s.dir='auto';b.append(s,el('b','',o.count));b.setAttribute('aria-pressed',String(o.mine));b.onclick=()=>send({op:'vote',vote:v.id,choice:n});box.append(b);});
+  if(v.closed)box.append(button('quiet','إخفاء','',()=>{hideVote=v.id;votesKey='';asks();}));else if(state.manager)box.append(button('quiet','اقفل التصويت','',()=>send({op:'closeVote',vote:v.id})));area.append(box);
+ }
+ const bring=p=>{send({op:'ask',act:'wait',who:p.number});send({op:'forget',number:p.number});};
+
+ /* ---- the words ---- */
+ function message(m,first){
+  const p=person(m.number),mine=!!p?.self,row=el('div','say'+(mine?' me':'')+(m.reaction?' mood':'')),bubble=el('div','text'),who=el('b','',mine?'':m.name),me=self()?.name;row.dataset.seq=m.seq;row.style.setProperty('--c',tint(p?.avatar));who.dir='auto';
+  if(!mine){row.append(face({name:m.name,avatar:p?.avatar}));bubble.append(who);}
+  if(m.media)bubble.append(m.media.kind==='voice'?spoken(m):photo(m));
+  else{const t=el('p');t.dir='auto';for(const part of m.reaction?[{text:m.text}]:named(m.text,[state.host.name,...state.people.map(p=>p.name)])){if(!part.name)t.append(part.text);else{t.append(el('mark','',part.text));if(part.name===me&&!mine){row.classList.add('to-me');if(!first)note(m.name+' بيناديك');}}}bubble.append(t);}
+  bubble.onclick=e=>{if(!e.target.closest('button'))more(m,mine);};row.append(bubble);log.append(row);while(log.childElementCount>120)log.firstChild.remove();
+ }
+ function more(m,mine){
+  const rows=[];if(m.at!=null&&steers())rows.push(['روحوا للحظة دي',()=>steer('seek',Math.max(0,m.at-2))]);if(mine||state.manager)rows.push(['امسح الرسالة',()=>send({op:'erase',seq:m.seq}),'is-bad']);if(!rows.length)return;
+  sheet(mine?'رسالتك':m.name,box=>{for(const [t,go,c] of rows)box.append(button('row '+(c||''),t,'',()=>{closeSheet();go();}));});
+ }
+ function rise(m){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<4;i++){const b=el('b','',m.text);b.style.setProperty('--x',(Math.random()*70-35).toFixed(0)+'px');b.style.animationDelay=i*150+'ms';b.style.fontSize=[36,26,32,24][i]+'px';$('.float').append(b);setTimeout(()=>b.remove(),3600);}}
+ const files=shelf(line.social);
+ function spoken(m){
+  const box=el('div','voice'),b=el('button'),wave=el('span','wave'),t=el('small'),sound=new Audio();b.type='button';box.dir=wave.dir='ltr';
+  const bars=[...m.media.wave||'3'.repeat(36)].filter((_,i)=>i%2===0).map(h=>{const i=el('i');i.style.height=5+h*2.3+'px';wave.append(i);return i;});
+  const paint=()=>{const on=!sound.paused&&!sound.ended,at=sound.currentTime/m.media.length;b.innerHTML=icon(on?'pause':'play');b.setAttribute('aria-label',on?'إيقاف':'اسمع الرسالة الصوتية');bars.forEach((x,i)=>x.classList.toggle('is-on',at>0&&i/bars.length<=at));t.textContent=clockText(sound.currentTime||m.media.length);if(on)ducks.lower(600);};
+  b.onclick=async()=>{if(!sound.paused)return sound.pause();try{if(!sound.src)sound.src=await files.get(m.media.id);if(playing!==sound)playing?.pause();playing=sound;await sound.play();}catch{note('الرسالة الصوتية مش متاحة');}};
+  for(const e of ['play','pause','timeupdate'])sound.addEventListener(e,paint);sound.onended=()=>{sound.currentTime=0;paint();};paint();box.append(b,wave,t);return box;
+ }
+ function photo(m){
+  const b=el('button','photo'),img=new Image();b.type='button';b.style.aspectRatio=Math.min(2,Math.max(.7,m.media.width/m.media.height));b.setAttribute('aria-label','كبّر الصورة');img.alt='صورة من '+m.name;
+  files.get(m.media.id).then(u=>{img.src=u;b.append(img);},()=>{b.textContent='الصورة مابقتش متاحة';b.disabled=true;});
+  b.onclick=()=>{if(!img.src)return;const big=el('button','view'),i=new Image();big.type='button';big.setAttribute('aria-label','إغلاق الصورة');i.src=img.src;i.alt=img.alt;big.append(i);big.onclick=()=>big.remove();document.querySelector('#tops').append(big);};return b;
+ }
+
+ /* ---- writing ---- */
+ function key(){const on=!!input.value.trim(),is=tape?'send':on?'send':'mic';if(send_.dataset.is===is)return;send_.dataset.is=is;send_.innerHTML=icon(is);send_.setAttribute('aria-label',is==='mic'?'سجّل رسالة صوتية':'إرسال');}
+ function openEmoji(on){emoji.hidden=!on;smile.setAttribute('aria-expanded',String(on));if(on&&!emoji.childElementCount){const quick=el('div','quick');quick.append(el('span','','رد فعل'));for(const m of MOODS)quick.append(button('',m,'',()=>{send({op:'react',text:m});openEmoji(false);}));emoji.append(quick);for(const e of EMOJI)emoji.append(button('',e,'',()=>put(e)));}}
+ function put(text,from=input.selectionStart??input.value.length,to=input.selectionEnd??from){input.setRangeText(text,from,to,'end');if(input.value.length>240)input.value=input.value.slice(0,240);key();}
+ const say=()=>{const text=input.value.trim();if(!text)return;send({op:'chat',text});openEmoji(false);};
+ input.oninput=()=>{key();const c=calling(input.value,input.selectionStart),rows=!c||!state?[]:[person(0),...state.people].filter(p=>!p.self&&p.name.toLowerCase().includes(c.word.toLowerCase())).slice(0,4);names.hidden=!rows.length;names.replaceChildren(...rows.map(p=>{const b=el('button');b.type='button';b.append(face(p),el('span','',p.name));b.onclick=()=>{put('@'+p.name+' ',c.from,input.selectionStart);names.hidden=true;input.focus();};return b;}));};
+ form.onsubmit=e=>{e.preventDefault();say();};
+ input.onfocus=()=>{body.classList.add('is-typing');setTimeout(()=>{log.scrollTop=log.scrollHeight;},300);};input.onblur=()=>{body.classList.remove('is-typing');setTimeout(()=>{names.hidden=true;},180);};
+ send_.onpointerdown=e=>e.preventDefault();send_.onclick=()=>tape?finish():input.value.trim()?say():record();
+ async function post(make){if(sending)return;sending=true;root.classList.add('is-sending');try{const what=await make();if(what&&!over)await send({op:'send',...what});}catch{note('ما اتبعتتش. جرّب حاجة تانية');}finally{sending=false;root.classList.remove('is-sending');}}
+ picker.onchange=()=>{const f=picker.files[0];picker.value='';if(f)post(()=>picture(f));};
+ function recording(on){if(!on)tape=null;tapeBox.hidden=!on;form.hidden=on;key();}
+ async function record(){
+  if(tape||starting||!state)return;if(state.blocked)return note('المشرف كتمك');starting=true;openEmoji(false);const wave=tapeBox.querySelector('.wave'),time=tapeBox.querySelector('b');wave.replaceChildren();time.textContent='0:00';
+  try{const got=await recorder((s,loud)=>{time.textContent=Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');const i=el('i');i.style.height=Math.max(4,loud*28)+'px';wave.append(i);while(wave.childElementCount>40)wave.firstChild.remove();},()=>finish());if(over)return got.cancel();tape=got;recording(true);}
+  catch{note('المايك مش متاح. راجع إذن التطبيق');}finally{starting=false;}
+ }
+ function finish(){const t=tape;if(!t)return;recording(false);post(()=>t.finish());}
+
+ /* ---- the call, and the sheets ---- */
+ const sound=el('div','sound');sound.dataset.kept='';const voice=voiceControls(sound,line.call(),video,{stage:$('.slot')});
+ const openCall=()=>sheet('المكالمة والصوت',b=>b.append(sound));$('.open').onclick=openCall;
+ $('.head').onclick=()=>state&&sheet(`${state.people.length+1} في السهرة`,box=>{
+  for(const p of [person(0),...state.people]){const b=el('button','row who');b.type='button';const t=el('span');t.append(el('strong','',p.name),el('small','',[!p.number?'صاحب السهرة':state.moderator===p.number?'مشرف':'',p.self?'أنت':'',state.inside?.includes(p.number)?'في المكالمة':'',p.late?'متأخر '+lateText(p.late.by):''].filter(Boolean).join(' · ')));b.append(face(p),t);b.onclick=()=>about(p.number);box.append(b);}
+  box.append(choice('الفيلم',[['crop','مالي الشاشة'],['whole','الصورة كاملة']],pref.fit,v=>keep('fit',v)),choice('حجم الكلام',[['normal','عادي'],['big','كبير']],pref.text,v=>keep('text',v)),button('row','المكالمة والصوت','',openCall));
+ });
+ function about(n){
+  const p=person(n);if(!p)return;const rows=[];
+  if(p.late&&steers())rows.push(['ارجعوا لمكانه',()=>bring(p)]);if(n&&state.manager&&!p.self)rows.push([p.blocked?'السماح بالكلام':'كتم الصوت',()=>send({op:'restrict',number:n,blocked:!p.blocked})]);
+  sheet(p.name,box=>{const s=el('p','soft',p.late?'متأخر '+lateText(p.late.by):!n?'صاحب السهرة':state.film?'بيتفرج معاك':'في الغرفة');box.append(s);for(const [t,go] of rows)box.append(button('row',t,'',()=>{closeSheet();go();}));});
+ }
+ const ask=()=>sheet('تخرج من السهرة؟',box=>box.append(button('main','كمّل السهرة','',()=>closeSheet()),button('row is-bad','اخرج','',()=>{closeSheet();left();})));
+
+ function render(next){
+  const first=!state;state=next;base=performance.now();body.classList.add('is-in');
+  $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`+(state.place&&state.film&&state.title?` · \u2068${state.title}\u2069`:'');
+  if(blocked!==state.blocked){blocked=state.blocked;voice.restrict(!!blocked);}change('state',state);crowd();middle();asks();
+  const low=log.scrollHeight-log.scrollTop-log.clientHeight<70;let fresh=false;
+  for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);}
+  for(const seq of state.erased||[])log.querySelector(`[data-seq="${seq}"]`)?.remove();
+  if(fresh&&(low||first))log.scrollTop=log.scrollHeight;phase=state.phase;tick();
+ }
+ function wake(){body.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(body.classList.contains('is-running')&&!document.querySelector('.back')&&document.activeElement!==input&&!body.classList.contains('is-waiting'))body.classList.add('is-idle');else wake();},3400);}
+ root.addEventListener('pointerdown',wake);const clock=setInterval(tick,250);key();middle();wake();pulse();
+ const low=()=>{log.scrollTop=log.scrollHeight;},settle=new ResizeObserver(low);settle.observe(log);
+ return {ask,middle,get state(){return state;},get inside(){return voice.inside;},
+  /** The sound may wait for the first touch. */
+  close(){over=true;clearTimeout(timer);settle.disconnect();clearTimeout(idle);clearInterval(clock);clearInterval(counting);tape?.cancel();playing?.pause();ducks.restore();files.close();voice.dispose();closeSheet();sound.remove();root.replaceChildren();body.classList.remove('is-in','is-idle','is-running','is-waiting','is-typing');}};
+}

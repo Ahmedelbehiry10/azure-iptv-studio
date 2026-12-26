@@ -64,6 +64,7 @@ export async function createParty(ip,certificate){
     guests.set(id,{epoch:0,avatar,name:String(name||'ضيف').slice(0,32),last:Date.now(),joined:Date.now(),ip});
     return reply(200,{id,secure});
    }
+   if(action==='peek'&&token===invite)return reply(200,social.peek());
    const g=guests.get(token);
    // The invite travels over plain HTTP; a guest id only works from the device that joined.
    if(!g||g.ip!==ip)return reply(403);

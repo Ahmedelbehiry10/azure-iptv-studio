@@ -1,12 +1,14 @@
 /** The pictures of the places, for the servers that hand the room to the guests. */
 export const SCENES=['scenes/cinema-live.webp','scenes/cinema-rest.webp','scenes/day.webp','scenes/gallery-live.webp','scenes/gallery-rest.webp','scenes/gate-band.webp','scenes/gate-live.webp','scenes/gate-rest.webp','scenes/gold.webp','scenes/grid-live.webp','scenes/grid-rest.webp','scenes/stark-live.webp','scenes/stark-rest.webp'];
 const LOOKS=['gold','day','grid','stark','gate','cinema','gallery'],LATE=12,num=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<1e7;
+/** The still of the film on the invitation: a small JPEG, in base64. */
+const ART=120000;
 import {MEDIA} from './media.js';
 export {MEDIA};
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[],media=new Map(),erased=[];let mediaSeq=0;
- let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,moderator=0,paused=false,vote=null,pollId=0;
+ let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,pollId=0;
  function voice(data,person){
   const time=now();person.called=time;
   const users=[host,...admitted()];
@@ -82,6 +84,11 @@ export function socialRoom(guests,now=Date.now){
    erased:[...erased],messages:messages.filter(m=>m.seq>(g?.since||0))
   };
  }
+ /** What the invitation shows before anybody asks to come in: no messages and no full names of the guests. */
+ function peek(){
+  tick();
+  return {look,place,title:film?title:'',host:host.name,live:film&&phase==='live'&&!paused,count:admitted().length+1,faces:admitted().slice(0,4).map(p=>({letter:Array.from(p.name)[0]||'',avatar:p.avatar})),art:film?art:null};
+ }
  function post(author,what){
   messages.push({seq:++sequence,number:author.number||0,name:author.name,reaction:false,at:clock?.length?Math.floor(at()):null,...what});
   while(messages.length>40)media.delete(messages.shift().media?.id);
@@ -100,13 +107,14 @@ export function socialRoom(guests,now=Date.now){
    if(data.talking.includes(p.number||0))p.spoke=now();
   }
   if(g)follow(g,data);
-  if(!g&&op==='film'){film=data.on===true;if(!film)clock=null;}
+  if(!g&&op==='film'){film=data.on===true;if(!film)clock=art=null;}
   if(!g&&op==='clock'&&num(data.t)){
    const was=at(),jump=was===null||Math.abs(was-data.t)>3;
    clock={t:data.t,length:num(data.length)?data.length:0,playing:data.playing===true,at:now()};
    if(jump)for(const p of admitted()){p.stop=p.stop==null?null:data.t;p.missed=null;}
   }
   if(!g&&op==='look'&&LOOKS.includes(data.look))look=data.look;
+  if(!g&&op==='art')art=typeof data.file==='string'&&data.file.length<=ART&&/^[A-Za-z0-9+\/]+={0,2}$/.test(data.file)?data.file:null;
   if(!g&&op==='share')shared=data.all===true;
   if(!g&&op==='me')host.name=String(data.name||'').trim().slice(0,32)||'المضيف';
   if(op==='forget'&&target&&(!g||g.number===moderator)){target.missed=null;}
@@ -161,5 +169,5 @@ export function socialRoom(guests,now=Date.now){
   }
   return view(g);
  }
- return {act,view,admit,get look(){return look},live(){tick();return phase==='live'}};
+ return {act,view,peek,admit,get look(){return look},live(){tick();return phase==='live'}};
 }

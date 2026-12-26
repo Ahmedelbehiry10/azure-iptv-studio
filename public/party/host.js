@@ -128,7 +128,7 @@ function attach(){
  const picture=stream.getVideoTracks()[0];if(!picture)return status('الفيديو غير قابل للمشاركة');
  clearTimeout(r.leaving);r.stream=stream;r.film=true;r.films.add(safeTitle(filmName()));
  for(const pc of r.peers.values())for(const l of pc.lines)l.sender.replaceTrack(track(r,l.kind)).catch(()=>{});
- r.tick='';say(r,{op:'title',title:safeTitle(filmName()),sub:$('#watchContext')?.textContent.trim()||''});say(r,{op:'film',on:true});
+ r.tick='';r.still=performance.now()+2500;say(r,{op:'title',title:safeTitle(filmName()),sub:$('#watchContext')?.textContent.trim()||''});say(r,{op:'film',on:true});
  if(r.waiting&&Number.isFinite(video.duration)){r.held=true;video.pause()}
  status(!stream.getAudioTracks().length?'المصدر ده صورة من غير صوت':'');r.chat?.art('');dress();tell();
 }
@@ -167,9 +167,21 @@ async function clock(r){
  if(r.tick===k&&Math.abs(due-n.t)<1.5&&at-r.said.at<15000)return;
  r.tick=k;r.said={t:n.t,at};await r.api('social',r.owner,{data:{op:'clock',t:n.t,length:n.length,playing:n.playing}});
 }
+/** A small still of the film for the invitation, made here from the picture that plays. */
+function still(r){
+ if(!r.film||video.readyState<2||!video.videoWidth||performance.now()<(r.still||0))return;
+ r.still=performance.now()+60000;const c=document.createElement('canvas'),k=Math.min(1,960/video.videoWidth);c.width=Math.round(video.videoWidth*k);c.height=Math.round(video.videoHeight*k);
+ try{
+  const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);
+  // A film often begins in the dark: a black still says nothing, so the next one is tried soon.
+  const p=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;for(let i=0;i<p.length;i+=1604){sum+=p[i]+p[i+1]+p[i+2];n+=3;}
+  if(sum/n<18){r.still=performance.now()+6000;return;}
+  for(const q of [.72,.55,.4]){const file=c.toDataURL('image/jpeg',q).split(',')[1];if(file.length>120000)continue;say(r,{op:'art',file});break;}
+ }catch{r.still=Infinity;}
+}
 async function poll(r){
  try{
-  await clock(r);if(r!==room)return;
+  await clock(r);if(r!==room)return;still(r);
   const {members,social}=await r.api('poll',r.owner);
   if(r!==room)return;
   r.social=social;r.members=members;for(const p of social.people)r.guests.set(p.number,p.name);

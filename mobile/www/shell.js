@@ -1,0 +1,26 @@
+/* What a page cannot do by itself: reach a room on the home network, read a code, keep the screen awake. The Android shell does it.
+ * Without the shell (a browser, while the app is being made) the server of mobile/dev.mjs stands in for the first one. */
+const port=globalThis.InfinityShell,waiting=new Map(),ears=new Map();let serial=0;
+if(port)port.onmessage=({data})=>{
+ const m=JSON.parse(data);if(m.event)return void ears.get(m.event)?.(m);
+ const w=waiting.get(m.id);waiting.delete(m.id);if(w)m.error?w.no(Error(m.error)):w.ok(m);
+};
+const ask=(op,data={})=>port?new Promise((ok,no)=>{const id=++serial;waiting.set(id,{ok,no});port.postMessage(JSON.stringify({...data,id,op}));}):Promise.reject(Error('no shell'));
+ears.set('edges',({text})=>{const [top,low]=text.split(' '),s=document.documentElement.style;s.setProperty('--it',top+'px');s.setProperty('--ib',low+'px');});
+const quiet=(op,data)=>void ask(op,data).catch(()=>{});
+export const shell={
+ native:!!port,
+ on(event,go){ears.set(event,go);},
+ /** The shell answers with what waited for the page to be ready: the invitation that opened the app. */
+ ready:()=>ask('ready').then(m=>m.link||'',()=>''),
+ async signal(base,seat,body,ms=9000){
+  if(port)return ask('signal',{base,seat,body,ms});
+  const r=await fetch('/__signal',{method:'POST',body:JSON.stringify({base,seat,body}),signal:AbortSignal.timeout(ms)});return {status:r.status,text:await r.text()};
+ },
+ code:(gray,width,height)=>ask('code',{gray,width,height}).then(m=>m.text||''),
+ paste:()=>port?ask('paste').then(m=>m.text||''):navigator.clipboard.readText(),
+ awake:on=>quiet('awake',{on}),
+ /** `lying`: the phone is turned on its side, whatever its own lock says. */
+ turn:lying=>quiet('turn',{lying}),
+ bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
+};

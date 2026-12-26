@@ -83,6 +83,7 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
    if(!w)throw no(410);
    if(w==='host')return host(r,action,data);
    if(w==='guest')return guest(r,token,action,data);
+   if(action==='peek')return r.social.peek();
    if(action!=='join')throw no(403);
    // No limit on viewers. Only requests that the host has not answered are bounded, so a leaked link cannot fill the memory.
    if([...r.guests.values()].filter(g=>!g.admitted).length>=200)throw no(409);

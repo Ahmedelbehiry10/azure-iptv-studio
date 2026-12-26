@@ -1,0 +1,46 @@
+plugins { id 'com.android.application' }
+
+// The page of the app is mobile/www, and the rules of the room are the ones that the Windows app uses, from public/party.
+def pages = tasks.register('pages', Sync) {
+    into layout.buildDirectory.dir('pages')
+    from('../../www') { into 'www' }
+    from('../../../public/party') {
+        include 'rtc.js', 'call.js', 'voice.js', 'gate.js', 'mic.js', 'media.js', 'wire.js', 'lounge.js', 'scene.js', '*.woff2', 'scenes/*.webp'
+        into 'www/party'
+    }
+}
+
+android {
+    namespace = 'com.ahmedelbehiry.infinitystudio'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.ahmedelbehiry.infinitystudio'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+        versionName = '1.0.0'
+    }
+    signingConfigs {
+        release {
+            // The key is never in the repository. Without it the build is signed with the debug key of the machine.
+            if (System.getenv('SIGNING_STORE')) {
+                storeFile = file(System.getenv('SIGNING_STORE'))
+                storePassword = System.getenv('SIGNING_PASSWORD')
+                keyAlias = System.getenv('SIGNING_ALIAS')
+                keyPassword = System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig = System.getenv('SIGNING_STORE') ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('pages').get().asFile] } }
+}
+tasks.named('preBuild') { dependsOn pages }
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.18.0'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'com.google.zxing:core:3.5.3'
+}
