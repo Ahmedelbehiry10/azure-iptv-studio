@@ -208,7 +208,8 @@ final class Cast implements Tv.Screen {
             }
         }
         JSONArray all = "MEDIA_STATUS".equals(type) ? m.optJSONArray("status") : null;
-        if (all == null || all.length() == 0) return;
+        // What comes late does not bring a film back that is over.
+        if (over || all == null || all.length() == 0) return;
         JSONObject s = all.getJSONObject(0);
         String state = s.optString("playerState"), idle = s.optString("idleReason");
         if ("ERROR".equals(idle)) {

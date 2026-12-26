@@ -332,6 +332,8 @@ public class TvTest {
         assertEquals(60, loads.get(1).getDouble("currentTime"), 0);
         tv.act("pause", 0);
         until(o -> !o.optBoolean("want", true));
+        for (int i = 0; i < 100 && !said.toString().contains("\"PAUSE\""); i++) Thread.sleep(50);
+        Thread.sleep(300);
         now[0] = "IDLE";
         now[1] = "FINISHED";
         until(o -> o.optBoolean("ended"));
