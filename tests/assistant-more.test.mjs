@@ -18,7 +18,7 @@ test('the day is looked at once, and told in plain words',async()=>{
 test('the assistant works the cards, the playlists and the report with known words only',()=>{
   assert.deepEqual((({tool,move,refs})=>({tool,move,refs}))(callStep('cards',{move:'compare',refs:[1,2,'x',-4]})),{tool:'cards',move:'compare',refs:[1,2]});assert.equal(callStep('cards',{move:'format'}).move,'next');
   const p=readStep({tool:'playlist',list:'delete',text:'العيلة',confirmed:'yes'});assert.deepEqual([p.list,p.confirmed,p.refs],['delete',false,[]]);assert.equal(callStep('playlist',{list:'wipe'}).list,'names');assert.equal(readStep({tool:'news'}).tool,'news');
-  assert.match(typedRules(2026,'نور',null,'Kore'),/You are a woman/);assert.match(spokenRules(2026,{speaker:'Charon'}),/You are a man/);assert.doesNotMatch(typedRules(2026),/You are a (?:wo)?man/);
+  assert.match(typedRules(2026,'نور',null,'Leda'),/You are a young woman/);assert.match(spokenRules(2026,{speaker:'Charon'}),/You are a man/);assert.doesNotMatch(typedRules(2026),/You are a (?:young wo)?man/);assert.match(spokenRules(2026,{speaker:'Leda'}),/professional, composed/);
 });
 test('what came later is news, the first reading is not, and what is empty is looked for again',async()=>{
   const dir=await mkdtemp(join(tmpdir(),'day-'));let now=Date.UTC(2026,11,1);const none=async()=>[],lib=libraryScan({file:join(dir,'l.sqlite'),clock:()=>now,workers:0,sources:{tmdbSearch:none,cinemetaSearch:none,named:none,elcinemaSearch:none},provider:async()=>null});

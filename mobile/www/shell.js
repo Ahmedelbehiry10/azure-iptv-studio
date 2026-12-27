@@ -39,7 +39,7 @@ export const shell={
  /** The key of the assistant: read, or written when one is given. */
  mind:key=>ask('mind',key===undefined?{}:{key}).then(m=>m.key||''),
  /** The ears and the voice of the phone itself, for when Google's are not there. `listen` ends with what was said. */
- listen:(tongue,names=[])=>ask('listen',{tongue,names}),deaf:()=>quiet('deaf'),speak:(text,tongue)=>ask('speak',{text,tongue}),hush:()=>quiet('hush'),
+ listen:(tongue,names=[])=>ask('listen',{tongue,names}),deaf:()=>quiet('deaf'),speak:(text,tongue,man=false)=>ask('speak',{text,tongue,man}),hush:()=>quiet('hush'),
  /* ---- the films that are kept on the phone ---- */
  save:x=>ask('save',x),saveOffers:x=>ask('save-offers',x).then(m=>m.offers||null,()=>null),saves:()=>ask('saves').then(m=>m.list||[],()=>[]),saveDo:(save,cmd)=>ask('save-do',{save,cmd}),
  follow:list=>quiet('follow',{list}),/** Each part of the app has a list of its own, and the phone is given all of them. */

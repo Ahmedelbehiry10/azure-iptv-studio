@@ -5,10 +5,11 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Understands what is asked of this screen itself, in Arabic and in English. Whatever is not of this screen is for the assistant of Infinity Studio. */
+/** Understands what is asked of this screen itself, in Arabic and in English. Whatever it does not know is for the thinking of the assistant. */
 final class Wit {
     /** What to do, with which app, and with which number. */
     static final class Wish {
+        /** `app` is the name of the app, or the words that go with the wish. */
         final String what, app;
         final int n;
 
@@ -45,7 +46,7 @@ final class Wit {
         return Pattern.compile("(^|[ وبل])(?:ال)?" + Pattern.quote(name) + "($| )").matcher(s).find();
     }
 
-    private static String app(String s, List<String> names) {
+    static String app(String s, List<String> names) {
         String best = "";
         for (String n : names) {
             String p = plain(n);
@@ -56,12 +57,20 @@ final class Wit {
         return best;
     }
 
+    /** Several wishes in one sentence, or a long one, are better thought about than guessed. */
+    static boolean many(String words) {
+        String s = plain(words);
+        return s.split(" ").length > 7 || Pattern.compile(" (?:و(?:افتح|شغل|اجعل|خل|اخف|اظهر|ضع|ارفع|اخفض|اطف|ذكر|نبه|بعد)\\S*|ثم|وبعدين|and|then) ").matcher(s).find();
+    }
+
     /** Nothing, when the words are not about this screen. */
     static Wish of(String words, List<String> names) {
         String s = plain(words), app = app(s, names);
         Matcher d = Pattern.compile("\\d+").matcher(s);
         int n = d.find() ? Integer.parseInt(d.group().length() > 4 ? "9999" : d.group()) : 0;
         boolean off = has(s, "اخف|اخفي|اخفاء|اقفل|اغلق|اوقف|وقف|الغ|الغي|الغاء|عطل|شيل|hide|off|stop|disable|cancel|remove");
+        Matcher tube = Pattern.compile("^(?:ابحث(?: في)?(?: يوتيوب| youtube)? عن|دور على|شغل|search(?: youtube)? for|play) (.+?) (?:في|على|on|in) (?:ال)?(?:يوتيوب|youtube)$").matcher(s);
+        if (tube.find()) return new Wish("tube", tube.group(1), 0);
         if (!app.isEmpty()) {
             if (has(s, "اخف|اخفي|اخفاء|شيل|hide")) return new Wish("hide", app, 0);
             if (has(s, "اظهر|اظهار|رجع|اعد|show|unhide")) return new Wish("show", app, 0);
@@ -85,6 +94,16 @@ final class Wit {
             if (has(s, "ارفع|زد|اعل|علي|up|louder")) return new Wish("volume", "", 1000);
             if (has(s, "اخفض|قلل|وطي|down|quieter")) return new Wish("volume", "", -1000);
         }
+        if (has(s, "ذكرني|فكرني|نبهني|remind me") && n > 0 && has(s, "دقيقه|دقائق|ساعه|ساعات|minutes|minute|hour|hours")) {
+            String of = s.replaceAll("^.*?(?:دقيقه|دقائق|ساعه|ساعات|minutes|minute|hours|hour) ?", "").replaceFirst("^(?:ب|to |with )", "");
+            return new Wish("remind", of, has(s, "ساعه|ساعات|hour|hours") ? n * 60 : n);
+        }
+        if (has(s, "تذكيراتي|التذكيرات|my reminders|reminders")) return new Wish("reminders", "", 0);
+        if (has(s, "الطقس|طقس|الجو|weather")) return new Wish("weather", "", 0);
+        if (has(s, "الصلاه|الاذان|prayer|prayers")) return new Wish("prayers", "", 0);
+        if (has(s, "الساعه كم|كم الساعه|what time")) return new Wish("time", "", 0);
+        if (has(s, "مباريات|ماتشات|matches") && has(s, "اليوم|النهارده|today")) return new Wish("matches", "", 0);
+        if (s.matches("(?:وقف|اوقف|pause)(?: التشغيل| الموسيقي| music)?")) return new Wish("pause", "", 0);
         if (has(s, "اعدادات|الاعدادات|settings")) return new Wish("control", "", 0);
         if (has(s, "كل التطبيقات|التطبيقات|all apps|apps")) return new Wish("apps", "", 0);
         if (has(s, "المداخل|مداخل|inputs|hdmi")) return new Wish("inputs", "", 0);

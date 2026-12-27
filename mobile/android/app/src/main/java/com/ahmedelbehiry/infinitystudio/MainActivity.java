@@ -379,7 +379,7 @@ public final class MainActivity extends Activity {
                 voice.deaf();
                 break;
             case "speak":
-                voice.speak(ask.getString("text"), ask.optString("tongue").matches("[a-z]{2}-[A-Z]{2}") ? ask.getString("tongue") : "ar-EG", () -> say(to, back));
+                voice.speak(ask.getString("text"), ask.optString("tongue").matches("[a-z]{2}-[A-Z]{2}") ? ask.getString("tongue") : "ar-EG", ask.optBoolean("man"), () -> say(to, back));
                 return;
             case "hush":
                 voice.hush();

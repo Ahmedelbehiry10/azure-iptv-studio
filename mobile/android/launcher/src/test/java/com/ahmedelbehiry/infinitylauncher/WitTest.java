@@ -3,6 +3,8 @@ package com.ahmedelbehiry.infinitylauncher;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -35,6 +37,19 @@ public final class WitTest {
     }
 
     @Test
+    public void whatNeedsNoThinkingIsDoneAtOnce() {
+        is("ما مباريات اليوم؟", "matches", "", 0);
+        is("كيف الطقس اليوم؟", "weather", "", 0);
+        is("ذكرني بعد 20 دقيقة بالشاي", "remind", "الشاي", 20);
+        is("ذكرني بعد 2 ساعات بالدواء", "remind", "الدواء", 120);
+        is("شغل أم كلثوم على يوتيوب", "tube", "ام كلثوم", 0);
+        is("كم الساعة؟", "time", "", 0);
+        assertTrue(Wit.many("افتح يوتيوب وبعدين وطي الصوت"));
+        assertTrue(Wit.many("اجعل المظهر ليليا واخفض الصوت"));
+        assertFalse(Wit.many("اجعل المظهر ليليا"));
+    }
+
+    @Test
     public void andInEnglish() {
         is("Use the light theme", "light", "", 0);
         is("Hide YouTube", "hide", "YouTube", 0);
@@ -44,7 +59,6 @@ public final class WitTest {
     @Test
     public void whatIsNotOfThisScreenGoesOn() {
         assertNull(Wit.of("رشح لي فيلما لهذه الليلة", APPS));
-        assertNull(Wit.of("ما مباريات اليوم؟", APPS));
         assertNull(Wit.of("ما أحدث أفلام Netflix؟", APPS));
     }
 }

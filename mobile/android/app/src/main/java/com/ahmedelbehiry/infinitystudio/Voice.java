@@ -10,6 +10,8 @@ import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 
+import com.ahmedelbehiry.voice.Throat;
+
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -30,6 +32,7 @@ final class Voice implements RecognitionListener {
     private Done waiting;
     private String last = "";
     private TextToSpeech mouth;
+    private Throat throat;
     private boolean ready;
     private Runnable spoken, first;
     private int serial;
@@ -141,7 +144,7 @@ final class Voice implements RecognitionListener {
     /* ---- the voice ---- */
 
     /** `then` runs when the last word was spoken, or at once where the phone has no such voice. */
-    void speak(String text, String tongue, Runnable then) {
+    void speak(String text, String tongue, boolean man, Runnable then) {
         hush();
         spoken = then;
         String id = String.valueOf(++serial);
@@ -150,7 +153,13 @@ final class Voice implements RecognitionListener {
             Locale want = Locale.forLanguageTag(tongue);
             int can = ready ? mouth.setLanguage(want) : TextToSpeech.LANG_NOT_SUPPORTED;
             if (can < 0 && ready) can = mouth.setLanguage(new Locale(want.getLanguage()));
-            if (can < 0 || mouth.speak(text.substring(0, Math.min(text.length(), 1500)), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) over(id);
+            if (can < 0) {
+                over(id);
+                return;
+            }
+            throat.pick(want.getLanguage(), man, () -> {
+                if (id.equals(String.valueOf(serial)) && mouth.speak(text.substring(0, Math.min(text.length(), 1500)), TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) over(id);
+            });
         };
         if (mouth != null) {
             if (ready) go.run();
@@ -161,18 +170,29 @@ final class Voice implements RecognitionListener {
         mouth = new TextToSpeech(app, status -> app.runOnUiThread(() -> {
             if (mouth == null) return;
             ready = status == TextToSpeech.SUCCESS;
+            throat = new Throat(mouth, app.getSharedPreferences("throat", android.content.Context.MODE_PRIVATE), app.getCacheDir());
             if (ready) mouth.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override
                 public void onStart(String of) {}
 
                 @Override
+                public void onBeginSynthesis(String of, int hertz, int format, int channels) {
+                    throat.begins(of, hertz, format, channels);
+                }
+
+                @Override
+                public void onAudioAvailable(String of, byte[] sound) {
+                    throat.sounds(of, sound);
+                }
+
+                @Override
                 public void onDone(String of) {
-                    over(of);
+                    if (!throat.ends(of, true)) over(of);
                 }
 
                 @Override
                 public void onError(String of) {
-                    over(of);
+                    if (!throat.ends(of, false)) over(of);
                 }
 
                 @Override
@@ -200,6 +220,7 @@ final class Voice implements RecognitionListener {
     void hush() {
         serial++;
         first = null;
+        if (throat != null) throat.stop();
         if (mouth != null && ready) mouth.stop();
         Runnable then = spoken;
         spoken = null;

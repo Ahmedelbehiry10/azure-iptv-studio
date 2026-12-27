@@ -100,8 +100,8 @@ function title(){
   if(head.firstChild.textContent!==name)head.firstChild.textContent=name;if(head.lastChild.textContent!==said)head.lastChild.textContent=said;
 }
 const HELLO={
-  ar:[h=>h<5||h>=17?'مساء الخير سيدي':h<12?'صباح الخير سيدي':'أهلا سيدي','ماذا تود أن تشاهد؟'],en:[h=>h<5||h>=17?'Good evening, boss':h<12?'Good morning, boss':'Welcome back, boss','What shall we watch?'],
-  fr:[h=>h>=17||h<5?'Bonsoir, patron':'Bonjour, patron','Que regardons-nous ?'],es:[h=>h>=20||h<5?'Buenas noches, jefe':'Hola, jefe','¿Qué vemos?'],it:[h=>h>=17||h<5?'Buonasera, capo':'Buongiorno, capo','Cosa guardiamo?']
+  ar:[h=>h<5||h>=17?'مساء الخير':h<12?'صباح الخير':'أهلا','ماذا تود أن تشاهد؟'],en:[h=>h<5||h>=17?'Good evening':h<12?'Good morning':'Welcome back','What shall we watch?'],
+  fr:[h=>h>=17||h<5?'Bonsoir':'Bonjour','Que regardons-nous ?'],es:[h=>h>=20||h<5?'Buenas noches':'Hola','¿Qué vemos?'],it:[h=>h>=17||h<5?'Buonasera':'Buongiorno','Cosa guardiamo?']
 };
 /** On the home page he greets the person, and pressing him calls him. */
 function hello(){

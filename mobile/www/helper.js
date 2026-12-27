@@ -24,7 +24,7 @@ const why=r=>REASONS[r]||REASONS.service,KIND={movie:'فيلم',series:'مسلس
 let app,worker=null,serial=0,ear=null,key='',ready=null;const waits=new Map();
 const line=()=>{if(!worker){worker=new Worker('mind.js',{type:'module'});worker.onmessage=({data})=>{if(data.talk)return ear?.(data.talk);const w=waits.get(data.id);waits.delete(data.id);w?.(data.ok);};worker.onerror=()=>{for(const w of waits.values())w({ok:false,reason:'service'});waits.clear();};}return worker;};
 const ask=(op,x={})=>new Promise(ok=>{const id=++serial;waits.set(id,ok);line().postMessage({...x,op,id});}),tell=(op,x={},give=[])=>line().postMessage({...x,op},give);
-const speaker=()=>localStorage.getItem('infinity.speaker')||'Kore';
+const VOICES=[['Leda','أنثى 1'],['Aoede','أنثى 2'],['Charon','ذكر 1'],['Orus','ذكر 2']],speaker=()=>{const had=localStorage.getItem('infinity.speaker');return VOICES.some(v=>v[0]===had)?had:'Leda';},man=()=>['Charon','Orus'].includes(speaker());
 const armed=()=>ready||=shell.mind().catch(()=>'').then(async k=>{key=k;if(k)await ask('key',{key:k});return !!k;});
 
 /* ---- what it shows ---- */
@@ -181,8 +181,8 @@ async function byPhone(reason=''){
   if(!text){if(w==='quiet'&&silent++<1)continue;phone=null;now='asleep';hint=REASONS[{permission:'permission',microphone:'microphone',line:'offline',quiet:'silent',ended:'silent'}[w]||'deaf'];paint();return;}
   silent=0;if(BYE.test(text))return finish();const told=await type(text);if(phone!==me||!on)return;
   // Something was opened: the ears close, so that the film is not taken for a wish.
-  if(small||watch.on){if(told)void shell.speak(told,tongue.voice);phone=null;now='asleep';paint();return;}
-  if(told){now='speaking';aloud=told;paint();ball.level(.5);await shell.speak(told,tongue.voice).catch(()=>{});}
+  if(small||watch.on){if(told)void shell.speak(told,tongue.voice,man());phone=null;now='asleep';paint();return;}
+  if(told){now='speaking';aloud=told;paint();ball.level(.5);await shell.speak(told,tongue.voice,man()).catch(()=>{});}
  }
 }
 shell.on('heard',m=>{if(m.text)shell.heed?.({text:m.text});if(phone&&m.text){byHand=false;caption(m.text,true);}});shell.on('loudness',m=>{shell.heed?.({v:+m.text||0});if(phone&&now==='listening')ball.level(+m.text||0);});
@@ -241,7 +241,7 @@ function keyForm(done){
 function part(){
  const g=el('div','mind-part'),b=button('row','','',()=>sheet('المساعد',box=>{
   if(key)box.append(el('p','soft','يحفظ المفتاح مشفرا على هذا الهاتف، ولا يرسل إلا إلى Google'),button('row','التحدث معه','',()=>{closeSheet();open();}));else box.append(el('p','soft','يستمع إليك ويجيبك بصوته، ويبحث ويشغل. يلزم مفتاح مجاني من حسابك في Google، ويمكنك استخدام مفتاح تطبيق ويندوز نفسه'));
-  const v=el('div','choice'),l=el('div');v.append(el('span','','صوته'),l);l.setAttribute('role','radiogroup');l.setAttribute('aria-label','صوته');for(const [k,t] of [['Kore','أنثى'],['Charon','ذكر']]){const c=button('',t,'',()=>{localStorage.setItem('infinity.speaker',k);for(const x of l.children)x.setAttribute('aria-checked',String(x===c));});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(speaker()===k));l.append(c);}box.append(v);
+  const v=el('div','choice'),l=el('div');v.append(el('span','','صوته'),l);l.setAttribute('role','radiogroup');l.setAttribute('aria-label','صوته');for(const [k,t] of VOICES){const c=button('',t,'',()=>{localStorage.setItem('infinity.speaker',k);for(const x of l.children)x.setAttribute('aria-checked',String(x===c));});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(speaker()===k));l.append(c);}box.append(v);
   if(key)box.append(button('row is-bad','حذف المفتاح','',async()=>{await shell.mind('').catch(()=>{});ready=null;await armed();closeSheet();tellPart();}));else box.append(keyForm(()=>{closeSheet();tellPart();}));
  })),tellPart=()=>{b.textContent=key?'المساعد جاهز':'تشغيل المساعد';};g.append(el('h2','','المساعد'),b);tellPart();armed().then(tellPart);return g;
 }

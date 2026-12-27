@@ -20,6 +20,11 @@ public final class Shelf extends ContentProvider {
     @Override
     public Cursor query(Uri from, String[] what, String which, String[] with, String order) {
         MatrixCursor one = new MatrixCursor(new String[]{"text"});
+        // The person wants the assistant of the launcher to use the same key. Only an app with this signature reaches here.
+        if ("key".equals(from.getLastPathSegment())) {
+            one.addRow(new Object[]{new Mind(getContext()).key()});
+            return one;
+        }
         try {
             one.addRow(new Object[]{Hub.of(getContext()).shelf()});
         } catch (JSONException broken) {

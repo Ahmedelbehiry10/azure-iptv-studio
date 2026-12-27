@@ -20,7 +20,15 @@ final class Own {
     private final SharedPreferences box;
     private JSONObject all;
 
-    Own(Context app) {
+    private static Own one;
+
+    /** One for the whole app: a reminder that rings writes here as the first screen does. */
+    static synchronized Own of(Context app) {
+        if (one == null) one = new Own(app.getApplicationContext());
+        return one;
+    }
+
+    private Own(Context app) {
         box = app.getSharedPreferences("Home", Context.MODE_PRIVATE);
         JSONObject had;
         try {

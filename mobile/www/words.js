@@ -261,8 +261,10 @@ export const WORDS=`
 التحدث معه|Talk to it|Lui parler|Parlagli|Háblale
 يستمع إليك ويجيبك بصوته، ويبحث ويشغل. يلزم مفتاح مجاني من حسابك في Google، ويمكنك استخدام مفتاح تطبيق ويندوز نفسه|It hears you, answers aloud, finds and plays. It needs a free key from your Google account; the one from the Windows app works|Il écoute, répond, cherche et lance. Il faut une clé gratuite de votre compte Google ; celle de l'app Windows convient|Ti ascolta, risponde, cerca e avvia. Serve una chiave gratuita del tuo account Google; va bene quella dell'app Windows|Te oye, responde, busca y reproduce. Necesita una clave gratis de tu cuenta de Google; sirve la de la app de Windows
 صوته|Its voice|Sa voix|La sua voce|Su voz
-أنثى|Woman|Femme|Donna|Mujer
-ذكر|Man|Homme|Uomo|Hombre
+أنثى 1|Woman 1|Femme 1|Donna 1|Mujer 1
+أنثى 2|Woman 2|Femme 2|Donna 2|Mujer 2
+ذكر 1|Man 1|Homme 1|Uomo 1|Hombre 1
+ذكر 2|Man 2|Homme 2|Uomo 2|Hombre 2
 حذف المفتاح|Delete the key|Effacer la clé|Cancella la chiave|Borrar la clave
 تشغيل المساعد|Start the assistant|Activer l'assistant|Attiva l'assistente|Activar el asistente
 أو اكتب طلبك|Or type to me|Ou écrivez-moi|O scrivimi|O escríbeme

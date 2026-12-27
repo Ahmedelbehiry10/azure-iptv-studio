@@ -59,7 +59,7 @@ test('a refused key ends the talk at once and is not tried again',async()=>{
   assert.equal(all.length,1);assert.equal(seen[0].reason,'denied');
 });
 test('speech falls back to this computer, never to another key',async()=>{
-  assert.deepEqual(await service().voice(),{mode:'local',reason:'no-key'});
+  assert.deepEqual(await service().voice(),{mode:'local',reason:'no-key',speaker:'Leda'});
   const key=s=>s==='gemini'?'g':'other';assert.equal((await service({key}).voice()).mode,'gemini');
   assert.equal((await service({key,options:{voice:'windows'}}).voice()).mode,'local');assert.equal((await service({key,options:{external:false}}).voice()).reason,'off');
   let now=Date.UTC(2026,11,1,12);const s=service({key,options:{cap:1},clock:()=>now});
@@ -84,7 +84,7 @@ test('a typed step is answered by the chosen service only',async()=>{
 test('the Windows voice answers in order and passes text only as data',async()=>{
   const written=[],child=Object.assign(new EventEmitter(),{stdout:Object.assign(new EventEmitter(),{setEncoding(){}}),stdin:Object.assign(new EventEmitter(),{write:x=>written.push(x)}),kill(){}});let args;
   const v=windowsVoice({platform:'win32',run:(_c,a)=>{args=a;return child;}}),one=v.speak('أهلا"; rm','ar'),two=v.speak('hi','en');
-  assert.doesNotMatch(args.join(' '),/rm/);assert.equal(Buffer.from(written[0],'base64').toString(),'ar\nأهلا"; rm');
+  assert.doesNotMatch(args.join(' '),/rm/);assert.equal(Buffer.from(written[0],'base64').toString(),'ar\nFemale\nأهلا"; rm');
   child.stdout.emit('data',Buffer.from('one').toString('base64')+'\n!vo');child.stdout.emit('data','ice\n');
   assert.equal(Buffer.from(await one).toString(),'one');await assert.rejects(two,/voice-voice/);v.close();
   await assert.rejects(windowsVoice({platform:'linux'}).speak('x','en'),/platform/);

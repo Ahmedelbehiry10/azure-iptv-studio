@@ -129,7 +129,7 @@ public final class Home extends Activity {
     private Tile.Gone gone1;
     private Ring ring;
     private View flies;
-    private ImageView net;
+    private Tile net;
     private Tile play, more;
     private int film, turn;
     float u = 1;
@@ -137,7 +137,6 @@ public final class Home extends Activity {
     private String worn = "";
     private String tongue = "ar", dressed = "", drawn = "";
     private JSONArray films = new JSONArray(), games = new JSONArray();
-    boolean mindful;
     private final List<Match> cards = new ArrayList<>();
     Typeface plain, bold;
     /** Every app, and those that the person wants to see. */
@@ -145,6 +144,7 @@ public final class Home extends Activity {
     private boolean first = true;
     private Runnable gone;
     Own own;
+    Diary diary;
     private Tones tones;
     private Control control;
     private Mind mind;
@@ -205,7 +205,9 @@ public final class Home extends Activity {
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> press("back"));
         plain = letters(400);
         bold = letters(600);
-        own = new Own(this);
+        own = Own.of(this);
+        diary = new Diary(this);
+        diary.arm();
         control = new Control(this);
         mind = new Mind(this);
         // A television that has just been turned on is greeted, and only then.
@@ -230,9 +232,10 @@ public final class Home extends Activity {
 
     /** The phone asked for the plugs or for the controls. */
     private void asked(Intent it) {
-        String go = it == null ? null : it.getStringExtra("go");
+        String go = it == null ? null : Intent.ACTION_ASSIST.equals(it.getAction()) ? "mind" : it.getStringExtra("go");
         if (go == null) return;
         it.removeExtra("go");
+        it.setAction(Intent.ACTION_MAIN);
         main.postDelayed(() -> lead(go), 400);
     }
 
@@ -318,7 +321,8 @@ public final class Home extends Activity {
         super.onStop();
     }
 
-    private boolean seen;
+    /** Whether this screen is in front of the person now. */
+    static volatile boolean seen;
 
     /** What moves does so only while it is seen. */
     private void run() {
@@ -503,7 +507,6 @@ public final class Home extends Activity {
             JSONObject m = g.optJSONObject(i);
             if (m != null && m.optLong("at") > now - 6 * 3600000L && m.optLong("at") < end.getTimeInMillis()) games.put(m);
         }
-        mindful = s.optBoolean("mind");
         sleep = x.optInt("sleep");
         hand = x.optBoolean("hand");
         front = x.optBoolean("front");
@@ -745,9 +748,6 @@ public final class Home extends Activity {
         day.setAlpha(0.84f);
         day.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
         put(stage, day, 1920 - EDGE - 260, 84, 260, 32);
-        net = new ImageView(this);
-        net.setOnClickListener(v -> page(Settings.ACTION_WIFI_SETTINGS));
-        put(stage, net, 1920 - EDGE - 260 - 26, 60, 38, 38);
         List<Tile> t = new ArrayList<>();
         t.add(mark("find", R.drawable.find, () -> studio("{\"find\":true}")));
         if (own.on("mind-bar", true)) {
@@ -758,7 +758,9 @@ public final class Home extends Activity {
             t.add(m);
         }
         t.add(mark("panel", R.drawable.sliders, this::panel));
-        x = 1920 - EDGE - 260 - 26 - 34 - t.size() * 74;
+        waved = "";
+        t.add(net = mark("net", R.drawable.net, () -> control.open(4)));
+        x = 1920 - EDGE - 260 - 14 - t.size() * 74;
         for (Tile one : t) {
             one.dress(look, u);
             put(stage, one, x, 46, 66, 66);
@@ -966,7 +968,7 @@ public final class Home extends Activity {
     }
 
     /** The hour of a match. One that is not today has a plus before it. */
-    private String hour(long at) {
+    String hour(long at) {
         Calendar a = Calendar.getInstance(), b = Calendar.getInstance();
         a.setTimeInMillis(at);
         return (a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR) ? "" : "+") + time(new Date(at), true);
@@ -1021,7 +1023,7 @@ public final class Home extends Activity {
         }
     }
 
-    private String time(Date at, boolean half) {
+    String time(Date at, boolean half) {
         String how = own.text("clock", "");
         boolean whole = how.isEmpty() ? DateFormat.is24HourFormat(this) : "24".equals(how);
         return new SimpleDateFormat(whole ? "H:mm" : half ? "h:mm a" : "h:mm", Locale.forLanguageTag(rtl() ? "ar-EG-u-nu-latn" : tongue())).format(at);
@@ -1033,10 +1035,22 @@ public final class Home extends Activity {
         clock.setText(time(now, false));
         day.setText(new SimpleDateFormat("EEEE d MMMM", Locale.forLanguageTag(rtl() ? "ar-EG-u-nu-latn" : tongue())).format(now));
         String way = way();
-        net.setImageDrawable(sign("cable".equals(way) ? R.drawable.plug : R.drawable.net));
-        net.setColorFilter("offline".equals(way) ? 0xffd9674f : look.text);
-        net.setContentDescription(say(way));
-        net.setAlpha("offline".equals(way) ? 0.75f : 1);
+        int waves = "wifi".equals(way) ? waves() : 3;
+        // The strength is told every few seconds. Only another picture is drawn anew.
+        if (waved.equals(way + waves)) return;
+        waved = way + waves;
+        net.mark(new Signal(way, waves), u, 40);
+        net.dress(look, u);
+        net.setContentDescription(say("net") + ", " + say(way));
+    }
+
+    private String waved = "";
+
+    /** How many of the three waves of the Wi-Fi are full now. */
+    private int waves() {
+        ConnectivityManager c = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities n = c == null ? null : c.getNetworkCapabilities(c.getActiveNetwork());
+        return n == null || Build.VERSION.SDK_INT < 29 ? 3 : Signal.waves(n.getSignalStrength());
     }
 
     private String told = "";
@@ -1206,7 +1220,7 @@ public final class Home extends Activity {
         });
     }
 
-    private static byte[] fetch(String from) {
+    static byte[] fetch(String from) {
         HttpURLConnection line = null;
         try {
             line = (HttpURLConnection) new URL(from).openConnection();
@@ -1436,7 +1450,9 @@ public final class Home extends Activity {
                 if (cat && way > 0) to = control.option();
                 else if (!cat && way < 0) to = control.cat();
             }
-            if (to != null) to.requestFocus();
+            if (to == null && "write".equals(l.kind) && "up".equals(k)) {
+                for (int i = 0; i < l.inside.getChildCount(); i++) if (l.inside.getChildAt(i) instanceof android.widget.EditText) l.inside.getChildAt(i).requestFocus();
+            } else if (to != null) to.requestFocus();
             else t.bump(plain, plain != 0 ? 0 : "up".equals(k) ? -1 : 1);
         }
     }
@@ -1500,7 +1516,7 @@ public final class Home extends Activity {
         side("options", a.name, t);
     }
 
-    private void about(String what, String app) {
+    void about(String what, String app) {
         try {
             startActivity(new Intent(what, Uri.parse("package:" + app)));
         } catch (RuntimeException none) {
@@ -1587,6 +1603,114 @@ public final class Home extends Activity {
         } catch (JSONException impossible) {
             studio(null);
         }
+    }
+
+    Safe safe() {
+        return mind.safe;
+    }
+
+    /** Where the key of the assistant is given. */
+    void keys() {
+        if (own.on("lock-set", false) && own.hasPin()) control.guard(control::keys);
+        else control.keys();
+    }
+
+    JSONArray films() {
+        return films;
+    }
+
+    JSONArray games() {
+        return games;
+    }
+
+    /** One of those that were begun, where it stopped. */
+    void resume(int which) {
+        film = which;
+        go();
+    }
+
+    boolean has(String app) {
+        try {
+            getPackageManager().getPackageInfo(app, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException none) {
+            return false;
+        }
+    }
+
+    void go(Intent it) {
+        try {
+            startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException refused) {
+            note(say("refused"));
+        }
+    }
+
+    /** Done beside the main line. What it gives back is done on that. */
+    void work(java.util.function.Supplier<Runnable> what) {
+        work.execute(() -> {
+            Runnable then = what.get();
+            main.post(() -> {
+                if (!isDestroyed()) then.run();
+            });
+        });
+    }
+
+    /** The key that the person has given Infinity Studio, when they want it used here too. Only an app with the same signature is given it. */
+    void studioKey(java.util.function.Consumer<String> then) {
+        work(() -> {
+            String key = "";
+            try (Cursor c = getContentResolver().query(Uri.parse("content://" + STUDIO + ".shelf/key"), null, null, null, null)) {
+                if (c != null && c.moveToFirst()) key = c.getString(0);
+            } catch (RuntimeException none) {
+                // It is not there, or is older.
+            }
+            String got = key;
+            return () -> then.accept(got);
+        });
+    }
+
+    /** One line that the person types. `secret` is not shown while it is typed. */
+    void write(String name, String had, boolean secret, java.util.function.Consumer<String> then) {
+        Layer l = sheet("write", name, 0);
+        android.widget.EditText field = new android.widget.EditText(this);
+        field.setTypeface(plain);
+        field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 32 * u);
+        field.setTextColor(look.text);
+        field.setSingleLine(true);
+        field.setInputType(secret ? android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : android.text.InputType.TYPE_CLASS_TEXT);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        field.setPadding(Math.round(32 * u), 0, Math.round(32 * u), 0);
+        field.setText(had);
+        GradientDrawable board = new GradientDrawable();
+        board.setColor(look.field);
+        board.setCornerRadius(24 * u);
+        board.setStroke(Math.round(3 * u), look.gold);
+        field.setBackground(board);
+        Runnable save = () -> {
+            android.view.inputmethod.InputMethodManager keys = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (keys != null) keys.hideSoftInputFromWindow(field.getWindowToken(), 0);
+            String words = field.getText().toString().trim();
+            close();
+            then.accept(words);
+        };
+        field.setOnEditorActionListener((v, how, key) -> {
+            if (key == null || key.getAction() == KeyEvent.ACTION_DOWN) save.run();
+            return true;
+        });
+        put(l.inside, field, EDGE, 190, 1300, 90);
+        Tile yes = stay(say("save"), R.drawable.tick, "", 420, save), no = stay(say("later"), R.drawable.clock, "", 420, this::close);
+        for (Tile t : new Tile[]{yes, no}) {
+            t.dress(look, u);
+            put(l.inside, t, t == yes ? EDGE : EDGE + 444, 312, 420, 80);
+            l.tiles.add(t);
+        }
+        show(l, null, 0);
+        field.requestFocus();
+        main.postDelayed(() -> {
+            android.view.inputmethod.InputMethodManager keys = getSystemService(android.view.inputmethod.InputMethodManager.class);
+            if (keys != null && field.isAttachedToWindow()) keys.showSoftInput(field, 0);
+        }, 160);
     }
 
     void studio(String go) {
@@ -1746,12 +1870,12 @@ public final class Home extends Activity {
         return out;
     }
 
-    private String label(TvInputInfo one) {
+    String label(TvInputInfo one) {
         CharSequence own = one.loadCustomLabel(this);
         return String.valueOf(own == null || own.length() == 0 ? one.loadLabel(this) : own);
     }
 
-    private void plug(TvInputInfo one) {
+    void plug(TvInputInfo one) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(one.getId())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException none) {

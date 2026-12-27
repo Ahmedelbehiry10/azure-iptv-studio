@@ -42,7 +42,7 @@ public final class Dream extends DreamService {
         try {
             JSONObject s = new JSONObject(getSharedPreferences("Home", MODE_PRIVATE).getString("shelf", "{}")).optJSONObject("shelf");
             if (s != null) {
-                look = new Own(this).on("follow", false) ? Look.of(s.optString("look")) : Look.of("night");
+                look = Own.of(this).on("follow", false) ? Look.of(s.optString("look")) : Look.of("night");
                 tongue = s.optString("tongue", "ar");
             }
         } catch (JSONException none) {

@@ -78,7 +78,7 @@ export function aiService({login,key,options,usage,works,search,client=aiClient(
   }
   /** How the next spoken conversation runs: with Gemini when its key is there and usable, otherwise on this computer. */
   async function voice(){
-    await ready;turn();const local=reason=>({mode:'local',reason});
+    await ready;turn();const local=reason=>({mode:'local',reason,speaker:set.speaker});
     if(set.voice!=='gemini')return local('');if(!set.external)return local('off');if(!key('gemini'))return local('no-key');
     if((pause.voice||0)>clock())return local('limit');if(!set.free&&spent.cost>=set.cap)return local('cap');
     return {mode:'gemini',key:key('gemini'),speaker:set.speaker,...(!set.free&&spent.cost>=set.cap*.8?{reason:'cap-near'}:{})};

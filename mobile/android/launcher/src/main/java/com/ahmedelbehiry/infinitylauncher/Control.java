@@ -257,8 +257,23 @@ final class Control {
             }
             case "mind" -> {
                 row(home.say("mind-talk"), R.drawable.mind, "", () -> home.leave("mind"));
-                row(home.say("mind-set"), R.drawable.sliders, home.say(home.mindful ? "ready" : "not-ready"), () -> home.studio("{\"mindset\":true}"));
+                row(home.say("key"), R.drawable.key, home.say(home.safe().has() ? "ready" : "not-ready"), this::keys);
+                Tile[] who = new Tile[1];
+                who[0] = home.stay(home.say("mind-who"), R.drawable.sound, home.say("who-" + at(Speech.VOICES, own.text("mind-who", ""))), WIDE, () -> {
+                    int to = (at(Speech.VOICES, own.text("mind-who", "")) + 1) % Speech.VOICES.length;
+                    home.choose("mind-who", Speech.VOICES[to]);
+                    who[0].state(home.say("who-" + to));
+                });
+                add(who[0], 80);
                 onOff("mind-voice", R.drawable.sound, "mind-voice", true, null);
+                row(home.say("city"), R.drawable.globe, own.text("city", ""), () -> home.write(home.say("city"), own.text("city", ""), false, s -> {
+                    home.choose("city", s.length() > 60 ? s.substring(0, 60) : s);
+                    refill();
+                }));
+                boolean over = Settings.canDrawOverlays(home);
+                row(home.say("bell-over"), R.drawable.bell, home.say(over ? "is-first" : "never"), () -> home.about(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, home.getPackageName()));
+                int kept = home.diary.list("facts").length() + home.diary.list("notes").length() + home.diary.list("reminders").length();
+                if (kept > 0) row(home.say("forget"), R.drawable.trash, String.valueOf(kept), this::forget);
                 onOff("mind-bar", R.drawable.eye, "mind-bar", true, this::redraw);
             }
             case "apps" -> {
@@ -367,6 +382,66 @@ final class Control {
         }
         pane.setAlpha(0);
         pane.animate().alpha(1).setDuration(160).start();
+    }
+
+    /** The same part again, after something in it was changed on another page. */
+    private void refill() {
+        int at = stood;
+        if (home.top() != layer) return;
+        fill();
+        int n = -1;
+        for (Tile t : layer.tiles) if (!"cat".equals(t.getTag()) && ++n == at) {
+            t.requestFocus();
+            return;
+        }
+        cat().requestFocus();
+    }
+
+    /** The key that the assistant thinks with: typed here, or the one that Infinity Studio already has, when the person wants that. */
+    void keys() {
+        List<Tile> t = new java.util.ArrayList<>();
+        Consumer<String> keep = k -> {
+            if (k.isEmpty()) return;
+            home.note(home.say(home.safe().save(k) ? "key-saved" : "key-bad"));
+            if (layer != null) refill();
+        };
+        t.add(home.stay(home.say("key-type"), R.drawable.brush, "", () -> {
+            home.close();
+            home.write(home.say("key-paste"), "", true, keep);
+        }));
+        if (home.has(Home.STUDIO)) t.add(home.stay(home.say("key-studio"), R.drawable.star, "", () -> {
+            home.close();
+            home.studioKey(k -> {
+                if (k.isEmpty()) home.note(home.say("key-none"));
+                else keep.accept(k);
+            });
+        }));
+        if (home.safe().has()) t.add(home.stay(home.say("key-off"), R.drawable.trash, "", () -> {
+            home.close();
+            home.safe().save("");
+            home.note(home.say("said-done"));
+            if (layer != null) refill();
+        }));
+        home.side("keys", home.say("key"), t);
+        TextView how = home.text(home.plain, 25, home.look.soft);
+        how.setLineSpacing(8 * home.u, 1);
+        how.setText(home.say("key-how"));
+        home.put(home.top().inside, how, 1920 - 700 + 56, 196 + t.size() * 94 + 24, 588, 260);
+        home.top().board.getLayoutParams().height = Math.round((196 + t.size() * 94 + 270) * home.u);
+    }
+
+    private void forget() {
+        List<Tile> t = new java.util.ArrayList<>();
+        t.add(home.stay(home.say("later"), R.drawable.clock, "", home::close));
+        t.add(home.stay(home.say("forget-yes"), R.drawable.trash, "", () -> {
+            home.close();
+            for (String s : new String[]{"facts", "notes", "reminders"}) home.diary.clear(s, "");
+            home.pass();
+            home.note(home.say("said-done"));
+            stood = Math.max(0, stood - 1);
+            refill();
+        }));
+        home.side("forget", home.say("forget"), t);
     }
 
     private static int at(String[] in, String what) {

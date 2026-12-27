@@ -42,7 +42,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.12.0'
+        versionName = '1.13.0'
     }
     // One app in two files. Each takes the place of the other on a device, since the name and the key are the same.
     flavorDimensions = ['place']
@@ -66,7 +66,7 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     testOptions { unitTests { returnDefaultValues = true; all { testLogging { events 'failed'; exceptionFormat 'full' } } } }
-    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('pages').get().asFile] } }
+    sourceSets { main { java.srcDir '../common/java'; assets.srcDirs = [layout.buildDirectory.dir('pages').get().asFile] } }
 }
 tasks.named('preBuild') { dependsOn pages }
 

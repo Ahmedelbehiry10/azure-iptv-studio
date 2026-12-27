@@ -3,7 +3,8 @@
 import {keyReason} from './ai-client.mjs';
 const HOST='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 const LIST='https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000';
-export const SPEAKERS=['Kore','Charon'];
+/** Two voices of women and two of men. The first is the usual one. */
+export const SPEAKERS=['Leda','Aoede','Charon','Orus'];
 const version=id=>Number(/(\d+(?:\.\d+)?)/.exec(id)?.[1]||0);
 /** The newest conversational model; models for translation, transcription or one language only are left out. */
 export function chooseLive(ids){
