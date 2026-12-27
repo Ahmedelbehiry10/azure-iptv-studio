@@ -83,6 +83,8 @@ export function television(x){
  shell.on('far',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}void hear(x).catch(()=>{});});
  setInterval(()=>tell(),1000);let channel='';const watchChannel=()=>{const i=watch.live?watch.row?.i:'';if(i&&i!==channel){if(channel)before=channel;channel=i;}};setInterval(watchChannel,800);
  void shell.hub().then(h=>{hub=h;},()=>{});if(sessionStorage.getItem('infinity.moved')){sessionStorage.removeItem('infinity.moved');setTimeout(()=>note('كل حاجة اتنقلت من الموبايل'),900);}
+ // The launcher wears the same look, and knows where a film was left, at once.
+ let shelfDue=0;const shelfSoon=()=>{clearTimeout(shelfDue);shelfDue=setTimeout(shelf,120);};const seen=new MutationObserver(shelfSoon);seen.observe(document.documentElement,{attributes:true,attributeFilter:['data-look','lang']});seen.observe(document.body,{attributes:true,attributeFilter:['data-s']});document.addEventListener('visibilitychange',()=>{if(document.hidden)shelf();});
  shelf();setInterval(shelf,60000);shell.on('begin',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}begin(x);});
  return {open(){hub={...hub,code:''};paint();void shell.hub(true).then(h=>{hub=h;if(app.now()==='pair')paint();},()=>note('وصّل التليفزيون على الواي فاي الأول'));},close(){void shell.hub(false).then(h=>{hub=h;},()=>{});},get phones(){return hub.phones;}};
 }

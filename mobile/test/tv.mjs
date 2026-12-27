@@ -61,7 +61,7 @@ try{
  if(!report.hand)throw Error('the home key does not open the launcher');await sleep(2500);
  report.away=!!await told('that the app is away',()=>true).then(()=>until('the word away',()=>heard.some(x=>x.op==='away')||state?.away,9000)).catch(()=>false);
  say({op:'key',k:'down'});await sleep(900);say({op:'key',k:'left'});await sleep(1500);shot('launcher-apps');await press(BACK,900);await press(UP,900);await press(RIGHT,900);shot('launcher-tools');await press(BACK,900);
- if(line.over)throw Error('the line was lost behind the launcher');say({op:'key',k:'ok'});await until('the app again',()=>front()===APP,20000);const again=await told('the begun film',s=>s.playing?.on&&s.playing.at>30,45000);report.again=again.playing.at;await sleep(3500);shot('again');
+ if(line.over)throw Error('the line was lost behind the launcher');say({op:'key',k:'ok'});await until('the app again',()=>front()===APP,20000);const again=await told('the begun film',s=>s.playing?.on&&!s.playing.wait&&s.playing.at>41,60000);report.again=again.playing.at;await sleep(3500);shot('again');
  for(const look of ['stark','gate','gallery','gold']){say({op:'set',k:'look',v:look});await sleep(1200);sh('input','keyevent','3');await until('the launcher',()=>front()===HOME);await sleep(3500);shot('launcher-'+look);adb('shell','am','start','-n',APP+'/.MainActivity');await until('the app',()=>front()===APP);await sleep(1200);}
  // The long key opens the line without a number, and a stranger stays outside.
  clearInterval(line.beat);line.close();await sleep(1200);line=await join({key});await told('its state again',s=>s.page);report.key=true;const strange=Buffer.from(key);strange[0]^=1;report.stranger=await call({host:'127.0.0.1',id:ID,name:'x',key:strange}).then(()=>'let in',()=>'outside');
