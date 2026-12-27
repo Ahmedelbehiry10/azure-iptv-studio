@@ -41,7 +41,7 @@ try{
  phone=await pageOf(9334);report.webview=await phone.run(()=>navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]);
  await until('the first screen',()=>phone.run(()=>document.body.dataset.s==='home'));await sleep(5000);shot('home');
  // A new emulator says that it has Wi-Fi some seconds before anything goes through it. The invitation waits until the phone reaches the room.
- const door=new URL(room.url);await until('the network of the emulator to reach the room',()=>{try{adb('shell',`echo | timeout 3 nc -w 2 ${door.hostname} ${door.port}`);return true;}catch{return false;}},90000);
+ const door=new URL(room.url);await until('the network of the emulator to reach the room',()=>/^HTTP/.test(adb('shell',`(printf 'GET /look HTTP/1.0\\r\\n\\r\\n'; sleep 1) | timeout 5 nc -w 3 ${door.hostname} ${door.port} || true`).toString()),90000);
  // The invitation comes from another app: from a chat on the phone, and from the page of the invitation on the tablet.
  if(process.argv[3]==='tablet')adb('shell','am','start','-a','android.intent.action.VIEW','-c','android.intent.category.BROWSABLE','-d',`'infinity-studio://open?link=${encodeURIComponent(room.url)}'`);
  else adb('shell','am','start','-a','android.intent.action.SEND','-t','text/plain','--es','android.intent.extra.TEXT',`'${room.url}'`,'-n',APP+'/.MainActivity');
