@@ -577,7 +577,7 @@ public final class Home extends Activity {
 
     /** The rows under the apps: the parts of Infinity Studio, what was begun, the channels that are loved, and the plugs. */
     private void below(boolean rtl) {
-        float y = 1030;
+        float y = 1048;
         List<Tile> t = new ArrayList<>();
         String[] parts = {"movies", "series", "live", "sports", "lists", "mind"};
         int[] signs = {R.drawable.film, R.drawable.shows, R.drawable.tv, R.drawable.ball, R.drawable.list, R.drawable.mind};
@@ -585,7 +585,7 @@ public final class Home extends Activity {
             String go = "mind".equals(parts[i]) ? "{\"mind\":true}" : "{\"page\":\"" + parts[i] + "\"}";
             t.add(key(say(parts[i]), signs[i], 264, 96, () -> studio(go)));
         }
-        y += band("Infinity Studio", t, 264, 96, y, 28, rtl);
+        y += band(say("library"), t, 264, 96, y, 28, rtl);
         t = new ArrayList<>();
         for (int i = 0; i < films.length(); i++) {
             JSONObject f = films.optJSONObject(i);
@@ -650,9 +650,10 @@ public final class Home extends Activity {
             at.leftMargin = Math.round((rtl ? 1920 - EDGE - w - i * r.step : EDGE + i * r.step) * u);
             r.box.addView(t, at);
         }
-        put(r.box, 0, y + 62, 1920, h + 62);
+        float down = tiles.get(0).keyed() ? 62 : 74;
+        put(r.box, 0, y + down, 1920, h + 62);
         rows.add(r);
-        return 62 + h + (tiles.get(0).keyed() ? 50 : 104);
+        return down + h + (tiles.get(0).keyed() ? 50 : 104);
     }
 
     /** Brings a row to the height of the eyes. Without one, the room comes back. */

@@ -28,7 +28,7 @@ final class Words {
             Map.entry("series", new String[]{"المسلسلات", "Series", "Séries", "Serie", "Series"}),
             Map.entry("live", new String[]{"القنوات", "Channels", "Chaînes", "Canali", "Canales"}),
             Map.entry("sports", new String[]{"الرياضة", "Sports", "Sports", "Sport", "Deportes"}),
-            Map.entry("lists", new String[]{"قوائم التشغيل", "Playlists", "Listes de lecture", "Playlist", "Listas"}),
+            Map.entry("lists", new String[]{"القوائم", "Playlists", "Listes", "Playlist", "Listas"}),
             Map.entry("panel", new String[]{"لوحة التليفزيون", "TV controls", "Commandes de la télé", "Comandi della TV", "Controles de la tele"}),
             Map.entry("sound", new String[]{"الصوت", "Volume", "Volume", "Volume", "Volumen"}),
             Map.entry("quiet", new String[]{"صامت", "Muted", "Muet", "Muto", "Silencio"}),
@@ -56,6 +56,7 @@ final class Words {
             Map.entry("later", new String[]{"بعدين", "Later", "Plus tard", "Più tardi", "Más tarde"}),
             Map.entry("first-ask", new String[]{"تخلّي Infinity Home الشاشة الأساسية؟", "Make Infinity Home the home screen?", "Faire d'Infinity Home l'écran d'accueil ?", "Usare Infinity Home come schermata iniziale?", "¿Usar Infinity Home como pantalla de inicio?"}),
             Map.entry("hand-need", new String[]{"عشان التليفزيون يقفل من هنا، شغّل Infinity Studio في صفحة الوصول", "To turn the TV off from here, turn on Infinity Studio under Accessibility", "Pour éteindre la télé d'ici, activez Infinity Studio dans Accessibilité", "Per spegnere la TV da qui, attiva Infinity Studio in Accessibilità", "Para apagar la tele desde aquí, activa Infinity Studio en Accesibilidad"}),
+            Map.entry("library", new String[]{"مكتبتك", "Your library", "Votre bibliothèque", "La tua libreria", "Tu biblioteca"}),
             Map.entry("missing", new String[]{"Infinity Studio مش متسطب على التليفزيون", "Infinity Studio is not installed on this TV", "Infinity Studio n'est pas installé sur cette télé", "Infinity Studio non è installato su questa TV", "Infinity Studio no está instalado en esta tele"}),
             Map.entry("refused", new String[]{"التطبيق ده ما فتحش", "This app did not open", "Cette appli ne s'est pas ouverte", "Questa app non si è aperta", "Esta app no se abrió"}));
 

@@ -57,3 +57,11 @@
 .on-tv :is(.ep-box small,.about,.plain) :is(small,span)[dir=auto],.on-tv .ep-box small{text-align:var(--side)}
 .on-tv .s-lists .scroll>.soft{margin-inline:0;padding-inline:0}
 .on-tv :is(.lead h1,.about h1,.rest>.cast,.s-lists .soft){text-align:var(--side);margin-inline:0}
+
+.on-tv .s-lists :is(.shelf,.order,.list-top){padding-inline:0}
+
+/* The room: the light is as round as the key it is on. */
+.on-tv .s-room .tool:focus{border-radius:50%}
+.on-tv .far{inset:var(--st) auto auto var(--side-gap);max-width:300px;height:40px;min-height:0}[dir=ltr].on-tv .far{inset:var(--st) var(--side-gap) auto auto}
+.on-tv body[data-s=title] .far{bottom:auto}
+.on-tv .s-room .main:not(:focus){background:rgba(12,10,9,.62);color:#fff}.on-tv .s-room .box input:focus{outline:0;box-shadow:none}.on-tv .s-room .box:focus-within{outline:2px solid #fff;outline-offset:2px}

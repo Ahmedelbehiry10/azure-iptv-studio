@@ -7,9 +7,9 @@ import {headline,number,openTitle,openNow} from './pages.js';
 import {el,button,icon,closeSheet,note} from './ui.js';
 export {onTv} from './set.js';
 import {onTv} from './set.js';
-const body=document.body,FIND='button:not(:disabled),input:not(:disabled),select,[tabindex="0"]',held=new Map();
+const body=document.body,FIND='button:not(:disabled),input:not(:disabled),select,[tabindex="0"]:not(:empty)',held=new Map();
 /** Where a page begins, best first. */
-const FIRST={home:'.rail .begun,.rail .poster,.lead .main,.ways button',movies:'.grid .poster',series:'.grid .poster',live:'.chan.is-on .chan-go,.chan-go',sports:'.start .main,.s-sports [aria-checked=true],.s-sports .scroll button',title:'.acts .main',watch:'.keys .play',find:'.seek',join:'.s-join .link-phone,.s-join input',empty:'.start button',room:'.s-room .play,.s-room button',fill:'.s-room button'};
+const FIRST={home:'.rail .begun,.rail .poster,.lead .main,.ways button',movies:'.grid .poster',series:'.grid .poster',live:'.chan.is-on .chan-go,.chan-go',sports:'.start .main,.s-sports [aria-checked=true],.s-sports .scroll button',title:'.acts .main',watch:'.keys .play',find:'.seek',join:'.s-join .link-phone,.s-join input',empty:'.start button',room:'.s-room .ask button:not(.no),.s-room .play,.s-room .main,.s-room .vote button',fill:'.s-room button'};
 let app,dock,ticking=0,wish=false;
 const shown=e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!e.closest('[hidden]'),page=()=>app.S[app.now()==='fill'?'room':app.now()];
 /** What the arrows may reach now: a sheet that is open, the assistant, or the page. */
