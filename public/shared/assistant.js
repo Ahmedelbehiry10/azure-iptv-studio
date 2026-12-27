@@ -343,6 +343,8 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     answer:async(signal,speak)=>{if(isGoodbye(heardWords,called.name,called.heard))return finish();return reply(signal,speak);},
     on:{aloud:()=>aloud,goodbye(w){if(!isGoodbye(w,called.name,called.heard))return false;finish();return true;},level(v){const n=Math.min(1,v*9);scene.level(n);mini.style.setProperty('--talk-level',n.toFixed(2));launch?.style.setProperty('--talk-level',n.toFixed(2));},duck:v=>player.duck(v),
       film:()=>Boolean(player.now()),
+      /** What the ears should expect: the language of the app, what is on the screen, and what the person watched last. */
+      hints:()=>({tongue:language(),names:[...new Set([called.name,...(shelf?.rows||[]).map(r=>nameOf(r.row)),...recent().map(r=>r.name)].filter(Boolean).map(String))].slice(0,80)}),
       heard(w,late){if(late){const m=messages.findLast(x=>x.role==='user');if(m)m.content+=w;heardWords+=w;return;}if(answer)saidDone();pointed=0;led={ref:0,at:0};alive();if(!mine)heardTurn++;mine+=w;heardWords=mine;scene.actions('');caption(mine,true);farewell();},heardAll:heardDone,
       spoken:follow,
       /** Cut short: only what was really heard is remembered. */

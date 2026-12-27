@@ -39,7 +39,8 @@ final class Voice implements RecognitionListener {
         this.ear = ear;
     }
 
-    void listen(String tongue, Done done) {
+    /** `names` are what the person is likely to say: titles, actors and teams of their own. */
+    void listen(String tongue, ArrayList<String> names, Done done) {
         deaf();
         if (!SpeechRecognizer.isRecognitionAvailable(app)) {
             done.with("", "none");
@@ -58,10 +59,12 @@ final class Voice implements RecognitionListener {
                 // People stop to think in the middle of a wish.
                 .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1600L)
                 .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1300L);
+        if (Build.VERSION.SDK_INT >= 33 && !names.isEmpty()) how.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, names);
+        // Only a sure sign changes the language: fast Egyptian is not to be taken for English.
         // A person who speaks Arabic says names in English, and the other way round.
         if (Build.VERSION.SDK_INT >= 34) {
             how.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true);
-            how.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED);
+            how.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_HIGH_PRECISION);
             ArrayList<String> both = new ArrayList<>(java.util.Arrays.asList("ar-EG", "en-US"));
             if (!both.contains(tongue)) both.add(tongue);
             how.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, both);

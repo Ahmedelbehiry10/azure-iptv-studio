@@ -190,7 +190,7 @@ const plainStore=file=>({read:async()=>existsSync(file)?JSON.parse(await readFil
 const aiHosts=process.env.AZURE_AI_TEST_HOST&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.AZURE_AI_TEST_HOST)?process.env.AZURE_AI_TEST_HOST:'';
 const aiFetch=(...args)=>metadataSource(...args);
 const chatgpt=chatgptLogin({store:sealedStore(join(DATA_DIR,'chatgpt.enc.json')),fetchImpl:aiFetch,...(aiHosts?{issuer:aiHosts}:{})});
-import {liveModel} from './desktop/gemini-live.mjs';
+import {liveModel,hearing} from './desktop/gemini-live.mjs';
 import {spokenRules,spokenTools} from './desktop/assistant-chat.mjs';
 const assistantKeys=sealedStore(join(DATA_DIR,'assistant-keys.enc.json'));let otherKeys={};
 const keysReady=assistantKeys.read().then(v=>{otherKeys=v||{};}).catch(()=>{});
@@ -208,10 +208,10 @@ export const assistantVoice={
   called:()=>assistant.called(),
   mode:async()=>{await keysReady;const {key,...v}=await assistant.voice();return v;},
   /** What a conversation needs before it can begin. The conversation itself runs beside the window, see voice-line.mjs. */
-  async prepare({history,now}={}){
+  async prepare({history,now,tongue,names}={}){
     void people().warm();void discoveries().wake();await keysReady;const v=await assistant.voice();if(v.mode!=='gemini')throw Object.assign(Error(v.reason),{reason:v.reason||'service'});
     if(liveKept?.key!==v.key||liveKept.until<Date.now())liveKept={key:v.key,until:Date.now()+6*3600000,model:await liveModel(v.key,{fetchImpl:aiFetch,...(aiHosts?{list:aiHosts+'/gemini/models?live'}:{})})};
-    return {key:v.key,model:liveKept.model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name,speaker:v.speaker}),tools:spokenTools,...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{})};
+    return {key:v.key,model:liveKept.model,speaker:v.speaker,rules:spokenRules(new Date().getFullYear(),{history,now,name:(await assistant.called()).name,speaker:v.speaker}),tools:spokenTools,ears:hearing(tongue,names),...(aiHosts?{host:aiHosts.replace('http','ws')+'/live'}:{})};
   },
   async ended(used,reason,opened){if(!opened)liveKept=null;await assistant.spoke(used,reason);}
 };

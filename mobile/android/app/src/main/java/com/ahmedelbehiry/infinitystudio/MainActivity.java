@@ -49,6 +49,7 @@ import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -357,7 +358,10 @@ public final class MainActivity extends Activity {
                 return;
             case "listen": {
                 String tongue = ask.optString("tongue").matches("[a-z]{2}-[A-Z]{2}") ? ask.getString("tongue") : "ar-EG";
-                Runnable go = () -> voice.listen(tongue, (text, why) -> {
+                JSONArray said = ask.optJSONArray("names");
+                ArrayList<String> names = new ArrayList<>();
+                for (int i = 0; said != null && i < Math.min(said.length(), 90); i++) names.add(said.optString(i));
+                Runnable go = () -> voice.listen(tongue, names, (text, why) -> {
                     try {
                         back.put("text", text).put("why", why);
                     } catch (JSONException impossible) {

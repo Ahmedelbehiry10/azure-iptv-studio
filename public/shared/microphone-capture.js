@@ -1,7 +1,16 @@
 import {echoFilter} from './echo-filter.js';
+/** Keeps what lies above the reach of the recognizer out of the sound. Without it the hiss of س and ش folds back over the words. */
+function smooth(inputRate){
+  const half=Math.max(8,Math.round(32*inputRate/48000)),size=2*half+1,cut=7400/inputRate,tap=new Float32Array(size),past=new Float32Array(size+1);let sum=0,at=0,begun=false;
+  for(let i=0;i<size;i++){const x=i-half;tap[i]=(x?Math.sin(2*Math.PI*cut*x)/(Math.PI*x):2*cut)*(.54-.46*Math.cos(2*Math.PI*i/(size-1)));sum+=tap[i];}
+  for(let i=0;i<size;i++)tap[i]/=sum;
+  const from=back=>{let v=0,k=at-1-back;for(let i=0;i<size;i++){if(k<0)k+=size+1;v+=tap[i]*past[k--];}return v;};
+  return {push(v){if(!begun){begun=true;past.fill(v);}past[at]=v;at=(at+1)%(size+1);},read:between=>between?from(0)*(1-between)+from(1)*between:from(0)};
+}
 // Deliver 100 ms frames at the sample rate used by the recognizer.
 export function pcmFrames(inputRate, emit) {
-  let frame = new Int16Array(1600), index = 0, phase = 0, sum = 0, count = 0, energy = 0;
+  let frame = new Int16Array(1600), index = 0, phase = 0, energy = 0;
+  const filter = inputRate > 16000 ? smooth(inputRate) : null;
   function write(value) {
     value = Math.max(-1, Math.min(1, value));
     frame[index++] = Math.round(value * 32767);
@@ -16,17 +25,14 @@ export function pcmFrames(inputRate, emit) {
   return samples => {
     for (const sample of samples) {
       phase += 16000;
-      if (inputRate < 16000) {
+      if (!filter) {
         while (phase >= inputRate) { phase -= inputRate; write(sample); }
         continue;
       }
-      sum += sample;
-      count++;
+      filter.push(sample);
       if (phase < inputRate) continue;
       phase -= inputRate;
-      write(sum / count);
-      sum = 0;
-      count = 0;
+      write(filter.read(phase / 16000));
     }
   };
 }

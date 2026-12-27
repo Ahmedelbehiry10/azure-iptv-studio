@@ -194,6 +194,7 @@ export const WORDS=`
 مفيش إنترنت دلوقتي|No internet right now|Pas d'Internet pour l'instant|Niente internet ora|Sin internet ahora
 خدمة جوجل مش بترد دلوقتي. جرّب تاني|Google is not answering. Try again|Google ne répond pas. Réessayez|Google non risponde. Riprova|Google no responde. Inténtalo de nuevo
 اسمح بالمايك من إعدادات الموبايل، أو اكتبلي|Allow the microphone in the phone settings, or type to me|Autorisez le micro dans les réglages, ou écrivez-moi|Consenti il microfono nelle impostazioni, o scrivimi|Permite el micrófono en los ajustes, o escríbeme
+كلّمني من ريموت الموبايل، أو اكتبلي هنا|Talk to me from the remote on your phone, or type here|Parle-moi depuis la télécommande du téléphone, ou écris ici|Parlami dal telecomando del telefono, o scrivi qui|Háblame desde el mando del móvil, o escribe aquí
 المايك مش شغال. اكتبلي|The microphone is not working. Type to me|Le micro ne marche pas. Écrivez-moi|Il microfono non va. Scrivimi|El micrófono no funciona. Escríbeme
 قفلت لما سكتنا. ناديني وقت ما تحب|I closed when it went quiet. Call me any time|Je me suis tu dans le silence. Appelez-moi quand vous voulez|Mi sono chiuso nel silenzio. Chiamami quando vuoi|Me cerré al quedar en silencio. Llámame cuando quieras
 الموبايل ده مفيهوش خدمة تسمع الكلام. اكتبلي|This phone has no speech service. Type to me|Pas de service vocal ici. Écrivez-moi|Qui manca il servizio vocale. Scrivimi|Este móvil no tiene servicio de voz. Escríbeme
@@ -230,10 +231,12 @@ export const WORDS=`
 الماتش أهو|Here is the match|Voici le match|Ecco la partita|Aquí está el partido
 {} ماتشات، قلّب فيهم|{} matches, look through them|{} matchs à parcourir|{} partite da scorrere|{} partidos para ver
 مش لاقي ماتشات بالوصف ده|No matches like that|Aucun match de ce genre|Nessuna partita così|No hay partidos así
-قولي اسم فيلم أو مسلسل أو ممثل، أو نوع زي كوميدي وأكشن، وأنا أجيبه|Name a film, a series or an actor, or a genre like comedy or action, and I'll find it|Dites un film, une série, un acteur ou un genre comme comédie ou action|Dimmi un film, una serie, un attore o un genere come commedia o azione|Dime una película, serie o actor, o un género como comedia o acción
-أهلًا بيك! نفسك تتفرج على إيه؟|Hello! What would you like to watch?|Bonjour ! Qu'avez-vous envie de voir ?|Ciao! Cosa vuoi guardare?|¡Hola! ¿Qué te apetece ver?
-العفو، تحت أمرك|You're welcome|Avec plaisir|Prego|De nada
-أنا مساعدك. قولي اسم فيلم أو ممثل أو نوع، أو ماتش النهارده، وأنا أجيبه وأشغّله|I'm your assistant. Name a film, an actor, a genre or today's match, and I'll find and play it|Je suis votre assistant. Dites un film, un acteur, un genre ou le match du jour, je le trouve et le lance|Sono il tuo assistente. Dimmi un film, un attore, un genere o la partita di oggi e te lo avvio|Soy tu asistente. Dime una película, actor, género o el partido de hoy y lo pongo
+شكلي سمعت غلط. قولي اسم فيلم أو ممثل، أو حتى مزاجك: ضحك، أكشن، رعب|I think I misheard. Name a film or an actor, or just your mood: laughs, action, scares|J'ai dû mal entendre. Dis-moi un film, un acteur, ou juste ton humeur : rire, action, frissons|Mi sa che ho capito male. Dimmi un film, un attore, o solo il tuo umore: risate, azione, brividi|Creo que oí mal. Dime una película, un actor, o solo tu ánimo: risas, acción, miedo
+يا أهلًا! ها، نتفرج على إيه؟|Hey there! So, what are we watching?|Salut ! Alors, on regarde quoi ?|Ehi, ciao! Allora, cosa guardiamo?|¡Hola, hola! ¿Qué vemos hoy?
+أهلًا أهلًا! مزاجك عايز إيه النهارده؟|Hello, hello! What are you in the mood for?|Coucou ! Tu as envie de quoi aujourd'hui ?|Ciao ciao! Di che umore sei oggi?|¡Buenas! ¿Qué te apetece hoy?
+على إيه بس، ده احنا أهل|Any time, that's what friends are for|Mais de rien, c'est naturel|Ma figurati, siamo amici|De nada, para eso estamos
+ولا يهمك، المهم تتبسط|No worries, just enjoy it|Pas de souci, profites-en bien|Tranquillo, basta che ti diverta|Tranquilo, tú disfruta
+أنا اللي شايلك المكتبة كلها هنا. قولي فيلم أو ممثل أو نوع، أو ماتش النهارده، وسيب الباقي عليّا|I look after the whole library here. Name a film, an actor, a genre or today's match, and leave the rest to me|Je m'occupe de toute la vidéothèque. Dis-moi un film, un acteur, un genre ou le match du jour, et je fais le reste|Mi occupo io di tutta la videoteca. Dimmi un film, un attore, un genere o la partita di oggi, al resto penso io|Yo cuido toda la videoteca. Dime una película, un actor, un género o el partido de hoy, y déjame el resto
 مفيش حاجة شغالة دلوقتي|Nothing is playing|Rien en lecture|Niente in riproduzione|No hay nada en marcha
 حاضر|Sure|D'accord|Va bene|Claro
 دي آخر حاجات كنت بتتفرج عليها|What you watched last|Vos dernières lectures|Le ultime cose viste|Lo último que viste
@@ -244,13 +247,13 @@ export const WORDS=`
 ده {}. مش لاقي نوعه مكتوب عشان أجيب زيه|This is {}. Its genre is not written, so I can't find similar ones|Voici {}. Son genre n'est pas indiqué|Ecco {}. Il genere non è indicato|Es {}. No tiene género para buscar parecidos
 زي {}: {}، أولهم {}|Like {}: {}, first {}|Comme {} : {}, d'abord {}|Come {}: {}, primo {}|Como {}: {}, primero {}
 مالقيتش حاجة زي {}|Nothing like {} found|Rien de semblable à {}|Niente di simile a {}|Nada parecido a {}
-دوّرت على «{}» ومالقيتوش في اشتراكك|I looked for “{}” and it is not in your subscription|« {} » n'est pas dans votre abonnement|Ho cercato “{}”: non è nel tuo abbonamento|Busqué «{}» y no está en tu suscripción
-مفيش حاجة بالوصف ده في اشتراكك|Nothing like that in your subscription|Rien de tel dans votre abonnement|Niente di simile nel tuo abbonamento|Nada así en tu suscripción
-بشغّل {}|Playing {}|Lecture de {}|Avvio {}|Poniendo {}
-مالقيتش «{}» بالظبط. تقصد حاجة من دول؟|“{}” not found exactly. Did you mean one of these?|« {} » introuvable. Peut-être l'un de ceux-ci ?|“{}” non trovato. Intendevi uno di questi?|No está «{}» exactamente. ¿Quizá uno de estos?
-لقيته: {}|Found it: {}|Trouvé : {}|Trovato: {}|Encontrado: {}
+قلبت الدنيا على «{}» ومش موجود في اشتراكك. نجرّب اسم تاني؟|I turned the place upside down for “{}”, but it's not in your subscription. Try another name?|J'ai tout retourné pour « {} », mais ce n'est pas dans ton abonnement. Un autre nom ?|Ho messo tutto sottosopra per “{}”, ma non è nel tuo abbonamento. Un altro nome?|Lo he revuelto todo por «{}», pero no está en tu suscripción. ¿Probamos otro nombre?
+دوّرت كويس ومفيش حاجة بالوصف ده عندك. نغيّر الطلب شوية؟|I looked hard and there's nothing like that here. Shall we change it a little?|J'ai bien cherché, rien de tel ici. On change un peu la demande ?|Ho cercato bene, qui non c'è niente così. Cambiamo un po' la richiesta?|He buscado bien y no hay nada así. ¿Cambiamos un poco la petición?
+حالًا! بشغّلك {}|Right away! Playing {}|Tout de suite ! Je lance {}|Subito! Faccio partire {}|¡Ya mismo! Pongo {}
+مش لاقي «{}» بالظبط. قصدك حاجة من دول؟|I can't find exactly “{}”. Did you mean one of these?|Pas trouvé « {} » exactement. C'était l'un de ceux-ci ?|Non trovo proprio “{}”. Intendevi uno di questi?|No encuentro «{}» tal cual. ¿Era uno de estos?
+أهو، لقيته: {}|Here it is: {}|Le voilà : {}|Eccolo: {}|Aquí está: {}
 {}، أولهم {}|{}, first {}|{}, d'abord {}|{}, primo {}|{}, primero {}
-حصلت مشكلة وأنا بدوّر. جرّب تاني|Something went wrong while searching. Try again|Un problème pendant la recherche. Réessayez|Problema durante la ricerca. Riprova|Hubo un problema al buscar. Inténtalo de nuevo
+اتلخبطت وأنا بدوّر. قولها تاني كده؟|I got mixed up while looking. Say that again?|Je me suis emmêlé en cherchant. Tu répètes ?|Mi sono confuso cercando. Me lo ripeti?|Me he liado buscando. ¿Lo repites?
 مفتاح Gemini|Gemini key|Clé Gemini|Chiave Gemini|Clave de Gemini
 اللي نسخته مش مفتاح|What you copied is not a key|Ce n'est pas une clé|Quello copiato non è una chiave|Lo copiado no es una clave
 هات مفتاح مجاني من جوجل|Get a free key from Google|Obtenir une clé gratuite chez Google|Ottieni una chiave gratis da Google|Consigue una clave gratis de Google

@@ -23,9 +23,12 @@ export async function liveModel(key,{fetchImpl=fetch,list=LIST}={}){
   const model=chooseLive((data?.models||[]).filter(m=>m.supportedGenerationMethods?.includes('bidiGenerateContent')).map(m=>String(m.name).replace(/^models\//,'')));
   if(!model)throw Object.assign(Error('none-listed'),{reason:'none-listed'});return model;
 }
+/** What the ears expect. Without it the service guesses the language anew in each sentence, and takes fast Egyptian for something else. */
+export const hearing=(tongue='',names=[])=>({languageCodes:[...new Set([({ar:'ar-EG',en:'en-US',fr:'fr-FR',it:'it-IT',es:'es-ES'})[tongue]||'ar-EG','ar-EG','en-US'])],customVocabulary:[...new Set([...(Array.isArray(names)?names:[]).map(x=>String(x??'').replace(/[\u0000-\u001f<>]/g,' ').trim().slice(0,60)).filter(x=>x.length>1).slice(0,85),...COMMON])]});
+const COMMON=['شغّل','رشّحلي','مسلسل','الحلقة','الموسم','ترجمة','كوميدي','أكشن','رعب','الأهلي','الزمالك','عادل إمام','بي إن سبورت'];
 /** `pause` is how long a person may be silent in the middle of a sentence. */
-export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST,Socket=WebSocket,clock=Date.now,pause=600}){
-  let ws=null,open=false,over=false,handle='',leaving=false,tries=0,heardMs=0,saidMs=0,turnOpen=false,told=false;
+export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST,Socket=WebSocket,clock=Date.now,pause=800,ears=null}){
+  let ws=null,open=false,over=false,handle='',leaving=false,tries=0,heardMs=0,saidMs=0,turnOpen=false,told=false,hints=ears;
   const send=packet=>{if(open&&ws?.readyState===1)ws.send(JSON.stringify(packet));};
   function finish(reason,detail=''){if(over)return;over=true;open=false;const old=ws;ws=null;try{old?.close(1000);}catch{}emit({type:'closed',reason,detail:String(detail).slice(0,200),used:used()});}
   const used=()=>({heard:Math.round(heardMs/1000),said:Math.round(saidMs/1000)});
@@ -33,12 +36,14 @@ export function liveSession({key,model,rules,tools,speaker='Kore',emit,host=HOST
     open=false;leaving=false;const mine=ws=new Socket(host,{headers:{'x-goog-api-key':key}}),timer=setTimeout(()=>{if(ws===mine&&!open)finish('offline');},15000);
     mine.binaryType='arraybuffer';
     mine.onopen=()=>mine.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:SPEAKERS.includes(speaker)?speaker:SPEAKERS[0]}}}},
-      systemInstruction:{parts:[{text:rules}]},tools,inputAudioTranscription:{},outputAudioTranscription:{},sessionResumption:handle?{handle}:{},contextWindowCompression:{slidingWindow:{}},realtimeInputConfig:{automaticActivityDetection:{silenceDurationMs:pause,...(pause>600?{endOfSpeechSensitivity:'END_SENSITIVITY_LOW'}:{})}}}}));
+      systemInstruction:{parts:[{text:rules}]},tools,inputAudioTranscription:hints||{},outputAudioTranscription:{},sessionResumption:handle?{handle}:{},contextWindowCompression:{slidingWindow:{}},realtimeInputConfig:{automaticActivityDetection:{prefixPaddingMs:300,silenceDurationMs:pause,...(pause>600?{endOfSpeechSensitivity:'END_SENSITIVITY_LOW'}:{})}}}}));
     mine.onmessage=({data})=>{if(ws!==mine||over)return;let m;try{m=JSON.parse(typeof data==='string'?data:Buffer.from(data).toString('utf8'));}catch{return;}read(m,timer);};
     mine.onerror=()=>{};
     mine.onclose=ev=>{
       clearTimeout(timer);if(ws!==mine||over)return;const was=open;open=false;
       const reason=closeReason(ev.code,ev.reason||'');
+      // A model that does not know the hints refuses them at the door. It is asked once more without them.
+      if(!told&&hints&&reason==='service'){hints=null;return connect();}
       // A connection lives for a limited time; the conversation goes on over a new one.
       if(handle&&(was||leaving)&&['offline','service'].includes(reason)&&tries++<3){if(turnOpen){turnOpen=false;emit({type:'interrupted'});}return connect();}
       finish(reason,ev.reason);

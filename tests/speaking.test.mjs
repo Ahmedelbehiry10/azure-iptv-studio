@@ -72,3 +72,12 @@ test('the rest of an answer that was cut is never heard, and a question written 
   s.sound(3);s.emit({type:'said',text:'باقي قديم'});assert.equal(s.out.nodes.length,0);s.emit({type:'interrupted'});s.emit({type:'turn'});s.sound(1);assert.equal(s.out.nodes.length,1);
   assert.ok(!s.log.some(x=>x.includes('قديم')));
 });
+test('on a phone the first word of a quick answer is heard, and its own echo is not',async()=>{
+  const {openEar}=await import('../public/shared/talk.js');
+  const run=(levels,talking)=>{let now=1000,n=0;const sent=[],ear=openEar({send:p=>sent.push(p[0]||0),busy:()=>n<=talking,cut:()=>sent.push('cut'),clock:()=>now});for(const l of levels){n++;now+=100;ear(new Uint8Array(4).fill(n),l);}return sent;};
+  // Ten frames of its own voice, then an answer at once: every frame of the answer goes out.
+  const quick=run([...Array(10).fill(.05),.07,.07,.07,.07,.07],10);assert.ok([11,12,13,14,15].every(n=>quick.includes(n)),quick.join());assert.ok(!quick.includes(5));
+  // The room rings on for a moment and nobody speaks: nothing of it goes out.
+  const ring=run([...Array(10).fill(.05),.03,.01,.004,.003,.003],10);assert.ok(![9,10,11,12].some(n=>ring.includes(n)),ring.join());
+  assert.ok(run([...Array(10).fill(.05),.3,.3,.3,.3],20).includes('cut'));
+});

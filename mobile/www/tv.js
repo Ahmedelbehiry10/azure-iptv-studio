@@ -36,7 +36,7 @@ function start(){
 }
 const rtl=()=>document.documentElement.dir==='rtl',toRail=dir=>dir===(rtl()?'right':'left');
 function go(dir){
- const now=lit(),root=scope();if(!now||!root.contains(now)&&!(root===page()&&dock.contains(now)))return start();
+ const now=lit(),root=scope();if(now?.matches('.mind-card')&&(dir==='left'||dir==='right'))return light(app.turnCards(dir==='left'?1:-1));if(now?.matches('.mind-card')&&dir==='down')return light(document.querySelector('.mind-acts .round'));if(!now||!root.contains(now)&&!(root===page()&&dock.contains(now)))return start();
  const flat=dir==='left'||dir==='right',on=dir==='right'||dir==='down'?1:-1;
  if(dock.contains(now)){const b=[...dock.querySelectorAll('button')].filter(shown),k=b.indexOf(now);if(!flat)return light(b[k+on]);return !toRail(dir)&&start();}
  // The rows of the first page are gone through in their order, however far one of them has been pushed.
@@ -46,7 +46,7 @@ function go(dir){
   else if(on>0)return false;}
  const a=now.getBoundingClientRect(),W=innerWidth;let best=null,least=Infinity;
  for(const e of all(root)){
-  if(e===now)continue;const r=e.getBoundingClientRect();if(!r.width)continue;let far,off;
+  if(e===now||e.matches('.mind-card:not(.is-lit)'))continue;const r=e.getBoundingClientRect();if(!r.width)continue;let far,off;
   if(flat){far=on>0?r.left-a.right:a.left-r.right;if(on>0?r.left+r.right<=a.left+a.right+4:r.left+r.right>=a.left+a.right-4)continue;off=Math.max(0,r.top-a.bottom,a.top-r.bottom);const both=Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top);if(both<Math.min(r.height,a.height)*.3)off+=60;if(off>=60&&(now.closest('.reel,.chips,.grid,.keys')||e.closest('.chips,.reel')))continue;}
   else{if(r.right<0||r.left>W)continue;far=on>0?r.top-a.bottom:a.top-r.bottom;if(on>0?r.top+r.bottom<=a.top+a.bottom+6:r.top+r.bottom>=a.top+a.bottom-6)continue;if(far<-Math.min(r.height,a.height)*.5)continue;off=Math.max(0,r.left-a.right,a.left-r.right);}
   const score=Math.max(0,far)+off*(flat?4:.6)+Math.abs((r.left+r.right-a.left-a.right)/2)*(flat?0:.08);if(score<least){least=score;best=e;}

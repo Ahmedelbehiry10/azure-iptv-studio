@@ -8,7 +8,7 @@ test('microphones at 8, 16, 44.1 and 48 kHz produce exactly 100 ms of 16 kHz mon
     const samples=new Float32Array(rate/10).fill(.5);
     feed(samples.subarray(0,113));feed(samples.subarray(113));
     assert.equal(frames.length,1);assert.equal(frames[0].pcm.length,1600);
-    assert.equal(frames[0].level,.5);assert.ok(frames[0].pcm.every(n=>n===16384));
+    assert.ok(Math.abs(frames[0].level-.5)<1e-4);assert.ok(frames[0].pcm.every(n=>Math.abs(n-16384)<=1));
   }
 });
 
@@ -35,4 +35,8 @@ test('a stalled Windows audio worklet falls back and releases microphone process
   await captureMicrophone({getAudioTracks:()=>[]},context,abort.signal,f=>frames.push(f),()=>assert.fail('unexpected error'));
   node.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(4800).fill(.4)}});
   assert.equal(frames.length,1);abort.abort();assert.equal(node.onaudioprocess,null);assert.equal(node.closed,true);
+});
+test('a hiss above the reach of the recognizer does not come back as a false sound, and speech stays whole',()=>{
+  for(const rate of [48000,44100]){const heard=f=>{const out=[],feed=pcmFrames(rate,x=>out.push(x.level));feed(Float32Array.from({length:rate},(_,i)=>.5*Math.sin(2*Math.PI*f*i/rate)));return out.slice(1).reduce((a,b)=>a+b)/(out.length-1);};
+    for(const f of [300,1000,3000,5000])assert.ok(heard(f)>.33,`${rate} ${f}`);for(const f of [9000,10000,12000])assert.ok(heard(f)<.003,`${rate} ${f}`);}
 });

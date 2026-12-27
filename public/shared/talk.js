@@ -21,6 +21,26 @@ export function sentences({onStart,onEnd,max=260,pause=8}){
   }};
 }
 
+/** A phone holds its loudspeaker beside its microphone, and nothing there takes the one out of the other. While it talks, it sends
+ *  silence: its own words would count as an interruption. Somebody who is clearly louder than it is heard, from the first word on. */
+export function openEar({send,busy,cut,clock=Date.now}){
+  let own=0,over=0,since=0,quietAt=0;const kept=[];
+  return (pcm,level)=>{
+    const talks=busy(),now=clock();
+    if(talks){if(!since){since=now;own=over=0;kept.length=0;}}
+    else if(since){since=0;quietAt=now+250;kept.splice(0,kept.length-1);}
+    if(!talks&&quietAt<=now){
+      // Somebody who answers the moment it falls silent is already speaking: the first word is not lost.
+      if(kept.length){const first=kept.splice(0);if(first.at(-1).level>.018)for(const f of first)send(f.pcm);}
+      return void send(pcm);
+    }
+    kept.push({pcm,level});if(kept.length>6)kept.shift();
+    const loud=level>Math.max(.03,own*2.2);if(loud&&now-since>500)over++;else{over=0;own=Math.max(own*.97,level);}
+    if(talks&&over>=3){for(const f of kept.splice(0))send(f.pcm);over=since=quietAt=0;cut();return;}
+    send(new Uint8Array(pcm.byteLength));
+  };
+}
+
 export function talker({api,language,history,now,answer,run,on}){
   let s=null;
   const state=(name,extra)=>on.state(name,extra);
@@ -125,19 +145,10 @@ export function talker({api,language,history,now,answer,run,on}){
         void api.talk('result',{id:e.id,name:e.name,response});
       }
     });
-    const r=await api.talk('start',{history:history(),now:now()}).catch(()=>({ok:false,reason:'service'}));if(s!==t)return false;
+    const r=await api.talk('start',{history:history(),now:now(),...(on.hints?.()||{})}).catch(()=>({ok:false,reason:'service'}));if(s!==t)return false;
     if(!r.ok){t.why=r.reason;t.off();t.off=null;return false;}
     if(!await opened){t.off?.();t.off=null;return false;}
-    // A phone holds its loudspeaker beside its microphone, and nothing there takes the one out of the other. While it talks, it sends
-    // silence: its own words would count as an interruption. Somebody who is clearly louder than it is heard, from the first word on.
-    let own=0,over=0,since=0;const kept=[];
-    const near=(pcm,level)=>{
-      const busy=t.out.busy&&!t.held;if(busy){if(!since){since=Date.now();own=over=0;kept.length=0;}}else if(since&&Date.now()-since>0){since=0;t.quietAt=Date.now()+250;}
-      if(!busy&&!(t.quietAt>Date.now())){if(kept.length)kept.length=0;return api.talkAudio(pcm);}
-      kept.push(pcm);if(kept.length>6)kept.shift();const loud=level>Math.max(.03,own*2.2);if(loud&&Date.now()-since>500)over++;else{over=0;own=Math.max(own*.97,level);}
-      if(busy&&over>=3){for(const p of kept.splice(0))api.talkAudio(p);over=0;since=0;t.quietAt=0;t.cut();return;}
-      api.talkAudio(new Uint8Array(pcm.byteLength));
-    };
+    const near=openEar({send:api.talkAudio,busy:()=>t.out.busy&&!t.held,cut:()=>t.cut()});
     t.feed=({pcm,level,voice,film})=>{
       if(on.beside)return near(pcm,level),lower(t,voice,film);
       api.talkAudio(pcm);lower(t,voice,film);if(!t.script||!t.out.busy&&!t.held)return;

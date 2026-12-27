@@ -324,7 +324,7 @@ ipcMain.handle('azure:talk',async(event,action,data)=>{
   if(action==='keep'){if(voiceSessionUntil>Date.now())voiceSessionUntil=Date.now()+600000;return;}
   if(action==='start'){
     if(Date.now()>voiceConsentUntil)throw Error('voice-consent');const mine=talk={session:null},page=event.sender;
-    try{const session=await (await spoken()).start({history:data?.history,now:data?.now},e=>{if(talk===mine&&!page.isDestroyed())page.send('azure:talkEvent',e);if(e.type==='closed'&&talk===mine)talk=null;});if(talk!==mine){session.close();return {ok:false,reason:'cancelled'};}mine.session=session;return {ok:true};}
+    try{const session=await (await spoken()).start({history:data?.history,now:data?.now,tongue:data?.tongue,names:data?.names},e=>{if(talk===mine&&!page.isDestroyed())page.send('azure:talkEvent',e);if(e.type==='closed'&&talk===mine)talk=null;});if(talk!==mine){session.close();return {ok:false,reason:'cancelled'};}mine.session=session;return {ok:true};}
     catch(error){if(talk===mine)talk=null;return {ok:false,reason:error.reason||'service'};}
   }
   if(action==='text'){talk?.session?.text(data);return;}

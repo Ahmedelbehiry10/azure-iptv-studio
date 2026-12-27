@@ -15,7 +15,10 @@ import {sense} from './sense.js';
 import {genresOf} from './desktop/smart-search.mjs';
 import {tongue,say} from './tongue.js';
 import {loose,partAt} from './shared/loose.js';
+/** The names that are likely to be said now: what the person watches and loves, what is on the screen, and what this app speaks of. */
+const likely=()=>[...new Set([...shelf.map(s=>nameOf(s.row)),...lib.going().map(s=>s.row.t),...lib.loved().slice(0,30).map(r=>r.t),...helpSports.sides(),...app.lists.all.map(p=>p.name)].map(x=>String(x||'').replace(/\[[^\]]*\]|\([^)]*\)/g,' ').replace(/\s+/g,' ').trim()).filter(x=>x.length>1&&x.length<60))].slice(0,90);
 const REASONS={'no-key':'محتاج مفتاح Gemini الأول',denied:'جوجل رفض المفتاح. راجعه في صفحة «أنا»',limit:'الحد المجاني بتاع النهارده خلص عند جوجل. جرّب كمان شوية',credit:'رصيد المفتاح خلص عند جوجل','none-listed':'المفتاح ده مالوش موديل مناسب',offline:'مفيش إنترنت دلوقتي',service:'خدمة جوجل مش بترد دلوقتي. جرّب تاني',permission:'اسمح بالمايك من إعدادات الموبايل، أو اكتبلي',microphone:'المايك مش شغال. اكتبلي',quiet:'قفلت لما سكتنا. ناديني وقت ما تحب',deaf:'الموبايل ده مفيهوش خدمة تسمع الكلام. اكتبلي',silent:'مسمعتش حاجة. دوس على المايك واتكلم'};
+if(onTv)REASONS.microphone=REASONS.deaf=REASONS.permission='كلّمني من ريموت الموبايل، أو اكتبلي هنا';
 const why=r=>REASONS[r]||REASONS.service,KIND={movie:'فيلم',series:'مسلسل',live:'قناة'},BYE=/^(?:سلام|باي|خلاص|شكرا|شكرًا|اقفل|اسكت|مع السلامه|مع السلامة|bye|goodbye|stop)(?:\s+(?:خلاص|باي|سلام|يا\s+\S+|you))?[.!؟\s]*$/i,START=[['رشّحلي فيلم لليلة','find'],['ماتشات النهارده','ball'],['كمّل اللي كنت بتفرج عليه','play'],['عندك إيه كوميدي حلو؟','smile']];
 let app,worker=null,serial=0,ear=null,key='',ready=null;const waits=new Map();
 const line=()=>{if(!worker){worker=new Worker('mind.js',{type:'module'});worker.onmessage=({data})=>{if(data.talk)return ear?.(data.talk);const w=waits.get(data.id);waits.delete(data.id);w?.(data.ok);};worker.onerror=()=>{for(const w of waits.values())w({ok:false,reason:'service'});waits.clear();};}return worker;};
@@ -24,7 +27,7 @@ const speaker=()=>localStorage.getItem('infinity.speaker')||'Kore';
 const armed=()=>ready||=shell.mind().catch(()=>'').then(async k=>{key=k;if(k)await ask('key',{key:k});return !!k;});
 
 /* ---- what it shows ---- */
-const box=el('div','mind'),veil=el('i','veil'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),tally=button('row tally','','',()=>finish()),form=el('form','talk-line'),input=el('input','seek'),call=button('summon g','نادي المساعد','',()=>open());
+const box=el('div','mind'),veil=el('i','veil'),hues=el('i','hues'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),tally=button('row tally','','',()=>finish()),form=el('form','talk-line'),input=el('input','seek'),call=button('summon g','نادي المساعد','',()=>open());
 const ball=orb(canvas);let on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',asked=false,phone=null,spent=0,voting=false,turns=0,lastHeard='',aloud='';
 const nameOf=r=>r.type==='match'?helpSports.nameOf(r.match):r.t,ways=r=>r.type==='match'?[r.match.home?.name,r.match.away?.name,r.match.title].filter(Boolean):[r.t],keyOf=r=>r.type==='match'?'m'+r.match.id:r.k+r.i;
 /** Numbers the titles. One that was found before keeps its number. */
@@ -51,14 +54,24 @@ function spoken(words,to){
 /* ---- the posters ---- */
 function show(rows){
  if(!rows.length)return;shelf=rows;lit=0;pointed='';byHand=false;openRef=0;small=false;ring.replaceChildren(...rows.map(cardOf));
- box.classList.remove('is-dealt');void ring.offsetWidth;light(0);requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('is-dealt')));paint();
+ box.classList.remove('is-dealt');void ring.offsetWidth;box.classList.add('is-dealing');clearTimeout(settled);settled=setTimeout(()=>box.classList.remove('is-dealing'),1200);light(0);requestAnimationFrame(()=>requestAnimationFrame(()=>box.classList.add('is-dealt')));paint();
 }
-function cardOf({row},k){const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.draggable=false;i.decoding='async';i.onload=()=>c.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}
+/** The light of a poster fills the room behind it. It is made small and soft once, and lies over the one before it, which goes only when nothing of it is seen:
+ * the light of the screen then never falls and rises again. */
+function glow(src){
+ const lay=c=>{if(hung!==src)return;hues.append(c);const clear=()=>{while(c.isConnected&&c.previousSibling)c.previousSibling.remove();};c.onanimationend=clear;setTimeout(clear,1400);};
+ if(!src)return lay(el('i'));const i=new Image();i.onerror=()=>lay(el('i'));i.onload=()=>{
+  // Drawn very small and then larger again, a picture is soft by itself: a filter would hold up the cards that are turning.
+  const bright=['day','gallery'].includes(app.look),of=(w,t)=>{const c=el('canvas');c.width=w;c.height=t;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';return [c,g];},[s,p]=of(9,16),[c,g]=of(54,96),k=Math.max(9/i.naturalWidth,16/i.naturalHeight),w=i.naturalWidth*k,t=i.naturalHeight*k;
+  p.drawImage(i,(9-w)/2,(16-t)/2,w,t);p.fillStyle=bright?'rgba(255,255,255,.22)':'rgba(0,0,0,.26)';p.fillRect(0,0,9,16);g.drawImage(s,-6,-6,66,108);lay(c);};i.src=src;
+}
+let settled=0;
+function cardOf({row},k){const c=el('button','mind-card'+(row.type==='match'?' is-match':row.k==='live'?' is-chan':''));c.type='button';c.setAttribute('aria-label',nameOf(row));if(row.type==='match')c.append(helpSports.duel(row.match));else{const p=el('span','pic'),src=pic(row.l,480);p.append(el('b','',Array.from(row.t)[0]||''));if(src){const i=new Image();i.alt='';i.draggable=false;i.decoding='async';i.onload=()=>i.decode().catch(()=>{}).then(()=>c.classList.add('is-in'));i.onerror=()=>i.remove();i.src=src;p.append(i);}c.append(p);}c.style.setProperty('--k',k);c.onclick=()=>{if(moved)return;if(k===lit)into(row);else{byHand=true;light(k);}};return c;}
 function light(k){
  const many=shelf.length,loop=many>3;lit=loop?(k%many+many)%many:Math.max(0,Math.min(many-1,k));[...ring.children].forEach((c,n)=>{let d=n-lit;if(loop)d=((d+Math.floor((many-1)/2))%many+many)%many-Math.floor((many-1)/2);const a=Math.abs(d),s=Math.sign(d),was=c.dataset.d;c.dataset.d=d;
   // A card that goes from one end to the other does not fly across the others: it is put there unseen.
   const jump=was!==undefined&&Math.abs(d-was)>1&&!(a<2||Math.abs(was)<2);c.classList.toggle('is-put',jump);if(jump)requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.remove('is-put')));c.style.setProperty('--x',s*(a?.62+.34*(a-1):0));c.style.setProperty('--turn',-s*Math.min(1,a)*34+'deg');c.style.setProperty('--z',-a);c.style.zIndex=20-a;c.classList.toggle('is-lit',!d);c.classList.toggle('is-far',a>2);c.tabIndex=d?-1:0;});
- const {row}=shelf[lit]||{};if(!row)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;const i=el('i');if(src)i.style.backgroundImage=`url("${src}")`;veil.append(i);for(const x of [...veil.children].slice(0,-1))setTimeout(()=>x.remove(),900);}
+ const {row}=shelf[lit]||{};if(!row)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;glow(src);}
  const h=el('strong','',nameOf(row));h.dir='auto';const facts=pieces(el('small','soft'),row.type==='match'?[]:[KIND[row.k],row.y,row.r?'★ '+row.r.toFixed(1):'']),b=voting&&row.t&&row.k!=='live'?choose(row):round('play','شغّل '+nameOf(row),()=>act(()=>play(row)));b.classList.add('is-main');acts.replaceChildren(el('span'),b);acts.firstChild.append(h,facts);
 }
 /** While a vote is being made, the key beside the poster puts the title among the choices. */
@@ -141,7 +154,7 @@ const context=()=>{const look=document.documentElement.dataset.look,manner={star
 
 /* ---- speaking ---- */
 const talk=talker({language:()=>tongue.now,history:()=>messages,now:context,answer:async()=>{},run,
- api:{talk(op,x){if(op==='arm')return armed().then(k=>({mode:'gemini',reason:k?'':'no-key'}));if(op==='start')return ask('start',{...x,speaker:speaker()});if(op==='result'){tell('result',{call:x.id,name:x.name,response:x.response});return Promise.resolve();}if(op==='text'){tell('text',{text:x});return Promise.resolve();}if(op==='stop'){if(worker)tell('stop');return Promise.resolve();}return Promise.resolve();},onTalk(go){ear=go;return()=>{if(ear===go)ear=null;};},talkAudio(pcm){tell('audio',{pcm},[pcm.buffer]);},voiceTranscribe:async()=>''},
+ api:{talk(op,x){if(op==='arm')return armed().then(k=>({mode:'gemini',reason:k?'':'no-key'}));if(op==='start')return ask('start',{...x,speaker:speaker(),tongue:tongue.now,names:likely()});if(op==='result'){tell('result',{call:x.id,name:x.name,response:x.response});return Promise.resolve();}if(op==='text'){tell('text',{text:x});return Promise.resolve();}if(op==='stop'){if(worker)tell('stop');return Promise.resolve();}return Promise.resolve();},onTalk(go){ear=go;return()=>{if(ear===go)ear=null;};},talkAudio(pcm){tell('audio',{pcm},[pcm.buffer]);},voiceTranscribe:async()=>''},
  on:{beside:true,film:()=>watch.on&&!watch.tv,aloud:()=>true,duck:low=>watch.duck(low),level:v=>{if(now==='listening')ball.level(Math.min(1,v*7));},goodbye:()=>false,heardAll(){},failed(){},
   heard(words,late){if(late){heard+=words;return;}saidDone();heard+=words;byHand=false;caption(heard.trim(),true);clearTimeout(bye);const w=heard.trim();if(BYE.test(w))bye=setTimeout(()=>{if(heard.trim()===w||!heard)finish();},900);},spoken:follow,turn(){heardDone();saidDone();led={ref:0,at:0};pointed='';},cut(words){answer=words;saidDone();},
   state(name,{reason='',mode=''}={}){
@@ -161,7 +174,7 @@ function quietPhone(){phone=null;shell.deaf();shell.hush();now='asleep';paint();
 async function byPhone(reason=''){
  if(phone)return;const me=phone={};let silent=0;if(reason==='limit'||reason==='credit')note('باقة جوجل خلصت دلوقتي. هكمّل معاك بصوت الموبايل');
  while(phone===me&&on){
-  now='listening';hint='';paint();const {text='',why:w=''}=await shell.listen(tongue.voice).catch(()=>({why:'none'}));if(phone!==me||!on)return;
+  now='listening';hint='';paint();const {text='',why:w=''}=await shell.listen(tongue.voice,likely()).catch(()=>({why:'none'}));if(phone!==me||!on)return;
   if(!text){if(w==='quiet'&&silent++<1)continue;phone=null;now='asleep';hint=REASONS[{permission:'permission',microphone:'microphone',line:'offline',quiet:'silent',ended:'silent'}[w]||'deaf'];paint();return;}
   silent=0;if(BYE.test(text))return finish();const told=await type(text);if(phone!==me||!on)return;
   // Something was opened: the ears close, so that the film is not taken for a wish.
@@ -171,7 +184,7 @@ async function byPhone(reason=''){
 }
 shell.on('heard',m=>{if(phone&&m.text){byHand=false;caption(m.text,true);}});shell.on('loudness',m=>{if(phone&&now==='listening')ball.level(+m.text||0);});
 shell.on('saying',m=>{if(phone&&aloud){const at_=+m.text||0,hit=spots(aloud,names()).filter(h=>h.at<=at_+2).at(-1);if(hit&&!byHand&&!small)bring(hit.ref);spoken(aloud,at_);ball.level(.5);}});
-function finish(){const back=voting&&on;voting=false;if(on)app.quiet?.(false);if(back)setTimeout(()=>app.vote.show(),380);if(phone)quietPhone();asked=false;clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();veil.replaceChildren();hung='';},450);}
+function finish(){const back=voting&&on;voting=false;if(on)app.quiet?.(false);if(back)setTimeout(()=>app.vote.show(),380);if(phone)quietPhone();asked=false;clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();hues.replaceChildren();hung='';},450);}
 
 /* ---- typing ---- */
 /** Gives back what was said in answer, so that the phone can speak it. No message is left without a word. */
@@ -189,6 +202,7 @@ async function type(words){
   }return told;
  }finally{if(busy===me){busy=null;now='asleep';paint();}}
 }
+let said_=0;const any=(...x)=>x[said_++%x.length];
 const COUNT=n=>n===1?'لقيت واحد':n===2?'لقيت اتنين':n<11?`لقيت ${n}`:`لقيت ${n} عمل`,DID={pause:'وقّفته',resume:'كمّلنا',forward:'قدّمت شوية',back:'رجّعت شوية',louder:'عليت الصوت',quieter:'وطّيت الصوت',next:'الحلقة اللي بعدها',close:'قفلته'};
 /** Without the model the phone finds out by itself what was meant, does it, and says so. */
 async function plain(words,reason=''){
@@ -197,9 +211,9 @@ async function plain(words,reason=''){
   if(voting){const w=words.trim();if(/^(?:ا?بد[أا]|يلا ابدأ|start)(?:\s+(?:ال)?تصويت|\s+the vote|\s+vote)?$/i.test(w)){const r=await choices('vote_start',{});return tell(r.ok?'التصويت بدأ':'محتاجين اختيارين على الأقل');}if(shelf.length&&/^(?:ضيف|ضيفه|ضيفها|حطه|حطها|اختاره|ده|add|add it)(?:\s+(?:ده|دي|للتصويت))?$/i.test(w)){const ok=app.vote.add(shelf[lit].row);light(lit);paint();return tell(ok?'ضفته للتصويت':'التصويت لحد خمس اختيارات');}}
   const t=helpSports.askedTable(words);if(t){const r=await helpSports.standings(t);if(r.ok){shrink();return tell(`ده ${t.view==='tree'?'مخطط':'ترتيب'} ${r.competition}`);}return tell('مش لاقي جدول بالاسم ده. قول اسم البطولة كامل');}
   const m=helpSports.asked(words);if(m){const r=await helpSports.look({when:m.when||'today',text:m.text}).catch(()=>({}));if(r.rows?.length)return put(r.rows.map(match=>({type:'match',match})),r.rows.length===1?'الماتش أهو':`${r.rows.length} ماتشات، قلّب فيهم`);return tell('مش لاقي ماتشات بالوصف ده');}
-  const w=sense(words);if(!w)return tell(reason&&!['no-key','unclear'].includes(reason)?why(reason):'قولي اسم فيلم أو مسلسل أو ممثل، أو نوع زي كوميدي وأكشن، وأنا أجيبه');
-  if(w.hello)return tell('أهلًا بيك! نفسك تتفرج على إيه؟');if(w.thanks)return tell('العفو، تحت أمرك');
-  if(w.who)return tell('أنا مساعدك. قولي اسم فيلم أو ممثل أو نوع، أو ماتش النهارده، وأنا أجيبه وأشغّله');
+  const w=sense(words);if(!w)return tell(reason&&!['no-key','unclear'].includes(reason)?why(reason):'شكلي سمعت غلط. قولي اسم فيلم أو ممثل، أو حتى مزاجك: ضحك، أكشن، رعب');
+  if(w.hello)return tell(any('يا أهلًا! ها، نتفرج على إيه؟','أهلًا أهلًا! مزاجك عايز إيه النهارده؟'));if(w.thanks)return tell(any('على إيه بس، ده احنا أهل','ولا يهمك، المهم تتبسط'));
+  if(w.who)return tell('أنا اللي شايلك المكتبة كلها هنا. قولي فيلم أو ممثل أو نوع، أو ماتش النهارده، وسيب الباقي عليّا');
   if(w.player){if(!watch.on)return tell('مفيش حاجة شغالة دلوقتي');const r=await watch.act(w.player,0,'');return tell(r.ok?DID[w.player]||'حاضر':'مش متاح دلوقتي');}
   if(w.page){await run({tool:'page',page:w.page});return tell('حاضر');}
   if(w.recent){const rows=lib.going().slice(0,8).map(s=>s.row);return rows.length?put(rows,'دي آخر حاجات كنت بتتفرج عليها'):tell('لسه ما بدأتش حاجة تكمّلها');}
@@ -209,10 +223,10 @@ async function plain(words,reason=''){
   let r=null,near=null;if(!w.as.length)r=await lib.seek(w.find);else for(const way of w.as){const got=await lib.seek({...w.find,[way]:[way==='people'?w.words.replace(/^ل(?:ل|ال)?(?=\S{3})/,''):w.words]}).catch(()=>null);if(!got?.rows.length)continue;if(got.near){near||=got;continue;}r=got;break;}
   // A word that was taken for a filler may belong to the name: "What We Do", "Something New".
   if(!r&&!near&&w.whole&&w.whole!==w.words){const got=await lib.seek({...w.find,type:'all',titles:[w.whole]}).catch(()=>null);if(got?.rows.length)got.near?near=got:r=got;}
-  const close=!r&&!!near;r||=near;if(!r?.rows.length){shelf=[];return tell(w.words?`دوّرت على «${w.words}» ومالقيتوش في اشتراكك`:'مفيش حاجة بالوصف ده في اشتراكك');}
-  if(w.play&&!close&&(r.rows.length===1||w.as[0]==='titles')){await play(r.rows[0]);return tell(`بشغّل ${r.rows[0].t}`);}
-  return put(r.rows.slice(0,20),close?`مالقيتش «${w.words}» بالظبط. تقصد حاجة من دول؟`:r.rows.length===1?`لقيته: ${r.rows[0].t}`:`${COUNT(Math.max(r.total,r.rows.length))}، أولهم ${r.rows[0].t}`);
- }catch{return tell('حصلت مشكلة وأنا بدوّر. جرّب تاني');}
+  const close=!r&&!!near;r||=near;if(!r?.rows.length){shelf=[];return tell(w.words?`قلبت الدنيا على «${w.words}» ومش موجود في اشتراكك. نجرّب اسم تاني؟`:'دوّرت كويس ومفيش حاجة بالوصف ده عندك. نغيّر الطلب شوية؟');}
+  if(w.play&&!close&&(r.rows.length===1||w.as[0]==='titles')){await play(r.rows[0]);return tell(`حالًا! بشغّلك ${r.rows[0].t}`);}
+  return put(r.rows.slice(0,20),close?`مش لاقي «${w.words}» بالظبط. قصدك حاجة من دول؟`:r.rows.length===1?`أهو، لقيته: ${r.rows[0].t}`:`${COUNT(Math.max(r.total,r.rows.length))}، أولهم ${r.rows[0].t}`);
+ }catch{return tell('اتلخبطت وأنا بدوّر. قولها تاني كده؟');}
 }
 
 /* ---- the key ---- */
@@ -234,9 +248,9 @@ export function helper(x){
  Object.assign(input,{type:'text',placeholder:'أو اكتبلي',enterKeyHint:'send',autocomplete:'off'});input.setAttribute('aria-label','اكتب للمساعد');form.append(round('close','اقفل المساعد',()=>finish()),input,mic);form.onsubmit=e=>{e.preventDefault();const w=input.value;input.value='';input.blur();void type(w);};
  starts.append(...START.map(([t,i])=>{const b=button('start-of g',t,'',()=>void type(t));b.insertAdjacentHTML('afterbegin',icon(i));return b;}));setup.append(el('h2','','المساعد بيسمعك ويرد عليك'),el('p','soft','عشان الكلام يبقى طبيعي محتاج مفتاح Gemini مجاني من حسابك في جوجل. من غيره بيدوّر ويشغّل بصوت الموبايل'),keyForm(()=>{paint();start();}),button('row','كمّل من غير مفتاح','',()=>start()));
  canvas.onclick=()=>{if(small){small=false;paint();}else if(phone)shell.hush();else if(talk.on)talk.hush();else start();};
- const words=el('div','words');words.append(mine,said,state);box.append(veil,canvas,words,ring,acts,tally,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';call.setAttribute('aria-label','نادي المساعد');
+ const words=el('div','words');words.append(mine,said,state);veil.append(hues);box.append(veil,canvas,words,ring,acts,tally,starts,setup,form);document.querySelector('#ui').after(box);document.body.append(call);call.innerHTML='<i></i>';call.setAttribute('aria-label','نادي المساعد');
  // It steps aside while the page is being read, and comes back when the finger turns.
  let at=0;addEventListener('scroll',e=>{const y=e.target.scrollTop;if(y===undefined||e.target.scrollHeight-e.target.clientHeight<80)return;if(Math.abs(y-at)>12){call.classList.toggle('is-aside',y>at&&y>40);at=y;}},{capture:true,passive:true});loose(call,'infinity.summon');
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
- return {open,/** What the person said to the phone while the television is in front of them. */async hear(words){if(!on){app.quiet?.(true);on=true;small=false;app.look=document.documentElement.dataset.look;ball.look(app.look);asked=true;paint();ball.on();await armed();}else if(small){small=false;paint();}return type(words);},get on(){return on&&!small;},ready:()=>!!key,again(){ready=null;return armed();},/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
+ return {open,/** The arrows of a television turn the ring. Gives the card that is in front now. */turn(by){byHand=true;light(lit+by);return ring.children[lit];},/** What the person said to the phone while the television is in front of them. */async hear(words){if(!on){app.quiet?.(true);on=true;small=false;app.look=document.documentElement.dataset.look;ball.look(app.look);asked=true;paint();ball.on();await armed();}else if(small){small=false;paint();}return type(words);},get on(){return on&&!small;},ready:()=>!!key,again(){ready=null;return armed();},/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
 }

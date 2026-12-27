@@ -147,3 +147,12 @@ test('a typed step carries only what its tool uses, and a service that refuses t
   for(let i=0;i<2;i++){const r=await s.chat([{role:'user',content:'أهلا'}],null);assert.equal(r.step.say,'أهلا');assert.equal(JSON.parse(r.wrote).tool,'none');}
   assert.deepEqual(asked,[true,false,false]);
 });
+test('the ears are told what to expect, and a model that does not know the hints is asked without them',async()=>{
+  const {hearing}=await import('../desktop/gemini-live.mjs'),ears=hearing('ar',['ليل المدينة','ليل المدينة','<b>','x']);assert.deepEqual(ears.languageCodes,['ar-EG','en-US']);assert.equal(ears.customVocabulary.filter(x=>x==='ليل المدينة').length,1);assert.ok(ears.customVocabulary.every(x=>!/[<>]/.test(x)&&x.length>1));assert.ok(hearing('en',Array.from({length:500},(_,i)=>'Film '+i)).customVocabulary.length<=100);
+  const {all,Socket}=sockets(),seen=[];liveSession({key:'k',model:'m',rules:'',tools:[],ears,emit:e=>seen.push(e),Socket});await null;
+  assert.deepEqual(all[0].sent[0].setup.inputAudioTranscription,ears);all[0].drop(1007,'Invalid JSON payload received. Unknown name "customVocabulary"');await null;
+  assert.equal(all.length,2);assert.deepEqual(all[1].sent[0].setup.inputAudioTranscription,{});all[1].say({setupComplete:{}});assert.deepEqual(seen.map(e=>e.type),['ready']);
+});
+test('the assistant is told to speak real Egyptian and to guess kindly at what it heard',()=>{
+  const r=spokenRules(2026,{});assert.match(r,/Think the sentence in Egyptian/);assert.match(r,/Never سوف/);assert.match(r,/Hearing right:/);
+});

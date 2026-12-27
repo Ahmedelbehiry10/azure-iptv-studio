@@ -203,6 +203,7 @@ export const helpSports={
   return {ok:true,competition:called(id),season:t.season||'',...(t.on?{live:'matches are on now; places count the present scores'}:{}),...say_,...(how==='read'?{}:{on_screen:how})};
  },
  askedTable:tableRequest,
+ /** The teams that the person follows, by name. */sides:()=>(menu?.mine?.teams||[]).map(x=>x.split('~')[0]),
  nameOf,duel:m=>duel(m,true),open(m){app.go('sports');setTimeout(()=>openMatch(m),420);},asked:sportsRequest,
  /** The match that stands first on the page, when the page is open. */
  front:()=>app.now()==='sports'&&data?inFront(data.matches.filter(m=>!all||m.mine),{order:order(),most:1})[0]||null:null,
