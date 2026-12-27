@@ -1950,7 +1950,7 @@ const openSeasons=new Set(),brokenArt=new Set();
 function renderDownloads() {
   const all=[...localDownloads.values()];
   if(!all.length){
-    $('#mainView').innerHTML=`<section class="downloads-start"><div class="downloads-start-icon">${icon('download')}</div><h1>التنزيلات</h1><p>نزّل فيلمًا أو حلقة من المكتبة، أو اختَر قائمة لتنزيل ملفاتها.</p><div><button type="button" class="btn btn-primary" data-action="studio-import-open">تنزيل قائمة من ملف أو رابط</button><button class="btn btn-secondary" data-action="go" data-view="movie">تصفح الأفلام</button></div></section>`;
+    $('#mainView').innerHTML=`<section class="downloads-start"><div class="downloads-start-icon">${icon('download')}</div><h1>التنزيلات</h1><p>نزّل فيلمًا أو حلقة من المكتبة، أو اختَر قائمة لتنزيل ملفاتها.</p><div><button type="button" class="btn btn-primary" data-action="studio-import-open">تنزيل قائمة من ملف أو رابط</button><button class="btn btn-secondary" data-action="go" data-view="movie">تصفح الأفلام</button></div><label class="downloads-start-quality"><span>جودة التنزيل</span><select id="downloadTall" class="studio-select">${[[0,label('أعلى جودة متاحة')],[1080,'1080p'],[720,'720p'],[480,'480p']].map(([v,name])=>`<option value="${v}"${v===downloadTall?' selected':''}>${e(name)}</option>`).join('')}</select></label></section>`;
     return;
   }
   if(downloadDrag)return;

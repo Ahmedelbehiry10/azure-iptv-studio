@@ -135,14 +135,18 @@ final class Pieces {
         return true;
     }
 
+    /** Sound alone is no film. */
+    private static boolean voice(Map<String, String> a) {
+        return a.containsKey("CODECS") && !a.containsKey("RESOLUTION") && !a.get("CODECS").matches("(?i).*(avc|hvc|hev|dvh|vp0?9|av01).*");
+    }
+
     /** The pictures that a list of lists offers: how tall each is, its rate as the list says it, and what it takes a second. The best comes first. */
     static List<long[]> offers(String text) {
         List<long[]> out = new ArrayList<>();
         for (String l : text.split("\\r?\\n")) {
             if (!l.startsWith("#EXT-X-STREAM-INF:")) continue;
             Map<String, String> a = pairs(l);
-            // Sound alone is no film.
-            if (a.containsKey("CODECS") && !a.containsKey("RESOLUTION") && !a.get("CODECS").matches("(?i).*(avc|hvc|hev|dvh|vp0?9|av01).*")) continue;
+            if (voice(a)) continue;
             long rate = number(a.get("BANDWIDTH")), real = number(a.get("AVERAGE-BANDWIDTH"));
             out.add(new long[]{height(a), rate, real > 0 ? real : rate});
         }
@@ -161,7 +165,7 @@ final class Pieces {
             while (k < lines.length && (lines[k].trim().isEmpty() || lines[k].startsWith("#"))) k++;
             if (k >= lines.length) break;
             Map<String, String> a = pairs(lines[i]);
-            if (best == null || better(a, best)) {
+            if (!voice(a) && (best == null || better(a, best))) {
                 best = a;
                 where = lines[k].trim();
             }
