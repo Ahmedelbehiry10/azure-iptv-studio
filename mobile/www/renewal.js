@@ -7,7 +7,7 @@ const DAY=20*3600000,LATE='infinity.renewal';
 export function lines(v,failed=0){
  const runs=v.state==='run'||v.state==='ask',days=Math.max(1,Math.ceil((v.left||0)/86400000));
  return {runs,pass:!v.must||failed>0&&!runs,
-  text:runs?'سيغلق التطبيق لحظات لتثبيت النسخة الجديدة':v.state==='line'?'تعذر تنزيل التحديث. تحقق من الإنترنت ثم أعد المحاولة':v.state==='refused'?'تعذر تثبيت التحديث على هذا الجهاز':v.state==='no'?'لم يكتمل التثبيت. اختر «التحديث الآن» ووافق على سؤال Android':v.must?'انتهت مهلة التأجيل، ويبدأ التحديث الآن':'اختر الوقت المناسب لك',
+  text:runs?'سيغلق التطبيق لحظات لتثبيت النسخة الجديدة':v.state==='line'?'تعذر تنزيل التحديث. تحقق من الإنترنت ثم أعد المحاولة':v.state==='refused'?'تعذر تثبيت التحديث على هذا الجهاز':v.state==='no'?'لم يكتمل التثبيت. اختر «التحديث الآن» ووافق على سؤال Android':v.leave===false?'سيطلب Android إذن التثبيت مرة واحدة، ثم تتم التحديثات تلقائيا':v.must?'انتهت مهلة التأجيل، ويبدأ التحديث الآن':'اختر الوقت المناسب لك',
   days:runs||v.must||v.state!=='new'?'':days,main:v.state==='run'?'جار التنزيل':v.state==='ask'?'جار التثبيت':'التحديث الآن'};
 }
 export function renewals(app){

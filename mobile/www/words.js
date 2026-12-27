@@ -1016,6 +1016,7 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 التحديث الآن|Update now|Mettre à jour|Aggiorna ora|Actualizar ahora
 المتابعة الآن|Continue for now|Continuer pour l'instant|Continua per ora|Continuar por ahora
 الأيام المتبقية قبل التحديث التلقائي|Days left before it updates by itself|Jours avant la mise à jour automatique|Giorni prima dell'aggiornamento automatico|Días antes de la actualización automática
+سيطلب Android إذن التثبيت مرة واحدة، ثم تتم التحديثات تلقائيا|Android asks once for leave to install. After that, updates come by themselves|Android demande une seule fois l'autorisation d'installer. Ensuite, les mises à jour sont automatiques|Android chiede una sola volta il permesso di installare. Poi gli aggiornamenti sono automatici|Android pide permiso para instalar una sola vez. Después, las actualizaciones son automáticas
 اختر الوقت المناسب لك|Choose when it suits you|Choisissez le moment qui vous convient|Scegli quando ti va bene|Elige cuándo te viene bien
 انتهت مهلة التأجيل، ويبدأ التحديث الآن|The time to wait is over. The update starts now|Le délai est passé. La mise à jour commence|Il rinvio è finito. L'aggiornamento inizia ora|El plazo terminó. La actualización empieza ahora
 سيغلق التطبيق لحظات لتثبيت النسخة الجديدة|The app closes for a moment to install the new version|L'appli se ferme un instant pour l'installer|L'app si chiude un momento per installarla|La app se cierra un momento para instalarla

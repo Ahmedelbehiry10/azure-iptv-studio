@@ -137,7 +137,9 @@ public final class Shop {
     public JSONObject view() {
         try {
             Feed f = next();
-            JSONObject x = new JSONObject().put("now", me(0).versionName).put("version", f == null ? "" : f.version).put("state", state).put("part", part);
+            JSONObject x = new JSONObject().put("now", me(0).versionName).put("version", f == null ? "" : f.version).put("state", state).put("part", part)
+                    // Android wants one leave for this from the person, and keeps it.
+                    .put("leave", app.getPackageManager().canRequestPackageInstalls());
             if (f != null) x.put("size", f.size).put("news", f.news).put("must", must()).put("left", Feed.left(box.getLong("since", 0), System.currentTimeMillis(), asked()));
             return x;
         } catch (JSONException impossible) {

@@ -14,7 +14,10 @@ let signer=stranger;const asked=[],server=http.createServer((q,r)=>{asked.push(q
 adb('reverse','tcp:8090','tcp:8090');put('home','http://127.0.0.1:8090/');put('key',publicKey.export({type:'spki',format:'der'}).toString('base64'));put('wait');
 const open=async()=>{adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>sh('pidof',APP).trim())).split(' ')[0];adb('forward','tcp:9335','localabstract:webview_devtools_remote_'+pid);const p=await pageOf(9335);await until('the page',()=>p.run(()=>document.body.dataset.s));return p;};
 const sheet=p=>p.run(()=>document.querySelector('.back.is-on .renewal')?.innerText||''),newer=async(id,k,ms=90000)=>{const from=Date.now();await until('the new version of '+k,()=>code(id)===apps[k].code,ms);return Date.now()-from;};
+const leave=id=>sh('appops','set',id,'REQUEST_INSTALL_PACKAGES','allow');
 try{
+ // The shop of the emulator renews the services of Google right after the first start, and Android shuts every app that leans on them just then.
+ try{sh('pm','disable-user','--user','0','com.android.vending');}catch{}await sleep(9000);
  const k=device==='tv'?'tv':'phone';sh('pm','grant',APP,'android.permission.POST_NOTIFICATIONS');report.before=code(APP);if(report.before>=apps[k].code)throw Error('nothing newer to try');
  // A letter of a stranger is not believed.
  let p=await open();await until('the letter was asked for',()=>asked.length);await sleep(9000);report.stranger=await sheet(p);if(report.stranger)throw Error('it believed a stranger');p.close();
@@ -24,14 +27,16 @@ try{
  // The days are over. On a television it comes while nobody uses the app, on a phone before the eyes of the person.
  put('wait',1);
  if(device==='tv'){
-  await press(3,3000);const jobs=()=>sh('cmd','jobscheduler','run','-f',APP,'31');report.job=jobs().trim();report.silent=await newer(APP,'tv');report.asked=front();shot('silent');if(/packageinstaller/.test(report.asked))throw Error('Android asked');
+  leave(APP);leave(HOME);await press(3,3000);const jobs=()=>sh('cmd','jobscheduler','run','-f',APP,'31');report.job=jobs().trim();report.silent=await newer(APP,'tv');report.asked=front();shot('silent');if(/packageinstaller/.test(report.asked))throw Error('Android asked');
   // The launcher: told, put off, and then at once.
   put('wait');sh('cmd','package','set-home-activity',HOME+'/.Home');report.home=code(HOME);adb('shell','am','start','-n',HOME+'/.Home');await until('the launcher',()=>front()===HOME);await sleep(4000);shot('launcher');if(!words().includes(NEWS))await press(4);
   await until('the word in the launcher',()=>words().includes(NEWS),100000);shot('launcher-told');await press(20);await press(23,1500);report.homeLater=!words().includes(NEWS)&&code(HOME)===report.home;if(!report.homeLater)throw Error('later in the launcher');
   put('wait',1);report.homeMust=await newer(HOME,'home',150000);await sleep(7000);report.homeBack=front();shot('launcher-new');if(report.homeBack!==HOME)throw Error('the launcher did not come back: '+report.homeBack);
  }else{
   sh('am','force-stop',APP);p=await open();report.must=await until('it begins by itself',()=>sheet(p),45000);shot('must');
-  try{report.took=await newer(APP,'phone',60000);}catch(e){report.asked=front();shot('asked');throw e;}
+  // Android wants the leave of the person once. After that nothing is asked.
+  report.asks=await until('the question of Android',()=>/packageinstaller/.test(front())&&front(),40000);await sleep(1200);shot('asked');p.close();await press(4,1500);if(code(APP)!==report.before)throw Error('it went in without the leave');
+  leave(APP);sh('am','force-stop',APP);p=await open();report.took=await newer(APP,'phone',60000);if(/packageinstaller/.test(front()))throw Error('Android asked again');
   await sleep(6000);report.back=front();report.word=/تم التحديث/.test(sh('dumpsys','notification','--noredact'));shot('after');if(report.back!==APP&&!report.word)throw Error('nothing tells the person that it is done');
  }
  report.after=code(APP);report.sent=asked.length;report.ok=true;

@@ -136,6 +136,7 @@ final class Fresh {
         if (state.equals("line")) line = home.say("renew-line");
         else if (state.equals("refused")) line = home.say("renew-refused");
         else if (state.equals("no")) line = home.say("renew-no");
+        else if (!v.optBoolean("leave", true)) line = home.say("renew-leave");
         else if (must) line = home.say("renew-must");
         else {
             long days = Math.max(1, (v.optLong("left") + 86399999L) / 86400000L);
