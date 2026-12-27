@@ -33,8 +33,8 @@ try{
  // The number on the screen, a wrong one first.
  await page.run(()=>[...document.querySelectorAll('.way,.link-phone')].find(b=>/موبايلك/.test(b.textContent)).click());
  const number=()=>until('the number',()=>page.run(()=>{const t=document.querySelector('.pair-code')?.textContent;return /^\d{4}$/.test(t)&&t;})),one=await number();await sleep(1200);shot('number');
- report.wrong=await join({code:String((+one+1)%10000).padStart(4,'0')}).then(()=>'let in',e=>e.message);await sleep(700);const two=await number();line=await join({code:two});const key=line.kept;await told('its state',s=>s.page);
- await sleep(1500);shot('joined');say({op:'give',accounts:[{id:'aaaaaaaaaaaa',kind:'xtream',name:'تجربة',url:seller.url,user:'test',pass:'test'}]});report.gave=Object.keys((await answer('gave')).ids||{}).length;
+ report.wrong=await join({code:String((+one+1)%10000).padStart(4,'0')}).then(()=>'let in',e=>e.message);await sleep(700);const two=await number();line=await join({code:two});const key=line.kept;say({op:'hello'});await told('its state',s=>s.page);
+ {const t=Date.now();await until('the light after the number',async()=>(await lit()).seen,15000);report.lightBack=Date.now()-t;}await sleep(1500);shot('joined');say({op:'give',accounts:[{id:'aaaaaaaaaaaa',kind:'xtream',name:'تجربة',url:seller.url,user:'test',pass:'test'}]});report.gave=Object.keys((await answer('gave')).ids||{}).length;
  await until('the library',()=>page.run(()=>!!document.querySelector('.s-home .lead')),90000);await sleep(6000);shot('home');report.home=await lit();
  // The remote of the television itself, and then the one on the phone.
  const places=[];for(const k of [DOWN,LEFT,LEFT,DOWN,UP,RIGHT]){await press(k);const l=await lit();places.push(l.name);if(!l.seen)throw Error('the light is lost after '+k);}report.places=places;shot('moved');
@@ -58,7 +58,7 @@ try{
  // The long key opens the line without a number, and a stranger stays outside.
  clearInterval(line.beat);line.close();await sleep(1200);line=await join({key});await told('its state again',s=>s.page);report.key=true;const strange=Buffer.from(key);strange[0]^=1;report.stranger=await call({host:'127.0.0.1',id:ID,name:'x',key:strange}).then(()=>'let in',()=>'outside');
  report.problems=page.problems;report.crash=/FATAL EXCEPTION/.test(adb('logcat','-d','-b','crash').toString());
- const wrong=['listed','launcher','taken','key'].filter(k=>!report[k]);if(report.size[0]!==960||report.size[2]>960)wrong.push('size');if(report.wrong!=='code')wrong.push('wrong');if(report.stranger!=='outside')wrong.push('stranger');if(report.seen<30)wrong.push('seen');if(report.gave!==1)wrong.push('gave');if(!report.home.seen||!report.first.seen)wrong.push('light');if(report.problems.length||report.crash)wrong.push('problems');if(wrong.length)throw Error('not right: '+wrong);
+ report.vol=state.vol;const wrong=['listed','launcher','taken','key'].filter(k=>!report[k]);if(report.size[0]!==960||report.size[2]>960)wrong.push('size');if(report.wrong!=='code')wrong.push('wrong');if(report.stranger!=='outside')wrong.push('stranger');if(report.seen<30)wrong.push('seen');if(report.gave!==1)wrong.push('gave');if(!report.home.seen||!report.first.seen)wrong.push('light');if(report.problems.length||report.crash)wrong.push('problems');if(wrong.length)throw Error('not right: '+wrong);
  report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{report.state=state;report.front=front();shot('failed');report.problems=page?.problems;report.page=await page.run(()=>document.body.dataset.s+' '+document.body.className+' '+document.querySelector('#note').textContent);}catch{}}
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);page?.close();line?.close();seller.close();setTimeout(()=>process.exit(),500);
