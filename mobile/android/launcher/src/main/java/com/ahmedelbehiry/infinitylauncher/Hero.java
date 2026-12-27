@@ -190,6 +190,8 @@ final class Hero extends View {
         long past = moves ? System.nanoTime() - from : stood;
         if (moves) stood = past;
         float t = past / 1e9f;
+        // The page does not cut what goes over an edge, so the picture stops here by itself.
+        c.clipRect(0, 0, w, h);
         c.drawColor(look.night);
         if (was != null) paint(c, was, tintWas, 1, t);
         if (now != null) paint(c, now, tintNow, part, t);

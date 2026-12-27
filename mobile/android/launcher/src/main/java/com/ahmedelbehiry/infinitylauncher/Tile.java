@@ -159,6 +159,8 @@ final class Tile extends FrameLayout {
             t.setTextColor(i == 0 ? 0xffffffff : 0xdcffffff);
             t.setSingleLine(true);
             t.setIncludeFontPadding(false);
+            t.setTextAlignment(i == 0 ? TEXT_ALIGNMENT_VIEW_START : TEXT_ALIGNMENT_VIEW_END);
+            if (i == 1) t.setPaddingRelative(Math.round(14 * u), 0, 0, 0);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             foot.addView(t, new android.widget.LinearLayout.LayoutParams(i == 0 ? 0 : LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, i == 0 ? 1 : 0));
@@ -293,7 +295,7 @@ final class Tile extends FrameLayout {
         words.setCompoundDrawablesRelative(icon, null, null, null);
         words.setCompoundDrawablePadding(Math.round(24 * u));
         words.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        words.setPaddingRelative(Math.round(30 * u), 0, Math.round(300 * u), 0);
+        words.setPaddingRelative(Math.round(30 * u), 0, Math.round((now.isEmpty() ? 130 : 300) * u), 0);
         state = new TextView(getContext());
         state.setTypeface(plain);
         state.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 26 * u);
@@ -310,6 +312,12 @@ final class Tile extends FrameLayout {
     void wide(float u) {
         words.setPaddingRelative(Math.round(24 * u), 0, Math.round(18 * u), 0);
         words.setCompoundDrawablePadding(Math.round(18 * u));
+    }
+
+    /** A long name in a small tile stays on one line. */
+    void small(float size, float u) {
+        words.setMaxLines(1);
+        words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * u);
     }
 
     void state(String now) {

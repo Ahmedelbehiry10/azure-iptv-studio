@@ -485,8 +485,15 @@ public final class Home extends Activity {
         JSONArray g = s.optJSONArray("games");
         games = new JSONArray();
         long now = System.currentTimeMillis();
-        // What was told yesterday is not of today.
-        for (int i = 0; g != null && i < g.length(); i++) if (g.optJSONObject(i) != null && g.optJSONObject(i).optLong("at") > now - 6 * 3600000L) games.put(g.optJSONObject(i));
+        Calendar end = Calendar.getInstance();
+        end.add(Calendar.DAY_OF_YEAR, 2);
+        end.set(Calendar.HOUR_OF_DAY, 0);
+        end.set(Calendar.MINUTE, 0);
+        // Some days are told ahead. What is past goes, and what is after tomorrow waits.
+        for (int i = 0; g != null && i < g.length() && games.length() < 10; i++) {
+            JSONObject m = g.optJSONObject(i);
+            if (m != null && m.optLong("at") > now - 6 * 3600000L && m.optLong("at") < end.getTimeInMillis()) games.put(m);
+        }
         mindful = s.optBoolean("mind");
         sleep = x.optInt("sleep");
         hand = x.optBoolean("hand");
@@ -655,13 +662,13 @@ public final class Home extends Activity {
     /** The three pages, and at the other end what is asked for, the state of the network, and the hour. */
     private void bar() {
         bar = new Row();
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(look.pale() ? R.drawable.logo_day : R.drawable.logo);
-        put(stage, logo, EDGE, 48, 255, 60);
         String[] names = {"home", "apps", "studio"};
         float whole = 255 + 46;
         for (String n : names) whole += wide(say(n), bold, 28) + 62;
         board(EDGE - 28, whole + 50);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(look.pale() ? R.drawable.logo_day : R.drawable.logo);
+        put(stage, logo, EDGE, 48, 255, 60);
         Runnable[] does = {this::toTop, () -> every(0), () -> studio(null)};
         float x = EDGE + 255 + 46;
         for (int i = 0; i < 3; i++) {
@@ -818,6 +825,7 @@ public final class Home extends Activity {
             Drawable down = sign(R.drawable.down);
             down.setTint(look.accent);
             t.mark(down, u, 34);
+            t.small(24, u);
         } else t.picture(a.sign, a.banner, u);
     }
 

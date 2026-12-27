@@ -6,7 +6,7 @@ import {watch} from './watch.js';
 import {known,resume,openTitle,channels,tuneTo,refresh,openShelf,showLiveOf} from './pages.js';
 import {own,lock,CHOICES} from './choices.js';
 import {pack,unpack} from './luggage.js';
-import {sportsPicks,takePicks,nextOf,gamesOf,showMatch} from './sports.js';
+import {sportsPicks,takePicks,nextOf,gamesOf,freshGames,showMatch} from './sports.js';
 import {tongue} from './tongue.js';
 import {el,button,round,note} from './ui.js';
 let app,press,write,around,mind,looks,hub={phones:[]},told='',listed='',last=0,due=0,sound=null,before=null;
@@ -100,6 +100,6 @@ let hung='';const facts=new Map();let asking=false;
 /** The story and the wide picture of what was begun. One film after the other, and only once for each. */
 async function tellFacts(){if(asking)return;asking=true;try{for(const s of lib.going().slice(0,8)){const k=lib.key(s.row);if(facts.has(k))continue;const a=await known(s.row);facts.set(k,a?{p:String(a.plot||'').slice(0,320),w:a.wide||'',g:(a.genre||[]).slice(0,2),y:String(s.row.y||a.year||''),r:+(s.row.r||a.rating||0)}:{});shelf();}}finally{asking=false;}}
 function shelf(){
- if(lib.now&&lib.full)void tellFacts();
+ if(lib.now&&lib.full){void tellFacts();if(hub.launcher)void freshGames().then(ok=>ok&&shelf());}
  const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d,...facts.get(lib.key(s.row))})),x=JSON.stringify({look:app.pref.look,tongue:tongue.now,rows,next:nextOf(null),games:gamesOf(),mind:mind.ready(),live:lib.loved('live').slice(0,14).map(r=>({t:r.t,l:r.l||'',i:String(r.i)}))});if(x!==hung){hung=x;shell.shelf(x);}
 }
