@@ -23,6 +23,8 @@ const join=async how=>{const l=await call({host:'127.0.0.1',id:ID,name:'موبا
 const say=x=>line.send(x),answer=(op,ms=20000)=>until('the answer '+op,()=>{const k=heard.findIndex(x=>x.op===op);return k>=0&&heard.splice(k,1)[0];},ms),told=(what,f,ms=30000)=>until(what,()=>state&&f(state)&&state,ms);
 try{
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
+ // The shop of the emulator renews the services of Google right after the first start, and Android shuts every app that leans on them just then.
+ try{sh('pm','disable-user','--user','0','com.android.vending');}catch{}await sleep(9000);
  adb('forward','tcp:47111','tcp:47111');report.android=sh('getprop','ro.build.version.release').trim();report.web=(sh('dumpsys','webviewupdate').match(/Current WebView package.*\(([^)]*)\)/)||[])[1];
  report.listed=sh('cmd','package','query-activities','-a','android.intent.action.MAIN','-c','android.intent.category.LEANBACK_LAUNCHER').includes(APP);
  sh('pm','grant',APP,'android.permission.POST_NOTIFICATIONS');const born=Date.now();adb('shell','am','start','-W','-n',APP+'/.MainActivity');await attach();

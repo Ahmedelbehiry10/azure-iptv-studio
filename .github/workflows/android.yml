@@ -83,9 +83,6 @@ jobs:
           - { trial: library, device: phone, profile: pixel_6 }
           - { trial: library, device: tablet, profile: pixel_c }
           - { trial: host, device: phone, profile: pixel_6 }
-          - { trial: host, device: phone, profile: pixel_6, again: 2 }
-          - { trial: host, device: phone, profile: pixel_6, again: 3 }
-          - { trial: host, device: phone, profile: pixel_6, again: 4 }
           - { trial: tv, device: tv, profile: tv_1080p, target: android-tv, api: 34, arch: x86 }
     steps:
       - uses: actions/checkout@v4
