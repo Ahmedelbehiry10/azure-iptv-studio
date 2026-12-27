@@ -71,4 +71,6 @@ const guides=new Map(),line=[];let going=0;
 const slot=go=>new Promise((ok,no)=>{line.push(()=>go().then(ok,no).finally(()=>{going--;next();}));next();});
 function next(){while(going<3&&line.length){going++;line.shift()();}}
 /** Pictures come through the shell, which makes them as small as they are shown. */
-export const pic=(address,w=300)=>/^https?:\/\//i.test(address||'')?`pic/${w}?u=${encodeURIComponent(address)}`:'';
+const dots=w=>{const need=w*Math.max(1,(globalThis.devicePixelRatio||1)/2);return [96,160,240,320,480,640,960,1280].find(s=>s>=need-20)||1600;};
+/** `w` is the width that a screen of two dots to a point needs. A sharper screen asks for more. */
+export const pic=(address,w=300)=>/^https?:\/\//i.test(address||'')?`pic/${dots(w)}?u=${encodeURIComponent(address)}`:'';

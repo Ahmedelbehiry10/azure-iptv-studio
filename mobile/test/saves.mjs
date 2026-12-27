@@ -31,7 +31,7 @@ try{
  const asked=()=>Object.entries(seller.seen).filter(([k])=>/^\/(movie|files)\//.test(k)).reduce((n,[,v])=>n+v,0),before=asked();
  await click('.s-title .main');report.plays=await until('the kept film',()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w.querySelector('.at').textContent.split(':').map(Number);return !w.classList.contains('has-error')&&m*60+s>2&&m*60+s;}),40000).catch(e=>e.message);report.asked=asked()-before;good('plays',report.plays>2&&report.asked===0);shot('plays');
  await back('title');await back('movies');
- for(const [name,i,want] of [['ending','122','done'],['broken','121','done'],['refused','123','lost']]){await title(i);const s=await keep(name,'.s-title .save-key');good(name,s.state===want&&!s.fell);if(!s.fell)await back('movies');}
+ for(const [name,i,want] of [['ending','122','done'],['broken','121','done'],['refused','123','lost']]){await title(i);const s=await keep(name,'.s-title .save-key');good(name,s.state===want&&!s.fell&&(want==='done'||s.why==='refused'));if(!s.fell)await back('movies');}
  await click('.dock button[data-k=series]');await until('the shows',()=>phone.run(()=>{const b=document.querySelector('.s-series .poster');b?.click();return !!b;}));await until('the episodes',()=>phone.run(()=>document.querySelectorAll('.ep-box .save-key').length>5));await sleep(1500);
  good('episode',(await keep('episode','.ep-box .save-key')).state==='done'&&!report.episode.fell);
  // A new start of the app finds them again.

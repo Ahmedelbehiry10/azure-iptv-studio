@@ -17,12 +17,16 @@ import androidx.core.content.ContextCompat;
 /** Films go on coming down while the person does something else with the phone. */
 public final class SaveService extends Service {
     private static final String ROOM = "saves", REST = "rest";
-    private static boolean on;
+    /** `on`: Android was asked for the service. `up`: it has shown its notice. Stopped between the two, Android shuts the whole app. */
+    private static boolean on, up;
     private PowerManager.WakeLock mind;
 
     static synchronized void refresh(Context app, Saves of) {
         if (!of.busy()) {
-            if (on) app.stopService(new Intent(app, SaveService.class));
+            if (up) {
+                app.stopService(new Intent(app, SaveService.class));
+                on = up = false;
+            }
             return;
         }
         if (on) app.getSystemService(NotificationManager.class).notify(2, notice(app, of));
@@ -49,6 +53,9 @@ public final class SaveService extends Service {
         Notification said = notice(this, of);
         if (Build.VERSION.SDK_INT >= 29) startForeground(2, said, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         else startForeground(2, said);
+        synchronized (SaveService.class) {
+            on = up = true;
+        }
         if (mind == null) {
             mind = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "infinity:saves");
             mind.acquire(6 * 3600000L);
@@ -68,7 +75,7 @@ public final class SaveService extends Service {
     @Override
     public void onDestroy() {
         synchronized (SaveService.class) {
-            on = false;
+            on = up = false;
         }
         if (mind != null && mind.isHeld()) mind.release();
         super.onDestroy();

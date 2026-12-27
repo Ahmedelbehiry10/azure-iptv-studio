@@ -24,6 +24,11 @@ function art(r,w=300){
  const a=el('span','art'),src=pic(r.l,w);a.append(el('b','',r.t));
  if(src){const i=new Image();i.alt='';i.loading='lazy';i.decoding='async';i.onload=()=>a.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;a.append(i);}return a;
 }
+/** The page of a title often has a larger picture than the list. It takes the place of the other only when it is larger. */
+function sharper(stand,r,from){
+ const src=pic(from,480),had=stand.querySelector('img');if(!src||from===r.l)return;const i=new Image();i.alt='';i.decoding='async';
+ i.onload=async()=>{await had?.decode().catch(()=>{});if(!stand.isConnected||i.naturalHeight<=i.naturalWidth||had?.isConnected&&i.naturalWidth<=had.naturalWidth)return;had?.remove();stand.append(i);stand.classList.add('is-in');if(app.now()==='title'&&innerWidth<=innerHeight)app.poster(pic(from,720));};i.src=src;
+}
 function card(r){
  const b=el('button','poster'),a=art(r);b.type='button';b.row=r;const s=lib.seen(r);if(r.r)a.append(el('em','',star(r.r)));if(s&&!s.done&&r.k==='movie'){const p=el('i','past-line');p.style.setProperty('--at',s.t/s.d*100+'%');a.append(p);}
  const n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',[r.y,r.h===2160?'4K':''].filter(Boolean).join(' ')||' '));b.onclick=()=>openTitle(r,a);return b;
@@ -195,7 +200,7 @@ export async function paintTitle(fresh=true){
  const move=()=>{document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));s.classList.toggle('is-down',scroll.scrollTop>80);};scroll.onscroll=()=>requestAnimationFrame(move);scroll.scrollTop=kept;move();
  const tell=()=>{pieces(facts,[r.y||a?.year,star(r.r||a?.rating||0),a?.minutes?`${count(a.minutes)} دقيقة`:'',r.k==='series'&&a?.seasons.length>1?`${count(a.seasons.length)} مواسم`:'',...(a?.genre||(r.g?[r.g.split(/[,،/]/)[0].trim()]:[])).slice(0,2)]);};tell();
  if(!a){try{a=await lib.about(r);}catch(e){a={failed:e.message,seasons:[],cast:[],genre:[]};}if(mine!==titleTurn)return;title.a=a;}
- tell();s.classList.toggle('is-upright',!a.wide);plot.classList.remove('is-waiting');plot.dir='auto';const more=title.more??={},faces=el('div','faces'),head=el('h2','','التمثيل');faces.setAttribute('role','list');
+ tell();sharper(stand,r,a.art);s.classList.toggle('is-upright',!a.wide);plot.classList.remove('is-waiting');plot.dir='auto';const more=title.more??={},faces=el('div','faces'),head=el('h2','','التمثيل');faces.setAttribute('role','list');
  /** The longest story in the language of the app. The one of the seller stays until a better one comes. */
  const story=()=>{const s=more.story,own=a.plot||'',better=s&&(!own||arabic(s.plot)&&(!arabic(own)||s.plot.length>own.length*1.2)),text=better?s.plot:own||more.plot||'';plot.textContent=text||(a.failed&&r.k==='series'?why({message:a.failed}):'');plot.hidden=!plot.textContent;credit.textContent=better?['من '+s.credit.split(' ·')[0].replace('Wikipedia','ويكيبيديا'),s.translated?'ترجمة آلية':''].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', '):'';};
  const rated=()=>{const all=[...(more.scores||[]).map(s=>[s.name.split(' · ')[0],s.rating.toFixed(1)]),...(more.tomato?[['Rotten Tomatoes',more.tomato.display]]:[])];scores.replaceChildren(...all.map(([n,v],k)=>{const c=el('span','score');c.innerHTML=icon('star');c.append(el('b','',v),el('span','',n));c.style.setProperty('--k',k);return c;}));};

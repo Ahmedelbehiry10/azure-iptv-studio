@@ -52,7 +52,7 @@ final class Saves {
             JSONArray list = new JSONArray(Accounts.unlock(new String(Files.readAllBytes(book.toPath()), StandardCharsets.US_ASCII)));
             for (int i = 0; i < list.length(); i++) {
                 JSONObject s = list.getJSONObject(i);
-                if (RUN.equals(s.getString("state"))) s.put("state", REST);
+                if (RUN.equals(s.getString("state")) || WAIT.equals(s.getString("state"))) s.put("state", REST);
                 if (DONE.equals(s.getString("state")) && !file(s).exists()) s.put("state", LOST).put("why", "gone");
                 all.add(s);
             }
@@ -109,7 +109,7 @@ final class Saves {
             had = new JSONObject().put("id", id).put("account", ask.getString("account")).put("type", ask.getString("type")).put("i", ask.getString("i")).put("e", ask.optString("e")).put("u", ask.optString("u")).put("ua", ask.optString("ua")).put("rf", ask.optString("rf"))
                     .put("title", title.substring(0, Math.min(160, title.length()))).put("row", row).put("at", System.currentTimeMillis()).put("state", WAIT);
             all.add(had);
-        } else if (!DONE.equals(had.getString("state"))) had.put("state", WAIT).put("why", "");
+        } else if (!DONE.equals(had.getString("state"))) had.put("state", WAIT).put("why", "").put("e", ask.optString("e")).put("row", row);
         keep();
         go();
     }

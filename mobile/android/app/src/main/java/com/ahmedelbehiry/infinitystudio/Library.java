@@ -38,7 +38,7 @@ final class Library {
     private static final Set<String> WORDS = Set.of("category_id", "vod_id", "series_id", "stream_id", "limit");
     /** The places that may be asked about a title, all of them open to everybody. Nothing of the person goes there. */
     private static final Set<String> OPEN = Set.of("www.wikidata.org", "query.wikidata.org", "ar.wikipedia.org", "en.wikipedia.org", "fr.wikipedia.org", "es.wikipedia.org", "it.wikipedia.org", "v3-cinemeta.strem.io", "api.tvmaze.com", "elcinema.com", "www.rottentomatoes.com", "api.mymemory.translated.net", "www.filgoal.com", "www.yallakora.com", "site.api.espn.com");
-    private static final long ROOM = 160L << 20;
+    private static final long ROOM = 320L << 20;
     private final ExecutorService lists = Executors.newFixedThreadPool(4), pictures = Executors.newFixedThreadPool(8), nets = Executors.newFixedThreadPool(6);
     private final Accounts accounts;
     private final File shelf;
@@ -186,13 +186,32 @@ final class Library {
         }
     }
 
+    /** Sellers often write down the small copy of a picture. These two houses keep the large one beside it, under a name that can be told. */
+    static String large(String from, int wide) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(https?://image\\.tmdb\\.org/t/p/)w(\\d{2,4})(?:_and_h\\d+[a-z0-9_]*)?(/[\\w.-]+)$").matcher(from);
+        if (m.matches()) {
+            int size = wide <= 342 ? 342 : wide <= 500 ? 500 : wide <= 780 ? 780 : 1280;
+            return Integer.parseInt(m.group(2)) >= size ? from : m.group(1) + "w" + size + m.group(3);
+        }
+        m = java.util.regex.Pattern.compile("^(https?://(?:m\\.media-amazon\\.com|[\\w-]+\\.ssl-images-amazon\\.com)/images/M/[\\w@-]+\\._V1_)(?:S[XY]|U[XY])(\\d{2,4})(?:_[\\w,]*)?(\\.jpg)$").matcher(from);
+        if (m.matches() && Integer.parseInt(m.group(2)) < wide) return m.group(1) + "SX" + wide + m.group(3);
+        return from;
+    }
+
     private InputStream picture(String from, int wide) throws IOException {
-        File kept = new File(shelf, name(wide + " " + from));
+        File kept = new File(shelf, name("2 " + wide + " " + from));
         if (kept.length() > 0) {
             kept.setLastModified(System.currentTimeMillis());
             return new FileInputStream(kept);
         }
-        byte[] raw = bytes(from);
+        byte[] raw;
+        String large = large(from, wide);
+        try {
+            raw = bytes(large);
+        } catch (IOException none) {
+            if (large.equals(from)) throw none;
+            raw = bytes(from);
+        }
         BitmapFactory.Options how = new BitmapFactory.Options();
         how.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(raw, 0, raw.length, how);
@@ -204,7 +223,7 @@ final class Library {
         if (whole == null) throw new IOException("picture");
         Bitmap made = whole.getWidth() <= wide ? whole : Bitmap.createScaledBitmap(whole, wide, Math.max(1, Math.round(whole.getHeight() * (wide / (float) whole.getWidth()))), true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        made.compress(webp(), 84, out);
+        made.compress(webp(), 90, out);
         if (made != whole) whole.recycle();
         made.recycle();
         byte[] done = out.toByteArray();
