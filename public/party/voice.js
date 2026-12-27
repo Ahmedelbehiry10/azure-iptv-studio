@@ -84,17 +84,19 @@ const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-
 export function voiceControls(root,transport,video,{stage,move,ask}={}){
  const el=document.createElement('div');el.className='voiceBar';
  el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>ادخل المكالمة</span></button><button type="button" class="callHear">اسمع بس</button></div>
- <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button><label><input type="checkbox" checked> وطّي صوت الفيلم وقت الكلام</label></div>
+ <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button><label><input type="checkbox"> وطّي صوت الفيلم وقت الكلام</label></div>
  <div class="callSound"><label><span>صوت الشات</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label><span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
  <label class="callGate"><input type="checkbox"><span>شغّل حساسية المايك</span></label><label class="callSense" hidden><span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
  <div class="callMove" hidden><p>المتصفح بيفتح المايك على رابط مؤمّن بس. هيظهرلك تحذير إن الاتصال مش خاص، عشان الرابط طالع من كمبيوتر صاحب الغرفة مش من موقع. لو واثق فيه، دوس «خيارات متقدمة» وبعدها «متابعة».</p><button type="button" class="callGo">افتح الرابط المؤمّن</button></div><output></output>`;
  root.append(el);
  const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callLive input'),duck=ducking(video),film=loudness(video);
  let kept={};try{kept=JSON.parse(localStorage.getItem('infinity.party.sound')||'{}')||{}}catch{}
- const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,gate:kept.gate===true,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
+ const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,gate:kept.gate===true,lower:kept.lower===true,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
  const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
  // The limit of the microphone works only for who turned it on. Without it everything is heard.
  const guard=find('.callGate input'),floor=()=>sound.gate?floorOf(sound.mic):0;guard.checked=sound.gate;
+ // Nobody's voice touches the film of another person, unless that person asked for it here.
+ auto.checked=sound.lower;
  let gate,device,inside=false,stream,open=false,blocked=false,serial=0,disposed=false;
  let lasting=0;
  function level({level,open:through}){
@@ -112,7 +114,7 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
   if(k==='chat')transport.volume(sound.chat/100);else if(k==='mic')gate?.floor(floor());else{duck.restore();if(video.muted&&sound.film)video.muted=false;film.set(sound.film/100);}
   keep();paint();
  }
- function keep(){try{localStorage.setItem('infinity.party.sound',JSON.stringify({chat:sound.chat,mic:sound.mic,gate:sound.gate}))}catch{}}
+ function keep(){try{localStorage.setItem('infinity.party.sound',JSON.stringify({chat:sound.chat,mic:sound.mic,gate:sound.gate,lower:sound.lower}))}catch{}}
  for(const i of el.querySelectorAll('[data-sound]'))i.oninput=()=>set(i.dataset.sound,Number(i.value));
  const follow=()=>{if(duck.active)return;const v=Math.round(video.volume*100);if(!video.muted&&v!==sound.film){sound.film=v;paint()}};video.addEventListener('volumechange',follow);
  transport.volume(sound.chat/100);paint();
@@ -139,6 +141,6 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
  find('.callJoin').onclick=()=>join(true);find('.callHear').onclick=()=>join(false);find('.callGo').onclick=()=>move?.();
  for(const b of [el,pill])if(b){b.querySelector('.callMic').onclick=press;b.querySelector('.callEnd').onclick=()=>leave();}
  guard.onchange=()=>{sound.gate=guard.checked;gate?.floor(floor());keep();draw();};
- auto.onchange=()=>{if(!auto.checked)duck.restore();};draw();
+ auto.onchange=()=>{sound.lower=auto.checked;keep();if(!auto.checked)duck.restore();};draw();
  return {restrict(value){value=!!value;if(blocked===value)return;blocked=value;toggle(false);},join,get inside(){return inside;},/** '' without a microphone, else whether others hear it. */get mic(){return stream&&!blocked?open?'on':'off':'';},press(){if(stream)toggle(!open);},dispose(){leave();disposed=true;video.removeEventListener('volumechange',follow);film.close();pill?.remove();el.remove();}};
 }
