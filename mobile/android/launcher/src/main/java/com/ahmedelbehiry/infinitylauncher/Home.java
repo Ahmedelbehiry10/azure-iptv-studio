@@ -574,6 +574,8 @@ public final class Home extends Activity {
         t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * u);
         t.setTextColor(colour);
         t.setIncludeFontPadding(false);
+        // The dots under the letters need room of their own, or they are cut.
+        t.setPadding(0, 0, 0, Math.round(size * 0.24f * u));
         t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         return t;
     }
@@ -636,6 +638,7 @@ public final class Home extends Activity {
             drawn = seen();
             int row = on == null ? -1 : rows.indexOf(on), of = rows.size(), at = on == null ? 0 : on.at, app = belt == null ? 0 : belt.now();
             String open = layers.isEmpty() ? "" : layers.peek().kind;
+            int held = layers.isEmpty() ? -1 : layers.peek().tiles.indexOf(getCurrentFocus());
             settle(false);
             mind.stays = "mind".equals(open);
             shutAll();
@@ -693,7 +696,10 @@ public final class Home extends Activity {
             if ("apps".equals(open)) every(0);
             else if ("control".equals(open)) control.again();
             else if ("mind".equals(open)) mind.again();
-            else if ("panel".equals(open)) panel();
+            else if ("panel".equals(open)) {
+                panel();
+                if (held > 0 && held < layers.peek().tiles.size()) layers.peek().tiles.get(held).requestFocus();
+            }
             mind.stays = false;
             if (!ask) offer();
         }
@@ -732,6 +738,7 @@ public final class Home extends Activity {
         }
         clock = text(bold, 35, look.text);
         clock.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        clock.setPadding(0, 0, 0, 0);
         clock.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
         put(stage, clock, 1920 - EDGE - 260, 42, 260, 42);
         day = text(plain, 21, look.text);
@@ -782,7 +789,7 @@ public final class Home extends Activity {
         title.setLineSpacing(0, 1.05f);
         below(in, title, 0, -2);
         facts = new android.widget.LinearLayout(this);
-        below(in, facts, 16, 42);
+        below(in, facts, 6, 42);
         plot = text(plain, 26, look.text);
         plot.setMaxLines(2);
         plot.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -795,9 +802,9 @@ public final class Home extends Activity {
         gone1.colour = look.gold;
         past.addView(gone1, Math.round(360 * u), Math.round(8 * u));
         left = text(plain, 23, look.pale() ? look.text : look.soft);
-        left.setPaddingRelative(Math.round(20 * u), 0, 0, 0);
+        left.setPaddingRelative(Math.round(20 * u), 0, 0, Math.round(5 * u));
         past.addView(left);
-        below(in, past, 22, 32);
+        below(in, past, 18, 40);
         keys = new Row();
         play = new Tile(this, say("go"), true, u, 28, bold, this::go);
         play.lay(u, 216, 76);
@@ -829,7 +836,7 @@ public final class Home extends Activity {
 
     /** What was begun, right under the display. */
     private void shelf(float y) {
-        head(say("begun"), y);
+        head(say("begun"), y - 8);
         Row r = shelfRow = new Row();
         r.box = new FrameLayout(this);
         r.box.setClipChildren(false);
@@ -953,7 +960,7 @@ public final class Home extends Activity {
                 });
             }
         }
-        put(stage, r.box, 0, y + 58, 1920, Match.H);
+        put(stage, r.box, 0, y + 66, 1920, Match.H);
         rows.add(r);
         return y + 62 + Match.H + 56;
     }
@@ -993,6 +1000,7 @@ public final class Home extends Activity {
         stage.animate().translationY(-(to == null ? 0 : to.up) * u).setDuration(440).setInterpolator(Tile.EASE).start();
         // The posters stay behind a little and leave the page to what is below them.
         hero.animate().translationY(to == null ? 0 : to.up * 0.4f * u).alpha(to == null || to.up == 0 ? 1 : 0).setDuration(300).start();
+        for (View v : new View[]{about, play, more}) v.animate().alpha(to == null || to.up == 0 ? 1 : 0).setDuration(260).start();
         if (moved) run();
     }
 
@@ -1871,7 +1879,7 @@ public final class Home extends Activity {
             own.put("follow", false);
             own.put("auto", false);
             choose("look", now.pale() ? "night" : "light");
-            redraw(this::panel);
+            redraw(null);
         }));
         t.add(line(say("net"), R.drawable.net, say(way()), () -> page(Settings.ACTION_WIFI_SETTINGS)));
         t.add(line(say("blue"), R.drawable.blue, "", () -> page(Settings.ACTION_BLUETOOTH_SETTINGS)));

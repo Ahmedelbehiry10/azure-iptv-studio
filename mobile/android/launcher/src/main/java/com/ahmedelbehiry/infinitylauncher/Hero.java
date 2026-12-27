@@ -211,7 +211,7 @@ final class Hero extends View {
         int alpha = Math.round(255 * Math.max(0, Math.min(1, s[4])));
         if (alpha < 3) return;
         int way = rtl ? 1 : -1;
-        float w = PW * u, h = PH * u, size = 1500 / (1500 + s[2]), cx = rtl ? 470 * u : getWidth() - 470 * u, cy = 372 * u;
+        float w = PW * u, h = PH * u, size = 1500 / (1500 + s[2]), cx = rtl ? 470 * u : getWidth() - 470 * u, cy = 392 * u;
         eye.save();
         eye.setLocation(0, 0, -1500 * u / 72f);
         eye.rotateY(way * s[3]);

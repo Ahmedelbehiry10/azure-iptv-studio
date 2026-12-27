@@ -171,7 +171,12 @@ final class Match extends View {
                 String n = side(i, "n").replaceFirst("^ال", "");
                 write(c, n.isEmpty() ? "" : n.substring(0, 1), x, y + 13, 38, bold, 0xffffffff, 90, Paint.Align.CENTER);
             }
-            write(c, side(i, "n"), x, 220, 22, bold, look.text, 146, Paint.Align.CENTER);
+            // A long name stands at the edge and has half of the card.
+            String club = side(i, "n");
+            pen.setTypeface(bold);
+            pen.setTextSize(22);
+            if (pen.measureText(club) <= 146) write(c, club, x, 220, 22, bold, look.text, 146, Paint.Align.CENTER);
+            else write(c, club, x < W / 2f ? 18 : W - 18, 220, 20, bold, look.text, 188, x < W / 2f ? Paint.Align.LEFT : Paint.Align.RIGHT);
         }
         float since = (System.currentTimeMillis() - goal) / 1000f;
         JSONArray p = it.optJSONArray("p");

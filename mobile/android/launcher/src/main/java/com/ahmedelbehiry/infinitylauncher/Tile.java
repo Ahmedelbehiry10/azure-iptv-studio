@@ -233,14 +233,14 @@ final class Tile extends FrameLayout {
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            if (i == 1) at.topMargin = Math.round(6 * u);
+            t.setPadding(0, 0, 0, Math.round(6 * u));
             side.addView(t, at);
             if (i == 0) lead = t;
             else tail = t;
         }
         gone = new Gone(getContext(), part);
         android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.round(6 * u));
-        at.topMargin = Math.round(14 * u);
+        at.topMargin = Math.round(9 * u);
         side.addView(gone, at);
         LayoutParams rest = new LayoutParams(Math.round((w - 110) * u), LayoutParams.MATCH_PARENT, Gravity.END);
         face.addView(side, rest);
@@ -377,6 +377,13 @@ final class Tile extends FrameLayout {
         below.setAlpha(0);
         below.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         face.addView(words, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    /** A line that begins with a foreign name still begins where the others do. */
+    @Override
+    public void onRtlPropertiesChanged(int way) {
+        super.onRtlPropertiesChanged(way);
+        if (line) words.setTextDirection(way == LAYOUT_DIRECTION_RTL ? TEXT_DIRECTION_RTL : TEXT_DIRECTION_LTR);
     }
 
     /** One tap is enough. Android itself would take the first one for the light alone. */
