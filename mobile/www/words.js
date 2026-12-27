@@ -139,12 +139,10 @@ export const WORDS=`
 تنزيلاتي|My downloads|Mes téléchargements|I miei download|Mis descargas
 لغة التطبيق|App language|Langue de l'app|Lingua dell'app|Idioma de la app
 داخل السهرة يظهر مظهر صاحبها|In a party you see the host's look|En soirée, l'apparence est celle de l'hôte|In una serata vedi l'aspetto di chi ospita|En una velada ves el aspecto del anfitrión
-الفيلم على الشاشة الكبيرة|Film on the full screen|Film en plein écran|Film a schermo intero|Película a pantalla completa
 الصورة كاملة|Whole picture|Image entière|Immagine intera|Imagen completa
 حجم النص|Text size|Taille du texte|Dimensione del testo|Tamaño del texto
 عادي|Normal|Normal|Normale|Normal
 كبير|Large|Grand|Grande|Grande
-عند مغادرة التطبيق أثناء العرض|When you leave the app during a film|Si vous quittez l'app pendant un film|Se esci dall'app durante un film|Al salir de la app con una película
 نافذة صغيرة|Small window|Petite fenêtre|Finestra piccola|Ventana pequeña
 بدونها|None|Aucune|Nessuna|Ninguna
 هذا الرابط ليس من Infinity Studio|This link is not from Infinity Studio|Ce lien ne vient pas d'Infinity Studio|Questo link non è di Infinity Studio|Este enlace no es de Infinity Studio
@@ -266,7 +264,6 @@ export const WORDS=`
 ذكر 1|Man 1|Homme 1|Uomo 1|Hombre 1
 ذكر 2|Man 2|Homme 2|Uomo 2|Hombre 2
 حذف المفتاح|Delete the key|Effacer la clé|Cancella la chiave|Borrar la clave
-تشغيل المساعد|Start the assistant|Activer l'assistant|Attiva l'assistente|Activar el asistente
 أو اكتب طلبك|Or type to me|Ou écrivez-moi|O scrivimi|O escríbeme
 الكتابة إلى المساعد|Type to the assistant|Écrire à l'assistant|Scrivi all'assistente|Escribe al asistente
 إغلاق المساعد|Close the assistant|Fermer l'assistant|Chiudi l'assistente|Cerrar el asistente
@@ -996,4 +993,23 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 إضافة هذه القناة إلى قائمة|Add this channel to a playlist|Ajouter cette chaîne à une liste|Aggiungi questo canale a una playlist|Añadir este canal a una lista
 إضافة هذا الفيلم إلى قائمة|Add this film to a playlist|Ajouter ce film à une liste|Aggiungi questo film a una playlist|Añadir esta película a una lista
 إذا لم يظهر التلفاز على الهاتف، فاكتب هذا العنوان:|If the TV is not listed there, type this address:|Si la télé n'apparaît pas, saisissez cette adresse :|Se la TV non compare, scrivi questo indirizzo:|Si la tele no aparece, escribe esta dirección:
+الاسم والمقعد|Name and seat|Nom et fauteuil|Nome e poltrona|Nombre y butaca
+أضف اسمك|Add your name|Ajoutez votre nom|Aggiungi il tuo nome|Añade tu nombre
+تعديل الاسم والمقعد|Edit name and seat|Modifier le nom et le fauteuil|Modifica nome e poltrona|Editar nombre y butaca
+لون مقعدك|The colour of your seat|La couleur de votre fauteuil|Il colore della tua poltrona|El color de tu butaca
+التنزيلات|Downloads|Téléchargements|Download|Descargas
+القوائم|Playlists|Listes|Playlist|Listas
+العرض واللغة|Display and language|Affichage et langue|Schermo e lingua|Pantalla e idioma
+المحادثة الصوتية|Voice conversation|Conversation vocale|Conversazione vocale|Conversación por voz
+غير مفعل|Off|Désactivé|Non attivo|Desactivado
+صوت المساعد|The assistant's voice|Voix de l'assistant|Voce dell'assistente|Voz del asistente
+المشاهدة|Watching|Visionnage|Visione|Reproducción
+هكذا تظهر الترجمة على الفيلم|This is how subtitles look on a film|Voici les sous-titres sur un film|Ecco i sottotitoli sul film|Así se ven los subtítulos en la película
+متابعة الفيلم من حيث توقف|Go on where a film stopped|Reprendre un film où il s'est arrêté|Riprendi il film da dove era|Seguir la película donde se quedó
+نافذة صغيرة عند الخروج|Small window when you leave|Petite fenêtre en quittant|Finestra piccola all'uscita|Ventana pequeña al salir
+عرض الفيلم|Film picture|Image du film|Immagine del film|Imagen de la película
+سيحذف من هذا التلفاز مع قائمتك ومواضع مشاهدتك. ولن يتأثر اشتراكك لدى مزود الخدمة|It will be removed from this TV with your list and where you stopped. Your subscription with the provider is not affected|Il sera retiré de cette télé avec votre liste et vos reprises. Votre abonnement chez le fournisseur n'est pas touché|Sarà tolto da questa TV con la tua lista e i punti di ripresa. L'abbonamento presso il fornitore non cambia|Se quitará de esta tele con tu lista y los puntos donde lo dejaste. Tu suscripción con el proveedor no cambia
+يحفظ المفتاح مشفرا على هذا التلفاز، ولا يرسل إلا إلى Google|The key is kept encrypted on this TV and is sent only to Google|La clé est chiffrée sur cette télé et n'est envoyée qu'à Google|La chiave è cifrata su questa TV e va solo a Google|La clave se guarda cifrada en esta tele y solo se envía a Google
+التنزيل والحماية|Downloads and safety|Téléchargement et protection|Download e protezione|Descargas y protección
+الحماية|Safety|Protection|Protezione|Protección
 `.trim().split('\n').map(line=>line.split('|'));

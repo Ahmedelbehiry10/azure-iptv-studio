@@ -5,7 +5,7 @@ import {ballot} from './ballot.js';
 import {hostRoom,cloudWhy} from './host.js';
 import {matrix} from './party/qr.js';
 import {shell} from './shell.js';
-import {pages,paintHome,paintShelf,paintLive,paintFind,paintTitle,paintJoin,accountsPart,refresh,showLead,showTitle,openTitle,playPart,besideOf,channels as channelRows,tuneTo} from './pages.js';
+import {pages,paintHome,paintShelf,paintLive,paintFind,paintTitle,paintJoin,refresh,showLead,showTitle,openTitle,playPart,besideOf,channels as channelRows,tuneTo} from './pages.js';
 import {lib,pic} from './library.js';
 import {drawn} from './drawn.js';
 import {watch,place,wakeKeys,trackName,trackList} from './watch.js';
@@ -18,7 +18,8 @@ import {unpack} from './shared/share-link.js';
 import {onTv,television,press,write,around} from './tv.js';
 import {television as receive} from './receive.js';
 import {remote,paintRemote,remoteBack,remoteLeft} from './remote.js';
-import {own,rows,lock,lockRow} from './choices.js';
+import {own,lock} from './choices.js';
+import {paintMe} from './me.js';
 import {tongue,TONGUES,say,joined} from './tongue.js';
 import {el,button,round,face,letter,tint,seats,choice,sheet,closeSheet,note,icon} from './ui.js';
 const body=document.body,html=document.documentElement,ui=document.querySelector('#ui'),film=document.querySelector('#film'),video=film.querySelector('video'),wideScreen=()=>innerWidth>innerHeight||innerWidth>=760;
@@ -278,17 +279,6 @@ function paintNights(){
   c.onclick=()=>{if(Date.now()-n.at<4*3600000&&n.link)open(n.link);else sheet(n.title||'سهرة خاصة',box=>box.append(el('p','soft','انتهت هذه السهرة'),button('row is-bad','حذف من القائمة','',()=>{nights=nights.filter(x=>x!==n);save('nights',{list:nights});closeSheet();paintNights();})));};list.append(c);}
  S.nights.replaceChildren(bar(round('home','رجوع',back),el('h2','','سهراتي'),gap()),list,dock('nights'));
 }
-function paintMe(){
- const list=el('div','list me'),label=el('label','','اسمك في السهرات'),input=el('input'),big=el('div','my-face');const draw=()=>{big.replaceChildren(face({name:me.name||'؟',avatar:me.avatar}));};draw();input.value=me.name;input.maxLength=32;input.placeholder='اكتب اسمك';input.oninput=()=>{me.name=input.value.trim();save('me',me);draw();};label.append(input);
- const pick=el('div','pick');pick.append(el('p','soft','مقعدك'),seats(me.avatar,k=>{me.avatar=k;save('me',me);draw();}));
- const looks=el('div','looks');looks.setAttribute('role','radiogroup');looks.setAttribute('aria-label','مظهر التطبيق');for(const [k,t] of LOOKS){const b=el('button');b.type='button';b.dataset.look=k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(pref.look===k));b.append(el('span','',t));b.onclick=()=>{pref.look=k;save('pref',pref);wear(k);for(const x of looks.children)x.setAttribute('aria-checked',String(x===b));};looks.append(b);}
- const p=el('div','self');p.append(big,label,pick);const kept=el('div','two');kept.append(...(onTv?[]:[button('row','تنزيلاتي','',()=>go('downloads'))]),button('row','قوائم التشغيل','',()=>go('lists')));const talk=el('div','tongues');talk.setAttribute('role','radiogroup');talk.setAttribute('aria-label','لغة التطبيق');for(const [k,t] of TONGUES){const b=button('chip',t,'',()=>{if(tongue.now===k)return;tongue.set(k);location.reload();});b.lang=k;b.setAttribute('role','radio');b.setAttribute('aria-checked',String(tongue.now===k));talk.append(b);}talk.dataset.asIs='';
- if(onTv){const b=button('row link-phone','','phone',()=>go('pair'));b.append(document.createTextNode('اربط هاتفك للتحكم ونقل الإعدادات'));list.append(b);}else{const b=button('row link-phone','','far',()=>go('remote'));b.append(document.createTextNode('التحكم بالتلفاز وإعداداته'));list.append(b);}
- const shape=[el('h2','','مظهر التطبيق'),...(onTv?[]:[el('p','soft','داخل السهرة يظهر مظهر صاحبها')]),looks];
- list.append(...(onTv?shape:[p,kept]),el('h2','','لغة التطبيق'),talk,accountsPart(),mind.part(),...(onTv?[]:shape),choice('الفيلم على الشاشة الكبيرة',[['crop','ملء الشاشة'],['whole','الصورة كاملة']],pref.fit,v=>{pref.fit=v;save('pref',pref);fit();}),choice('حجم النص',[['normal','عادي'],['big','كبير']],pref.text,v=>{pref.text=v;save('pref',pref);fit();}),el('h2','','التشغيل'),...rows(own.all,(k,v)=>own.take(k,v)),...(onTv?[]:[choice('جودة التنزيل',[['ask','اسأل دائما'],['best','الأعلى'],['1080','1080p'],['720','720p'],['480','480p']],pref.saves,v=>{pref.saves=v;save('pref',pref);})]),lockRow(()=>void lib.child(lock.on).then(()=>{if(lib.now)note('حدثت المكتبة');})),...(shell.small&&!onTv?[choice('عند مغادرة التطبيق أثناء العرض',[['on','نافذة صغيرة'],['off','بدونها']],pref.small,v=>{pref.small=v;save('pref',pref);tellFloat();})]:[]),...(onTv?[p]:[]));
- S.me.replaceChildren(bar(round('home','رجوع',back),el('h2','',onTv?'الإعدادات':'حسابي'),gap()),list,dock('me'));
-}
-
 /* ---- going from one to the other ---- */
 const PARTY=['host','server','empty','scan','invite','seat','room','fill','nights'];
 function go(s,back=false){
@@ -296,7 +286,7 @@ function go(s,back=false){
  // A page that stands over another one is left to where it was opened from.
  if(!back&&['find','title','join','me','nights','host','server','picks','downloads','lists','remote','pair'].includes(s)&&s!==now&&now!=='watch')from.push(now);if(ROOTS[s]&&!['me','nights','host','server','downloads','lists'].includes(s))from=[];
  const was=now;now=s;dress();document.body.dataset.s=s;if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
- if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='room'&&boss&&was!=='fill')hang();if(s==='host')paintHost();if(s==='server')paintServer();if(s==='nights')paintNights();if(s==='me')paintMe();if(s==='downloads')paintDownloads();if(s==='lists')paintLists();if(s==='scan')scan();if(s==='remote')void paintRemote();if(was==='remote')remoteLeft();if(s==='pair')hub?.open();if(was==='pair')hub?.close();
+ if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='room'&&boss&&was!=='fill')hang();if(s==='host')paintHost();if(s==='server')paintServer();if(s==='nights')paintNights();if(s==='me')paintMe(app);if(s==='downloads')paintDownloads();if(s==='lists')paintLists();if(s==='scan')scan();if(s==='remote')void paintRemote();if(was==='remote')remoteLeft();if(s==='pair')hub?.open();if(was==='pair')hub?.close();
  if(s==='home'){paintHome();showLead();}if(s==='movies')show1('movie',was);if(s==='series')show1('series',was);if(s==='live'){if(was!=='watch'||!S.live.firstChild)paintLive();}if(s==='sports'&&was!=='watch')paintSports();if(s==='picks')paintPicks();if(was==='picks')keepPicks().then(()=>{if(now==='sports')paintSports();});if(s==='find'&&!back)paintFind();if(s==='join')paintJoin();if(s==='title'){showTitle();if(back||was==='watch')paintTitle(false);}
  const tab=ROOTS[s];tabs.classList.toggle('is-on',s in ROOTS);[...tabs.querySelectorAll('button')].forEach((b,n)=>{if(b.dataset.k===tab){b.setAttribute('aria-current','page');tabs.style.setProperty('--n',n);}else b.removeAttribute('aria-current');});tabs.classList.toggle('is-none',!tab);
  mind?.moved(was);edges();place();
@@ -331,7 +321,7 @@ shell.on('back',back);shell.on('link',m=>{if(m.text&&!open(m.text))note('هذا 
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hidden&&video.paused&&live?.state?.clock?.playing)video.play().catch(()=>{});});
 body.append(tabs);
 const app={beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},dress(look){pref.look=look;save('pref',pref);wear(look);watch.place();if(now==='me')paintMe();}};
-pages(app);watch.set(app);sports(app);mind=helper(app);downloads(app);listsPages(app);wear(pref.look);poster('');fit();go('home');
+pages(app);watch.set(app);sports(app);mind=helper(app);Object.assign(app,{me,save,LOOKS,wear,fit,tellFloat,gap,dock:()=>dock('me'),mind});downloads(app);listsPages(app);wear(pref.look);poster('');fit();go('home');
 shell.ready().then(link=>{if(link&&!open(link))note('هذا الرابط ليس دعوة سهرة');});
 own.set(pref,()=>save('pref',pref));let hub=null;if(onTv){television(app);hub=receive({app,press,write,around,mind,looks:LOOKS});}else remote(app);
 lib.start().then(async any=>{if(lock.on)await lib.child(true);if(now==='home')paintHome();if(any&&(!lib.full||lib.old))refresh();if(any)news();});

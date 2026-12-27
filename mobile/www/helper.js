@@ -6,7 +6,7 @@ import {watch} from './watch.js';
 import {helpSports} from './sports.js';
 import {openTitle,resume,playPart,openNow} from './pages.js';
 import {orb} from './orb.js';
-import {el,button,round,sheet,closeSheet,note,icon,facts as pieces} from './ui.js';
+import {el,button,round,sheet,closeSheet,note,icon,facts as pieces,opt,pick} from './ui.js';
 import {onTv} from './set.js';
 import {frontDoor} from './frontdoor.js';
 import {talker} from './shared/talk.js';
@@ -238,12 +238,13 @@ function keyForm(done){
  const paste=button('row','لصق المفتاح','',async()=>{const t=(await shell.paste().catch(()=>'')).trim();if(/^[\w.-]{20,300}$/.test(t))i.value=t;else note('النص المنسوخ ليس مفتاحا');});f.append(...(onTv?[button('row','نقل المفتاح من هاتفك','phone',()=>{if(f.closest('.back'))closeSheet();if(on)finish();app.pair();})]:[button('row','احصل على مفتاح مجاني من Google','',()=>shell.web('https://aistudio.google.com/apikey')),paste]),i,b);
  f.onsubmit=async e=>{e.preventDefault();const k=i.value.trim();if(!/^[\w.-]{20,300}$/.test(k))return note('الصق المفتاح كاملا');b.disabled=true;b.textContent='جار التحقق…';const r=await ask('test',{key:k});b.disabled=false;b.textContent='تحقق واحفظ';if(!r.ok)return note(why(r.reason));await shell.mind(k).catch(()=>{});i.value='';ready=null;await armed();note('المساعد جاهز');done();};return f;
 }
-function part(){
- const g=el('div','mind-part'),b=button('row','','',()=>sheet('المساعد',box=>{
-  if(key)box.append(el('p','soft','يحفظ المفتاح مشفرا على هذا الهاتف، ولا يرسل إلا إلى Google'),button('row','التحدث معه','',()=>{closeSheet();open();}));else box.append(el('p','soft','يستمع إليك ويجيبك بصوته، ويبحث ويشغل. يلزم مفتاح مجاني من حسابك في Google، ويمكنك استخدام مفتاح تطبيق ويندوز نفسه'));
-  const v=el('div','choice'),l=el('div');v.append(el('span','','صوته'),l);l.setAttribute('role','radiogroup');l.setAttribute('aria-label','صوته');for(const [k,t] of VOICES){const c=button('',t,'',()=>{localStorage.setItem('infinity.speaker',k);for(const x of l.children)x.setAttribute('aria-checked',String(x===c));});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(speaker()===k));l.append(c);}box.append(v);
-  if(key)box.append(button('row is-bad','حذف المفتاح','',async()=>{await shell.mind('').catch(()=>{});ready=null;await armed();closeSheet();tellPart();}));else box.append(keyForm(()=>{closeSheet();tellPart();}));
- })),tellPart=()=>{b.textContent=key?'المساعد جاهز':'تشغيل المساعد';};g.append(el('h2','','المساعد'),b);tellPart();armed().then(tellPart);return g;
+/** The lines of the assistant in the page of the person. */
+function rows(){
+ const tellRow=()=>r.tell(key?'جاهز':'غير مفعل'),r=opt('spark','المحادثة الصوتية','',()=>sheet('المساعد',box=>{
+  if(key)box.append(el('p','soft',onTv?'يحفظ المفتاح مشفرا على هذا التلفاز، ولا يرسل إلا إلى Google':'يحفظ المفتاح مشفرا على هذا الهاتف، ولا يرسل إلا إلى Google'),button('main','التحدث معه','',()=>{closeSheet();open();}),button('row is-bad','حذف المفتاح','bin',async()=>{await shell.mind('').catch(()=>{});ready=null;await armed();closeSheet();tellRow();}));
+  else box.append(el('p','soft','يستمع إليك ويجيبك بصوته، ويبحث ويشغل. يلزم مفتاح مجاني من حسابك في Google، ويمكنك استخدام مفتاح تطبيق ويندوز نفسه'),keyForm(()=>{closeSheet();tellRow();}));
+ })),name=()=>VOICES.find(v=>v[0]===speaker())[1],v=opt('mic','صوت المساعد',name(),()=>pick('صوت المساعد',VOICES,speaker(),k=>{localStorage.setItem('infinity.speaker',k);v.tell(name());}));
+ armed().then(tellRow);return [r,v];
 }
 
 export function helper(x){
@@ -255,5 +256,5 @@ export function helper(x){
  // It steps aside while the page is being read, and comes back when the finger turns.
  let at=0;addEventListener('scroll',e=>{const y=e.target.scrollTop;if(y===undefined||e.target.scrollHeight-e.target.clientHeight<80)return;if(Math.abs(y-at)>12){call.classList.toggle('is-aside',y>at&&y>40);at=y;}},{capture:true,passive:true});loose(call,'infinity.summon');
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
- return {open,/** The arrows of a television turn the ring. Gives the card that is in front now. */turn(by){byHand=true;light(lit+by);return ring.children[lit];},/** What the person said to the phone while the television is in front of them. *//** While the person speaks to the phone, the ball moves here and the words come up. */ear({v,text}){if(!on||small)return;if(v>=0)ball.level(Math.min(1,v));if(text)caption(String(text).slice(0,300),true);},async hear(words){if(!on){app.quiet?.(true);on=true;small=false;app.look=document.documentElement.dataset.look;ball.look(app.look);asked=true;paint();ball.on();await armed();}else if(small){small=false;paint();}return type(words);},get on(){return on&&!small;},ready:()=>!!key,again(){ready=null;return armed();},/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
+ return {open,/** The arrows of a television turn the ring. Gives the card that is in front now. */turn(by){byHand=true;light(lit+by);return ring.children[lit];},/** What the person said to the phone while the television is in front of them. *//** While the person speaks to the phone, the ball moves here and the words come up. */ear({v,text}){if(!on||small)return;if(v>=0)ball.level(Math.min(1,v));if(text)caption(String(text).slice(0,300),true);},async hear(words){if(!on){app.quiet?.(true);on=true;small=false;app.look=document.documentElement.dataset.look;ball.look(app.look);asked=true;paint();ball.on();await armed();}else if(small){small=false;paint();}return type(words);},get on(){return on&&!small;},ready:()=>!!key,again(){ready=null;return armed();},/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},rows};
 }

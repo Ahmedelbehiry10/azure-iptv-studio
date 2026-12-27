@@ -29,7 +29,3 @@ export const lock={get on(){return !!pref.child;},async shut(pin){if(!/^\d{4}$/.
 export function askPin(title,go,hint='أربعة أرقام'){
  sheet(title,box=>{const f=el('form','ask-link'),i=el('input','pin'),b=button('main','تم','',()=>{});Object.assign(i,{type:'password',inputMode:'numeric',maxLength:4,autocomplete:'off',dir:'ltr',placeholder:'••••'});i.setAttribute('aria-label',hint);b.type='submit';f.noValidate=true;f.append(el('p','soft',hint),i,b);f.onsubmit=async e=>{e.preventDefault();const v=i.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(!/^\d{4}$/.test(v))return note('اكتب أربعة أرقام');if(await go(v))closeSheet();else{i.value='';note('الرقم غير صحيح');}};box.append(f);i.focus();});
 }
-export function lockRow(changed){
- const b=button('row','','',()=>lock.on?askPin('فتح قفل الأطفال',async p=>{const ok=await lock.open(p);if(ok){tell();changed(false);}return ok;},'الرقم الذي استخدمته للقفل'):askPin('تفعيل قفل الأطفال',async p=>{const ok=await lock.shut(p);if(ok){tell();changed(true);}return ok;},'اختر أربعة أرقام. ستختفي أقسام الكبار'));
- const tell=()=>{b.textContent=lock.on?'قفل الأطفال مفعل':'قفل الأطفال متوقف';};tell();return b;
-}

@@ -10,7 +10,7 @@ import {send} from './share.js';
 import {tongue,say,joined} from './tongue.js';
 import {onTv} from './set.js';
 import {resumes} from './choices.js';
-import {el,button,round,choice,sheet,closeSheet,note,icon,facts as pieces} from './ui.js';
+import {el,button,round,choice,sheet,closeSheet,note,icon,facts as pieces,opt} from './ui.js';
 const WHY={refused:'رفض الخادم الاسم أو كلمة المرور',expired:'انتهت مدة هذا الاشتراك. جدده لدى مزود الخدمة',address:'هذا العنوان غير صحيح',list:'هذا الرابط ليس قائمة M3U',server:'استجابة الخادم غير مفهومة. راجع العنوان',line:'تعذر الوصول إلى الخادم. تحقق من الإنترنت والعنوان',keep:'تعذر حفظ الاشتراك على الهاتف'};
 export const why=e=>WHY[e?.message]||WHY.line;
 const count=n=>new Intl.NumberFormat(tongue.place).format(n),day=t=>new Intl.DateTimeFormat(tongue.place,{day:'numeric',month:'long',year:'numeric'}).format(t*1000),hour=t=>new Intl.DateTimeFormat(tongue.place,{hour:'numeric',minute:'2-digit'}).format(t*1000);
@@ -254,13 +254,20 @@ export function paintJoin(way='link'){
  f.onsubmit=async e=>{e.preventDefault();const x=get();if(!x)return;b.disabled=true;b.textContent='جار التحقق من الخادم…';document.activeElement?.blur();try{watch.stop();await lib.join({...x,name:name.value.trim()});}catch(err){b.disabled=false;b.textContent='إضافة الاشتراك';return note(why(err));}note('');reading={};app.home();refresh();};
  const list=el('div','list me');if(onTv){const b=button('row link-phone','','phone',()=>app.pair());b.append(document.createTextNode('الأسهل: انقله من هاتفك'));list.append(b);}list.append(f,el('p','soft',onTv?'تحفظ بياناتك مشفرة على هذا التلفاز فقط':'تحفظ بياناتك مشفرة على هذا الهاتف فقط'));s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','إضافة اشتراك'),el('span','gap')),list);
 }
-/** The subscriptions, as a part of the page of the person. */
-export function accountsPart(){
- const box=el('div','g card subs');box.append(el('h2','','اشتراكاتي'));
- for(const a of lib.accounts){const on=a.id===lib.now?.id,b=el('button','row');b.type='button';b.setAttribute('aria-current',String(on));const t=el('span'),n=el('strong','',a.name),left=a.until?Math.ceil((a.until*1000-Date.now())/864e5):0;n.dir='auto';t.append(n,el('small',a.until&&left<8?'is-bad':'',[a.kind==='m3u'?'قائمة M3U':'',a.until?left<0?'انتهى':left<30?`متبقي ${count(left)} يوم`:`حتى ${day(a.until)}`:''].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', ')||(on?'يعرض الآن':'')));b.append(t);
-  b.onclick=()=>sheet(a.name,s=>{if(on)s.append(el('p','soft',`${count(lib.sizes.movie)} فيلم، ${count(lib.sizes.series)} مسلسل، ${count(lib.sizes.live)} قناة`),button('row','تحديث المكتبة الآن','',()=>{closeSheet();note('جار تحديث المكتبة');refresh();}));else s.append(button('row','استخدام هذا الاشتراك','',async()=>{closeSheet();watch.stop();await lib.use(a);reading={};app.home();if(!lib.full||lib.old)refresh();}));
-   s.append(button('row is-bad','حذف الاشتراك','',()=>sheet('حذف الاشتراك؟',q=>q.append(el('p','soft','سيحذف من هذا الهاتف مع قائمتك ومواضع مشاهدتك. ولن يتأثر اشتراكك لدى مزود الخدمة'),button('row is-bad','نعم، احذفه','',async()=>{closeSheet();watch.stop();try{await lib.part(a.id);}catch(e){return note(why(e));}app.home();if(lib.now&&!lib.full)refresh();}),button('row','إبقاء','',()=>closeSheet())))));});box.append(b);}
- box.append(button('row add','إضافة اشتراك','',()=>app.go('join')));return box;
+/** What can be done with one subscription. */
+const accountSheet=(a,on)=>sheet(a.name,s=>{
+ if(on)s.append(button('row','تحديث المكتبة الآن','again',()=>{closeSheet();note('جار تحديث المكتبة');refresh();}));else s.append(button('main','استخدام هذا الاشتراك','',async()=>{closeSheet();watch.stop();await lib.use(a);reading={};app.home();if(!lib.full||lib.old)refresh();}));
+ s.append(button('row is-bad','حذف الاشتراك','bin',()=>sheet('حذف الاشتراك؟',q=>q.append(el('p','soft',onTv?'سيحذف من هذا التلفاز مع قائمتك ومواضع مشاهدتك. ولن يتأثر اشتراكك لدى مزود الخدمة':'سيحذف من هذا الهاتف مع قائمتك ومواضع مشاهدتك. ولن يتأثر اشتراكك لدى مزود الخدمة'),button('row is-bad','نعم، احذفه','',async()=>{closeSheet();watch.stop();try{await lib.part(a.id);}catch(e){return note(why(e));}app.home();if(lib.now&&!lib.full)refresh();}),button('row','إبقاء','',()=>closeSheet())))));
+});
+/** The subscriptions: the one in use is a ticket, and the others wait under it. */
+export function accounts(){
+ const box=el('div','me-part subs'),rest=el('div','me-rows');box.append(el('h2','','اشتراكاتي'));
+ for(const a of lib.accounts){
+  const on=a.id===lib.now?.id,left=a.until?Math.ceil((a.until*1000-Date.now())/864e5):0,n=el('strong','',a.name),until=el('small',a.until&&left<8?'is-bad':'',a.until?left<0?'انتهى':left<30?`متبقي ${count(left)} يوم`:`حتى ${day(a.until)}`:a.kind==='m3u'?'قائمة M3U':'');n.dir='auto';
+  if(!on){const b=el('button','row opt'),t=el('span','opt-t');b.type='button';b.innerHTML=icon('ticket');t.append(n,until);b.append(t);b.insertAdjacentHTML('beforeend',icon('chev'));b.onclick=()=>accountSheet(a,false);rest.append(b);continue;}
+  const b=el('button','pass'),head=el('span','pass-head'),facts=el('span','pass-facts');b.type='button';head.append(n,until);for(const [k,t] of [['movie','أفلام'],['series','مسلسلات'],['live','قنوات']]){const f=el('span');f.append(el('b','',count(lib.sizes[k]||0)),el('small','',t));facts.append(f);}b.append(head,facts);b.onclick=()=>accountSheet(a,true);box.append(b);
+ }
+ const add=opt('plus','إضافة اشتراك','',()=>app.go('join'));rest.append(add);box.append(rest);return box;
 }
 
 /* ---- reading it anew ---- */

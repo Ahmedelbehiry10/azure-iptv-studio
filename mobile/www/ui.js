@@ -1,5 +1,7 @@
 /* Small parts that every screen is made of. */
 const P={
+ ticket:'<path d="M4 8.500A1.500 1.500 0 0 1 5.500 7h13A1.500 1.500 0 0 1 20 8.500v1.700a1.900 1.900 0 0 0 0 3.600v1.700a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 15.500v-1.700a1.900 1.900 0 0 0 0-3.600zM14.500 7v1.500M14.500 11.200v1.600M14.500 15.500V17"/>',
+ chev:'<path d="M14 6.500 8.500 12l5.500 5.500"/>',pen:'<path d="M5 19l.9-4L15.700 5.200a1.700 1.700 0 0 1 2.400 0l.7.7a1.700 1.700 0 0 1 0 2.400L9 18.100zM14 7l3 3"/>',letters:'<path d="M3.500 18 8.500 6l5 12M5.200 14h6.600M15 18l2.800-6.800L20.600 18M16 15.700h3.600"/>',hd:'<rect x="3.500" y="5.500" width="17" height="13" rx="2.500"/><path d="M7.500 9.500v5M11 9.500v5M7.500 12H11M13.800 9.500v5h.9a2.500 2.500 0 0 0 0-5z"/>',
  home:'<path d="M5 12h14M13 6l6 6-6 6"/>',play:'<path class="fill" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.4-7.8a.8.8 0 0 0 0-1.4L8.2 3.5A.8.8 0 0 0 7 4.2z"/>',pause:'<path class="fill" d="M6 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>',
  back:'<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/><text x="12" y="15">10</text>',next:'<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 4v4.5h-4.5"/><text x="12" y="15">10</text>',
  mic:'<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>',image:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.500-4 3 2.500 3.500-3.500 3.500 3.500"/>',smile:'<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14a4.200 4.200 0 0 0 7 0M9 9.800v.2M15 9.800v.2"/>',bin:'<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500"/>',
@@ -31,6 +33,18 @@ export function seats(picked,go){
 export function choice(title,rows,now,go){
  const g=el('div','choice'),line=el('div');g.append(el('span','',title),line);line.setAttribute('role','radiogroup');line.setAttribute('aria-label',title);
  for(const [v,t] of rows){const b=button('',t,'',()=>{for(const x of line.children)x.setAttribute('aria-checked',String(x===b));go(v);});b.setAttribute('role','radio');b.setAttribute('aria-checked',String(v===now));line.append(b);}return g;
+}
+/** A line of the settings: its picture, its name, and what it is set to now. */
+export function opt(name,title,value,go){
+ const b=el('button','row opt'),v=el('span','opt-v',value||'');b.type='button';b.innerHTML=icon(name);b.append(el('span','opt-t',title),v);b.insertAdjacentHTML('beforeend',icon('chev'));b.tell=t=>{v.textContent=t||'';};b.onclick=go;return b;
+}
+/** A line that is on or off. `press` may ask something first, and calls `tell` when it is done. */
+export function flip(name,title,on,press){
+ const b=el('button','row opt');b.type='button';b.setAttribute('role','switch');b.innerHTML=icon(name);b.append(el('span','opt-t',title),el('i','opt-key'));b.tell=()=>b.setAttribute('aria-checked',String(!!on()));b.tell();b.onclick=()=>{press();b.tell();};return b;
+}
+/** A sheet to take one of a few, and it shuts with the choice. */
+export function pick(title,all,now,go){
+ sheet(title,box=>{const g=el('div','me-rows');g.setAttribute('role','radiogroup');g.setAttribute('aria-label',title);for(const [v,t] of all){const b=el('button','row opt');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',String(v===now));b.append(el('span','opt-t',t));b.insertAdjacentHTML('beforeend',icon('check'));b.onclick=()=>{closeSheet();if(v!==now)go(v);};g.append(b);}box.append(g);});
 }
 const tops=document.querySelector('#tops'),noteBox=document.querySelector('#note');let hush,shutting=null;
 export function note(text){clearTimeout(hush);noteBox.textContent=text||'';noteBox.hidden=!text;if(text)hush=setTimeout(()=>{noteBox.hidden=true;},4200);}
