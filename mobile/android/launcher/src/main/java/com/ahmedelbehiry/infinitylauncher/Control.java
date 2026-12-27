@@ -271,7 +271,7 @@ final class Control {
                     refill();
                 }));
                 boolean over = Settings.canDrawOverlays(home);
-                row(home.say("bell-over"), R.drawable.bell, home.say(over ? "is-first" : "never"), () -> home.about(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, home.getPackageName()));
+                row(home.say("bell-over"), R.drawable.bell, home.say(over ? "allowed" : "not-allowed"), () -> home.about(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, home.getPackageName()));
                 int kept = home.diary.list("facts").length() + home.diary.list("notes").length() + home.diary.list("reminders").length();
                 if (kept > 0) row(home.say("forget"), R.drawable.trash, String.valueOf(kept), this::forget);
                 onOff("mind-bar", R.drawable.eye, "mind-bar", true, this::redraw);

@@ -203,8 +203,8 @@ public final class Home extends Activity {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> press("back"));
-        plain = letters(400);
-        bold = letters(600);
+        plain = letters(this, 400);
+        bold = letters(this, 600);
         own = Own.of(this);
         diary = new Diary(this);
         diary.arm();
@@ -259,11 +259,11 @@ public final class Home extends Activity {
     }
 
     /** The letters of the app, with the ones of the television behind them. */
-    private Typeface letters(int weight) {
+    static Typeface letters(android.content.Context app, int weight) {
         if (Build.VERSION.SDK_INT >= 29) try {
             Typeface.CustomFallbackBuilder made = null;
             for (String f : new String[]{"alexandria-ar.ttf", "alexandria.ttf"}) {
-                FontFamily one = new FontFamily.Builder(new Font.Builder(getAssets(), f).setFontVariationSettings("'wght' " + weight).setWeight(weight).build()).build();
+                FontFamily one = new FontFamily.Builder(new Font.Builder(app.getAssets(), f).setFontVariationSettings("'wght' " + weight).setWeight(weight).build()).build();
                 if (made == null) made = new Typeface.CustomFallbackBuilder(one);
                 else made.addCustomFallback(one);
             }

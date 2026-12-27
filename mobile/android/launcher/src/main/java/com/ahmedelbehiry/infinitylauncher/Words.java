@@ -222,6 +222,8 @@ final class Words {
             Map.entry("fail-credit", new String[]{"رصيد المفتاح لا يكفي", "The key has no credit left", "La clé n'a plus de crédit", "La chiave non ha più credito", "La clave no tiene saldo"}),
             Map.entry("fail-offline", new String[]{"لا يوجد اتصال بالإنترنت", "There is no internet connection", "Pas de connexion internet", "Nessuna connessione a internet", "No hay conexión a internet"}),
             Map.entry("fail-service", new String[]{"الخدمة لا تستجيب الآن", "The service does not answer now", "Le service ne répond pas", "Il servizio non risponde", "El servicio no responde ahora"}),
+            Map.entry("allowed", new String[]{"مسموح", "Allowed", "Autorisé", "Consentiti", "Permitidos"}),
+            Map.entry("not-allowed", new String[]{"غير مسموح", "Not allowed", "Non autorisé", "Non consentiti", "No permitidos"}),
             Map.entry("missing", new String[]{"تطبيق Infinity Studio غير مثبت على التلفاز", "Infinity Studio is not installed on this TV", "Infinity Studio n'est pas installé sur cette télé", "Infinity Studio non è installato su questa TV", "Infinity Studio no está instalado en esta tele"}),
             Map.entry("refused", new String[]{"تعذر فتح هذا التطبيق", "This app did not open", "Cette appli ne s'est pas ouverte", "Questa app non si è aperta", "Esta app no se abrió"}));
 

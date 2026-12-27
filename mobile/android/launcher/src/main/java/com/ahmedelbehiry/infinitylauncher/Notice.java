@@ -31,11 +31,14 @@ public final class Notice extends Activity {
     private float u;
     private Look look;
     private String tongue;
+    private Typeface plain, bold;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         u = getResources().getDisplayMetrics().widthPixels / 1920f;
+        plain = Home.letters(this, 400);
+        bold = Home.letters(this, 600);
         Own own = Own.of(this);
         look = Look.of("light".equals(own.text("look", "night")) ? "light" : "night");
         tongue = own.text("tongue", "");
@@ -72,7 +75,7 @@ public final class Notice extends Activity {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u);
         t.setTextColor(colour);
-        t.setTypeface(bold ? Typeface.create("sans-serif-medium", Typeface.NORMAL) : Typeface.DEFAULT);
+        t.setTypeface(bold ? this.bold : plain);
         return t;
     }
 
@@ -143,6 +146,7 @@ public final class Notice extends Activity {
         Button b = new Button(this);
         b.setText(name);
         b.setAllCaps(false);
+        b.setTypeface(bold);
         b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * u);
         b.setPadding(Math.round(32 * u), 0, Math.round(32 * u), 0);
         b.setStateListAnimator(null);
