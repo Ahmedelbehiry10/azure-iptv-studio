@@ -742,12 +742,13 @@ public final class Home extends Activity {
         } catch (RuntimeException none) {
             // Without Infinity Studio only the choice of the television is left.
         }
-        Intent choose = new Intent(Settings.ACTION_HOME_SETTINGS);
-        if (choose.resolveActivity(getPackageManager()) != null && page(Settings.ACTION_HOME_SETTINGS)) note(say("first-said"));
-        else {
-            page(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-            note(say("hand-said"));
-        }
+        // Most televisions give their own first screen a rank that no choice of the person comes over. There the hand is the way.
+        boolean free = new Intent(Settings.ACTION_HOME_SETTINGS).resolveActivity(getPackageManager()) != null;
+        for (ResolveInfo one : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) if (one.priority > 0) free = false;
+        String way = free ? Settings.ACTION_HOME_SETTINGS : Settings.ACTION_ACCESSIBILITY_SETTINGS;
+        note(say(free ? "first-said" : "hand-said"));
+        // The words are read first, then the page of the television covers them.
+        main.postDelayed(() -> page(way), 2600);
     }
 
     private void every() {

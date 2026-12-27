@@ -98,7 +98,7 @@ export function television(x){
  dock.addEventListener('click',()=>{wish=true;setTimeout(()=>wish&&start(),90);});
  dock.children[1].before(label('find','find','دوّر',()=>app.go('find')));dock.append(label('mine','heart','قوايمي',()=>app.go('lists')),label('mind','spark','المساعد',()=>app.ask()),label('me','gear','الإعدادات',()=>app.go('me')));
  // The light never goes out: when a page is drawn anew, it comes back to where it was.
- let due=0;const back=()=>{clearTimeout(due);due=setTimeout(()=>{const e=lit(),r=scope();if(!e||!(r.contains(e)||r===page()&&dock.contains(e))||wish&&dock.contains(e))start();},60);};new MutationObserver(back).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-s','class','hidden']});
+ let due=0;const back=(tries=20)=>{clearTimeout(due);due=setTimeout(()=>{const e=lit(),r=scope();if(!e||!(r.contains(e)||r===page()&&dock.contains(e))||wish&&dock.contains(e))start();/* A page that is still fading in has nothing to light yet. */if(wish&&tries&&dock.contains(document.activeElement))back(tries-1);},tries===20?60:180);};new MutationObserver(()=>back()).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-s','class','hidden']});
  let up=false;new MutationObserver(()=>{const on=app.now()==='watch'&&!app.S.watch.classList.contains('is-idle');if(on!==up){up=on;shell.film('lift',{on});}}).observe(app.S.watch,{attributes:true,attributeFilter:['class','hidden']});
  shell.on('key',m=>press(m.text));
  const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back',Backspace:'back',' ':'toggle',Home:'home',ContextMenu:'menu',PageUp:'channel_up',PageDown:'channel_down'};
