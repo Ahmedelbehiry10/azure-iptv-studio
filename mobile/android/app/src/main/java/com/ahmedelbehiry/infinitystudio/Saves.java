@@ -53,7 +53,7 @@ final class Saves {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject s = list.getJSONObject(i);
                 if (RUN.equals(s.getString("state")) || WAIT.equals(s.getString("state"))) s.put("state", REST);
-                if (DONE.equals(s.getString("state")) && !file(s).exists()) s.put("state", LOST).put("why", "gone");
+                if (DONE.equals(s.getString("state")) && !there(s).exists()) s.put("state", LOST).put("why", "gone");
                 all.add(s);
             }
         } catch (IOException | java.security.GeneralSecurityException | JSONException | RuntimeException none) {
@@ -67,6 +67,17 @@ final class Saves {
 
     private File file(JSONObject s) {
         return new File(home, s.optString("id").replaceAll("[^a-z0-9]", "") + ".film");
+    }
+
+    /** A film that came in pieces has a folder of its own. */
+    private File folder(JSONObject s) {
+        return new File(home, s.optString("id").replaceAll("[^a-z0-9]", "") + ".parts");
+    }
+
+    /** What the player opens. */
+    private File there(JSONObject s) {
+        File list = new File(folder(s), Pieces.LIST);
+        return list.exists() ? list : file(s);
     }
 
     private JSONObject find(String id) {
@@ -124,7 +135,9 @@ final class Saves {
         else if ("remove".equals(what)) {
             all.remove(s);
             cut(id);
-            if (!file(s).delete()) file(s).deleteOnExit();
+            Pieces.wipe(file(s));
+            File parts = folder(s);
+            new Thread(() -> Pieces.wipe(parts)).start();
         }
         keep();
         go();
@@ -145,7 +158,7 @@ final class Saves {
     /** The film as it lies on the phone, or nothing. */
     synchronized String place(String id) {
         JSONObject s = find(id);
-        return s != null && DONE.equals(s.optString("state")) && file(s).exists() ? android.net.Uri.fromFile(file(s)).toString() : "";
+        return s != null && DONE.equals(s.optString("state")) && there(s).exists() ? android.net.Uri.fromFile(there(s)).toString() : "";
     }
 
     private void cut(String id) {
@@ -207,6 +220,7 @@ final class Saves {
             }
             tell(true);
             String why = "line";
+            long most = next.optLong("got");
             for (int k = 0; k < 6 && running(next); k++) {
                 try {
                     why = fetch(next);
@@ -215,6 +229,11 @@ final class Saves {
                     why = m.matches("gone|refused|server|format|full|address") ? m : "line";
                 }
                 if (!why.equals("line") && !why.equals("server")) break;
+                // A line that breaks now and then is no reason to give up while the film goes on.
+                if (next.optLong("got") > most + 1_000_000) {
+                    most = next.optLong("got");
+                    k = 0;
+                }
                 try {
                     Thread.sleep(2500L * (k + 1));
                 } catch (InterruptedException stopped) {
@@ -245,6 +264,44 @@ final class Saves {
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
+    }
+
+    private String pieces(JSONObject s, java.net.URL at, String text, Map<String, String> headers, java.util.Set<String> hosts) throws IOException {
+        long[] since = {System.currentTimeMillis(), -1};
+        boolean all = new Pieces(folder(s), (address, more) -> {
+            Map<String, String> say = new HashMap<>(headers);
+            say.putAll(more);
+            HttpURLConnection line = Net.open(address, hosts, say, 30000);
+            open = line;
+            return line;
+        }, new Pieces.Watch() {
+            @Override
+            public boolean goes() {
+                return running(s);
+            }
+
+            @Override
+            public void at(long got, long size) {
+                long t = System.currentTimeMillis();
+                synchronized (Saves.this) {
+                    try {
+                        s.put("got", got).put("size", size);
+                        if (since[1] >= 0 && t > since[0]) s.put("speed", Math.max(0, got - since[1]) * 1000 / (t - since[0]));
+                    } catch (JSONException impossible) {
+                        throw new IllegalStateException(impossible);
+                    }
+                }
+                since[0] = t;
+                since[1] = got;
+                tell(false);
+            }
+
+            @Override
+            public long room() {
+                return home.getUsableSpace();
+            }
+        }).bring(at, text);
+        return all ? "" : "stopped";
     }
 
     /** Brings the rest of a film. What is there already is not asked for again. */
@@ -289,14 +346,28 @@ final class Saves {
                 s.put("size", size).put("got", had);
             }
             byte[] part = new byte[131072];
+            // Some servers give a list of pieces, whatever ending was asked for.
+            InputStream first = line.getInputStream();
+            int ready = 0;
+            if (had == 0) {
+                for (int n; ready < 24 && (n = first.read(part, ready, 24 - ready)) > 0; ) ready += n;
+                if (Pieces.list(part, ready)) {
+                    String text = new String(Pieces.read(first, part, ready, 8_000_000), StandardCharsets.UTF_8);
+                    java.net.URL at = line.getURL();
+                    line.disconnect();
+                    headers.remove("Range");
+                    Pieces.wipe(to);
+                    return pieces(s, at, text, headers, fresh.hosts());
+                }
+            }
             long got = had, since = System.currentTimeMillis(), before = got;
-            try (InputStream in = line.getInputStream(); RandomAccessFile out = new RandomAccessFile(to, "rw")) {
+            try (InputStream in = first; RandomAccessFile out = new RandomAccessFile(to, "rw")) {
                 out.setLength(had);
                 out.seek(had);
+                out.write(part, 0, ready);
+                got += ready;
                 for (int n; (n = in.read(part)) > 0; ) {
                     if (!running(s)) return "stopped";
-                    // A list of pieces is no film that could be kept as it is.
-                    if (got == 0 && new String(part, 0, Math.min(n, 16), StandardCharsets.ISO_8859_1).contains("#EXTM3U")) throw new IOException("format");
                     out.write(part, 0, n);
                     got += n;
                     long t = System.currentTimeMillis();

@@ -1,0 +1,446 @@
+package com.ahmedelbehiry.infinitystudio;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * A film that its server gives as a list of small pieces. Every piece is brought into one folder, and a list is written there that names only what lies beside it,
+ * so the phone plays the film without the internet. A piece that is there is not asked for again.
+ */
+final class Pieces {
+    static final String LIST = "index.m3u8";
+    private static final int MOST = 8_000_000;
+    private static final Pattern PAIR = Pattern.compile("([A-Z0-9-]+)=(\"[^\"]*\"|[^\",]*)");
+
+    interface Way {
+        HttpURLConnection open(String address, Map<String, String> more) throws IOException;
+    }
+
+    interface Watch {
+        boolean goes();
+
+        /** How much came so far, and about how much it will be: nothing while that is not known. */
+        void at(long got, long size);
+
+        long room();
+    }
+
+    private static final class Part {
+        String address, name;
+        /** What stands before it in the list. */
+        final List<String> before = new ArrayList<>();
+        long from = -1, count = -1;
+        double seconds;
+    }
+
+    private static final class Track {
+        String name;
+        URL at;
+        final List<Part> parts = new ArrayList<>(), extras = new ArrayList<>();
+        final Map<String, Part> known = new LinkedHashMap<>();
+        long first;
+        double target = 6;
+        boolean ended, optional;
+    }
+
+    private final Way way;
+    private final Watch watch;
+    private final File home;
+    private long got, size, told;
+    private double done, whole;
+
+    Pieces(File home, Way way, Watch watch) {
+        this.home = home;
+        this.way = way;
+        this.watch = watch;
+    }
+
+    static boolean list(byte[] start, int n) {
+        return new String(start, 0, Math.min(n, 24), StandardCharsets.UTF_8).replaceFirst("^[^#]{0,4}", "").startsWith("#EXTM3U");
+    }
+
+    static byte[] read(InputStream in, byte[] had, int n, int most) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(had, 0, n);
+        byte[] b = new byte[16384];
+        for (int k; (k = in.read(b)) > 0; ) {
+            out.write(b, 0, k);
+            if (out.size() > most) throw new IOException("format");
+        }
+        return out.toByteArray();
+    }
+
+    static void wipe(File what) {
+        File[] in = what.listFiles();
+        if (in != null) for (File f : in) wipe(f);
+        if (what.exists() && !what.delete()) what.deleteOnExit();
+    }
+
+    /** Brings all of it. False when the person stopped it. */
+    boolean bring(URL at, String text) throws IOException {
+        List<Track> tracks = new ArrayList<>();
+        StringBuilder top = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n");
+        if (text.contains("#EXT-X-STREAM-INF")) choose(at, text, tracks, top);
+        else {
+            Track one = new Track();
+            one.name = "v";
+            one.at = at;
+            parse(one, text);
+            tracks.add(one);
+            top.append("#EXT-X-STREAM-INF:BANDWIDTH=2000000\nv.m3u8\n");
+        }
+        if (tracks.get(0).parts.isEmpty()) throw new IOException("format");
+        same(tracks);
+        for (Track t : tracks) {
+            whole += seconds(t);
+            for (Part p : t.parts) if (file(p).exists()) {
+                got += file(p).length();
+                done += p.seconds;
+            }
+        }
+        tell(true);
+        for (Track t : tracks) try {
+            if (!track(t)) return false;
+        } catch (IOException e) {
+            // Words that did not come do not take the film away.
+            if (!t.optional || !watch.goes() || "full".equals(e.getMessage())) throw e;
+            t.parts.removeIf(p -> !file(p).exists());
+            t.ended = true;
+        }
+        for (Track t : tracks) write(t);
+        put(new File(home, LIST), top.toString().getBytes(StandardCharsets.UTF_8));
+        size = got;
+        tell(true);
+        return true;
+    }
+
+    /** The best picture that a phone has a use for, with every voice and all the words that belong to it. */
+    private void choose(URL at, String text, List<Track> tracks, StringBuilder top) throws IOException {
+        String[] lines = text.split("\\r?\\n");
+        Map<String, String> best = null;
+        String where = "";
+        for (int i = 0; i < lines.length; i++) {
+            if (!lines[i].startsWith("#EXT-X-STREAM-INF:")) continue;
+            int k = i + 1;
+            while (k < lines.length && (lines[k].trim().isEmpty() || lines[k].startsWith("#"))) k++;
+            if (k >= lines.length) break;
+            Map<String, String> a = pairs(lines[i]);
+            if (best == null || better(a, best)) {
+                best = a;
+                where = lines[k].trim();
+            }
+        }
+        if (best == null) throw new IOException("format");
+        Track film = load(at, where, "v");
+        tracks.add(film);
+        StringBuilder line = new StringBuilder("#EXT-X-STREAM-INF:BANDWIDTH=" + Math.max(1, number(best.get("BANDWIDTH"))));
+        for (String k : new String[]{"CODECS", "RESOLUTION", "FRAME-RATE"}) if (best.containsKey(k)) line.append(',').append(k).append('=').append(best.get(k));
+        for (String kind : new String[]{"AUDIO", "SUBTITLES"}) {
+            String group = best.get(kind);
+            if (group == null) continue;
+            int n = 0;
+            for (String l : lines) {
+                if (!l.startsWith("#EXT-X-MEDIA:")) continue;
+                Map<String, String> a = pairs(l);
+                if (!kind.equals(a.get("TYPE")) || !group.equals(a.get("GROUP-ID")) || n >= 12) continue;
+                String own = a.get("URI");
+                if (own != null) {
+                    String name = ("AUDIO".equals(kind) ? "a" : "s") + n;
+                    Track t;
+                    try {
+                        t = load(at, bare(own), name);
+                    } catch (IOException e) {
+                        if ("AUDIO".equals(kind) || !watch.goes()) throw e;
+                        continue;
+                    }
+                    t.optional = "SUBTITLES".equals(kind);
+                    tracks.add(t);
+                    a.put("URI", '"' + name + ".m3u8\"");
+                }
+                StringBuilder m = new StringBuilder();
+                for (Map.Entry<String, String> e : a.entrySet()) m.append(m.length() == 0 ? "" : ",").append(e.getKey()).append('=').append(e.getValue());
+                top.append("#EXT-X-MEDIA:").append(m).append('\n');
+                n++;
+            }
+            if (n > 0) line.append(',').append(kind).append('=').append(group);
+        }
+        top.append(line).append("\nv.m3u8\n");
+    }
+
+    private static boolean better(Map<String, String> a, Map<String, String> b) {
+        long x = height(a), y = height(b);
+        // Larger than the phone's own picture only costs its room.
+        if ((x > 1080) != (y > 1080)) return y > 1080;
+        if (x > 1080 && x != y) return x < y;
+        return x != y && x > 0 && y > 0 ? x > y : number(a.get("BANDWIDTH")) > number(b.get("BANDWIDTH"));
+    }
+
+    private static long height(Map<String, String> a) {
+        String[] r = a.getOrDefault("RESOLUTION", "").split("x");
+        return r.length == 2 ? Math.min(number(r[0]), number(r[1])) : 0;
+    }
+
+    static Map<String, String> pairs(String line) {
+        Map<String, String> out = new LinkedHashMap<>();
+        Matcher m = PAIR.matcher(line.substring(line.indexOf(':') + 1));
+        while (m.find()) out.put(m.group(1), m.group(2));
+        return out;
+    }
+
+    private static String bare(String s) {
+        return s.replace("\"", "").trim();
+    }
+
+    private static long number(String s) {
+        try {
+            return s == null ? 0 : (long) Double.parseDouble(s.trim());
+        } catch (NumberFormatException none) {
+            return 0;
+        }
+    }
+
+    private static double seconds(Track t) {
+        double all = 0;
+        for (Part p : t.parts) all += p.seconds;
+        return all;
+    }
+
+    private Track load(URL from, String address, String name) throws IOException {
+        Track t = new Track();
+        t.name = name;
+        t.at = Net.address(from, address);
+        read(t);
+        return t;
+    }
+
+    private void read(Track t) throws IOException {
+        HttpURLConnection line = open(t.at.toString(), new LinkedHashMap<>());
+        try (InputStream in = line.getInputStream()) {
+            t.at = line.getURL();
+            parse(t, new String(read(in, new byte[0], 0, MOST), StandardCharsets.UTF_8));
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    /** Takes in what the list says. A list that is read again only gives what is new in it. */
+    private void parse(Track t, String text) throws IOException {
+        if (!list(text.getBytes(StandardCharsets.UTF_8), 24)) throw new IOException("server");
+        List<String> before = new ArrayList<>();
+        long sequence = 0, last = 0, from = -1, count = -1;
+        double seconds = 0;
+        boolean begun = !t.parts.isEmpty();
+        long next = t.first + t.parts.size();
+        for (String raw : text.split("\\r?\\n")) {
+            String l = raw.trim();
+            if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) {
+                sequence = number(l.substring(22));
+                if (!begun) t.first = sequence;
+            } else if (l.startsWith("#EXT-X-TARGETDURATION:")) t.target = Math.max(1, number(l.substring(22)));
+            else if (l.startsWith("#EXT-X-ENDLIST")) t.ended = true;
+            else if (l.startsWith("#EXTINF:")) {
+                String s = l.substring(8).split(",")[0].trim();
+                try {
+                    seconds = Math.max(0, Double.parseDouble(s));
+                } catch (NumberFormatException odd) {
+                    seconds = t.target;
+                }
+            } else if (l.startsWith("#EXT-X-BYTERANGE:")) {
+                String[] r = l.substring(17).split("@");
+                count = number(r[0]);
+                from = r.length > 1 ? number(r[1]) : last;
+            } else if (l.startsWith("#EXT-X-DISCONTINUITY") && !l.startsWith("#EXT-X-DISCONTINUITY-SEQUENCE")) before.add("#EXT-X-DISCONTINUITY");
+            else if (l.startsWith("#EXT-X-KEY:") || l.startsWith("#EXT-X-MAP:")) {
+                boolean key = l.startsWith("#EXT-X-KEY:");
+                Map<String, String> a = pairs(l);
+                String method = a.getOrDefault("METHOD", "NONE"), own = a.get("URI");
+                if (key && "NONE".equals(method)) {
+                    before.add("#EXT-X-KEY:METHOD=NONE");
+                    continue;
+                }
+                // Only the plain lock of lists is opened by a key that the server gives. The others belong to a protected film.
+                if (own == null || key && (!"AES-128".equals(method) || !"identity".equals(bare(a.getOrDefault("KEYFORMAT", "identity"))))) throw new IOException("format");
+                Part x = new Part();
+                x.address = Net.address(t.at, bare(own)).toString();
+                if (a.containsKey("BYTERANGE")) {
+                    String[] r = bare(a.get("BYTERANGE")).split("@");
+                    x.count = number(r[0]);
+                    x.from = r.length > 1 ? number(r[1]) : 0;
+                }
+                String id = l.charAt(7) + x.address + x.from;
+                Part had = t.known.get(id);
+                if (had == null) {
+                    x.name = t.name + (key ? "k" : "m") + t.extras.size() + (key ? ".key" : ".mp4");
+                    t.known.put(id, x);
+                    t.extras.add(x);
+                    had = x;
+                }
+                String iv = a.get("IV");
+                before.add(key ? "#EXT-X-KEY:METHOD=AES-128,URI=\"" + had.name + "\"" + (iv == null ? "" : ",IV=" + iv.replaceAll("[^0-9a-fA-FxX]", "")) : "#EXT-X-MAP:URI=\"" + had.name + "\"");
+            } else if (!l.isEmpty() && !l.startsWith("#")) {
+                Part p = new Part();
+                p.address = Net.address(t.at, l).toString();
+                p.seconds = seconds;
+                p.from = from;
+                p.count = count;
+                p.name = t.name + sequence + end(p.address);
+                p.before.addAll(before);
+                if (!begun || sequence >= next) t.parts.add(p);
+                if (count >= 0) last = from + count;
+                before.clear();
+                from = count = -1;
+                sequence++;
+            }
+            if (t.parts.size() > 60_000) throw new IOException("format");
+        }
+    }
+
+    private static String end(String address) {
+        Matcher m = Pattern.compile("\\.(ts|aac|ac3|ec3|mp3|mp4|m4s|m4a|m4v|cmfv|cmfa|vtt|webvtt)(?=$|[?#])").matcher(address.toLowerCase(Locale.ROOT));
+        return m.find() ? "." + m.group(1) : ".ts";
+    }
+
+    private File file(Part p) {
+        return new File(home, p.name);
+    }
+
+    /** Pieces of another copy of the film must not be mixed with these. */
+    private void same(List<Track> tracks) throws IOException {
+        StringBuilder s = new StringBuilder();
+        for (Track t : tracks) s.append(t.name).append(' ').append(t.first).append(' ').append(t.ended ? t.parts.size() + " " + Math.round(seconds(t)) : "grows").append('\n');
+        byte[] now = s.toString().getBytes(StandardCharsets.UTF_8);
+        File plan = new File(home, "plan");
+        if (home.isDirectory() && !(plan.exists() && java.util.Arrays.equals(Files.readAllBytes(plan.toPath()), now))) wipe(home);
+        if (!home.isDirectory() && !home.mkdirs()) throw new IOException("full");
+        put(plan, now);
+    }
+
+    private boolean track(Track t) throws IOException {
+        int still = 0;
+        for (int i = 0, x = 0; ; ) {
+            for (; x < t.extras.size(); x++) if (!piece(t.extras.get(x))) return false;
+            for (; i < t.parts.size(); i++) if (!piece(t.parts.get(i))) return false;
+            if (t.ended) return true;
+            // A film without an end in its list is still being made by the server. When nothing more comes, that was all of it.
+            int had = t.parts.size();
+            for (int s = 0; s < t.target * 2; s++) {
+                if (!watch.goes()) return false;
+                rest(500);
+            }
+            double was = seconds(t);
+            read(t);
+            whole += seconds(t) - was;
+            still = t.parts.size() == had ? still + 1 : 0;
+            if (still >= 4) t.ended = true;
+        }
+    }
+
+    private static void rest(long time) throws IOException {
+        try {
+            Thread.sleep(time);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+            throw new IOException("line");
+        }
+    }
+
+    private boolean piece(Part p) throws IOException {
+        if (file(p).exists()) return watch.goes();
+        for (int k = 0; ; k++) try {
+            return one(p);
+        } catch (IOException e) {
+            if (!watch.goes()) return false;
+            if (k >= 3 || "full".equals(e.getMessage())) throw e;
+            rest(700L * (k + 1));
+        }
+    }
+
+    private boolean one(Part p) throws IOException {
+        if (watch.room() < 200_000_000L) throw new IOException("full");
+        Map<String, String> more = new LinkedHashMap<>();
+        if (p.count >= 0) more.put("Range", "bytes=" + p.from + "-" + (p.from + p.count - 1));
+        HttpURLConnection line = open(p.address, more);
+        File next = new File(home, "next");
+        long came = 0, before = got;
+        try (InputStream in = line.getInputStream(); FileOutputStream out = new FileOutputStream(next)) {
+            boolean cut = p.count >= 0 && line.getResponseCode() == 200;
+            long skip = cut ? p.from : 0, want = p.count >= 0 ? p.count : line.getContentLengthLong();
+            byte[] b = new byte[65536];
+            for (int n; (p.count < 0 || came < p.count) && (n = in.read(b)) > 0; ) {
+                if (!watch.goes()) return false;
+                int at = (int) Math.min(skip, n);
+                skip -= at;
+                int take = (int) (p.count >= 0 ? Math.min(n - at, p.count - came) : n - at);
+                out.write(b, at, take);
+                came += take;
+                got += take;
+                tell(false);
+            }
+            if (want >= 0 && came < want) throw new IOException("line");
+            if (came == 0) throw new IOException("server");
+        } catch (IOException e) {
+            got = before;
+            if (watch.room() < 1_000_000L) throw new IOException("full");
+            throw e;
+        } finally {
+            line.disconnect();
+        }
+        Files.move(next.toPath(), file(p).toPath(), StandardCopyOption.REPLACE_EXISTING);
+        done += p.seconds;
+        tell(false);
+        return true;
+    }
+
+    /** The addresses of pieces live for a short while. One that is refused is asked for again through a new list. */
+    private HttpURLConnection open(String address, Map<String, String> more) throws IOException {
+        HttpURLConnection line = way.open(address, more);
+        int status = line.getResponseCode();
+        if (status == 200 || status == 206) return line;
+        line.disconnect();
+        throw new IOException("server");
+    }
+
+    private void write(Track t) throws IOException {
+        double longest = t.target;
+        for (Part p : t.parts) longest = Math.max(longest, p.seconds);
+        StringBuilder s = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-TARGETDURATION:" + (long) Math.ceil(longest) + "\n#EXT-X-MEDIA-SEQUENCE:" + t.first + "\n");
+        for (Part p : t.parts) {
+            for (String b : p.before) s.append(b).append('\n');
+            s.append(String.format(Locale.ROOT, "#EXTINF:%.5f,\n", p.seconds)).append(p.name).append('\n');
+        }
+        put(new File(home, t.name + ".m3u8"), s.append("#EXT-X-ENDLIST\n").toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void put(File to, byte[] what) throws IOException {
+        File next = new File(home, "write");
+        try (FileOutputStream out = new FileOutputStream(next)) {
+            out.write(what);
+            out.getFD().sync();
+        }
+        Files.move(next.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private void tell(boolean surely) {
+        long t = System.currentTimeMillis();
+        if (!surely && t - told < 900) return;
+        told = t;
+        // The first pieces say too little about the rest.
+        if (size != got || got == 0) size = done >= 20 && whole > 0 ? Math.max(got, Math.round(got * (whole / Math.min(done, whole)))) : 0;
+        watch.at(got, size);
+    }
+}

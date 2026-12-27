@@ -155,7 +155,7 @@ export const WORDS=`
 الملف مش موجود|The file is not there|Fichier introuvable|File non trovato|El archivo no está
 السيرفر رفض. ممكن الاشتراك شغال على جهاز تاني|The server refused. The subscription may be in use on another device|Refus du serveur. L'abonnement est peut-être utilisé ailleurs|Il server ha rifiutato. Forse l'abbonamento è in uso altrove|El servidor lo rechazó. Quizá la suscripción se usa en otro dispositivo
 السيرفر عنده مشكلة|The server has a problem|Le serveur a un problème|Il server ha un problema|El servidor tiene un problema
-النوع ده مش بيتنزّل|This kind can't be downloaded|Ce format ne se télécharge pas|Questo formato non si scarica|Este formato no se descarga
+الفيلم ده محمي ومش بيتنزّل|This film is protected and can't be downloaded|Ce film est protégé et ne se télécharge pas|Questo film è protetto e non si scarica|Esta película está protegida y no se descarga
 مساحة الموبايل خلصت|The phone is full|Téléphone plein|Memoria piena|El móvil está lleno
 الفيلم ده مش بيتنزّل|This film can't be downloaded|Ce film ne se télécharge pas|Questo film non si scarica|Esta película no se descarga
 {} جيجا|{} GB|{} Go|{} GB|{} GB

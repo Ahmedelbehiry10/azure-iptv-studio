@@ -2,7 +2,7 @@
 import {shell} from './shell.js';
 import {lib,pic} from './library.js';
 import {el,button,round,sheet,closeSheet,note,icon} from './ui.js';
-const WHY={line:'النت قطع. هنكمّل لما يرجع',gone:'الملف مش موجود',refused:'السيرفر رفض. ممكن الاشتراك شغال على جهاز تاني',server:'السيرفر عنده مشكلة',format:'النوع ده مش بيتنزّل',full:'مساحة الموبايل خلصت',address:'الفيلم ده مش بيتنزّل'};
+const WHY={line:'النت قطع. هنكمّل لما يرجع',gone:'الملف مش موجود',refused:'السيرفر رفض. ممكن الاشتراك شغال على جهاز تاني',server:'السيرفر عنده مشكلة',format:'الفيلم ده محمي ومش بيتنزّل',full:'مساحة الموبايل خلصت',address:'الفيلم ده مش بيتنزّل'};
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),size=b=>b>=1e9?(b/1e9).toFixed(1)+' جيجا':Math.max(1,Math.round(b/1e6))+' ميجا',shareOf=s=>s.size>0?Math.min(100,Math.round(s.got/s.size*100)):0;
 let list=[],ears=new Set(),app=null;
 const hear=all=>{list=all||[];for(const e of [...ears])e();};

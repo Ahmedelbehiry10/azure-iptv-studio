@@ -33,8 +33,13 @@ try{
  await click('.s-title .main');report.plays=await until('the kept film',()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w.querySelector('.at').textContent.split(':').map(Number);return !w.classList.contains('has-error')&&m*60+s>2&&m*60+s;}),40000).catch(e=>e.message);report.asked=asked()-before;good('plays',report.plays>2&&report.asked===0);shot('plays');
  await back('title');await back('movies');
  for(const [name,i,want] of [['ending','122','done'],['broken','121','done'],['refused','123','lost']]){await title(i);const s=await keep(name,'.s-title .save-key');good(name,s.state===want&&!s.fell&&(want==='done'||s.why==='refused'));if(!s.fell)await back('movies');}
+ // A film that the server only has in locked pieces: it comes down, and plays with nothing asked of the server.
+ await title('119');good('pieces',(await keep('pieces','.s-title .save-key')).state==='done'&&!report.pieces.fell&&report.pieces.got>1e6);
+ {const count=()=>Object.values(seller.seen).reduce((n,v)=>n+v,0),was=count();await click('.s-title .main');report.piecesPlay=await until('the film in pieces',()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w.querySelector('.at').textContent.split(':').map(Number);return !w.classList.contains('has-error')&&m*60+s>2&&{at:m*60+s,all:w.querySelector('.all').textContent};}),40000).catch(e=>e.message);
+  report.piecesAsked=Object.keys(seller.seen).filter(k=>/cut/.test(k)).length&&count()-was;shot('pieces-play');good('pieces play',report.piecesPlay.at>2&&/1:3\d/.test(report.piecesPlay.all));await back('title');await back('movies');}
  await click('.dock button[data-k=series]');await until('the shows',()=>phone.run(()=>{const b=document.querySelector('.s-series .poster');b?.click();return !!b;}));await until('the episodes',()=>phone.run(()=>document.querySelectorAll('.ep-box .save-key').length>5));await sleep(1500);
  good('episode',(await keep('episode','.ep-box .save-key')).state==='done'&&!report.episode.fell);
+ good('episode in pieces',(await keep('episode2','.ep-box:nth-child(2) .save-key')).state==='done'&&!report.episode2.fell);
  // The app gives itself to a television of the home, from a page of this phone.
  const gift=await phone.run(async()=>{const {shell}=await import('./shell.js');return shell.gift('open');}),[host,port]=gift.at.split(':');
  const take=way=>{const b=adb('exec-out',`(printf 'GET ${way} HTTP/1.1\\r\\nHost: ${gift.at}\\r\\n\\r\\n'; sleep 8) | nc ${host} ${port}`),k=b.indexOf('\r\n\r\n');return {head:b.subarray(0,k).toString(),body:b.subarray(k+4)};};

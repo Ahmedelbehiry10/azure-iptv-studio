@@ -14,6 +14,11 @@ export function makeMedia(folder,art=''){
   ff('-i',at('film.mkv'),'-map','0:v','-map','0:a:0','-c','copy','-movflags','+faststart',at('film.mp4'));
   ff('-i',at('film.mp4'),'-c','copy','-f','mpegts',at('live.ts'));ff('-i',at('film.mp4'),'-c','copy','-f','hls','-hls_time','4','-hls_list_size','0','-hls_segment_filename',at('s%d.ts'),at('live.m3u8'));
  }
+ if(!existsSync(at('cut.m3u8'))){
+  // A film in locked pieces, with two voices of their own beside the picture.
+  writeFileSync(at('cut.key'),Buffer.from('0123456789abcdef'));writeFileSync(at('cut.txt'),`cut.key\n${at('cut.key')}\n`);
+  ff('-i',at('film.mkv'),'-map','0:v','-map','0:a:0','-map','0:a:1','-c:v','copy','-c:a','aac','-f','hls','-hls_time','4','-hls_list_size','0','-hls_playlist_type','vod','-hls_key_info_file',at('cut.txt'),'-master_pl_name','cut.m3u8','-var_stream_map','v:0,agroup:voice a:0,agroup:voice,language:ar,default:yes a:1,agroup:voice,language:en','-hls_segment_filename',at('cut%v-%d.ts'),at('cut%v.m3u8'));
+ }
  return n=>own.length?own[n%own.length]:at(`p${n%24}.jpg`);
 }
 export async function provider({folder,art='',host='127.0.0.1',many=0,known={}}){
@@ -44,6 +49,9 @@ export async function provider({folder,art='',host='127.0.0.1',many=0,known={}})
   // One film has another ending than the list says, one is refused, and the line of one breaks in the middle.
   if(/^\/movie\/test\/test\/(122\.mp4|123\.\w+)$/.test(u.pathname)){res.writeHead(u.pathname.includes('/123.')?403:404);return res.end();}
   if(/^\/movie\/test\/test\/121\./.test(u.pathname)&&!req.headers.range&&seen[u.pathname]===1){const name=path.join(folder,'film'+path.extname(u.pathname)),size=statSync(name).size;res.writeHead(200,{'Content-Length':size});const s=createReadStream(name,{end:Math.floor(size/2)});s.on('data',d=>res.write(d));s.on('end',()=>setTimeout(()=>res.destroy(),1500));return;}
+  // Some servers have no whole file, whatever ending is asked for: one film is a list of lists, and one episode a plain list.
+  if(/^\/movie\/test\/test\/119\./.test(u.pathname)){res.writeHead(302,{Location:base+'/files/cut.m3u8?token=1'});return res.end();}if(/^\/series\/test\/test\/1001\./.test(u.pathname)){res.writeHead(302,{Location:base+'/live/test/test/902.m3u8'});return res.end();}
+  m=/^\/files\/(cut[\w-]*\.(?:m3u8|ts|key))$/.exec(u.pathname);if(m&&existsSync(path.join(folder,m[1])))return file(path.join(folder,m[1]),m[1].endsWith('m3u8')?'application/vnd.apple.mpegurl':'video/mp2t');
   m=/^\/(movie|series)\/test\/test\/\d+\.(mkv|mp4)$/.exec(u.pathname);if(m){if(m[1]==='movie'&&!process.env.PLAIN){res.writeHead(302,{Location:`${base}:${base.split(':').pop()}/files/film.${m[2]}`});return res.end();}return file(path.join(folder,'film.'+m[2]),'video/'+m[2]);}
   m=/^\/files\/film\.(mkv|mp4)$/.exec(u.pathname);if(m)return file(path.join(folder,'film.'+m[1]),'video/'+m[1]);
   // The first channel refuses the list and gives the stream, the others the other way round.
