@@ -10,7 +10,7 @@ import {sportsPicks} from './sports.js';
 import {tongue,TONGUES} from './tongue.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
 const WHY={code:'الرقم مش صح. فيه رقم جديد على شاشة التليفزيون',busy:'التليفزيون مشغول بموبايل تاني. جرّب بعد شوية',shut:'افتح «وصّل موبايلك» في إعدادات التليفزيون الأول',line:'مش واصلين للتليفزيون. اتأكد إنه شغال وعلى نفس الواي فاي',address:'العنوان ده مش مظبوط',gone:'التليفزيون نسي الموبايل ده. وصّله من جديد'},why=e=>WHY[e?.message]||WHY.line;
-let S,app,homes=[],home=null,on=false,view='',s=null,list=[],set=null,shown='',art='',keysFree=null,tracks=null,dragging=false,looking=0,retry=0,wantSettings=false,apps=null;
+let S,app,homes=[],home=null,on=false,view='',s=null,list=[],set=null,shown='',art='',keysFree=null,tracks=null,dragging=false,looking=0,retry=0,wantSettings=false,apps=null,free=false,still=0,quietAt=.3;
 const tell=x=>shell.homeTell(x),act=(cmd,x={})=>tell({op:'do',cmd,...x}),key=k=>{tell({op:'key',k});shell.buzz('tick');},css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const two=n=>String(n).padStart(2,'0'),hms=t=>{t=Math.max(0,Math.round(t));const h=Math.floor(t/3600);return (h?h+':':'')+(h?two(Math.floor(t/60)%60):Math.floor(t/60))+':'+two(t%60);};
 const tool=(i,t,go)=>{const b=button('tool','',i,()=>{shell.buzz('tick');go();});b.setAttribute('aria-label',t);b.append(el('span','',t));return b;};
@@ -63,37 +63,66 @@ function frame(mode,...inner){
  bar.append(round('gear','إعدادات التليفزيون',()=>settings(),''),name,round('off','اقفل التليفزيون',()=>sheet('تقفل التليفزيون؟',box=>box.append(button('main','اقفله','',()=>{closeSheet();act('power');}),button('row','لأ، سيبه','',()=>closeSheet()))),''));
  const deck=el('div','deck'),vol=el('div','vol'),line=el('u'),mic=button('mic-go','','mic',()=>void speak());vol.innerHTML=icon('sound');line.append(el('i'));vol.append(line);mic.setAttribute('aria-label','قول عاوز إيه');vol.setAttribute('role','slider');vol.setAttribute('aria-label','صوت التليفزيون');vol.tabIndex=0;
  let from=null,sent=0;const level=v=>{v=Math.max(0,Math.min(1,v));s&&(s.vol=v);vol.style.setProperty('--v',v);if(Date.now()-sent>90){sent=Date.now();act('volume',{v});}};
- vol.onpointerdown=e=>{vol.setPointerCapture(e.pointerId);from={x:e.clientX,v:s?.vol??.5};};vol.onpointermove=e=>{if(!from)return;const d=(e.clientX-from.x)/line.clientWidth*(document.documentElement.dir==='rtl'?-1:1);level(from.v+d);};vol.onpointerup=vol.onpointercancel=()=>{if(from){sent=0;level(s?.vol??.5);}from=null;};vol.onkeydown=e=>{const d={ArrowUp:.05,ArrowDown:-.05}[e.key];if(d){e.preventDefault();sent=0;level((s?.vol??.5)+d);}};
+ vol.onpointerdown=e=>{vol.setPointerCapture(e.pointerId);from={x:e.clientX,v:s?.vol??.5};};vol.onpointermove=e=>{if(!from)return;const d=(e.clientX-from.x)/line.clientWidth*(document.documentElement.dir==='rtl'?-1:1);level(from.v+d);};vol.onpointerup=vol.onpointercancel=e=>{if(from){sent=0;if(e.type==='pointerup'&&Math.abs(e.clientX-from.x)<8&&e.target.closest?.('svg')||e.type==='pointerup'&&Math.abs(e.clientX-from.x)<8&&Math.abs(e.clientX-(vol.firstChild.getBoundingClientRect().left+11))<26)hush();else level(s?.vol??.5);}from=null;};louder=d=>{sent=0;level((s?.vol??.5)+d);};const hush=()=>{shell.buzz('done');if((s?.vol??0)>.01){quietAt=s.vol;level(0);}else level(quietAt||.3);};vol.onkeydown=e=>{const d={ArrowUp:.05,ArrowDown:-.05}[e.key];if(d){e.preventDefault();sent=0;level((s?.vol??.5)+d);}};
  deck.append(vol,mic,round('keys','اكتب من هنا',()=>typing(),'keys-go'));art='-';p.className='s-remote is-'+mode;p.replaceChildren(el('div','rm-art'),el('div','rm-shade'),bar,...inner,el('p','rm-off soft','بنوصّل بالتليفزيون'),deck);hang();
 }
 function paint(){
- if(app.now()!=='remote'||view!=='remote')return;const w=s?.playing,mode=w&&!w.error&&(w.live||w.full)?w.live?'live':'play':'pad';if(shown!==mode){shown=mode;({pad,play,live})[mode]();}
- const p=S.remote;p.classList.toggle('is-away',!on);if(s?.vol!=null)p.querySelector('.vol').style.setProperty('--v',s.vol);if(!dragging)fresh?.();hang();
+ if(app.now()!=='remote'||view!=='remote')return;const w=s?.playing,runs=w&&!w.error&&(w.live||w.full);if(!runs)free=false;const mode=runs&&!free?w.live?'live':'play':'pad';if(shown!==mode){shown=mode;({pad,play,live})[mode]();}
+ const p=S.remote;p.classList.toggle('is-away',!on);if(s?.vol!=null){const v=p.querySelector('.vol');v.style.setProperty('--v',s.vol);if(v.dataset.mute!==String(s.vol<.01)){v.dataset.mute=String(s.vol<.01);v.querySelector('svg').outerHTML=icon(s.vol<.01?'mute':'sound');}}if(!dragging)fresh?.();hang();
 }
-let fresh=null;
+let fresh=null,louder=()=>{};
 
-/* ---- looking round: a pad of glass ---- */
+/* ---- looking round: a ring of metal with the film in its middle, or a pad of glass for a finger that slides ---- */
+const PLACES=[['movies','الأفلام'],['series','المسلسلات'],['live','القنوات'],['sports','الرياضة'],['lists','قوائم التشغيل'],['find','ابحث']];
+const place=(go,name)=>button('chip',name,'',()=>{shell.buzz('tick');go==='find'?(act('go',{page:'find'}),typing()):act('go',{page:go});});
 function pad(){
- const title=el('h1','rm-title'),glass=el('div','pad'),row=el('div','pad-row'),word=el('p','pad-word'),spot=el('b','spot');row.dir='ltr';glass.append(row,word,spot);for(const [d,i] of [['up','up'],['down','down'],['left','up'],['right','up']]){const a=el('span','way-'+d);a.innerHTML=icon(i);glass.append(a);}
- glass.setAttribute('role','application');glass.setAttribute('aria-label','حرّك صباعك عشان تتنقل، ودوس عشان تختار');glass.tabIndex=0;glass.onkeydown=e=>{const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back'}[e.key];if(k){e.preventDefault();e.stopPropagation();key(k);}};
+ const flat=localStorage.getItem('infinity.hand')==='glass',title=el('h1','rm-title'),line=el('div','jumps'),film=button('chip is-film','','',()=>{free=false;shown='';paint();}),turnOver=round('hand',flat?'حلقة الأزرار':'لوح السحب',()=>{localStorage.setItem('infinity.hand',flat?'ring':'glass');shown='';paint();},'pad-kind');
+ line.append(film,...PLACES.map(([k,t])=>place(k,t)));
+ const tools=el('div','tools');tools.append(tool('home','رجوع',()=>key('back')),tool('house','الرئيسية',()=>key('home')),tool('list','القايمة',()=>key('menu')),tool('apps','التطبيقات',()=>appsSheet()),tool('more','المزيد',()=>moreSheet()));
+ const body=flat?glass():ring();frame('pad',title,body.box,turnOver,line,tools);
+ fresh=()=>{const a=s?.around,w=s?.playing;title.textContent=a?.row?.t||(s?.away?'التليفزيون في تطبيق تاني':a?.name||'');title.dir='auto';film.hidden=!w||!!w.error;film.textContent=w?.t||'';film.dir='auto';body.fresh(a);};
+}
+/** Four keys and one in the middle, that a thumb finds without looking. Held down, an arrow goes on by itself. */
+function ring(){
+ const box=el('div','ring'),canvas=el('canvas'),mid=el('div','ring-mid'),word=el('b'),draw=dial(canvas,document.documentElement.dataset.look,css);mid.append(word);box.append(canvas,mid);
+ for(const [d,t] of [['up','up'],['down','down'],['left','up'],['right','up']]){const a=el('span','way-'+d);a.innerHTML=icon(t);box.append(a);}
+ box.setAttribute('role','application');box.setAttribute('aria-label','الأسهم حوالين الزرار، والزرار بيختار');box.tabIndex=0;box.onkeydown=arrows;
+ let p=null,again,held,src='';const lamps=()=>{const w=s?.playing;return w?.d?w.at/w.d:0;},spot=way=>draw(lamps(),0,way&&{up:[0,-117],down:[0,117],left:[-117,0],right:[117,0]}[way]);
+ const stop=()=>{clearTimeout(again);clearInterval(again);clearTimeout(held);p=null;mid.classList.remove('is-down');spot();};
+ const go=way=>{key(way);spot(way);};
+ box.onpointerdown=e=>{
+  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*340-170,y=(e.clientY-r.top)/r.height*340-170,far=Math.hypot(x,y);if(far>166)return;e.preventDefault();stop();box.setPointerCapture(e.pointerId);
+  if(far<=92){p={mid:true,x:e.clientX,y:e.clientY,n:0};mid.classList.add('is-down');held=setTimeout(()=>{if(p&&!p.n){p.n=1;key('hold');shell.buzz('done');}},560);return;}
+  const way=Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'down':'up';p={way};go(way);again=setTimeout(()=>{again=setInterval(()=>go(way),130);},420);
+ };
+ // The middle is a small pad too: a finger that slides over it moves the light.
+ box.onpointermove=e=>{if(!p?.mid)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.max(Math.abs(dx),Math.abs(dy))<40)return;clearTimeout(held);p.n++;p.x=e.clientX;p.y=e.clientY;key(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up');};
+ box.onpointerup=()=>{if(p?.mid&&!p.n){key('ok');shell.buzz('done');}stop();};box.onpointercancel=stop;
+ spot();
+ return {box,fresh(a){const row=a?.row,now=row?pic(row.l,300):'';word.textContent=row?row.t:'اختيار';word.dir='auto';if(now!==src){src=now;for(const m of [...mid.querySelectorAll('img')])m.remove();if(now){const m=new Image();m.alt='';m.onload=()=>m.classList.add('is-in');m.onerror=()=>m.remove();m.src=now;mid.append(m);}}if(!p)spot();}};
+}
+const arrows=e=>{const k={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back'}[e.key];if(k){e.preventDefault();e.stopPropagation();key(k);}};
+function glass(){
+ const glass=el('div','pad'),row=el('div','pad-row'),word=el('p','pad-word'),spot=el('b','spot');row.dir='ltr';glass.append(row,word,spot);for(const [d,i] of [['up','up'],['down','down'],['left','up'],['right','up']]){const a=el('span','way-'+d);a.innerHTML=icon(i);glass.append(a);}
+ glass.setAttribute('role','application');glass.setAttribute('aria-label','حرّك صباعك عشان تتنقل، ودوس عشان تختار');glass.tabIndex=0;glass.onkeydown=arrows;
  let p=null,held;const STEP=54;
  glass.onpointerdown=e=>{glass.setPointerCapture(e.pointerId);p={x:e.clientX,y:e.clientY,n:0,at:Date.now()};spot.classList.add('is-on');move(e);held=setTimeout(()=>{if(p&&!p.n){p.n=1;key('hold');shell.buzz('done');}},560);};
  const move=e=>{const r=glass.getBoundingClientRect();spot.style.transform=`translate(${e.clientX-r.left}px,${e.clientY-r.top}px)`;};
  glass.onpointermove=e=>{if(!p)return;move(e);const dx=e.clientX-p.x,dy=e.clientY-p.y,far=Math.max(Math.abs(dx),Math.abs(dy));if(far<STEP*(p.n?.92:.62))return;clearTimeout(held);p.n++;p.x=e.clientX;p.y=e.clientY;key(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up');};
  glass.onpointerup=e=>{clearTimeout(held);spot.classList.remove('is-on');if(p&&!p.n&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<16){const r=glass.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;key(x<.14?'left':x>.86?'right':y<.14?'up':y>.86?'down':'ok');}p=null;};glass.onpointercancel=()=>{clearTimeout(held);spot.classList.remove('is-on');p=null;};
- const tools=el('div','tools');tools.append(tool('home','رجوع',()=>key('back')),tool('house','الرئيسية',()=>key('home')),tool('list','القايمة',()=>key('menu')),tool('apps','التطبيقات',()=>appsSheet()));frame('pad',title,glass,tools);
- const cards=new Map();fresh=()=>{
-  const a=s?.around,film=a?.row,near=film?a.row_of:[];title.textContent=film?.t||'';title.dir='auto';word.textContent=film?'':s?.away?'التليفزيون في تطبيق تاني':a?.name||'';word.dir='auto';row.classList.toggle('is-on',!!film);
+ const cards=new Map();return {box:glass,fresh(a){
+  const film=a?.row,near=film?a.row_of:[];word.textContent=film?'':a?.name||'';word.dir='auto';row.classList.toggle('is-on',!!film);
   const keep=new Set();near.forEach((c,k)=>{const id=c.t+c.l;keep.add(id);let i=cards.get(id);if(!i){i=el('span','pad-card');i.append(el('b','',c.t));const src=pic(c.l,300);if(src){const m=new Image();m.alt='';m.onload=()=>i.classList.add('is-in');m.onerror=()=>m.remove();m.src=src;i.append(m);}cards.set(id,i);row.append(i);}
    // On the television the rows run from the right in Arabic, and so they do here.
    const d=(k-a.at)*(tongue.now==='ar'?-1:1);i.style.setProperty('--d',d);i.style.setProperty('--w',d?0:1);});for(const [id,i] of cards)if(!keep.has(id)){i.remove();cards.delete(id);}
- };
+ }};
 }
 
 /* ---- a film runs: the dial ---- */
 function play(){
  const title=el('h1','rm-title'),sub=el('p','rm-sub soft'),box=el('div','dial'),canvas=el('canvas'),mid=button('dial-go','','play',()=>{shell.buzz('done');act('toggle');}),now=el('b','dial-at'),left=el('small','dial-left'),draw=dial(canvas,document.documentElement.dataset.look,css);now.dir=left.dir='ltr';mid.append(now,left);box.append(canvas,mid);box.setAttribute('role','slider');box.setAttribute('aria-label','مكان الفيلم');box.tabIndex=0;
- const tools=el('div','tools');tools.append(tool('home','رجوع',()=>key('back')),tool('words','الترجمة',()=>tracksSheet()),tool('list','المشاهد',()=>scenes()),tool('seat','ابدأ سهرة',()=>act('evening')),tool('phone','كمّله هنا',()=>act('take')));frame('play',title,sub,box,tools);
+ const tools=el('div','tools');tools.append(tool('home','رجوع',()=>key('back')),tool('words','الترجمة',()=>tracksSheet()),tool('playlist','القايمة',()=>lineSheet()),tool('hand','الأسهم',()=>byArrows()),tool('more','المزيد',()=>moreSheet()));
+ const turns=el('div','turns'),skip=(i,t,go)=>round(i,t,()=>{shell.buzz('tick');go();},'');turns.dir='ltr';const before=skip('prevch','السابق',()=>act('previous')),after=skip('nextch','التالي',()=>act('next'));turns.append(before,skip('back','ارجع ١٠ ثواني',()=>act('jump',{d:-10})),skip('next','قدّم ١٠ ثواني',()=>act('jump',{d:10})),after);frame('play',title,sub,box,turns,tools);
  let turn=0,at=0,heard=0,p=null,held=0,raf=0;const place=()=>held&&(p||Date.now()-held<2500)?at:(s.playing.at+(s.playing.on&&!s.playing.wait?(Date.now()-heard)/1000:0));
  const paintDial=()=>{raf=0;const w=s?.playing;if(!w)return;const t=Math.min(w.d||1e9,place());draw(w.d?t/w.d:0,turn,p?.spot);now.textContent=hms(t);left.textContent=w.d?'-'+hms(w.d-t):'';box.setAttribute('aria-valuetext',hms(t));},soon=()=>{raf||=requestAnimationFrame(paintDial);};
  const angle=e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;return {a:Math.atan2(y,x),far:Math.hypot(x,y),x,y};};let sent=0;
@@ -101,7 +130,7 @@ function play(){
  box.onpointerdown=e=>{const w=angle(e);if(w.far<88||w.far>168||!s?.playing?.d)return;e.preventDefault();box.setPointerCapture(e.pointerId);at=place();dragging=true;p={a:w.a,rest:0,spot:[w.x/w.far*117,w.y/w.far*117]};held=Date.now();soon();};
  box.onpointermove=e=>{if(!p)return;const w=angle(e);let d=w.a-p.a;if(d>Math.PI)d-=Math.PI*2;if(d<-Math.PI)d+=Math.PI*2;p.a=w.a;turn+=d;p.spot=[w.x/w.far*117,w.y/w.far*117];p.rest+=d/(Math.PI*2)*120;const n=Math.trunc(p.rest);if(n){p.rest-=n;at=Math.max(0,Math.min(s.playing.d-3,at+n*worth(s.playing.d)));shell.buzz('tick');if(Date.now()-sent>260)go();}soon();};
  box.onpointerup=box.onpointercancel=()=>{if(!p)return;p=null;dragging=false;go();soon();};box.onkeydown=e=>{const d={ArrowRight:10,ArrowUp:60,ArrowLeft:-10,ArrowDown:-60}[e.key];if(d&&s?.playing){e.preventDefault();at=Math.max(0,place()+d);go();soon();}};
- let ran=null;fresh=()=>{const w=s?.playing;if(!w)return;heard=Date.now();title.textContent=w.t;title.dir='auto';sub.textContent=w.sub||'';const k=w.on?'pause':'play';if(ran!==k){ran=k;mid.querySelector('svg').outerHTML=icon(k);mid.setAttribute('aria-label',w.on?'إيقاف':'تشغيل');}soon();};
+ let ran=null;fresh=()=>{const w=s?.playing;if(!w)return;heard=Date.now();title.textContent=w.t;title.dir='auto';sub.textContent=w.sub||'';before.disabled=!w.sides?.[0];after.disabled=!w.sides?.[1];const k=w.on?'pause':'play';if(ran!==k){ran=k;mid.querySelector('svg').outerHTML=icon(k);mid.setAttribute('aria-label',w.on?'إيقاف':'تشغيل');}soon();};
  const clock=setInterval(()=>{if(!box.isConnected)return clearInterval(clock);if(s?.playing?.on&&!document.hidden)soon();},500);
 }
 const pickSheet=(title,fill)=>{tracks=null;keysFree=fill;act('tracks');sheet(title,box=>{box.append(el('i','spin is-on'));keysFree=t=>{if(!box.isConnected)return;for(const x of [...box.children].slice(1))x.remove();fill(box,t);};});};
@@ -110,16 +139,17 @@ function tracksSheet(){pickSheet('الصوت والترجمة',(box,t)=>{
  if(x.length)trackList(box,'الترجمة',[['off','من غير ترجمة'],...x.map((t,k)=>[t.k,trackName(t,k,'ترجمة'),t.can])],x.find(t=>t.on)?.k||'off',go('text'));else box.append(el('p','soft','النسخة دي مفيهاش ترجمة منفصلة'));
  if(v.length>1)trackList(box,'الجودة',[['','تلقائي'],...[...v].sort((p,q)=>q.h-p.h).map(t=>[t.k,t.h+'p',t.can])],'',go('video'));
 });}
-/** The places of a film, or the episodes of a show. */
+/** What comes one after the other on the television: a press goes to it. */
+function lineSheet(){pickSheet(s?.playing?.live?'القنوات':'قايمة التشغيل',(box,t)=>{const l=t.line;if(!l?.rows.length)return void box.append(el('p','soft','مفيش قايمة شغالة'));const g=el('div','pick-list');l.rows.forEach((name,n)=>{const k=n+l.from,b=button('row',name,'',()=>{closeSheet();shell.buzz('done');act('pick',{k});});b.dir='auto';b.setAttribute('aria-current',String(k===l.at));g.append(b);});box.append(g);requestAnimationFrame(()=>g.querySelector('[aria-current=true]')?.scrollIntoView({block:'center'}));});}
+/** The places of a film. */
 function scenes(){pickSheet('المشاهد',(box,t)=>{
- if(t.eps?.length>1){const g=el('div','pick-list');for(const e of t.eps){const b=button('row',`الموسم ${e.s}، الحلقة ${e.e}`,'',()=>{closeSheet();act('episode',{i:e.i});});b.setAttribute('aria-current',String(e.i===t.ep));g.append(b);}box.append(g);requestAnimationFrame(()=>g.querySelector('[aria-current=true]')?.scrollIntoView({block:'center'}));return;}
  const d=s?.playing?.d||0,g=el('div','marks');if(!d)return void box.append(el('p','soft','الفيلم لسه بيفتح'));const step=d>5400?600:d>2400?300:120;for(let k=0;k<d-20;k+=step){const b=button('chip',hms(k),'',()=>{closeSheet();act('seek',{t:k});});b.dir='ltr';b.setAttribute('aria-checked',String(s.playing.at>=k&&s.playing.at<k+step));g.append(b);}box.append(g);
 });}
 
 /* ---- a channel is on: the drum ---- */
 function live(){
  const told=el('p','rm-next'),drum=el('div','drum'),lines=el('div','drum-lines');drum.append(lines);drum.setAttribute('role','listbox');drum.setAttribute('aria-label','القنوات');drum.tabIndex=0;const H=88;
- const tools=el('div','tools');tools.append(tool('home','رجوع',()=>key('back')),tool('again','اللي فاتت',()=>act('last')),tool('heart','المفضلة',()=>act('loved')),tool('ball','الماتشات',()=>act('go',{page:'sports'})),tool('apps','الباقات',()=>act('shelves')));frame('live',told,drum,tools);
+ const tools=el('div','tools');tools.append(tool('home','رجوع',()=>key('back')),tool('again','اللي فاتت',()=>act('last')),tool('digits','أرقام',()=>digitsSheet()),tool('heart','المفضلة',()=>act('loved')),tool('apps','الباقات',()=>act('shelves')),tool('more','المزيد',()=>moreSheet()));const turns=el('div','turns');turns.dir='ltr';turns.append(round('prevch','القناة اللي قبلها',()=>{shell.buzz('tick');act('previous');},''),round('nextch','القناة اللي بعدها',()=>{shell.buzz('tick');act('next');},''));frame('live',told,drum,turns,tools);
  let pos=0,p=null,raf=0,speed=0,aim=null,known='',near=-1,chosen=0;const rows=new Map(),clampPos=v=>Math.max(-.4,Math.min(list.length-.6,v));
  const draw=()=>{raf=0;const c=Math.round(pos),keep=new Set();if(c!==near){if(near>=0&&dragging)shell.buzz('tick');near=c;}
   for(let k=Math.max(0,c-3);k<=Math.min(list.length-1,c+3);k++){keep.add(k);let r=rows.get(k);if(!r){r=el('div','ch');const n=el('bdi','',String(k+1)),t=el('span','',list[k].t);t.dir='auto';r.append(n,t);r.onclick=()=>{if(moved)return;aim=k;run();pick(k);};rows.set(k,r);lines.append(r);}const d=k-pos,a=d*.5,w=Math.max(0,1-Math.abs(d));r.style.transform=`translateY(${Math.sin(a)*205}px) perspective(700px) rotateX(${-a*57}deg)`;r.style.opacity=Math.max(0,Math.min(1,1.05-Math.abs(d)*.36));r.style.setProperty('--w',w.toFixed(3));}
@@ -132,6 +162,17 @@ function live(){
  drum.onkeydown=e=>{const d={ArrowDown:1,ArrowUp:-1}[e.key];if(d){e.preventDefault();e.stopPropagation();aim=Math.max(0,Math.min(list.length-1,Math.round(aim??pos)+d));run();pick(aim);}};
  fresh=()=>{const w=s?.playing;if(!w)return;told.textContent=w.next||'بث مباشر';told.dir='auto';drum.classList.toggle('is-alone',!list.length);if(!list.length)lines.dataset.name=w.t;const id=list.length+(list[0]?.i||''),first=known!==id;if(first){known=id;rows.clear();lines.replaceChildren();near=-1;}if(!p&&Date.now()-chosen>2500||first){const k=list.findIndex(c=>c.i===w.i);if(k>=0){if(first)pos=k;else if(Math.round(aim??pos)!==k)aim=k;}}run();};
 }
+
+/* ---- what is needed now and then ---- */
+/** The arrows while a film goes on: the keys of the player itself. */
+const byArrows=()=>{free=true;shown='';paint();key('up');};
+function moreSheet(){
+ const w=s?.playing&&!s.playing.error?s.playing:null,go=(i,t,small,f)=>{const b=button('row tv-row','',i,()=>{closeSheet();shell.buzz('tick');f();}),x=el('span');b.setAttribute('aria-label',t);x.append(el('strong','',t),...(small?[el('small','',small)]:[]));b.append(x);return b;};
+ sheet('المزيد',box=>{box.append(...(w?[...(shown==='pad'?[]:[go('hand','الأسهم','اتحرك على شاشة التليفزيون',byArrows)]),go('heart',w.loved?'شيله من المفضلة':'ضيفه للمفضلة','',()=>act('love')),go('phone','كمّله هنا','يقف هناك ويكمّل على الموبايل',()=>act('take')),...(w.live?[go('playlist','القنوات','',()=>setTimeout(lineSheet,320)),go('ball','الماتشات','',()=>act('go',{page:'sports'}))]:[go('list','المشاهد','نط لأي دقيقة',()=>setTimeout(scenes,320)),go('seat','ابدأ سهرة','',()=>act('evening')),go('full','مقاس الصورة','املى الشاشة أو رجّعها لمقاسها',()=>act('fit'))])]:[]),
+  go('moon','وقت النوم',still?`التليفزيون هيقفل بعد ${still} دقيقة`:'يقفل لوحده بعد شوية',()=>setTimeout(sleepSheet,320)),...(s?.first?[go('plug','المداخل','HDMI والأجهزة المتوصلة',()=>act('inputs')),go('gear','لوحة التليفزيون','الشبكة والصوت والتطبيقات',()=>act('panel'))]:[]),go('keys','اكتب على التليفزيون','',()=>setTimeout(typing,320)));});
+}
+function sleepSheet(){sheet('وقت النوم',box=>{const g=el('div','marks is-sleep');for(const m of [15,30,45,60,90,120]){const b=button('chip',`${m} دقيقة`,'',()=>{closeSheet();still=m;act('sleep',{m});note(`التليفزيون هيقفل بعد ${m} دقيقة`);});g.append(b);}box.append(g,...(still?[button('row is-bad','الغي وقت النوم','',()=>{closeSheet();still=0;act('sleep',{m:0});note('وقت النوم اتلغى');})]:[]));});}
+function digitsSheet(){sheet('رقم القناة',box=>{const at=el('p','digits-at'),g=el('div','digits');let v='',gone;at.dir=g.dir='ltr';at.setAttribute('aria-live','polite');const on=d=>{clearTimeout(gone);v=(v+d).slice(-5);at.textContent=v;key(d);gone=setTimeout(()=>{v='';at.textContent='';},1500);};for(const d of '1234567890')g.append(button('chip',d,'',()=>on(d)));box.append(at,g);});}
 
 /* ---- the voice and the letters ---- */
 let hearing=false;
@@ -154,7 +195,7 @@ function paintSettings(){
  const subs=el('div','tv-subs');for(const a of set.accounts){const b=el('button','row'),t=el('span'),n=el('strong','',a.name);b.type='button';n.dir='auto';t.append(n,el('small','',a.id===set.now?'شغال دلوقتي':'دوس عشان تشغّله أو تشيله'));b.append(t);b.setAttribute('aria-current',String(a.id===set.now));b.onclick=()=>sheet(a.name,box=>box.append(...(a.id===set.now?[]:[button('main','شغّل الاشتراك ده','',()=>{closeSheet();put('account',a.id);})]),button('row is-bad','شيله من التليفزيون','',()=>{closeSheet();put('part',a.id);})));subs.append(b);}
  subs.append(button('row add','ابعت اشتراكات موبايلي','',async()=>{try{await shell.homeGive(['accounts']);note('الاشتراكات بقت على التليفزيون');setTimeout(()=>tell({op:'settings'}),900);}catch(e){note(why(e));}}));
  const copies=read(),mine=copies[home.id];
- const safe=el('div','two');safe.append(button('row',mine?`آخر نسخة ${new Intl.DateTimeFormat(tongue.place,{day:'numeric',month:'long'}).format(mine.at)}`:'اعمل نسخة احتياطية','',()=>{wantCopy=true;tell({op:'copy'});}),...(mine?[button('row','رجّع النسخة','',()=>sheet('ترجّع النسخة للتليفزيون؟',box=>box.append(el('p','soft','الشكل والاختيارات والقوايم واللي بدأته هيرجعوا زي يوم النسخة'),button('main','رجّعها','',()=>{closeSheet();tell({op:'move',data:mine.data,sports:mine.sports,order:mine.order});}),button('row','لأ','',()=>closeSheet()))))]:[]));
+ const safe=el('div','two');safe.append(button('row',mine?`آخر نسخة ${new Intl.DateTimeFormat(tongue.place,{day:'numeric',month:'long'}).format(mine.at)}`:'اعمل نسخة احتياطية','',()=>{wantCopy=true;tell({op:'copy'});}),...(mine?[button('row','رجّع النسخة','',()=>sheet('ترجّع النسخة للتليفزيون؟',box=>box.append(el('p','soft','الشكل والاختيارات والقوايم واللي بدأته هيرجعوا زي يوم النسخة'),button('main','رجّعها','',()=>{closeSheet();tell({op:'move',data:mine.data,sports:mine.sports,order:mine.order,hidden:mine.hidden});}),button('row','لأ','',()=>closeSheet()))))]:[]));
  const row=(i,t,small,go)=>{const b=button('row tv-row','',i,go),x=el('span');b.setAttribute('aria-label',t);x.append(el('strong','',t),el('small','',small));b.append(x);return b;};
  box.append(button('main','انقل كل إعدادات موبايلي للتليفزيون','',()=>void moveAll()),el('h2','','الشكل'),looks,el('h2','','الاشتراكات'),subs,el('h2','','التشغيل'),...choiceRows(set.own,(k,v)=>put(k,v)),el('h2','','التليفزيون'),
   row('apps','التطبيقات وترتيبها',set.launcher?'على الشاشة الرئيسية':'افتحها من هنا',()=>orderSheet()),row('spark','المساعد',set.mind?'جاهز':'محتاج مفتاحه من موبايلك',async()=>{if(set.mind)return note('المساعد شغال على التليفزيون');try{await shell.homeGive(['mind']);note('المفتاح اتنقل مقفول للتليفزيون');setTimeout(()=>tell({op:'settings'}),900);}catch(e){note(e?.message==='none'?'اكتب مفتاح المساعد على الموبايل الأول':why(e));}}),
@@ -166,13 +207,13 @@ function paintSettings(){
 }
 let wantCopy=false;
 const read=()=>{try{return JSON.parse(localStorage.getItem('infinity.copies'))||{};}catch{return {};}};
-function keepCopy(m){if(!wantCopy)return;wantCopy=false;const all=read();all[home.id]={at:Date.now(),data:m.data,sports:m.sports,order:m.order};try{localStorage.setItem('infinity.copies',JSON.stringify(all));note('النسخة اتحفظت على الموبايل');}catch{note('المساحة مش مكفية');}paintSettings();}
+function keepCopy(m){if(!wantCopy)return;wantCopy=false;const all=read();all[home.id]={at:Date.now(),data:m.data,sports:m.sports,order:m.order,hidden:m.hidden};try{localStorage.setItem('infinity.copies',JSON.stringify(all));note('النسخة اتحفظت على الموبايل');}catch{note('المساحة مش مكفية');}paintSettings();}
 function appsSheet(){
  if(!set){wantSettings=true;tell({op:'settings'});apps=appsSheet;return;}apps=null;
  sheet('افتح على التليفزيون',box=>{const g=el('div','app-grid');for(const a of set.apps){const b=button('row',a.name,'',()=>{closeSheet();act('launch',{id:a.id});});b.dir='auto';g.append(b);}if(!set.apps.length)g.append(el('p','soft','مش لاقيين تطبيقات تانية'));box.append(g);set=null;});
 }
 function orderSheet(){
- sheet('ترتيب التطبيقات',box=>{const g=el('div','order');let l=[...set.apps];const draw=()=>g.replaceChildren(...l.map((a,n)=>{const r=el('div','order-row'),b=button('row',a.name,'',()=>{closeSheet();act('launch',{id:a.id});});b.dir='auto';const mv=(i,t,to)=>{const k=round(i,`${t} ${a.name}`,()=>{l.splice(to,0,...l.splice(n,1));draw();put('order',l.map(a=>a.id));},'');k.disabled=to<0||to>=l.length;return k;};r.append(b,mv('up','طلّع',n-1),mv('down','نزّل',n+1));return r;}));draw();box.append(el('p','soft','ده ترتيبها على الشاشة الرئيسية. دوس على الاسم يفتح'),g);});
+ sheet('ترتيب التطبيقات',box=>{const g=el('div','order');let l=[...set.apps];const draw=()=>g.replaceChildren(...l.map((a,n)=>{const r=el('div','order-row'),b=button('row',a.name,'',()=>{closeSheet();act('launch',{id:a.id});});b.dir='auto';const mv=(i,t,to)=>{const k=round(i,`${t} ${a.name}`,()=>{l.splice(to,0,...l.splice(n,1));draw();put('order',l.map(a=>a.id));},'');k.disabled=to<0||to>=l.length;return k;},away=round(a.hidden?'plus':'close',`${a.hidden?'ظهّر':'اخفي'} ${a.name}`,()=>{a.hidden=!a.hidden;draw();put('hidden',l.filter(a=>a.hidden).map(a=>a.id));},'');b.classList.toggle('is-away',!!a.hidden);r.append(b,mv('up','طلّع',n-1),mv('down','نزّل',n+1),away);return r;}));draw();box.append(el('p','soft','ده ترتيبها على الشاشة الرئيسية. دوس على الاسم يفتح'),g);});
 }
 
 /* ---- the line to the television ---- */
@@ -180,7 +221,7 @@ function heard(m){
  if(m.op==='state'){s=m;if(view==='remote')paint();return;}if(m.op==='away'){s={...s,playing:null,around:null,away:true,vol:m.vol??s?.vol};if(view==='remote')paint();return;}
  if(m.op==='channels'){list=m.list||[];if(view==='remote'&&shown==='live')fresh?.();return;}if(m.op==='tracks'){tracks=m;keysFree?.(m);return;}
  if(m.op==='settings'){set=m;if(apps){const go=apps;apps=null;go();}else if(view==='settings'&&!document.querySelector('.back.is-on'))paintSettings();return;}
- if(m.op==='copied')return keepCopy(m);if(m.op==='moved')return note('كل حاجة اتنقلت للتليفزيون');if(m.op==='said'){if(m.text)note(m.text);return;}
+ if(m.op==='sleep'){still=m.left||0;return;}if(m.op==='copied')return keepCopy(m);if(m.op==='moved')return note('كل حاجة اتنقلت للتليفزيون');if(m.op==='said'){if(m.text)note(m.text);return;}
  if(m.op==='renewed'){if(giftNews)giftNews(m);else if(NEWS[m.state]&&m.state!=='run')note(NEWS[m.state]);return;}
  if(m.op==='taken')return void here(m);
 }
@@ -194,14 +235,17 @@ export function toHome(h,x){const say=()=>tell({op:'do',cmd:'play',...x,whose:{m
 let pending=null;
 export const knownHomes=()=>shell.homes(false).then(l=>l.filter(h=>h.known),()=>[]);
 export async function paintRemote(){
+ shell.homeKeys(true);
  clearInterval(retry);retry=setInterval(()=>{if(app.now()==='remote'&&home&&!on&&view!=='pair'&&!document.hidden)shell.homeOpen(home.id);},4000);
  if(home){view='remote';shown='';paint();if(!on)shell.homeOpen(home.id);return;}
  homes=await shell.homes(false).catch(()=>[]);if(app.now()!=='remote')return;const last=homes.find(h=>h.known&&h.id===localStorage.getItem('infinity.home'))||homes.filter(h=>h.known)[0];if(last&&homes.filter(h=>h.known).length)return open(last);pairing();void look();
 }
 export const remoteBack=()=>{if(view==='settings'){view='remote';shown='';paint();return true;}return false;};
-export const remoteLeft=()=>{clearInterval(retry);};
+export const remoteLeft=()=>{clearInterval(retry);shell.homeKeys(false);};
 export function remote(x){
  app=x;S=x.S;shell.on('home',m=>{const n=JSON.parse(m.text);if(!home||n.home!==home.id)return;const was=on;on=!!n.on;if(n.name)home.name=n.name;if(n.why==='gone'){note(WHY.gone);home=null;homes=[];pairing();void look();return;}if(on&&!was){tell({op:'hello'});pending?.();pending=null;if(view==='settings')tell({op:'settings'});}if(view==='remote')paint();});
  shell.on('gift',m=>{if(m.text)note(GIFT[m.text]||GIFT.other);else{note('ملف التليفزيون جاهز');giftDraw?.();}});
+ // The keys at the side of the phone are those of the television while the remote is in the hand.
+ shell.on('home-vol',m=>{if(app.now()==='remote'&&on&&view==='remote')louder(+m.text*.05);});
  shell.on('home-said',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}heard(x);});
 }

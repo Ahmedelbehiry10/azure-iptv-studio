@@ -46,9 +46,25 @@ public final class Shelf extends ContentProvider {
 
     @Override
     public int update(Uri at, ContentValues what, String which, String[] with) {
+        if (what == null) return 0;
+        Hub hub = Hub.of(getContext());
+        try {
+            if (what.getAsString("order") != null) hub.order(new org.json.JSONArray(what.getAsString("order")));
+            if (what.getAsString("hidden") != null) hub.hidden(new org.json.JSONArray(what.getAsString("hidden")));
+        } catch (JSONException broken) {
+            return 0;
+        }
         // The person made the launcher their first screen.
-        if (what == null || what.getAsBoolean("front") == null) return 0;
-        Hub.of(getContext()).front(what.getAsBoolean("front"));
+        if (what.getAsBoolean("front") != null) hub.front(what.getAsBoolean("front"));
+        // Only the hand puts a television to sleep.
+        if (what.getAsInteger("sleep") != null || what.getAsBoolean("power") != null) {
+            if (!Hand.on()) return 0;
+            int minutes = what.getAsInteger("sleep") == null ? -1 : what.getAsInteger("sleep");
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (minutes < 0) hub.power();
+                else hub.sleep(minutes);
+            });
+        }
         return 1;
     }
 }

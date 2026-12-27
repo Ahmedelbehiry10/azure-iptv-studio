@@ -59,7 +59,7 @@ test('a question to the reader beside the page never covers the number that its 
 });
 test('the film fills the screen without losing a part of the picture, and only lying down',()=>{
  const p=java('Player'),w=file('mobile/www/watch.js');assert.match(p,/RESIZE_MODE_FILL/);assert.doesNotMatch(p,/RESIZE_MODE_ZOOM/);assert.match(w,/\{fill:fill&&wide\(\)\}/);
- assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/zap','القناة اللي قبلها'/);
+ assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/القناة اللي قبلها/);
 });
 test('every reason that a television gives has words on the phone, and the page never tells it the subscription',()=>{
  const w=file('mobile/www/watch.js'),far=w.slice(w.indexOf('FAR={'),w.indexOf('};',w.indexOf('FAR={'))),t=java('Tv');

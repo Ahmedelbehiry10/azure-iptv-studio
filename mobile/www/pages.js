@@ -29,15 +29,18 @@ function sharper(stand,r,from){
  const src=pic(from,480),had=stand.querySelector('img');if(!src||from===r.l)return;const i=new Image();i.alt='';i.decoding='async';
  i.onload=async()=>{await had?.decode().catch(()=>{});if(!stand.isConnected||i.naturalHeight<=i.naturalWidth||had?.isConnected&&i.naturalWidth<=had.naturalWidth)return;had?.remove();stand.append(i);stand.classList.add('is-in');if(app.now()==='title'&&innerWidth<=innerHeight)app.poster(pic(from,720));};i.src=src;
 }
+/** The films of the row that one was chosen from: what the keys for the one before and the one after lead to. */
+let row_=[];const beside=b=>{const c=b.parentNode?[...b.parentNode.children].filter(c=>c.row?.k==='movie').map(c=>c.row):[],k=c.indexOf(b.row);row_=c.slice(Math.max(0,k-100),k+100);};
+export const besideOf=r=>row_.length>1&&row_.some(x=>x.i===r.i)?row_:null;
 function card(r){
  const b=el('button','poster'),a=art(r);b.type='button';b.row=r;const s=lib.seen(r);if(r.r)a.append(el('em','',star(r.r)));if(s&&!s.done&&r.k==='movie'){const p=el('i','past-line');p.style.setProperty('--at',s.t/s.d*100+'%');a.append(p);}
- const n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',[r.y,r.h===2160?'4K':''].filter(Boolean).join(' ')||' '));b.onclick=()=>openTitle(r,a);return b;
+ const n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',[r.y,r.h===2160?'4K':''].filter(Boolean).join(' ')||' '));b.onclick=()=>{beside(b);openTitle(r,a);};return b;
 }
 /** A film that was begun, as a wide picture with its line. */
 function begun(s){
  const r=s.row,b=el('button','begun');b.type='button';b.row=r;const a=art(r,480),p=el('i','past-line');p.style.setProperty('--at',(s.done?0:s.t/s.d*100)+'%');a.append(p,Object.assign(el('span','go'),{innerHTML:icon('play')}));
  const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)}، الحلقة ${count(s.ep.e)}`:`باقي ${count(left)} دقيقة`));
- b.onclick=()=>resume(r);let held;const drop=()=>clearTimeout(held);b.onpointerdown=()=>{held=setTimeout(()=>{sheet(r.t,box=>box.append(button('row','التفاصيل','',()=>{closeSheet();openTitle(r,a);}),button('row is-bad','شيله من «كمّل»','',()=>{lib.unmark(r);closeSheet();paintHome();})));},520);};b.onpointerup=b.onpointercancel=b.onpointerleave=drop;b.oncontextmenu=e=>e.preventDefault();return b;
+ b.onclick=()=>{beside(b);resume(r);};let held;const drop=()=>clearTimeout(held);b.onpointerdown=()=>{held=setTimeout(()=>{sheet(r.t,box=>box.append(button('row','التفاصيل','',()=>{closeSheet();openTitle(r,a);}),button('row is-bad','شيله من «كمّل»','',()=>{lib.unmark(r);closeSheet();paintHome();})));},520);};b.onpointerup=b.onpointercancel=b.onpointerleave=drop;b.oncontextmenu=e=>e.preventDefault();return b;
 }
 function channelFace(r){const b=el('button','chan-face');b.type='button';b.append(art(r,160),el('small','',r.t));b.onclick=()=>{app.go('live');tune(r);};return b;}
 const sight=new IntersectionObserver(l=>{for(const e of l)if(e.isIntersecting){sight.unobserve(e.target);e.target.classList.remove('is-waiting');}},{rootMargin:'-40px'});
@@ -150,7 +153,10 @@ let finding=0,asked='';
 export function paintFind(){
  const s=S.find,f=el('form','find-line'),i=el('input','seek'),out=el('div','scroll');i.type='search';i.placeholder='فيلم أو مسلسل أو قناة';i.setAttribute('aria-label','ابحث');i.enterKeyHint='search';i.value=asked;f.onsubmit=e=>{e.preventDefault();i.blur();};
  const look=async()=>{
-  const mine=++finding;asked=i.value;const q=asked.trim();if(q.length<2){out.replaceChildren(el('p','soft hint',lib.full?`دوّر في ${count(lib.sizes.movie+lib.sizes.series+lib.sizes.live)} عنوان`:'ضيف اشتراكك الأول'));return;}
+  const mine=++finding;asked=i.value;const q=asked.trim();if(q.length<2){out.replaceChildren(el('p','soft hint',lib.full?`دوّر في ${count(lib.sizes.movie+lib.sizes.series+lib.sizes.live)} عنوان`:'ضيف اشتراكك الأول'));if(!lib.full)return;
+   // Before a word is written, the page already has something to choose from.
+   const best=await Promise.all([['movie','أعلى الأفلام تقييم'],['series','أعلى المسلسلات تقييم']].map(async([k,n])=>[n,(await lib.list(k,{sort:'best',from:0,n:18}).catch(()=>null))?.rows||[]]));if(mine!==finding)return;
+   const loved=lib.loved('live');if(loved.length)out.append(rail('قنواتك',loved.slice(0,20).map(channelFace)));for(const [n,rows] of best)if(rows.length)out.append(rail(n,rows.map(card)));return;}
   const r=await lib.find(q);if(mine!==finding)return;out.replaceChildren();out.scrollTop=0;
   if(!r.movie.total&&!r.series.total&&!r.live.total){out.append(el('p','soft hint','مفيش حاجة بالاسم ده. جرّب كلمة واحدة، أو الاسم بالإنجليزي'));return;}
   if(r.live.total){const row=el('div','reel');row.append(...r.live.rows.map(channelFace));const x=el('section','rail');x.append(el('header'),row);x.firstChild.append(el('h2','','قنوات'));out.append(x);}
@@ -213,9 +219,10 @@ export async function paintTitle(fresh=true){
   else{
    const news=new Set((lib.followed().find(f=>f.row.i===r.i)?.news||[]).map(x=>x.id)),last=seen()?.ep?.s;season=title.season??=a.seasons.some(x=>x.n===last)?last:a.seasons[0].n;const list=el('div','eps'),line=el('div','chips');
    const draw=()=>{const eps=seen()?.eps||{},now=seen()?.ep?.i;list.replaceChildren(...a.seasons.find(x=>x.n===title.season).list.map(x=>{
-    const b=el('button','ep');b.type='button';const p=eps[x.i]||0,t=el('span'),name=episodeName(x,r.n),n=el('strong','',`الحلقة ${count(x.e)}`),m=el('small','',joined([name,x.m?`${count(x.m)} د`:'']));m.dir='auto';const mark=more.episodes?.[x.s+':'+x.e];if(mark)n.append(el('em','','★ '+mark.toFixed(1)));if(news.has(x.i))n.append(el('i','fresh','جديدة'));t.append(n,m);const a=art({l:x.l||r.l,t:String(x.e)},240);if(p){const l=el('i','past-line');l.style.setProperty('--at',p*100+'%');a.append(l);}a.append(Object.assign(el('span','go'),{innerHTML:icon(p===1?'check':'play')}));b.append(a,t);b.classList.toggle('is-now',x.i===now);b.classList.toggle('is-done',p===1);b.onclick=()=>playShow(r,title.a.seasons,x);const box=el('div','ep-box');box.append(b,saveKey(r,x,'ep-more'),round('list','ضيف الحلقة على قايمة أو ابعتها',()=>putAway(r,x,()=>send(r,x)),'ep-more'));return box;}));};
+    const b=el('button','ep');b.type='button';const p=eps[x.i]||0,t=el('span'),name=episodeName(x,r.n),n=el('strong','',`الحلقة ${count(x.e)}`),m=el('small','',joined([name,x.m?`${count(x.m)} د`:'']));m.dir='auto';const mark=more.episodes?.[x.s+':'+x.e];if(mark)n.append(el('em','','★ '+mark.toFixed(1)));if(news.has(x.i))n.append(el('i','fresh','جديدة'));t.append(n,m);const a=art({l:x.l||r.l,t:String(x.e)},240);if(p){const l=el('i','past-line');l.style.setProperty('--at',p*100+'%');a.append(l);}a.append(Object.assign(el('span','go'),{innerHTML:icon(p===1?'check':'play')}));b.append(a,t);b.classList.toggle('is-now',x.i===now);b.classList.toggle('is-done',p===1);b.onclick=()=>playShow(r,title.a.seasons,x);const box=el('div','ep-box');if(onTv){/* From the sofa a card is one step. What else can be done with it opens when OK is held. */b.onpointerdown=e=>{if(!e.isTrusted)sheet(name||`الحلقة ${count(x.e)}`,s=>{const k=saveKey(r,x,'');s.append(button('main','شغّل','',()=>{closeSheet();b.click();}),button('row',k.getAttribute('aria-label'),'down',()=>{closeSheet();k.click();}),button('row','ضيف الحلقة على قايمة','list',()=>{closeSheet();setTimeout(()=>putAway(r,x),320);}));});};box.append(b);return box;}
+    box.append(b,saveKey(r,x,'ep-more'),round('list','ضيف الحلقة على قايمة أو ابعتها',()=>putAway(r,x,()=>send(r,x)),'ep-more'));return box;}));};
    if(a.seasons.length>1)for(const x of a.seasons){const c=button('chip',`الموسم ${count(x.n)}`,'',()=>{title.season=x.n;for(const y of line.children)y.setAttribute('aria-checked',String(y===c));draw();});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(x.n===season));line.append(c);}
-   rest.append(el('h2','',a.seasons.length>1?'المواسم':'الحلقات'),...(a.seasons.length>1?[line]:[]),list);draw();more.redraw=draw;
+   rest.append(el('h2','',a.seasons.length>1?'المواسم':'الحلقات'),...(a.seasons.length>1?[line]:[]),...(onTv?[el('p','soft hold-word','دوس مطوّل على الحلقة عشان تنزّلها أو تحطها في قايمة')]:[]),list);draw();more.redraw=draw;
   }
  }
  rest.append(head,faces);actors();

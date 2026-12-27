@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.0.0'
+        versionName = '2.0.0'
     }
     signingConfigs {
         release {
@@ -36,4 +36,7 @@ android {
 }
 tasks.named('preBuild') { dependsOn rooms }
 
-dependencies { implementation 'androidx.core:core:1.15.0' }
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+    testImplementation 'junit:junit:4.13.2'
+}

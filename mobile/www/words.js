@@ -971,4 +971,39 @@ export const WORDS=`
 حوالي {} جيجا|About {} GB|Environ {} Go|Circa {} GB|Unos {} GB
 حوالي {} ميجا|About {} MB|Environ {} Mo|Circa {} MB|Unos {} MB
 تقدر تثبّت جودة واحدة من الإعدادات|You can set one quality in Settings|Vous pouvez fixer une qualité dans les réglages|Puoi fissare una qualità nelle impostazioni|Puedes fijar una calidad en Ajustes
+أعلى الأفلام تقييم|Top rated films|Films les mieux notés|Film più votati|Películas mejor valoradas
+أعلى المسلسلات تقييم|Top rated series|Séries les mieux notées|Serie più votate|Series mejor valoradas
+ضيف الحلقة على قايمة|Add the episode to a playlist|Ajouter l'épisode à une liste|Aggiungi l'episodio a una playlist|Añadir el episodio a una lista
+دوس مطوّل على الحلقة عشان تنزّلها أو تحطها في قايمة|Hold OK on an episode to download it or add it to a playlist|Maintenez OK sur un épisode pour le télécharger ou l'ajouter à une liste|Tieni premuto OK su un episodio per scaricarlo o aggiungerlo a una playlist|Mantén OK sobre un episodio para descargarlo o añadirlo a una lista
+التليفزيون هيقفل بعد دقيقة. دوس أي زرار عشان يفضل شغال|The TV turns off in one minute. Press any key to keep it on|La télé s'éteint dans une minute. Appuyez sur une touche pour la garder allumée|La TV si spegne tra un minuto. Premi un tasto per tenerla accesa|La tele se apaga en un minuto. Pulsa una tecla para que siga encendida
+حلقة الأزرار|Button ring|Anneau de touches|Anello di tasti|Anillo de botones
+لوح السحب|Swipe pad|Pavé tactile|Area di scorrimento|Panel táctil
+الأسهم حوالين الزرار، والزرار بيختار|Arrows around the button, and the button selects|Des flèches autour du bouton, qui valide|Frecce attorno al tasto, che conferma|Flechas alrededor del botón, que selecciona
+اختيار|Select|Valider|Seleziona|Seleccionar
+الأسهم|Arrows|Flèches|Frecce|Flechas
+قايمة التشغيل|Playlist|Liste de lecture|Playlist|Lista de reproducción
+مفيش قايمة شغالة|No playlist is playing|Aucune liste en cours|Nessuna playlist in corso|No hay ninguna lista en marcha
+أرقام|Digits|Chiffres|Numeri|Números
+اتحرك على شاشة التليفزيون|Move around on the TV screen|Se déplacer sur l'écran de la télé|Muoviti sullo schermo della TV|Moverse por la pantalla de la tele
+شيله من المفضلة|Remove from favourites|Retirer des favoris|Togli dai preferiti|Quitar de favoritos
+ضيفه للمفضلة|Add to favourites|Ajouter aux favoris|Aggiungi ai preferiti|Añadir a favoritos
+يقف هناك ويكمّل على الموبايل|Stops there and goes on here|S'arrête là-bas et continue ici|Si ferma lì e continua qui|Se detiene allí y sigue aquí
+نط لأي دقيقة|Jump to any minute|Aller à n'importe quelle minute|Vai a qualsiasi minuto|Saltar a cualquier minuto
+مقاس الصورة|Picture size|Format de l'image|Formato immagine|Tamaño de imagen
+املى الشاشة أو رجّعها لمقاسها|Fill the screen or go back to the original size|Remplir l'écran ou revenir au format d'origine|Riempi lo schermo o torna al formato originale|Llenar la pantalla o volver al tamaño original
+وقت النوم|Sleep timer|Minuterie de veille|Timer di spegnimento|Temporizador
+التليفزيون هيقفل بعد {} دقيقة|The TV turns off in {} minutes|La télé s'éteint dans {} minutes|La TV si spegne tra {} minuti|La tele se apaga en {} minutos
+يقفل لوحده بعد شوية|Turns off by itself after a while|S'éteint tout seul après un moment|Si spegne da solo dopo un po'|Se apaga sola al cabo de un rato
+المداخل|Inputs|Entrées|Ingressi|Entradas
+HDMI والأجهزة المتوصلة|HDMI and connected devices|HDMI et appareils branchés|HDMI e dispositivi collegati|HDMI y dispositivos conectados
+لوحة التليفزيون|TV controls|Commandes de la télé|Comandi della TV|Controles de la tele
+الشبكة والصوت والتطبيقات|Network, sound and apps|Réseau, son et applis|Rete, audio e app|Red, sonido y aplicaciones
+الغي وقت النوم|Cancel the sleep timer|Annuler la minuterie|Annulla il timer|Cancelar el temporizador
+وقت النوم اتلغى|Sleep timer cancelled|Minuterie annulée|Timer annullato|Temporizador cancelado
+رقم القناة|Channel number|Numéro de chaîne|Numero del canale|Número de canal
+شغّل قايمة محفوظة|Play a saved playlist|Lire une liste enregistrée|Riproduci una playlist salvata|Reproducir una lista guardada
+ضيف الحلقة دي على قايمة|Add this episode to a playlist|Ajouter cet épisode à une liste|Aggiungi questo episodio a una playlist|Añadir este episodio a una lista
+ضيف القناة دي على قايمة|Add this channel to a playlist|Ajouter cette chaîne à une liste|Aggiungi questo canale a una playlist|Añadir este canal a una lista
+ضيف الفيلم ده على قايمة|Add this film to a playlist|Ajouter ce film à une liste|Aggiungi questo film a una playlist|Añadir esta película a una lista
+لو التليفزيون مش ظاهر عنده، اكتب العنوان ده:|If the TV is not listed there, type this address:|Si la télé n'apparaît pas, saisissez cette adresse :|Se la TV non compare, scrivi questo indirizzo:|Si la tele no aparece, escribe esta dirección:
 `.trim().split('\n').map(line=>line.split('|'));

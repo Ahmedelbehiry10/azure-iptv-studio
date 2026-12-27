@@ -556,6 +556,7 @@ public final class MainActivity extends Activity {
                 break;
             case "order":
                 if (big) hub.order(ask.getJSONArray("list"));
+                if (big && ask.optJSONArray("hidden") != null) hub.hidden(ask.getJSONArray("hidden"));
                 break;
             case "shelf":
                 if (big) hub.shelf(ask.getString("text"));
@@ -624,6 +625,9 @@ public final class MainActivity extends Activity {
                 return;
             case "home-open":
                 if (!big) far.open(ask.getString("home"));
+                break;
+            case "home-keys":
+                remote = !big && ask.optBoolean("on");
                 break;
             case "home-close":
                 if (!big) far.close();
@@ -721,6 +725,7 @@ public final class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent press) {
         String name = big && line != null && !writing ? NAMES.get(press.getKeyCode()) : null;
+        if (big && press.getAction() == android.view.KeyEvent.ACTION_DOWN) hub.awake();
         if (name == null) return super.dispatchKeyEvent(press);
         if ("ok".equals(name)) {
             // Held down it is another key, so it counts when it is let go.
@@ -748,6 +753,10 @@ public final class MainActivity extends Activity {
     /** The keys at the side of the phone turn the television up and down while it has the film. */
     @Override
     public boolean onKeyDown(int key, android.view.KeyEvent press) {
+        if (remote && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            tell("home-vol", key == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "1" : "-1");
+            return true;
+        }
         if (tv.on() && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
             tv.act("louder", key == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 5 : -5);
             return true;
@@ -757,7 +766,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean onKeyUp(int key, android.view.KeyEvent press) {
-        return tv.on() && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) || super.onKeyUp(key, press);
+        return (remote || tv.on()) && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) || super.onKeyUp(key, press);
     }
 
     private static byte[] all(InputStream in) throws IOException {
@@ -945,6 +954,8 @@ public final class MainActivity extends Activity {
     }
 
     private String begin = "";
+    /** The page of the remote is open, so the keys at the side of the phone are those of the television. */
+    private boolean remote;
 
     /** The first screen of the television says which of the begun films goes on. The page looks for it among its own. */
     private void begin(Intent from) {

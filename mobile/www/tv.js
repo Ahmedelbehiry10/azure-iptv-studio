@@ -3,7 +3,7 @@
 import {shell} from './shell.js';
 import {lib} from './library.js';
 import {watch,wakeKeys} from './watch.js';
-import {headline,number,openTitle} from './pages.js';
+import {headline,number,openTitle,openNow} from './pages.js';
 import {el,button,icon,closeSheet,note} from './ui.js';
 export {onTv} from './set.js';
 import {onTv} from './set.js';
@@ -64,8 +64,8 @@ function film(k){
  if(idle){if(k==='left'||k==='right'){if(live){wakeKeys();start();}else{watch.jump((k==='right'?1:-1)*stride());wakeKeys();}return true;}if(live&&(k==='up'||k==='down')){void watch.act(k==='up'?'next_channel':'previous_channel');return true;}
   if(k==='ok'){if(!live)watch.toggle();wakeKeys();light(s.querySelector('.keys .play'));return true;}if(k==='up'||k==='down'){wakeKeys();light(s.querySelector('.keys .play'));return true;}return false;}
  wakeKeys();const at=lit();if((k==='left'||k==='right')&&at?.type==='range'){watch.jump((k==='right'?1:-1)*stride());return true;}if(k==='ok'&&at?.type==='range'){watch.toggle();return true;}
- // Four rows, one under the other: the icons, the keys, the line of the film and the words under it.
- if((k==='up'||k==='down')&&at&&s.contains(at)){const rows=[['.ends','.of-words'],['.keys','.play'],['.track','input'],['.more','button']],d=k==='down'?1:-1;let i=rows.findIndex(([r])=>at.closest(r));if(i<0)return false;while(rows[i+=d]){const e=[...s.querySelectorAll(rows[i].join(' '))].find(e=>shown(e.type==='range'?e.parentNode:e));if(e)return light(e);}return true;}return false;
+ // Two rows: the line of the film, and the bar of keys under it.
+ if((k==='up'||k==='down')&&at&&s.contains(at)){const line=s.querySelector('.track input');if(k==='up'&&at!==line&&!live)light(line);else if(k==='down'&&at===line)light(s.querySelector('.keys .play'));return true;}return false;
 }
 /* A number that is typed is a channel. */
 const typed=el('div','typed');typed.hidden=true;let digits='',dialling;
@@ -90,6 +90,7 @@ export function write(text,done){
 /** What is lit and what stands beside it, for the phone. */
 export function around(){
  const e=lit(),row=e?.row,box=e?.closest('.reel,.grid'),near=row&&box?[...box.children].filter(c=>c.row):[],k=near.indexOf(e),from=Math.max(0,k-4);
+ const open=!row&&app.now()==='title'&&openNow();if(open)return {name:e?name(e).slice(0,80):'',field:false,row:{t:open.t,l:open.l||'',k:open.k},at:0,row_of:[{t:open.t,l:open.l||''}]};
  return {name:e?name(e).slice(0,80):'',field:!!e?.matches('input:not([type=range])'),row:row?{t:row.t,l:row.l||'',k:row.k}:null,at:k-from,row_of:near.slice(from,k+6).map(c=>({t:c.row.t,l:c.row.l||''}))};
 }
 

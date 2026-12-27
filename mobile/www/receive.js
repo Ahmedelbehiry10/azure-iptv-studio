@@ -16,7 +16,7 @@ const here=()=>lib.now?{mark:lib.now.mark||'',id:lib.now.id}:null,say=x=>shell.h
 /* ---- what the phone sees ---- */
 function state(){
  const w=watch.seen,a=around(),room=['room','fill'].includes(app.now());
- return {op:'state',page:app.now(),look:document.documentElement.dataset.look,vol:sound,around:a,room,playing:w?{t:w.row.t,l:w.row.l||'',k:w.row.k,i:w.row.i,sub:w.ep?`${w.ep.s}×${w.ep.e}`:'',live:w.live,at:Math.round(w.t),d:Math.round(w.d),on:w.on,wait:w.wait,error:w.error,full:app.now()==='watch',loved:lib.loves(w.row),next:w.live?nextOf(w.row):''}:null};
+ return {op:'state',page:app.now(),look:document.documentElement.dataset.look,vol:sound,around:a,room,first:!!hub.launcher,playing:w?{t:w.row.t,l:w.row.l||'',k:w.row.k,i:w.row.i,sub:w.ep?`${w.ep.s}×${w.ep.e}`:'',live:w.live,at:Math.round(w.t),d:Math.round(w.d),on:w.on,wait:w.wait,error:w.error,full:app.now()==='watch',sides:w.sides,loved:lib.loves(w.row),next:w.live?nextOf(w.row):''}:null};
 }
 /** Told at once when something changed, and each two seconds while a film goes on. One that stands still is told when it is moved. */
 function tell(force=false){
@@ -35,8 +35,9 @@ const DO={
  loved:()=>{showLiveOf('♥');},shelves:()=>{app.go('live');setTimeout(()=>openShelf('live'),260);},
  seek:({t})=>{if(!watch.live&&t>=0)watch.seek(+t);},jump:({d})=>watch.jump(+d||0),toggle:()=>press('toggle'),next:()=>watch.act('next'),previous:()=>watch.act('previous'),
  async volume({v}){const now=await shell.level('sound',0);if(now!==null)sound=await shell.level('sound',Math.max(0,Math.min(1,+v))-now);soon();},
- track:({kind,k})=>{if(['audio','text','video'].includes(kind)&&typeof k==='string')shell.film('track',{kind,k});},tracks:()=>say({op:'tracks',...(watch.seen?.tracks||{}),eps:(watch.eps||[]).slice(0,400).map(part),ep:watch.seen?.ep?.i||''}),
+ track:({kind,k})=>{if(['audio','text','video'].includes(kind)&&typeof k==='string')shell.film('track',{kind,k});},tracks:()=>say({op:'tracks',...(watch.seen?.tracks||{}),eps:(watch.eps||[]).slice(0,400).map(part),ep:watch.seen?.ep?.i||'',line:(l=>{const from=Math.max(0,l.at-60);return {from,at:l.at,rows:l.rows.slice(from,from+200).map(x=>x.t)};})(watch.line)}),
  episode:({i})=>watch.episode(i),tune:({i})=>{if(app.now()!=='live'&&app.now()!=='watch')app.go('live');tuneTo(String(i));},last:()=>{const l=before;if(l)tuneTo(l);},love:()=>{const r=watch.row;if(r){lib.love(r);soon();}},
+ pick:({k})=>watch.pick(+k),fit:()=>app.S.watch.querySelector('.fit')?.click(),sleepy:()=>note('التليفزيون هيقفل بعد دقيقة. دوس أي زرار عشان يفضل شغال'),
  evening:()=>app.S.watch.querySelector('.of-seat')?.click(),close:()=>{if(app.now()==='watch')watch.leave();else watch.stop();},
  /** The film goes on in the hand: the phone is told what and where, and only then does it stop here. */
  take:()=>{const w=watch.seen;if(!w)return;say({op:'taken',row:slim(w.row),ep:part(w.ep),eps:(watch.eps||[]).slice(0,600).map(part),at:w.t,live:w.live,whose:here()});setTimeout(()=>{if(app.now()==='watch')watch.leave();else watch.stop();},300);},
@@ -52,7 +53,7 @@ const SET={
  lock:async v=>{if(v===false)lock.free();else if(!await lock.shut(String(v)))return;await lib.child(lock.on);app.home();},
  async account(v){const a=lib.accounts.find(a=>a.id===v);if(a&&a!==lib.now){watch.stop();await lib.use(a);app.home();if(!lib.full||lib.old)void refresh();}},
  async part(v){if(lib.accounts.some(a=>a.id===v)){if(lib.now?.id===v)watch.stop();await lib.part(v);app.home();}},
- order:v=>{if(Array.isArray(v))shell.order(v.map(String).slice(0,60));},name:v=>shell.hubName(String(v).trim().slice(0,40))
+ order:v=>{if(Array.isArray(v))shell.order(v.map(String).slice(0,60));},hidden:v=>{if(Array.isArray(v))void shell.apps().then(l=>shell.order(l.map(a=>a.id),v.map(String).slice(0,200)));},name:v=>shell.hubName(String(v).trim().slice(0,40))
 };
 async function hear(m){
  switch(m.op){
@@ -62,9 +63,9 @@ async function hear(m){
   case 'settings':return settings();
   case 'set':if(Object.hasOwn(CHOICES,m.k)){own.take(m.k,m.v);if(['words','plate'].includes(m.k))shell.film('words',{v:own.all.words,plate:own.all.plate});if(watch.seen)own.tracks(watch.seen.tracks,(kind,k)=>shell.film('track',{kind,k}));}else await SET[Object.hasOwn(SET,m.k)?m.k:'']?.(m.v);return settings();
   /* The safe copy of this television lies on the phone, and comes back from there. */
-  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),order:(await shell.apps().catch(()=>[])).map(a=>a.id)});
+  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),...(l=>({order:l.map(a=>a.id),hidden:l.filter(a=>a.hidden).map(a=>a.id)}))(await shell.apps().catch(()=>[]))});
   case 'given':if(m.accounts){const list=await shell.accounts().catch(()=>null);if(list){lib.accounts=list;for(const a of list)if(!lib.now)await lib.use(a);/* When everything comes over, the page starts anew at once and this is left to it. */setTimeout(()=>{if(lib.now&&!lib.full){app.home();void refresh();}},1500);}}if(m.mind)await mind.again();return;
-  case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);if(m.order)SET.order(m.order);say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
+  case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);if(m.order)shell.order(m.order.map(String).slice(0,60),Array.isArray(m.hidden)?m.hidden.map(String).slice(0,200):undefined);say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
  }
 }
 
@@ -90,11 +91,11 @@ export function television(x){
 }
 /** The first screen sent the person here with a film that was begun, or to look for one. The library may still be opening. */
 function begin(x,tries=40){
- if(x.find)return app.go('find');const s=lib.going().find(s=>s.row.i===x.i&&s.row.k===x.k&&(!x.acc||s.row.acc===x.acc));if(s)return void resume(s.row);
+ if(x.find)return app.go('find');if(x.mind)return app.ask();if(['movies','series','live','sports','lists'].includes(x.page))return lib.now?app.go(x.page):undefined;if(x.live)return lib.now&&lib.full?(showLiveOf('♥'),void setTimeout(()=>{tuneTo(String(x.live));setTimeout(()=>watch.live&&watch.full(),400);},600)):tries&&setTimeout(()=>begin(x,tries-1),300);const s=lib.going().find(s=>s.row.i===x.i&&s.row.k===x.k&&(!x.acc||s.row.acc===x.acc));if(s)return void resume(s.row);
  if(tries&&(!lib.now||!lib.full))setTimeout(()=>begin(x,tries-1),300);
 }
 /* ---- what the first screen of the television shows ---- */
 let hung='';
 function shelf(){
- const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d})),x=JSON.stringify({look:app.pref.look,tongue:tongue.now,rows,next:nextOf(null)});if(x!==hung){hung=x;shell.shelf(x);}
+ const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d})),x=JSON.stringify({look:app.pref.look,tongue:tongue.now,rows,next:nextOf(null),live:lib.loved('live').slice(0,14).map(r=>({t:r.t,l:r.l||'',i:String(r.i)}))});if(x!==hung){hung=x;shell.shelf(x);}
 }

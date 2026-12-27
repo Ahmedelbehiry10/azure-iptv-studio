@@ -426,16 +426,19 @@ final class Hub implements Wire.House {
                 } else Renew.begin(app, from.host(), x);
                 return;
             case "key":
+                main.post(this::awake);
                 if (open) to.tell("key", x.optString("k"));
                 else main.post(() -> press(x.optString("k")));
                 return;
             case "hello":
                 if (!open) {
                     away();
+                    still();
                     if (to == null) return;
                 }
                 break;
             case "do":
+                if (own(x)) return;
                 if (!open && act(x)) return;
                 break;
             default:
@@ -447,6 +450,93 @@ final class Hub implements Wire.House {
         }
         if (later) main.post(this::front);
         else to.tell("far", x.toString());
+    }
+
+    /** What the television itself does, whatever is on its screen. */
+    private boolean own(JSONObject x) {
+        String cmd = x.optString("cmd");
+        if ("sleep".equals(cmd)) main.post(() -> sleep(x.optInt("m")));
+        else if ("inputs".equals(cmd) || "panel".equals(cmd)) main.post(() -> {
+            try {
+                app.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(LAUNCHER, LAUNCHER + ".Home").putExtra("go", cmd).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException refused) {
+                app.sendBroadcast(new Intent(KEY).setPackage(LAUNCHER).putExtra("key", cmd), PERMIT);
+            }
+        });
+        else return false;
+        return true;
+    }
+
+    /* ---- the time to sleep ---- */
+
+    private long bed;
+    private final Runnable soon = this::warn, now = this::rest;
+
+    /** The television goes to sleep by itself after so many minutes. None takes it back. False without the hand, which alone can do it. */
+    boolean sleep(int minutes) {
+        main.removeCallbacks(soon);
+        main.removeCallbacks(now);
+        bed = 0;
+        if (minutes > 0 && !Hand.on()) {
+            power();
+            still();
+            return false;
+        }
+        if (minutes > 0) {
+            long ms = Math.min(minutes, 600) * 60000L;
+            bed = android.os.SystemClock.elapsedRealtime() + ms;
+            main.postDelayed(soon, Math.max(0, ms - 60000));
+            main.postDelayed(now, ms);
+        }
+        still();
+        app.getContentResolver().notifyChange(Shelf.AT, null);
+        return true;
+    }
+
+    int bed() {
+        return bed == 0 ? 0 : (int) Math.max(1, (bed - android.os.SystemClock.elapsedRealtime() + 59000) / 60000);
+    }
+
+    private void still() {
+        try {
+            say(new JSONObject().put("op", "sleep").put("left", bed()));
+        } catch (JSONException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    private void warn() {
+        Ear to = ear;
+        if (to != null && to.shown()) to.tell("far", "{\"op\":\"do\",\"cmd\":\"sleepy\"}");
+        else android.widget.Toast.makeText(app, sleepy(), android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    private String sleepy() {
+        String tongue = "ar";
+        try {
+            tongue = new JSONObject(store.getString("shelf", "{}")).optString("tongue", "ar");
+        } catch (JSONException none) {
+            // The first language stays.
+        }
+        return switch (tongue) {
+            case "en" -> "The TV goes to sleep in one minute";
+            case "fr" -> "La télé s'éteint dans une minute";
+            case "it" -> "La TV si spegne tra un minuto";
+            case "es" -> "La tele se apaga en un minuto";
+            default -> "التليفزيون هيقفل بعد دقيقة";
+        };
+    }
+
+    private void rest() {
+        bed = 0;
+        press("pause");
+        power();
+        still();
+    }
+
+    /** Somebody is still there: a key in the last minute lets the evening go on. */
+    void awake() {
+        if (bed != 0 && bed - android.os.SystemClock.elapsedRealtime() < 60000) sleep(0);
     }
 
     /** What works without the page. True when nothing is left for it. */
@@ -570,7 +660,8 @@ final class Hub implements Wire.House {
             return d != 0 ? d : all.get(a).compareToIgnoreCase(all.get(b));
         });
         JSONArray list = new JSONArray();
-        for (String n : names) list.put(new JSONObject().put("id", n).put("name", all.get(n)));
+        String hidden = store.getString("hidden", "[]");
+        for (String n : names) list.put(new JSONObject().put("id", n).put("name", all.get(n)).put("hidden", hidden.contains("\"" + n + "\"")));
         return list;
     }
 
@@ -593,13 +684,19 @@ final class Hub implements Wire.House {
         app.getContentResolver().notifyChange(Shelf.AT, null);
     }
 
+    /** The apps that the person does not want to see on the first screen. */
+    void hidden(JSONArray list) {
+        store.edit().putString("hidden", list.toString().replace("\\/", "/")).apply();
+        app.getContentResolver().notifyChange(Shelf.AT, null);
+    }
+
     void shelf(String text) {
         store.edit().putString("shelf", text).apply();
         app.getContentResolver().notifyChange(Shelf.AT, null);
     }
 
     String shelf() throws JSONException {
-        return new JSONObject().put("shelf", new JSONObject(store.getString("shelf", "{}"))).put("order", new JSONArray(store.getString("order", "[]"))).toString();
+        return new JSONObject().put("shelf", new JSONObject(store.getString("shelf", "{}"))).put("order", new JSONArray(store.getString("order", "[]"))).put("hidden", new JSONArray(store.getString("hidden", "[]"))).put("sleep", bed()).put("hand", Hand.on()).put("front", front(app)).toString();
     }
 
     /** Whether the home key opens our own launcher instead of the one that came with the television. */

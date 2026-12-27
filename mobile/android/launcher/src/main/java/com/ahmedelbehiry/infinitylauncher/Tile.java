@@ -20,6 +20,14 @@ final class Tile extends FrameLayout {
     /** What the screen of the room shows while this is lit. */
     Object sign;
     final String name;
+    /** Held down, OK does this. */
+    Runnable hold;
+    /** The left and the right arrow change what this line says. */
+    java.util.function.IntConsumer turn;
+    private TextView state;
+    private boolean line;
+    private float gone;
+    private View past;
     private final FrameLayout face;
     private final View ring;
     private final TextView words;
@@ -65,6 +73,10 @@ final class Tile extends FrameLayout {
         face.addView(words, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
     }
 
+    boolean keyed() {
+        return key;
+    }
+
     void lay(float u, float w, float h) {
         int gap = Math.round(8 * u), iw = Math.round(w * u), ih = Math.round(h * u);
         addView(face, new LayoutParams(iw, ih));
@@ -97,9 +109,10 @@ final class Tile extends FrameLayout {
         ImageView v = new ImageView(getContext());
         v.setImageDrawable(d.getConstantState() == null ? d : d.getConstantState().newDrawable().mutate());
         v.setScaleType(fills ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-        int side = Math.round(92 * u);
+        int side = Math.round(96 * u);
         face.addView(v, fills ? new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT) : new LayoutParams(side, side, Gravity.CENTER));
         words.setVisibility(GONE);
+        if (past != null) past.bringToFront();
     }
 
     void mark(Drawable icon, float u) {
@@ -116,14 +129,50 @@ final class Tile extends FrameLayout {
         setContentDescription(text);
     }
 
+    /** A line of a list: its sign and its name where reading begins, and how it stands now at the other end. */
+    void line(Drawable icon, String now, Typeface plain, float u) {
+        line = true;
+        int side = Math.round(36 * u);
+        icon.setBounds(0, 0, side, side);
+        words.setCompoundDrawablesRelative(icon, null, null, null);
+        words.setCompoundDrawablePadding(Math.round(24 * u));
+        words.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        words.setPaddingRelative(Math.round(30 * u), 0, Math.round(300 * u), 0);
+        state = new TextView(getContext());
+        state.setTypeface(plain);
+        state.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 26 * u);
+        state.setSingleLine(true);
+        state.setEllipsize(TextUtils.TruncateAt.END);
+        state.setMaxWidth(Math.round(300 * u));
+        state.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        state.setPaddingRelative(0, 0, Math.round(30 * u), 0);
+        face.addView(state, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END | Gravity.CENTER_VERTICAL));
+        state(now);
+    }
+
+    void state(String now) {
+        if (state == null) return;
+        state.setText(now);
+        setContentDescription(now.isEmpty() ? name : name + ", " + now);
+    }
+
+    /** How much of a film is gone, as a line at the foot of its poster. */
+    void past(float part, int colour, float u, float w) {
+        gone = part;
+        past = new View(getContext());
+        past.setBackgroundColor(colour);
+        face.addView(past, new LayoutParams(Math.round(w * u * Math.min(1, gone)), Math.round(7 * u), Gravity.START | Gravity.BOTTOM));
+    }
+
     private void light(boolean on, boolean soft) {
         if (look == null) return;
         if (key) {
             ground.setColor(on ? look.fill : look.field & 0xffffff | 0xd8000000);
             words.setTextColor(on ? look.on : look.text);
-            words.setCompoundDrawableTintList(ColorStateList.valueOf(on ? look.on : look.text));
+            words.setCompoundDrawableTintList(ColorStateList.valueOf(on ? look.on : line ? look.accent : look.text));
+            if (state != null) state.setTextColor(on ? look.on : look.soft);
         }
-        float grown = on ? key ? 1.04f : 1.09f : 1;
+        float grown = on ? line ? 1.02f : key ? 1.04f : 1.09f : 1;
         long ms = soft ? 170 : 0;
         animate().scaleX(grown).scaleY(grown).setDuration(ms).setInterpolator(EASE).start();
         ring.animate().alpha(on ? 1 : 0).setDuration(soft ? 110 : 0).start();
