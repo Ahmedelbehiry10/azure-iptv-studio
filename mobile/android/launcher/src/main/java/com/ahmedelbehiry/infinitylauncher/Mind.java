@@ -507,8 +507,8 @@ final class Mind {
     }
 
     /** Asks for the city when neither the person nor the clock has told it, and then goes on. */
-    private void sky(boolean weather) {
-        if (hands.city().isEmpty()) {
+    private void sky(boolean weather, String named) {
+        if (named.isEmpty() && hands.city().isEmpty()) {
             String words = said;
             tell(home.say("city-ask"));
             home.write(home.say("city"), "", false, c -> {
@@ -518,7 +518,7 @@ final class Mind {
             });
             return;
         }
-        hands.sky(weather, "", r -> {
+        hands.sky(weather, named, r -> {
             if (!thinks) return;
             JSONObject now = r.optJSONObject("now");
             if (!r.optBoolean("ok")) tell(home.say("sky-none"));
@@ -590,8 +590,8 @@ final class Mind {
                     tell(r.optBoolean("ok") ? home.say("said-volume", r.optInt("volume") + "%") : home.say("mind-remote"));
                 }
                 case "time" -> tell(home.time(new Date(), true));
-                case "weather" -> sky(true);
-                case "prayers" -> sky(false);
+                case "weather" -> sky(true, w.app);
+                case "prayers" -> sky(false, w.app);
                 case "matches" -> tell(home.say(hands.matches().optBoolean("ok") ? "games" : "no-games"));
                 case "pause" -> {
                     hands.media("pause");

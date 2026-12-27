@@ -40,6 +40,8 @@ public final class WitTest {
     public void whatNeedsNoThinkingIsDoneAtOnce() {
         is("ما مباريات اليوم؟", "matches", "", 0);
         is("كيف الطقس اليوم؟", "weather", "", 0);
+        is("كيف الطقس في دبي اليوم؟", "weather", "دبي", 0);
+        is("weather in Dubai", "weather", "dubai", 0);
         is("ذكرني بعد 20 دقيقة بالشاي", "remind", "الشاي", 20);
         is("ذكرني بعد 2 ساعات بالدواء", "remind", "الدواء", 120);
         is("شغل أم كلثوم على يوتيوب", "tube", "ام كلثوم", 0);

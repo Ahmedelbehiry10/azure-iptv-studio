@@ -57,6 +57,12 @@ final class Wit {
         return best;
     }
 
+    /** The city that was named, or nothing for the person's own. */
+    private static String city(String s) {
+        Matcher m = Pattern.compile(" (?:في|in) (.+)$").matcher(s);
+        return m.find() ? m.group(1).replaceAll("(^| )(?:مدينه|اليوم|الان|غدا|بكره|today|now|tomorrow)(?= |$)", "").trim() : "";
+    }
+
     /** Several wishes in one sentence, or a long one, are better thought about than guessed. */
     static boolean many(String words) {
         String s = plain(words);
@@ -69,7 +75,7 @@ final class Wit {
         Matcher d = Pattern.compile("\\d+").matcher(s);
         int n = d.find() ? Integer.parseInt(d.group().length() > 4 ? "9999" : d.group()) : 0;
         boolean off = has(s, "اخف|اخفي|اخفاء|اقفل|اغلق|اوقف|وقف|الغ|الغي|الغاء|عطل|شيل|hide|off|stop|disable|cancel|remove");
-        Matcher tube = Pattern.compile("^(?:ابحث(?: في)?(?: يوتيوب| youtube)? عن|دور على|شغل|search(?: youtube)? for|play) (.+?) (?:في|على|on|in) (?:ال)?(?:يوتيوب|youtube)$").matcher(s);
+        Matcher tube = Pattern.compile("^(?:ابحث(?: في)?(?: يوتيوب| youtube)? عن|دور علي|شغل|search(?: youtube)? for|play) (.+?) (?:في|علي|on|in) (?:ال)?(?:يوتيوب|youtube)$").matcher(s);
         if (tube.find()) return new Wish("tube", tube.group(1), 0);
         if (!app.isEmpty()) {
             if (has(s, "اخف|اخفي|اخفاء|شيل|hide")) return new Wish("hide", app, 0);
@@ -99,8 +105,8 @@ final class Wit {
             return new Wish("remind", of, has(s, "ساعه|ساعات|hour|hours") ? n * 60 : n);
         }
         if (has(s, "تذكيراتي|التذكيرات|my reminders|reminders")) return new Wish("reminders", "", 0);
-        if (has(s, "الطقس|طقس|الجو|weather")) return new Wish("weather", "", 0);
-        if (has(s, "الصلاه|الاذان|prayer|prayers")) return new Wish("prayers", "", 0);
+        if (has(s, "الطقس|طقس|الجو|weather")) return new Wish("weather", city(s), 0);
+        if (has(s, "الصلاه|الاذان|prayer|prayers")) return new Wish("prayers", city(s), 0);
         if (has(s, "الساعه كم|كم الساعه|what time")) return new Wish("time", "", 0);
         if (has(s, "مباريات|ماتشات|matches") && has(s, "اليوم|النهارده|today")) return new Wish("matches", "", 0);
         if (s.matches("(?:وقف|اوقف|pause)(?: التشغيل| الموسيقي| music)?")) return new Wish("pause", "", 0);
