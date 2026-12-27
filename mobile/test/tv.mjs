@@ -43,7 +43,8 @@ try{
  // The remote of the television itself, and then the one on the phone.
  const places=[];for(const k of [DOWN,LEFT,LEFT,DOWN,UP,RIGHT]){await press(k);const l=await lit();places.push(l.name);if(!l.seen)throw Error('the light is lost after '+k);}report.places=places;shot('moved');
  for(const k of ['down','left']){say({op:'key',k});await sleep(700);const l=await lit();if(!l.seen)throw Error('the light is lost');}
- for(const look of ['stark','gate','gallery','cinema']){say({op:'set',k:'look',v:look});await told('the look '+look,s=>s.look===look);await sleep(2500);shot('look-'+look);}
+ // A television has two looks. One that a phone asks for by another name is worn as the nearer of them.
+ for(const [look,worn] of [['gallery','day'],['stark','gold'],['day','day'],['gold','gold']]){say({op:'set',k:'look',v:look});await told('the look '+look,s=>s.look===worn);await sleep(2500);shot('look-'+look);}
  say({op:'do',cmd:'go',page:'movies'});await told('the films',s=>s.page==='movies');await until('the posters',()=>page.run(()=>document.querySelectorAll('.s-movies .poster').length>11));await sleep(4000);shot('movies');
  await page.run(()=>document.querySelectorAll('.s-movies .poster')[1].focus());await press(OK,2500);await told('the page of the film',s=>s.page==='title');await sleep(2500);shot('title');report.title=await lit();
  await press(OK,2500);const film=await told('the film',s=>s.playing?.on&&s.playing.at>2,60000);report.film=film.playing.d;await sleep(5000);report.seen=colours(shot('film'));

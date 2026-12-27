@@ -38,14 +38,19 @@ final class Library {
     private static final Set<String> WORDS = Set.of("category_id", "vod_id", "series_id", "stream_id", "limit");
     /** The places that may be asked about a title, all of them open to everybody. Nothing of the person goes there. */
     private static final Set<String> OPEN = Set.of("www.wikidata.org", "query.wikidata.org", "ar.wikipedia.org", "en.wikipedia.org", "fr.wikipedia.org", "es.wikipedia.org", "it.wikipedia.org", "v3-cinemeta.strem.io", "api.tvmaze.com", "elcinema.com", "www.rottentomatoes.com", "api.mymemory.translated.net", "www.filgoal.com", "www.yallakora.com", "site.api.espn.com");
-    private static final long ROOM = 320L << 20;
-    private final ExecutorService lists = Executors.newFixedThreadPool(4), pictures = Executors.newFixedThreadPool(8), nets = Executors.newFixedThreadPool(6);
+    /** The box of a television has a weak processor and little room: fewer pictures at once, and a smaller shelf of them. */
+    private final boolean box;
+    private final long room;
+    private final ExecutorService lists = Executors.newFixedThreadPool(4), pictures, nets = Executors.newFixedThreadPool(6);
     private final Accounts accounts;
     private final File shelf;
     private int written;
 
     Library(Context app, Accounts accounts) {
         this.accounts = accounts;
+        box = Hub.here(app);
+        room = (box ? 160L : 320L) << 20;
+        pictures = Executors.newFixedThreadPool(box ? 4 : 8);
         shelf = new File(app.getCacheDir(), "pictures");
         pictures.execute(this::tidy);
     }
@@ -223,7 +228,8 @@ final class Library {
         if (whole == null) throw new IOException("picture");
         Bitmap made = whole.getWidth() <= wide ? whole : Bitmap.createScaledBitmap(whole, wide, Math.max(1, Math.round(whole.getHeight() * (wide / (float) whole.getWidth()))), true);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        made.compress(webp(), 90, out);
+        // WebP takes several times as long to write, which a weak processor feels at each new card.
+        made.compress(box && !made.hasAlpha() ? Bitmap.CompressFormat.JPEG : webp(), 90, out);
         if (made != whole) whole.recycle();
         made.recycle();
         byte[] done = out.toByteArray();
@@ -270,6 +276,6 @@ final class Library {
         for (int i = 0; i < all.length; i++) ages[i] = new long[]{all[i].lastModified(), all[i].length(), i};
         Arrays.sort(ages, (a, b) -> Long.compare(b[0], a[0]));
         long sum = 0;
-        for (long[] one : ages) if ((sum += one[1]) > ROOM) all[(int) one[2]].delete();
+        for (long[] one : ages) if ((sum += one[1]) > room) all[(int) one[2]].delete();
     }
 }

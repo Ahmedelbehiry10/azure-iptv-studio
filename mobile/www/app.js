@@ -23,9 +23,10 @@ import {paintMe} from './me.js';
 import {tongue,TONGUES,say,joined} from './tongue.js';
 import {el,button,round,face,letter,tint,seats,choice,sheet,closeSheet,note,icon} from './ui.js';
 const body=document.body,html=document.documentElement,ui=document.querySelector('#ui'),film=document.querySelector('#film'),video=film.querySelector('video'),wideScreen=()=>innerWidth>innerHeight||innerWidth>=760;
-const LOOKS=[['cinema','السينما'],['gold','الليلي'],['stark','ستارك'],['gate','البوابة'],['grid','الفضائي'],['gallery','المعرض'],['day','النهاري']];
+/** A television has the two looks of its first screen, one dark and one bright. What comes from a phone is worn as the nearer of them. */
+const LOOKS=onTv?[['gold','الليلي'],['day','النهاري']]:[['cinema','السينما'],['gold','الليلي'],['stark','ستارك'],['gate','البوابة'],['grid','الفضائي'],['gallery','المعرض'],['day','النهاري']],worn=l=>onTv?['day','gallery'].includes(l)?'day':'gold':l;
 const kept=(k,d)=>{try{return {...d,...JSON.parse(localStorage.getItem('infinity.'+k)||'{}')};}catch{return d;}},save=(k,v)=>{try{localStorage.setItem('infinity.'+k,JSON.stringify(v));}catch{}};
-const me=kept('me',{name:'',avatar:0}),pref=kept('pref',{look:'cinema',fit:'whole',text:'normal',small:'on',chat:'clear',saves:'ask',send:'mid',door:'ask',lobby:false});if(!pref.whole){pref.whole=1;pref.fit='whole';save('pref',pref);}let nights=kept('nights',{list:[]}).list.filter(n=>n&&n.at);
+const me=kept('me',{name:'',avatar:0}),pref=kept('pref',{look:'cinema',fit:'whole',text:'normal',small:'on',chat:'clear',saves:'ask',send:'mid',door:'ask',lobby:false});if(!pref.whole){pref.whole=1;pref.fit='whole';save('pref',pref);}pref.look=worn(pref.look);let nights=kept('nights',{list:[]}).list.filter(n=>n&&n.at);
 let invite=null,line=null,about={},live=null,now='home',from=[],lying=false,stream=null,tonight=null,boss=null,plan=null,server=null,mind=null;
 
 /* ---- the screens ---- */
@@ -285,7 +286,7 @@ function go(s,back=false){
  if(s===now&&s!=='home')return;if(now==='scan'&&s!=='scan')dark();closeSheet();
  // A page that stands over another one is left to where it was opened from.
  if(!back&&['find','title','join','me','nights','host','server','picks','downloads','lists','remote','pair'].includes(s)&&s!==now&&now!=='watch')from.push(now);if(ROOTS[s]&&!['me','nights','host','server','downloads','lists'].includes(s))from=[];
- const was=now;now=s;dress();document.body.dataset.s=s;if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
+ const was=now;now=s;dress();document.body.dataset.s=s;if(onTv)for(const x of ui.children)x.classList.toggle('is-away',x!==S[s==='fill'?'room':s]);if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
  if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='room'&&boss&&was!=='fill')hang();if(s==='host')paintHost();if(s==='server')paintServer();if(s==='nights')paintNights();if(s==='me')paintMe(app);if(s==='downloads')paintDownloads();if(s==='lists')paintLists();if(s==='scan')scan();if(s==='remote')void paintRemote();if(was==='remote')remoteLeft();if(s==='pair')hub?.open();if(was==='pair')hub?.close();
  if(s==='home'){paintHome();showLead();}if(s==='movies')show1('movie',was);if(s==='series')show1('series',was);if(s==='live'){if(was!=='watch'||!S.live.firstChild)paintLive();}if(s==='sports'&&was!=='watch')paintSports();if(s==='picks')paintPicks();if(was==='picks')keepPicks().then(()=>{if(now==='sports')paintSports();});if(s==='find'&&!back)paintFind();if(s==='join')paintJoin();if(s==='title'){showTitle();if(back||was==='watch')paintTitle(false);}
  const tab=ROOTS[s];tabs.classList.toggle('is-on',s in ROOTS);[...tabs.querySelectorAll('button')].forEach((b,n)=>{if(b.dataset.k===tab){b.setAttribute('aria-current','page');tabs.style.setProperty('--n',n);}else b.removeAttribute('aria-current');});tabs.classList.toggle('is-none',!tab);
@@ -301,18 +302,20 @@ function back(){
  if(['find','title','join','me','nights','host','server','picks','downloads','lists','remote','pair'].includes(now))return now==='lists'&&listsBack()||now==='remote'&&remoteBack()||go(from.pop()||(['host','server'].includes(now)?'empty':'home'),true);
  if(now==='invite'){line?.close(false);line=null;invite=null;wear(pref.look);poster('');return go('empty');}if(now==='home')shell.leave();else go('home');
 }
-function wear(look){if(!LOOKS.some(l=>l[0]===look)||html.dataset.look===look&&body.dataset.worn)return;body.dataset.worn='1';html.dataset.look=look;for(const i of document.querySelectorAll('.logo'))i.src=pale(look)?'logo-day.svg':'logo.svg';document.querySelector('meta[name=theme-color]').content=getComputedStyle(html).getPropertyValue('--night').trim();mind?.look(look);edges();}
+function wear(look){look=worn(look);if(!LOOKS.some(l=>l[0]===look)||html.dataset.look===look&&body.dataset.worn)return;body.dataset.worn='1';html.dataset.look=look;for(const i of document.querySelectorAll('.logo'))i.src=pale(look)?'logo-day.svg':'logo.svg';document.querySelector('meta[name=theme-color]').content=getComputedStyle(html).getPropertyValue('--night').trim();mind?.look(look);edges();}
 /** The picture behind everything. A new one comes up over the old one when it has arrived. */
 let hung='';
 function poster(src){
- if(src===hung)return;hung=src;const show=()=>{if(hung!==src)return;body.classList.toggle('has-art',!!src);html.style.setProperty('--art',src?`url("${src}")`:'var(--hall)');const old=film.querySelector('i'),i=el('i');old.style.setProperty('--art',getComputedStyle(old).getPropertyValue('--art'));i.dataset.hall=src?'0':'1';if(src)i.style.setProperty('--art',`url("${src}")`);old.after(i);for(const x of film.querySelectorAll('i'))if(x!==i)setTimeout(()=>x.remove(),900);};
+ if(src===hung)return;hung=src;const show=()=>{if(hung!==src)return;body.classList.toggle('has-art',!!src);(onTv?film:html).style.setProperty('--art',src?`url("${src}")`:'var(--hall)');const old=film.querySelector('i'),i=el('i');old.style.setProperty('--art',getComputedStyle(old).getPropertyValue('--art'));i.dataset.hall=src?'0':'1';if(src)i.style.setProperty('--art',`url("${src}")`);old.after(i);for(const x of film.querySelectorAll('i'))if(x!==i)setTimeout(()=>x.remove(),onTv?340:900);};
  if(!src||src.startsWith('data:'))return show();const i=new Image();i.onload=show;i.onerror=()=>{if(hung===src){hung='-';poster('');}};i.src=src;
 }
 
 /* ---- the light of the film, behind everything ---- */
 const air=document.querySelector('#aura').getContext('2d');let breathed=0,still=null;
 (function breathe(at=0){
- requestAnimationFrame(breathe);if(at-breathed<100||document.hidden||!['seat','room','fill','invite'].includes(now))return;breathed=at;
+ // No frame is asked for where this light is not seen: it would keep the whole page awake.
+ if(onTv)return;if(document.hidden||!['seat','room','fill','invite'].includes(now))return void setTimeout(()=>breathe(performance.now()),300);
+ requestAnimationFrame(breathe);if(at-breathed<100)return;breathed=at;
  if(!boss&&!video.hidden&&video.videoWidth){if(video.paused)return;air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;return;}
  const key=html.style.getPropertyValue('--art')+html.dataset.look;if(still===key)return;still=key;const m=/url\(["']?(.+?)["']?\)/.exec(getComputedStyle([...film.querySelectorAll('i')].at(-1)).backgroundImage);if(!m)return;const i=new Image();i.onload=()=>{air.globalAlpha=1;air.drawImage(i,0,0,32,18);};i.src=m[1];
 })();
@@ -320,7 +323,7 @@ const turned=()=>{place();if(floats)return;if(now==='fill'&&wideScreen())go('roo
 shell.on('back',back);shell.on('link',m=>{if(m.text&&!open(m.text))note('هذا الرابط ليس من Infinity Studio');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hidden&&video.paused&&live?.state?.clock?.playing)video.play().catch(()=>{});});
 body.append(tabs);
-const app={beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},dress(look){pref.look=look;save('pref',pref);wear(look);watch.place();if(now==='me')paintMe();}};
+const app={beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},dress(look){look=pref.look=worn(look);save('pref',pref);wear(look);watch.place();if(now==='me')paintMe();}};
 pages(app);watch.set(app);sports(app);mind=helper(app);Object.assign(app,{me,save,LOOKS,wear,fit,tellFloat,gap,dock:()=>dock('me'),mind});downloads(app);listsPages(app);wear(pref.look);poster('');fit();go('home');
 shell.ready().then(link=>{if(link&&!open(link))note('هذا الرابط ليس دعوة سهرة');});
 own.set(pref,()=>save('pref',pref));let hub=null;if(onTv){television(app);hub=receive({app,press,write,around,mind,looks:LOOKS});}else remote(app);

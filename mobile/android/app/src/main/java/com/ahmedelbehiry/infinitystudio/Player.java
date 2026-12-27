@@ -107,6 +107,8 @@ final class Player implements androidx.media3.common.Player.Listener {
         this.headers = headers;
         this.trusted = trusted;
         live = ask.optBoolean("live");
+        // The film that waits stays in the memory of the app, and a box has little of it.
+        boolean box = Hub.here(app);
         token = ask.optString("token");
         from = Math.max(0, ask.optLong("at")) * 1000;
         way = tries = 0;
@@ -117,7 +119,7 @@ final class Player implements androidx.media3.common.Player.Listener {
         DefaultExtractorsFactory boxes = new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS | DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES);
         exo = new ExoPlayer.Builder(app, new DefaultRenderersFactory(app).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true))
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, line), boxes))
-                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(live ? 20000 : 40000, live ? 40000 : 90000, live ? 900 : 1500, live ? 2500 : 3500).setBackBuffer(live ? 0 : 20000, true).build())
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(live ? 20000 : 40000, live ? 40000 : 90000, live ? 900 : 1500, live ? 2500 : 3500).setBackBuffer(live ? 0 : box ? 8000 : 20000, true).setTargetBufferBytes(box ? 48 << 20 : C.LENGTH_UNSET).build())
                 .setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
                 .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build();

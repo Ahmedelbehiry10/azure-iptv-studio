@@ -123,7 +123,7 @@ async function run(step,_,stage=go=>go()){
  if(t==='favorite'){if(row.type==='match')return {ok:false,error:'For a team or a competition use app with follow_sport.'};return {ok:true,in_favorites:lib.love(row)};}
  if(t==='player')return watch.act(step.player,step.value,step.text);
  if(t==='launcher')return frontDoor(step.door,go=>stage(()=>setTimeout(go,step.door.action==='turn_off'?2500:900)));
- if(t==='theme'){if(!step.look)return {ok:false,error:'Unknown look.'};app.dress(step.look);return {ok:true};}
+ if(t==='theme'){if(!step.look)return {ok:false,error:'Unknown look.'};if(onTv&&!['gold','day'].includes(step.look))return {ok:false,error:'On the television there are two looks: gold, which is black and gold for the night, and day, which is white and gold.'};app.dress(step.look);return {ok:true};}
  if(t==='page'){shrink();if(app.now()==='watch')watch.leave();app.go(PAGE[step.page]||step.page);return {ok:true};}
  if(['look','press','write'].includes(t)){shrink();await new Promise(ok=>setTimeout(ok,60));return t==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:t==='press'?hands.press(step.control,step.confirmed,step.text):hands.write(step.control,step.text);}
  if(t==='app'){

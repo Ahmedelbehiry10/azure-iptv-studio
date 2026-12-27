@@ -18,12 +18,15 @@ const all=root=>[...root.querySelectorAll(FIND)].filter(e=>shown(e)||e.type==='r
 const name=e=>(e.getAttribute('aria-label')||e.textContent||e.placeholder||'').trim();
 
 /* ---- the light goes from one thing to the next ---- */
+let brought=0;
 function bring(e){
- const row=e.closest('.reel,.chips,.faces,.dock');if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior:'smooth'});}
+ // While an arrow is held down the page keeps up with it, and glides again after.
+ const t=performance.now(),behavior=t-brought<170?'auto':'smooth';brought=t;
+ const row=e.closest('.reel,.chips,.faces,.dock');if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior});}
  const s=e.closest('.scroll,.list,.sheet,.finds,.cats');if(!s||s===row)return;const rail=e.closest('.rail');
- if(rail&&app.now()==='home'){s.scrollTo({top:rail.offsetTop-14,behavior:'smooth'});return;}
+ if(rail&&app.now()==='home'){s.scrollTo({top:rail.offsetTop-14,behavior});return;}
  const r=e.getBoundingClientRect(),b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
- if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)s.scrollBy({top:d,behavior:'smooth'});
+ if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)s.scrollBy({top:d,behavior});
 }
 export function light(e){if(!e)return false;e.focus({preventScroll:true});if(document.activeElement!==e)return false;bring(e);if(!e.closest('.dock,.sheet,.mind'))held.set(app.now(),{e,cls:e.className,name:name(e)});if(e.row)headline(e.row);shell.farSoon?.();if(!dock.contains(e))wish=false;return true;}
 /** The place where the person was on this page, or where it begins. */
@@ -44,6 +47,13 @@ function go(dir){
  if(rail&&!flat){const rows=[...rail.closest('.scroll').querySelectorAll('.rail')].filter(shown),x=now.getBoundingClientRect(),to=rows[rows.indexOf(rail)+on];
   if(to){const cards=[...to.querySelectorAll('.reel button')],mid=(x.left+x.right)/2,near=cards.map(c=>{const r=c.getBoundingClientRect();return [Math.abs((r.left+r.right)/2-mid),c];}).sort((a,b)=>a[0]-b[0])[0];if(near)return light(to.last?.isConnected?to.last:near[1]);}
   else if(on>0)return false;}
+ // In a row or a grid of cards the neighbour is known by its place, and nothing else has to be measured.
+ const cards=now.closest('.reel,.grid');
+ if(cards&&now.parentNode===cards){
+  const l=[...cards.children].filter(e=>e.matches('button')),k=l.indexOf(now),grid=cards.matches('.grid'),y=now.offsetTop,to=flat?l[k+(on>0===rtl()?-1:1)]:null;
+  if(to&&(!grid||to.offsetTop===y))return light(to);
+  if(grid&&!flat){let n=l.findIndex(e=>e.offsetTop!==l[0].offsetTop);if(n>0){const last=l.length-1,at=k+on*n;if(l[at])return light(l[at]);if(on>0&&Math.floor(k/n)<Math.floor(last/n))return light(l[last]);}}
+ }
  const a=now.getBoundingClientRect(),W=innerWidth;let best=null,least=Infinity;
  for(const e of all(root)){
   if(e===now||e.matches('.mind-card:not(.is-lit)'))continue;const r=e.getBoundingClientRect();if(!r.width)continue;let far,off;
