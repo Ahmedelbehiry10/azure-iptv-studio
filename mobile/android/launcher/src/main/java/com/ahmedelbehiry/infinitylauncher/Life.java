@@ -61,7 +61,6 @@ final class Life extends View {
     @Override
     protected void onDraw(Canvas c) {
         float u = getWidth() / 1920f, t = (System.nanoTime() - from) / 1e9f;
-        int[] s = look.screen;
         pen.setStyle(Paint.Style.FILL);
         switch (look.name) {
             case "stark": {
@@ -83,7 +82,7 @@ final class Life extends View {
                 break;
             }
             case "gate": {
-                float cx = s[0] + s[2] / 2f, cy = s[1] + s[3] / 2f;
+                float cx = 710f, cy = 444f;
                 if (glow.getShader() == null) glow.setShader(new RadialGradient(cx * u, cy * u, 560 * u, new int[]{0x883c8cdc, 0x443c8cdc, 0}, new float[]{0.35f, 0.7f, 1}, Shader.TileMode.CLAMP));
                 glow.setAlpha(Math.round(150 + 70 * (float) Math.sin(t * 0.9f)));
                 c.drawCircle(cx * u, cy * u, 560 * u, glow);
