@@ -40,12 +40,13 @@ try{
  const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);
  phone=await pageOf(9334);report.webview=await phone.run(()=>navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]);
  await until('the first screen',()=>phone.run(()=>document.body.dataset.s==='home'));await sleep(5000);shot('home');
- // A new emulator says that it has Wi-Fi some seconds before anything goes through it. The invitation waits until the phone reaches the room.
- const door=new URL(room.url);await until('the network of the emulator to reach the room',()=>/^HTTP/.test(adb('shell',`(printf 'GET /look HTTP/1.0\\r\\n\\r\\n'; sleep 1) | timeout 5 nc -w 3 ${door.hostname} ${door.port} || true`).toString()),90000);
  // The invitation comes from another app: from a chat on the phone, and from the page of the invitation on the tablet.
  if(process.argv[3]==='tablet')adb('shell','am','start','-a','android.intent.action.VIEW','-c','android.intent.category.BROWSABLE','-d',`'infinity-studio://open?link=${encodeURIComponent(room.url)}'`);
  else adb('shell','am','start','-a','android.intent.action.SEND','-t','text/plain','--es','android.intent.extra.TEXT',`'${room.url}'`,'-n',APP+'/.MainActivity');
- await until('the invitation',()=>phone.run(()=>document.body.dataset.s==='invite'&&document.querySelector('.s-invite h1')?.textContent));await sleep(2500);shot('invite');
+ await until('the invitation',()=>phone.run(()=>document.body.dataset.s==='invite'&&document.querySelector('.s-invite h1')?.textContent));await sleep(2500);
+ // A new emulator says that it has Wi-Fi some seconds before anything goes through it. The app then tells that it cannot reach the evening, and the person presses «try again».
+ report.again=0;await until('the evening behind the invitation',async()=>{const now=await phone.run(()=>{if(document.querySelector('.s-invite h1')?.textContent.includes('سهرة السبت'))return 'there';const b=document.querySelector('.s-invite .low .main');if(b?.textContent.trim()!=='جرّب تاني')return '';b.click();return 'again';});if(now==='there')return true;if(now){report.again++;await sleep(4000);}return false;},90000);
+ await sleep(500);shot('invite');
  await phone.run(()=>document.querySelector('.s-invite .main').click());await sleep(4000);
  await phone.run(()=>{const i=document.querySelector('.s-seat input');i.value='منى';i.dispatchEvent(new Event('input',{bubbles:true}));});shot('ticket');await phone.run(()=>document.querySelector('.s-seat .main').click());
  report.film=await until('the film',()=>phone.run(()=>{const v=document.querySelector('#film video');return v.videoWidth&&v.currentTime>1&&{size:v.videoWidth+'x'+v.videoHeight,muted:v.muted,paused:v.paused};}),60000);
