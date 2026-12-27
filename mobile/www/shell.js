@@ -9,10 +9,10 @@ const ask=(op,data={})=>port?new Promise((ok,no)=>{const id=++serial;waiting.set
 ears.set('edges',({text})=>{const [top,low]=text.split(' '),s=document.documentElement.style;s.setProperty('--it',top+'px');s.setProperty('--ib',low+'px');});
 const quiet=(op,data)=>void ask(op,data).catch(()=>{});
 export const shell={
- native:!!port,
+ native:!!port,/** A browser that plays the shell while the app is being made. */dev:!!port?.sent,
  on(event,go){ears.set(event,go);},
  /** The shell answers with what waited for the page to be ready: the invitation that opened the app. */
- ready:()=>ask('ready').then(m=>{shell.small=!!m.small;return m.link||'';},()=>''),
+ ready:()=>ask('ready').then(m=>{shell.small=!!m.small;if(m.begin)ears.get('begin')?.({text:m.begin});return m.link||'';},()=>''),
  /** Whether this phone can keep the film in a small window over other apps. */
  small:false,
  /** What the small window would show, so that the phone can open it by itself when the person goes away. */
@@ -45,5 +45,9 @@ export const shell={
  follow:list=>quiet('follow',{list}),/** Each part of the app has a list of its own, and the phone is given all of them. */
  remind(list,of='matches'){let all={};try{all=JSON.parse(localStorage.getItem('infinity.bells')||'{}');}catch{}all[of]=list;try{localStorage.setItem('infinity.bells',JSON.stringify(all));}catch{}quiet('remind',{list:Object.values(all).flat().filter(x=>x?.at>Date.now()-60000).sort((a,b)=>a.at-b.at)});},web:url=>quiet('web',{url}),
  level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
+ /* ---- the television: its phones, its first screen and its other apps ---- */
+ hub:pairing=>ask('hub',pairing===undefined?{}:{pairing}).then(m=>m.hub),hubSay:text=>quiet('hub-say',{text}),hubPart:phone=>quiet('hub-part',{phone}),hubName:name=>quiet('hub-name',{name}),apps:()=>ask('apps').then(m=>m.list||[]),launch:app=>quiet('launch',{app}),appsPage:()=>quiet('apps-page'),order:list=>quiet('order',{list}),power:()=>quiet('power'),hand:()=>quiet('hand'),shelf:text=>quiet('shelf',{text}),typeHere:()=>quiet('type-here'),
+ /* ---- the phone: its televisions ---- */
+ homes:look=>ask('homes',{look:!!look}).then(m=>m.list||[]),homePair:(x,code)=>ask('home-pair',{...x,code}).then(m=>m.home),homeOpen:home=>quiet('home-open',{home}),homeClose:()=>quiet('home-close'),homePart:home=>quiet('home-part',{home}),homeTell:x=>quiet('home-tell',{text:JSON.stringify(x)}),homeGive:what=>ask('home-give',{what}),buzz:(k='tick')=>quiet('buzz',{k}),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

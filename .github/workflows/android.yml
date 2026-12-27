@@ -33,6 +33,17 @@ jobs:
           key: sound-media3-1.11.2-ffmpeg-n6.0.1-${{ hashFiles('mobile/android/sound.sh') }}
       - if: steps.sound.outputs.cache-hit != 'true'
         run: bash mobile/android/sound.sh "$RUNNER_TEMP/sound" mobile/android/app/libs
+      # The launcher is no page, so it needs the letters of the app in the form that Android reads.
+      - name: Turn the letters round
+        run: |
+          pip install --quiet fonttools==4.60.1 brotli==1.1.0
+          mkdir -p mobile/android/launcher/fonts
+          python -c "
+          from fontTools.ttLib import TTFont
+          for n in ('alexandria', 'alexandria-ar'):
+              f = TTFont('public/party/' + n + '.woff2')
+              f.flavor = None
+              f.save('mobile/android/launcher/fonts/' + n + '.ttf')"
       - name: Build the app
         working-directory: mobile/android
         env:
@@ -42,6 +53,8 @@ jobs:
           mkdir out
           cp mobile/android/app/build/outputs/apk/release/app-release.apk out/Infinity_Studio_Android.apk
           cp mobile/android/app/build/outputs/apk/debug/app-debug.apk out/test.apk
+          cp mobile/android/launcher/build/outputs/apk/release/launcher-release.apk out/Infinity_Home_Android_TV.apk
+          cp mobile/android/launcher/build/outputs/apk/debug/launcher-debug.apk out/test-home.apk
           ls -l out
       # The real key never comes here. A key of this moment shows that the signer of the repository makes what Android takes.
       - name: Try the signer
@@ -51,11 +64,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Infinity_Studio_Android
-          path: out/Infinity_Studio_Android.apk
+          path: out/Infinity_*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: test-app
-          path: out/test.apk
+          path: out/test*.apk
           retention-days: 3
   evening:
     needs: build
@@ -73,6 +86,7 @@ jobs:
           - { trial: host, device: phone, profile: pixel_6, again: 2 }
           - { trial: host, device: phone, profile: pixel_6, again: 3 }
           - { trial: host, device: phone, profile: pixel_6, again: 4 }
+          - { trial: tv, device: tv, profile: tv_1080p, target: android-tv, api: 34, arch: x86 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,16 +108,16 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         timeout-minutes: 14
         with:
-          api-level: 35
+          api-level: ${{ matrix.api || 35 }}
           # With swiftshader the emulator itself goes away while the app draws its glass over the film.
           emulator-options: -no-window -gpu lavapipe -no-snapshot -noaudio -no-boot-anim
-          target: google_apis
-          arch: x86_64
+          target: ${{ matrix.target || 'google_apis' }}
+          arch: ${{ matrix.arch || 'x86_64' }}
           profile: ${{ matrix.profile }}
           disable-animations: false
           cores: 4
           ram-size: 4096M
-          script: adb install test.apk && node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
+          script: adb install test.apk && ${{ matrix.trial == 'tv' && 'adb install test-home.apk && ' || '' }}node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

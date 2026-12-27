@@ -11,12 +11,28 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Films that are kept on the phone go on coming down behind other apps. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- A phone is the remote of the television while another app is watched, and the film of the television stands on its locked screen. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- Only our own launcher, with the same signature, reads the shelf of this app and hears its keys. -->
+    <permission android:name="com.ahmedelbehiry.infinitystudio.permission.HOME" android:protectionLevel="signature" />
+    <uses-permission android:name="com.ahmedelbehiry.infinitystudio.permission.HOME" />
     <!-- The ears and the voice of the phone itself, for when the line to Google's assistant is not there. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
@@ -28,6 +44,7 @@
          Many sellers of subscriptions have no other line either: Net.java and Player.java speak it to them. The page itself speaks to neither. -->
     <application
         android:allowBackup="false"
+        android:banner="@drawable/banner"
         android:icon="@mipmap/icon"
         android:label="Infinity Studio"
         android:supportsRtl="true"
@@ -43,6 +60,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
             <!-- The page of an invitation opens the app with a link of its own. -->
             <intent-filter>
@@ -66,6 +84,34 @@
             android:name=".SaveService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+        <service
+            android:name=".HubService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <service
+            android:name=".FarService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+        <!-- MainActivity turns it on on a television. The person allows it in the settings there. -->
+        <service
+            android:name=".Hand"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Infinity Studio"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/hand" />
+        </service>
+        <provider
+            android:name=".Shelf"
+            android:authorities="com.ahmedelbehiry.infinitystudio.shelf"
+            android:exported="true"
+            android:readPermission="com.ahmedelbehiry.infinitystudio.permission.HOME"
+            android:writePermission="com.ahmedelbehiry.infinitystudio.permission.HOME" />
         <!-- A few times a day it looks for new episodes of the shows that the person follows. -->
         <service
             android:name=".Follow"

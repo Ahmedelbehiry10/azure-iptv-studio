@@ -1,0 +1,62 @@
+// The app and the launcher on an Android television. This program is the phone: it joins with the number on the screen, moves a subscription
+// over, and is the remote in the app, in the launcher, and from the one to the other.
+// Needs `adb` with one device, both apps installed, and ffmpeg. node mobile/test/tv.mjs OUTPUT_FOLDER
+import {execFileSync,spawn} from 'node:child_process';
+import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
+import {networkInterfaces,tmpdir} from 'node:os';
+import path from 'node:path';
+import {adb,pageOf,sleep,until,clear} from './phone.mjs';
+import {provider} from './provider.mjs';
+import {call} from '../../desktop/tv-link.mjs';
+const out=process.argv[2]||'tv',APP='com.ahmedelbehiry.infinitystudio',HOME='com.ahmedelbehiry.infinitylauncher',ID='0123456789ab';mkdirSync(out,{recursive:true});
+const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
+const seller=await provider({folder:mkdtempSync(path.join(tmpdir(),'films-')),host:ip,many:3000}),report={};
+let shots=0,page,line,talk,state=null;const heard=[];
+const sh=(...a)=>adb('shell',...a).toString(),shot=name=>{clear();const f=path.join(out,`${String(++shots).padStart(2,'0')}-${name}.png`);writeFileSync(f,adb('exec-out','screencap','-p'));return f;};
+/** How many of the strong colours of the made film are on the screen. */
+const colours=f=>{const b=execFileSync('ffmpeg',['-loglevel','error','-i',f,'-vf','scale=16:9:flags=area','-f','rawvideo','-pix_fmt','rgb24','-']);let n=0;for(let i=0;i<b.length;i+=3)if(Math.max(b[i],b[i+1],b[i+2])-Math.min(b[i],b[i+1],b[i+2])>110)n++;return n;};
+const front=()=>(sh('dumpsys','window').match(/mCurrentFocus=.*?([\w.]+)\/[\w.]+/)||[])[1]||'';
+const attach=async()=>{const pid=(await until('the app',()=>sh('pidof',APP).trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);page=await pageOf(9334);await until('the page',()=>page.run(()=>document.body.dataset.s));};
+const lit=()=>page.run(()=>{const e=document.activeElement,r=e.getBoundingClientRect();return {at:document.body.dataset.s,name:(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,40),seen:e!==document.body&&r.width>0&&r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight};});
+const press=async(k,ms=700)=>{sh('input','keyevent',String(k));await sleep(ms);},UP=19,DOWN=20,LEFT=21,RIGHT=22,OK=23,BACK=4;
+const join=async how=>{const l=await call({host:'127.0.0.1',id:ID,name:'موبايل التجربة',...how});l.over=false;void(async()=>{try{while(true){const x=await l.read();if(x.op==='state')state=x;else if(x.op!=='ping')heard.push(x);}}catch{l.over=true;}})();l.beat=setInterval(()=>{try{l.send({op:'ping'});}catch{}},4000);return l;};
+const say=x=>line.send(x),answer=(op,ms=20000)=>until('the answer '+op,()=>{const k=heard.findIndex(x=>x.op===op);return k>=0&&heard.splice(k,1)[0];},ms),told=(what,f,ms=30000)=>until(what,()=>state&&f(state)&&state,ms);
+try{
+ adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
+ adb('forward','tcp:47111','tcp:47111');report.android=sh('getprop','ro.build.version.release').trim();report.web=(sh('dumpsys','webviewupdate').match(/Current WebView package.*\(([^)]*)\)/)||[])[1];
+ report.listed=sh('cmd','package','query-activities','-a','android.intent.action.MAIN','-c','android.intent.category.LEANBACK_LAUNCHER').includes(APP);
+ sh('pm','grant',APP,'android.permission.POST_NOTIFICATIONS');const born=Date.now();adb('shell','am','start','-W','-n',APP+'/.MainActivity');await attach();
+ await until('the first page',()=>page.run(()=>document.body.dataset.s==='home'&&!!document.querySelector('.s-home .way')));report.start=Date.now()-born;await sleep(3500);shot('first');
+ report.size=await page.run(()=>[innerWidth,innerHeight,document.documentElement.scrollWidth]);await press(DOWN);report.first=await lit();
+ // The number on the screen, a wrong one first.
+ await page.run(()=>[...document.querySelectorAll('.way,.link-phone')].find(b=>/موبايلك/.test(b.textContent)).click());
+ const number=()=>until('the number',()=>page.run(()=>{const t=document.querySelector('.pair-code')?.textContent;return /^\d{4}$/.test(t)&&t;})),one=await number();await sleep(1200);shot('number');
+ report.wrong=await join({code:String((+one+1)%10000).padStart(4,'0')}).then(()=>'let in',e=>e.message);await sleep(700);const two=await number();line=await join({code:two});const key=line.kept;await told('its state',s=>s.page);
+ await sleep(1500);shot('joined');say({op:'give',accounts:[{id:'aaaaaaaaaaaa',kind:'xtream',name:'تجربة',url:seller.url,user:'test',pass:'test'}]});report.gave=Object.keys((await answer('gave')).ids||{}).length;
+ await until('the library',()=>page.run(()=>!!document.querySelector('.s-home .lead')),90000);await sleep(6000);shot('home');report.home=await lit();
+ // The remote of the television itself, and then the one on the phone.
+ const places=[];for(const k of [DOWN,LEFT,LEFT,DOWN,UP,RIGHT]){await press(k);const l=await lit();places.push(l.name);if(!l.seen)throw Error('the light is lost after '+k);}report.places=places;shot('moved');
+ for(const k of ['down','left']){say({op:'key',k});await sleep(700);const l=await lit();if(!l.seen)throw Error('the light is lost');}
+ for(const look of ['stark','gate','gallery','cinema']){say({op:'set',k:'look',v:look});await told('the look '+look,s=>s.look===look);await sleep(2500);shot('look-'+look);}
+ say({op:'do',cmd:'go',page:'movies'});await told('the films',s=>s.page==='movies');await until('the posters',()=>page.run(()=>document.querySelectorAll('.s-movies .poster').length>11));await sleep(4000);shot('movies');
+ await page.run(()=>document.querySelectorAll('.s-movies .poster')[1].focus());await press(OK,2500);await told('the page of the film',s=>s.page==='title');await sleep(2500);shot('title');report.title=await lit();
+ await press(OK,2500);const film=await told('the film',s=>s.playing?.on&&s.playing.at>2,60000);report.film=film.playing.d;await sleep(5000);report.seen=colours(shot('film'));
+ await press(OK,1200);shot('keys');say({op:'do',cmd:'seek',t:40});report.seek=(await told('the jump',s=>s.playing?.at>=40&&!s.playing.wait)).playing.at;say({op:'do',cmd:'toggle'});await told('the pause',s=>s.playing&&!s.playing.on);say({op:'do',cmd:'toggle'});await told('the film again',s=>s.playing?.on);
+ say({op:'do',cmd:'tracks'});const tracks=await answer('tracks');report.tracks=[tracks.audio?.length,tracks.text?.length];
+ // The film goes to the phone, and stays among the begun ones here.
+ say({op:'do',cmd:'take'});report.taken=(await answer('taken')).at>=40;await sleep(1500);
+ say({op:'do',cmd:'go',page:'live'});await told('the channels',s=>s.page==='live');await sleep(2500);await press(OK,1500);await told('a channel',s=>s.playing?.live&&s.playing.on&&!s.playing.wait,45000);await sleep(4000);shot('live');
+ say({op:'settings'});const set=await answer('settings');report.launcher=set.launcher;report.apps=set.apps.length;
+ // The launcher becomes the first screen. The phone moves its light too, and comes back into the app from there.
+ say({op:'do',cmd:'close'});say({op:'do',cmd:'go',page:'home'});await sleep(2500);sh('cmd','package','set-home-activity',HOME+'/.Home');sh('input','keyevent','3');await until('the launcher',()=>front()===HOME);await sleep(4500);shot('launcher');
+ report.away=!!await told('that the app is away',()=>true).then(()=>until('the word away',()=>heard.some(x=>x.op==='away')||state?.away,9000)).catch(()=>false);
+ say({op:'key',k:'down'});await sleep(900);say({op:'key',k:'left'});await sleep(1500);shot('launcher-apps');await press(BACK,900);await press(UP,900);await press(RIGHT,900);shot('launcher-tools');await press(BACK,900);
+ if(line.over)throw Error('the line was lost behind the launcher');say({op:'key',k:'ok'});await until('the app again',()=>front()===APP,20000);const again=await told('the begun film',s=>s.playing?.on&&s.playing.at>30,45000);report.again=again.playing.at;await sleep(3500);shot('again');
+ for(const look of ['stark','gate','gallery','gold']){say({op:'set',k:'look',v:look});await sleep(1200);sh('input','keyevent','3');await until('the launcher',()=>front()===HOME);await sleep(3500);shot('launcher-'+look);adb('shell','am','start','-n',APP+'/.MainActivity');await until('the app',()=>front()===APP);await sleep(1200);}
+ // The long key opens the line without a number, and a stranger stays outside.
+ clearInterval(line.beat);line.close();await sleep(1200);line=await join({key});await told('its state again',s=>s.page);report.key=true;const strange=Buffer.from(key);strange[0]^=1;report.stranger=await call({host:'127.0.0.1',id:ID,name:'x',key:strange}).then(()=>'let in',()=>'outside');
+ report.problems=page.problems;report.crash=/FATAL EXCEPTION/.test(adb('logcat','-d','-b','crash').toString());
+ const wrong=['listed','launcher','taken','key'].filter(k=>!report[k]);if(report.size[0]!==960||report.size[2]>960)wrong.push('size');if(report.wrong!=='code')wrong.push('wrong');if(report.stranger!=='outside')wrong.push('stranger');if(report.seen<30)wrong.push('seen');if(report.gave!==1)wrong.push('gave');if(!report.home.seen||!report.first.seen)wrong.push('light');if(report.problems.length||report.crash)wrong.push('problems');if(wrong.length)throw Error('not right: '+wrong);
+ report.result='PASSED';
+}catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{report.state=state;report.front=front();shot('failed');report.problems=page?.problems;report.page=await page.run(()=>document.body.dataset.s+' '+document.body.className+' '+document.querySelector('#note').textContent);}catch{}}
+talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);page?.close();line?.close();seller.close();setTimeout(()=>process.exit(),500);

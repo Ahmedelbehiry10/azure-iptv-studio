@@ -123,6 +123,9 @@ export function shelf(type,rows,cats){
   counts(){const m=new Map();for(const r of rows)for(const c of r.cs||[r.c])m.set(c,(m.get(c)||0)+1);return cats.filter(c=>m.get(c.id)).map(c=>({...c,n:m.get(c.id)}));}
  };
 }
+const ADULT=/(?:^|[^a-z0-9])(?:xxx+|adults?|porn\w*|18\s*\+|\+\s*18)(?![a-z0-9])|للكبار|إباح|اباح/i;
+/** A library without what its seller marked for adults. */
+export function decent(rows,cats){const bad=new Set(cats.filter(c=>ADULT.test(c.name)).map(c=>c.id));return {cats:cats.filter(c=>!bad.has(c.id)),rows:rows.filter(r=>!bad.has(r.c)&&!r.cs?.some(c=>bad.has(c))&&!ADULT.test(r.n))};}
 /** The first page: what is new, what is loved, and the first shelves of the seller. `day` keeps the picture of the evening the same for a whole day. */
 export function front(parts,day=0){
  const out=[],add=(id,name,type,ask)=>{const l=parts[type]?.list({n:18,...ask}).rows.filter(r=>r.l)||[];if(l.length>2)out.push({id,name,type,ask,rows:l});return l;};

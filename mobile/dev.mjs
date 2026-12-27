@@ -9,11 +9,11 @@ const TYPES={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8'
 const NAMES=Object.entries(JSON.parse(await readFile(new URL('./names.json',import.meta.url),'utf8')));
 const OPEN=new Set((await readFile(new URL('./android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Library.java',import.meta.url),'utf8')).match(/OPEN = Set\.of\(([^)]*)\)/)[1].match(/[a-z0-9.-]+\.[a-z]+/g));
 export async function serveMobile(port=0){
- let cloud=null,deck=null;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
+ let cloud=null,deck=null,given=false;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
  const shell={
   async signal({base,seat,body}){if(!/^http:\/\/(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+:\d+$/.test(base))throw Error('address');const r=await fetch(base+'/signal',{method:'POST',headers:{Origin:base,'Content-Type':'application/json','X-Seat':seat},body});return {status:r.status,text:await r.text()};},
-  accounts:()=>({list:accounts.map(shown)}),
-  async join(m){const a={id:(accounts.length+1).toString(16).padStart(12,'0'),name:m.name||'اشتراكي',kind:m.kind,url:m.url,user:m.user,pass:m.pass,until:0,lines:0};if(m.kind==='xtream'){const r=await fetch(api(a)).catch(()=>null);if(!r)return {error:'line'};const u=(await r.json().catch(()=>({}))).user_info;if(!u)return {error:'server'};if(!u.auth)return {error:'refused'};a.until=Number(u.exp_date)||0;a.lines=Number(u.max_connections)||0;}else if(!(await (await fetch(m.url)).text()).includes('#EXT'))return {error:'list'};accounts.push(a);return {account:shown(a)};},
+  accounts:m=>({list:m.tv&&!given?[]:accounts.map(shown)}),
+  async join(m){given||=!!m.tv;const a={id:(accounts.length+1).toString(16).padStart(12,'0'),name:m.name||'اشتراكي',kind:m.kind,url:m.url,user:m.user,pass:m.pass,until:0,lines:0};if(m.kind==='xtream'){const r=await fetch(api(a)).catch(()=>null);if(!r)return {error:'line'};const u=(await r.json().catch(()=>({}))).user_info;if(!u)return {error:'server'};if(!u.auth)return {error:'refused'};a.until=Number(u.exp_date)||0;a.lines=Number(u.max_connections)||0;}else if(!(await (await fetch(m.url)).text()).includes('#EXT'))return {error:'list'};accounts.push(a);return {account:shown(a)};},
   // The server of the evenings, as Cloud.java speaks with it.
   async cloud(m){
    const call=async(c,path)=>{const r=await fetch(c.address+path,{method:'POST',headers:{Authorization:'Bearer '+c.key}}).catch(()=>{throw Error('line');});if(!r.ok)throw Error({403:'refused',409:'busy',507:'full'}[r.status]||'server');return r.json();},told=(c,u)=>({ready:true,address:c.address,used:u.used,limit:u.limit});
@@ -29,6 +29,15 @@ export async function serveMobile(port=0){
   part({account}){const k=accounts.findIndex(a=>a.id===account);if(k>=0)accounts.splice(k,1);return {};},
   play(m){const a=accounts.find(a=>a.id===m.account);return {address:m.u||`${a.url}/${m.type}/${a.user}/${a.pass}/${m.i}.${m.type==='live'?'mp4':m.e}`};}
  };
+ // A television and a phone that are two pages of this server, as Hub.java and Far.java join them.
+ const line={open:false,code:'',name:'تليفزيون الصالة',phones:[],box:{tv:[],phone:[]}},put=(to,event,o)=>line.box[to].push({event,text:typeof o==='string'?o:JSON.stringify(o)}),hub=()=>({name:line.name,code:line.open?line.code:'',at:'192.168.1.20:47111',hand:false,launcher:true,phones:line.phones});
+ const home=on=>({id:'aa11',name:line.name,known:line.phones.length>0,here:true,on});
+ Object.assign(shell,{
+  hub(m){if('pairing' in m){line.open=m.pairing;line.code=m.pairing?String(1000+Math.floor(Math.random()*9000)):'';}return {hub:hub()};},'hub-say':m=>(put('phone','home-said',m.text),{}),'hub-part':()=>(line.phones=[],put('tv','hub',hub()),put('phone','home',{home:'aa11',on:false,why:'gone'}),{}),'hub-name':m=>(line.name=m.name,{}),
+  homes:()=>({list:[home(false)]}),'home-pair'(m){if(!line.open)return {error:'shut'};if(m.code!==line.code){line.code=String(1000+Math.floor(Math.random()*9000));put('tv','hub',hub());return {error:'code'};}line.phones=[{id:'bb22',name:'Pixel 9',on:true}];put('tv','hub',hub());return {home:home(true)};},
+  'home-open'(){if(!line.phones.length)return {};line.phones[0].on=true;put('tv','hub',hub());put('phone','home',{home:'aa11',on:true,name:line.name});return {};},'home-close'(){for(const p of line.phones)p.on=false;return {};},'home-part':()=>(line.phones=[],put('tv','hub',hub()),{}),'home-tell':m=>(put('tv','far',m.text),{}),'home-give':m=>(given||=m.what.includes('accounts'),put('tv','far',{op:'given',accounts:m.what.includes('accounts'),mind:m.what.includes('mind')}),{ids:{}}),
+  apps:()=>({list:[{id:'yt',name:'YouTube'},{id:'nf',name:'Netflix'},{id:'sh',name:'Shahid'}]})
+ });
  const server=http.createServer(async(req,res)=>{
   const {pathname,searchParams:q}=new URL(req.url,'http://x');
   try{
@@ -44,6 +53,7 @@ export async function serveMobile(port=0){
      let had=Buffer.alloc(0),n=0,ear=Buffer.alloc(0),k=0;p.stdout.on('data',d=>{had=Buffer.concat([had,d]);for(;;){const e=had.indexOf(Buffer.from([0,0,0,1,9]),5);if(e<0)break;const one=had.subarray(0,e);send(1,one.includes(Buffer.from([0,0,0,1,0x67])),from+n++/24,one);had=had.subarray(e);}});
      p.stdio[3].on('data',d=>{ear=Buffer.concat([ear,d]);while(ear.length>=7680){const r=Buffer.alloc(4);r.writeUInt32BE(48000);send(2,true,from+k++*.04,Buffer.concat([r,ear.subarray(0,7680)]));ear=ear.subarray(7680);}});};
     f.start();res.on('close',()=>f.stop());return;}
+   if(pathname==='/__line'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(JSON.stringify(line.box[q.get('to')==='tv'?'tv':'phone'].splice(0)));}
    if(pathname==='/__deck'){res.writeHead(200);return res.end(JSON.stringify(deck?{token:deck.token,t:deck.t+(deck.on?(Date.now()-deck.since)/1000:0),d:90,playing:deck.on,want:deck.on,ended:false,error:''}:{}));}
    if(pathname==='/party/hls.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('../public/vendor/hls.min.js',import.meta.url)));}
    if(pathname==='/dev-shell.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('./dev-shell.js',import.meta.url)));}

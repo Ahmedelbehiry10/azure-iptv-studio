@@ -50,7 +50,7 @@ test('the first page is filled from what there is, and needs nothing that is mis
 });
 test('the word of a subscription stays with the phone, and a server cannot send the app into the home network',()=>{
  const a=java('Accounts'),n=java('Net');assert.match(a,/AndroidKeyStore/);assert.match(a,/AES\/GCM\/NoPadding/);
- const shown=a.slice(a.indexOf('private static JSONObject shown'),a.indexOf('/** Asks the server first'));assert.doesNotMatch(shown,/"(?:pass|user|url)"/);
+ const shown=a.slice(a.indexOf('private static JSONObject shown'),a.indexOf('/** The same on every device'));assert.doesNotMatch(shown,/"(?:pass|user|url)"/);
  assert.match(n,/setInstanceFollowRedirects\(false\)/);assert.match(n,/isSiteLocalAddress/);assert.match(n,/isLoopbackAddress/);
  for(const p of ['library','pages','watch','store','read','shell'])assert.doesNotMatch(file(`mobile/www/${p}.js`),/localStorage[^;\n]*pass/);
 });

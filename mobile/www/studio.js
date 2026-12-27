@@ -30,7 +30,9 @@ export async function studio(ask,{changed,failed}){
   const node=sound.createBufferSource();node.buffer=b;node.connect(out);node.start(next);playing.add(node);node.onended=()=>playing.delete(node);next+=b.duration;
  }
  const playing=new Set(),hush=()=>{for(const n of playing)try{n.stop();}catch{}playing.clear();next=0;};
- (async()=>{try{const read=(await fetch(url,{signal:stop.signal})).body.getReader(),cut=parcels(p=>p.kind===1?picture(p):voice(p));for(;;){const {done,value}=await read.read();if(done||closed)break;cut(value);}}catch{}if(!closed)failed('line');})();
+ (async()=>{try{const read=(await fetch(url,{signal:stop.signal})).body.getReader(),cut=parcels(p=>p.kind===1?picture(p):voice(p));let since=performance.now();for(;;){const {done,value}=await read.read();if(done||closed)break;cut(value);
+  // Parcels that wait in a heap would be read in one breath, and nothing else of the page would run until the last of them.
+  if(performance.now()-since>14){await new Promise(ok=>setTimeout(ok));since=performance.now();}}}catch{}if(!closed)failed('line');})();
  return {stream,state:s,get tracks(){return tracks;},get words(){return words;},track(kind,k){if(kind==='text'&&words){words='';changed('words');}shell.studio('track',0,{kind,k});},get t(){return s.t+(s.playing?(performance.now()-at)/1000:0);},
   play(){s.want=true;shell.studio('play');},pause(){s.want=false;s.playing=false;hush();shell.studio('pause');},seek(t){hush();s.t=t;at=performance.now();s.ended=false;shell.studio('seek',t);},
   close(){if(closed)return;closed=true;stop.abort();hush();if(eye&&eye.state!=='closed')eye.close();writer?.close().catch(()=>{});made.stop();sound.close();}};

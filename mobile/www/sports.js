@@ -169,6 +169,11 @@ function fillPicks(){
 }
 let saving=0;const save=()=>{clearTimeout(saving);saving=setTimeout(keep,700);};
 /** What was chosen is kept when the page is left, and a moment after each touch. */
+/** The leagues and teams of the person, for a safe copy or for a television. */
+export async function sportsPicks(){try{const {mine:m}=await ask('menu');return m?{leagues:[...m.leagues||[]],teams:[...m.teams||[]]}:null;}catch{return null;}}
+export async function takePicks(x){if(Array.isArray(x?.leagues)&&Array.isArray(x?.teams)&&x.leagues.length+x.teams.length)await ask('choose',{leagues:x.leagues.map(String).slice(0,200),teams:x.teams.map(String).slice(0,300)}).catch(()=>{});}
+/** The nearest match in a few words, for the remote and for the first screen of a television. */
+export function nextOf(){const now=Date.now(),m=(data?.matches||[]).filter(m=>m.home&&m.away&&(m.state==='live'||m.state==='soon'&&m.start>now&&m.start-now<864e5)&&m.mine).sort((a,b)=>a.start-b.start)[0];if(!m)return '';const left=Math.round((m.start-now)/6e4);return joined([`${who(m.home)} - ${who(m.away)}`,m.state==='live'?'شغال دلوقتي':left<60?`بعد ${num(left)} دقيقة`:`${dayName(m.start)} ${hour(m.start)}`]);}
 export async function keep(){clearTimeout(saving);if(!dirty||!mine)return;dirty=false;const m={leagues:[...mine.leagues],teams:[...mine.teams]};await ask('choose',m).catch(()=>{});if(menu)menu.mine={...menu.mine,...m,picked:true};plan();}
 
 /* ---- for the first page and for the assistant ---- */

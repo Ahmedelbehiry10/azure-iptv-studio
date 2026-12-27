@@ -31,6 +31,8 @@ public final class Remind extends BroadcastReceiver {
     @Override
     public void onReceive(Context from, Intent why) {
         long now = System.currentTimeMillis();
+        // A television that was started anew waits for its phones again.
+        if (why.getAction() != null && Hub.here(from) && Hub.of(from).known()) HubService.show(from);
         try {
             JSONArray list = new JSONArray(store(from).getString("list", "[]")), left = new JSONArray();
             for (int k = 0; k < list.length(); k++) {

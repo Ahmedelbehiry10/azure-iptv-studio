@@ -40,7 +40,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
   try{
    if(next.studio){
-    const d=await studio({...what,at:next.at||0},{changed:e=>{if(deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn)fail(e);}});
+    let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn)fail(e);}});
     if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زرار التشغيل عشان الفيلم يبدأ');});return;
    }
    const {url:from,mime}=await shell.shareFilm(what);if(mine!==turn||closed)return;begun=performance.now();

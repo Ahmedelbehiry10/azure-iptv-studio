@@ -1,16 +1,18 @@
 /* The library at work, beside the page: it reads the subscription, keeps it on the phone and answers what the page asks. */
-import {TYPES,cutter,front,playlist,row,shelf,shelves} from './catalog.js';
+import {TYPES,cutter,decent,front,playlist,row,shelf,shelves} from './catalog.js';
 import {open,answer} from './read.js';
 import {genresOf} from './desktop/smart-search.mjs';
 import {readyName,spellings} from './shared/person-names.js';
 import {channelsFor,sortChannels} from './shared/sports-channels.js';
 const base=new Promise((ok,no)=>{const q=indexedDB.open('infinity-library',1);q.onupgradeneeded=()=>q.result.createObjectStore('parts');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});
 const db=async(mode,go)=>{const d=await base;return new Promise((ok,no)=>{const t=d.transaction('parts',mode),q=go(t.objectStore('parts'));t.oncomplete=()=>ok(q?.result);t.onerror=t.onabort=()=>no(t.error);});};
-const gone=new Set();let acc=null,parts={},ages={};
+const gone=new Set();let acc=null,parts={},ages={},whole={},child=false;
+/** With the lock for children on, what is meant for adults is not in the library at all. */
+const put=(t,rows,cats)=>{whole[t]={rows,cats};const x=child?decent(rows,cats):whole[t];parts[t]=shelf(t,x.rows,x.cats);};
 const say=(event,x)=>postMessage({event,...x}),sizes=()=>Object.fromEntries(TYPES.map(t=>[t,parts[t]?.size||0]));
 /** What came in for a subscription that was put away meanwhile is kept, but not shown. */
 const tell=(id,type)=>{if(acc?.id===id)say('part',{type,sizes:sizes()});};
-async function keep(id,type,rows,cats){const at=Date.now();if(acc?.id===id){parts[type]=shelf(type,rows,cats);ages[type]=at;}if(gone.has(id))return;await db('readwrite',s=>s.put({at,rows,cats},id+':'+type)).catch(()=>{});}
+async function keep(id,type,rows,cats){const at=Date.now();if(acc?.id===id){put(type,rows,cats);ages[type]=at;}if(gone.has(id))return;await db('readwrite',s=>s.put({at,rows,cats},id+':'+type)).catch(()=>{});}
 const calls={movie:['get_vod_categories','get_vod_streams'],series:['get_series_categories','get_series'],live:['get_live_categories','get_live_streams']};
 async function read(id,type){
  const [c,s]=calls[type],cats=shelves(await answer(`api/${id}/${c}`).catch(()=>[])),rows=[],seen=new Set(),each=o=>{const r=row(o,type);if(r&&!seen.has(r.i)){seen.add(r.i);rows.push(r);if(rows.length%4000===0&&acc?.id===id)say('reading',{type,n:rows.length});}};
@@ -32,6 +34,7 @@ async function refresh({id,kind}){
 let sorted={};
 function sorts(){const l=parts.live;if(sorted.of!==l)sorted={of:l,own:l?sortChannels([{profile:acc.id,items:l.rows.map(r=>({id:r.i,name:r.n,categoryId:r.c})),categories:l.cats}]):new Map()};return sorted.own;}
 const ops={
+ child({on}){if(child!==!!on){child=!!on;for(const t of TYPES)if(whole[t])put(t,whole[t].rows,whole[t].cats);}return {sizes:sizes()};},
  /** For each match the channels that show it: announced or usual, each with the ones that the person has. */
  tv({matches,fixes={},seen={}}){
   const own=sorts(),find=f=>{const r=f.profile===acc?.id&&parts.live?.rows.find(r=>r.i===f.id);return r?{id:r.i,name:r.n}:null;},
@@ -40,7 +43,7 @@ const ops={
  },
  async open({account}){
   gone.delete(account.id);
-  if(acc?.id!==account.id){acc=account;parts={};ages={};await Promise.all(TYPES.map(async t=>{const kept=await db('readonly',s=>s.get(account.id+':'+t)).catch(()=>null);if(kept&&acc?.id===account.id){parts[t]=shelf(t,kept.rows,kept.cats);ages[t]=kept.at;}}));}
+  if(acc?.id!==account.id){acc=account;parts={};ages={};whole={};await Promise.all(TYPES.map(async t=>{const kept=await db('readonly',s=>s.get(account.id+':'+t)).catch(()=>null);if(kept&&acc?.id===account.id){put(t,kept.rows,kept.cats);ages[t]=kept.at;}}));}
   return {sizes:sizes(),at:Math.min(...TYPES.map(t=>ages[t]||0))};
  },
  async refresh(){const a=acc;if(!a)throw Error('gone');if(!busy.has(a.id))busy.set(a.id,refresh(a).finally(()=>busy.delete(a.id)));await busy.get(a.id);return {sizes:sizes(),at:Date.now()};},
@@ -77,6 +80,6 @@ const ops={
   for(let k=0;rows.length<n&&each.some(l=>l[k]);k++)for(const l of each)if(l[k])rows.push(l[k]);return {total,rows:rows.slice(0,n),lack};
  },
  copies:({type,i})=>parts[type]?.copies(i)||[],episodes:({i})=>parts.series?.episodes(i)||null,one:({type,i})=>parts[type]?.one(i)||null,
- async forget({account}){gone.add(account);if(acc?.id===account){acc=null;parts={};ages={};}await db('readwrite',s=>{for(const t of TYPES)s.delete(account+':'+t);});}
+ async forget({account}){gone.add(account);if(acc?.id===account){acc=null;parts={};ages={};whole={};}await db('readwrite',s=>{for(const t of TYPES)s.delete(account+':'+t);});}
 };
 onmessage=async({data:{id,op,...x}})=>{try{postMessage({id,ok:await ops[op](x)});}catch(e){postMessage({id,error:e?.message||'line'});}};

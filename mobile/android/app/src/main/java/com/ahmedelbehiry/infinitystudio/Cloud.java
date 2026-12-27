@@ -109,6 +109,20 @@ final class Cloud {
         return told(c, said);
     }
 
+    /** Address and key, for a television of the same person, and past the page. */
+    JSONObject whole() {
+        return kept();
+    }
+
+    void take(JSONObject from) throws IOException, JSONException {
+        JSONObject c = new JSONObject().put("address", address(from.getString("address"))).put("key", key(from.getString("key")));
+        try {
+            store.edit().putString("server", Accounts.lock(c.toString())).apply();
+        } catch (GeneralSecurityException e) {
+            throw new IOException("keep", e);
+        }
+    }
+
     void forget() {
         store.edit().clear().apply();
     }

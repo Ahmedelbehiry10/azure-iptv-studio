@@ -777,8 +777,141 @@ export const WORDS=`
 ضيف الحلقة على قايمة أو ابعتها|Add the episode to a playlist or send it|Ajouter l'épisode à une playlist ou l'envoyer|Aggiungi l'episodio a una playlist o invialo|Añadir el episodio a una lista o enviarlo
 في التصويت {}. راجع وابدأ|{} in the vote. check and start|{} au vote. vérifier et lancer|{} nel voto. controlla e avvia|{} en la votación. revisar y empezar
 دوس + على اللي عايز تصوّت عليه|Press + on what to vote on|Touchez + sur ce que vous proposez|Premi + su ciò che vuoi votare|Pulsa + en lo que quieras votar
-شيله من التصويت: {}|Remove from the vote: {}|Retirer du vote : {}|Togli dal voto: {}|Quitar de la votación: {}
-ضيفه للتصويت: {}|Add to the vote: {}|Ajouter au vote : {}|Aggiungi al voto: {}|Añadir a la votación: {}
 محتاجين اختيارين على الأقل|At least two choices are needed|Il faut au moins deux choix|Servono almeno due scelte|Hacen falta al menos dos opciones
 ضفته للتصويت|Added to the vote|Ajouté au vote|Aggiunto al voto|Añadido a la votación
+وصّل موبايلك: ريموت وكل الإعدادات من إيدك|Connect your phone: a remote and every setting in your hand|Connectez votre téléphone : la télécommande et tous les réglages en main|Collega il telefono: telecomando e impostazioni in mano|Conecta tu móvil: el mando y todos los ajustes en tu mano
+ريموت التليفزيون وإعداداته|TV remote and settings|Télécommande et réglages de la télé|Telecomando e impostazioni della TV|Mando y ajustes de la tele
+التشغيل|Playback|Lecture|Riproduzione|Reproducción
+المكتبة اتظبطت|Library tidied|Bibliothèque rangée|Libreria riordinata|Biblioteca ordenada
+زي الفيلم|As in the film|Comme le film|Come nel film|Como en la película
+عربي|Arabic|Arabe|Arabo|Árabe
+إنجليزي|English|Anglais|Inglese|Inglés
+أعلى جودة|Highest quality|Meilleure qualité|Qualità massima|Máxima calidad
+خلفية الترجمة|Subtitle background|Fond des sous-titres|Sfondo dei sottotitoli|Fondo de los subtítulos
+غامقة|Dark|Sombre|Scuro|Oscuro
+لما ترجع لفيلم|When you return to a film|Quand vous revenez à un film|Quando torni a un film|Al volver a una película
+أربع أرقام|Four digits|Quatre chiffres|Quattro cifre|Cuatro cifras
+اكتب أربع أرقام|Type four digits|Tapez quatre chiffres|Scrivi quattro cifre|Escribe cuatro cifras
+الرقم مش صح|The number is wrong|Le code est faux|Il numero è sbagliato|El número no es correcto
+افتح قفل الأطفال|Turn off the children's lock|Désactiver le verrou enfants|Disattiva il blocco bambini|Quitar el bloqueo infantil
+الرقم اللي قفلت بيه|The number you locked it with|Le code du verrouillage|Il numero usato per bloccare|El número con el que lo bloqueaste
+اقفل على الأطفال|Lock for children|Verrouiller pour les enfants|Blocca per i bambini|Bloquear para los niños
+اختار أربع أرقام. الأقسام اللي للكبار هتختفي|Choose four digits. Adult sections will be hidden|Choisissez quatre chiffres. Les sections pour adultes seront masquées|Scegli quattro cifre. Le sezioni per adulti saranno nascoste|Elige cuatro cifras. Las secciones para adultos se ocultarán
+قفل الأطفال مقفول|Children's lock is on|Verrou enfants activé|Blocco bambini attivo|Bloqueo infantil activado
+قفل الأطفال مفتوح|Children's lock is off|Verrou enfants désactivé|Blocco bambini disattivato|Bloqueo infantil desactivado
+هات المفتاح من موبايلك|Bring the key from your phone|Prendre la clé de votre téléphone|Prendi la chiave dal telefono|Trae la clave de tu móvil
+ريموت التليفزيون|TV remote|Télécommande de la télé|Telecomando della TV|Mando de la tele
+وصّل موبايلك|Connect your phone|Connectez votre téléphone|Collega il telefono|Conecta tu móvil
+واشتراكك وإعداداتك ينتقلوا منه لوحدهم|Your subscription and settings come over from it|Votre abonnement et vos réglages en viennent tout seuls|Abbonamento e impostazioni arrivano da lì|Tu suscripción y tus ajustes pasan solos
+اختار قناة|Choose a channel|Choisissez une chaîne|Scegli un canale|Elige un canal
+أسهل: انقله من موبايلك|Easier: bring it from your phone|Plus simple : depuis votre téléphone|Più facile: portalo dal telefono|Más fácil: tráelo de tu móvil
+بياناتك بتتحفظ مقفولة على التليفزيون ده بس|Your details are kept locked, on this TV only|Vos données restent verrouillées, sur cette télé seulement|I tuoi dati restano bloccati, solo su questa TV|Tus datos se guardan cifrados, solo en esta tele
+الاشتراك ده مش على التليفزيون. انقله من الموبايل|This subscription is not on the TV. Move it from the phone|Cet abonnement n'est pas sur la télé. Envoyez-le depuis le téléphone|Questo abbonamento non è sulla TV. Spostalo dal telefono|Esta suscripción no está en la tele. Pásala desde el móvil
+افتح Infinity Studio على الموبايل، واختار «ريموت التليفزيون»، واكتب الرقم ده|Open Infinity Studio on the phone, choose "TV remote", and type this number|Ouvrez Infinity Studio sur le téléphone, choisissez « Télécommande de la télé » et tapez ce code|Apri Infinity Studio sul telefono, scegli "Telecomando della TV" e scrivi questo numero|Abre Infinity Studio en el móvil, elige «Mando de la tele» y escribe este número
+لو التليفزيون مش ظاهر عنده، اكتب العنوان ده: {}|If the TV does not show up there, type this address: {}|Si la télé n'apparaît pas, tapez cette adresse : {}|Se la TV non compare, scrivi questo indirizzo: {}|Si la tele no aparece, escribe esta dirección: {}
+افصل {}|Disconnect {}|Déconnecter {}|Scollega {}|Desconectar {}
+متوصل دلوقتي|Connected now|Connecté maintenant|Collegato ora|Conectado ahora
+دوس عشان تفصله|Press to disconnect it|Appuyez pour le déconnecter|Premi per scollegarlo|Pulsa para desconectarlo
+الموبايلات المتوصلة|Connected phones|Téléphones connectés|Telefoni collegati|Móviles conectados
+«{}» اتوصل|"{}" is connected|« {} » est connecté|"{}" è collegato|«{}» está conectado
+كل حاجة اتنقلت من الموبايل|Everything came over from the phone|Tout est arrivé du téléphone|È arrivato tutto dal telefono|Todo ha llegado del móvil
+وصّل التليفزيون على الواي فاي الأول|Connect the TV to Wi-Fi first|Connectez d'abord la télé au Wi-Fi|Collega prima la TV al Wi-Fi|Conecta antes la tele al wifi
+الرقم مش صح. فيه رقم جديد على شاشة التليفزيون|Wrong number. There is a new one on the TV|Mauvais code. Un nouveau est affiché sur la télé|Numero sbagliato. Ce n'è uno nuovo sulla TV|Número incorrecto. Hay uno nuevo en la tele
+التليفزيون مشغول بموبايل تاني. جرّب بعد شوية|The TV is busy with another phone. Try again shortly|La télé est occupée par un autre téléphone. Réessayez bientôt|La TV è occupata con un altro telefono. Riprova tra poco|La tele está ocupada con otro móvil. Prueba en un momento
+افتح «وصّل موبايلك» في إعدادات التليفزيون الأول|First open "Connect your phone" in the TV's settings|Ouvrez d'abord « Connectez votre téléphone » dans les réglages de la télé|Apri prima "Collega il telefono" nelle impostazioni della TV|Abre antes «Conecta tu móvil» en los ajustes de la tele
+مش واصلين للتليفزيون. اتأكد إنه شغال وعلى نفس الواي فاي|The TV cannot be reached. Check that it is on and on the same Wi-Fi|Télé injoignable. Vérifiez qu'elle est allumée et sur le même Wi-Fi|TV non raggiungibile. Controlla che sia accesa e sullo stesso Wi-Fi|No llegamos a la tele. Comprueba que está encendida y en el mismo wifi
+التليفزيون نسي الموبايل ده. وصّله من جديد|The TV no longer knows this phone. Connect it again|La télé ne connaît plus ce téléphone. Reconnectez-le|La TV non riconosce più questo telefono. Ricollegalo|La tele ya no conoce este móvil. Conéctalo de nuevo
+الرقم اللي على شاشة التليفزيون|The number on the TV screen|Le code affiché sur la télé|Il numero sullo schermo della TV|El número de la pantalla de la tele
+التليفزيون|TV|Télé|TV|Tele
+اكتب الرقم اللي ظاهر على شاشته. مرة واحدة بس، وبعدها هيتوصّل لوحده|Type the number on its screen. Only once, then it connects by itself|Tapez le code affiché. Une seule fois, ensuite la connexion est automatique|Scrivi il numero sullo schermo. Solo una volta, poi si collega da sola|Escribe el número de su pantalla. Solo una vez, luego se conecta sola
+بنوصّل…|Connecting…|Connexion…|Collegamento…|Conectando…
+اكتب عنوان التليفزيون|Type the TV's address|Tapez l'adresse de la télé|Scrivi l'indirizzo della TV|Escribe la dirección de la tele
+عنوان التليفزيون|TV address|Adresse de la télé|Indirizzo della TV|Dirección de la tele
+هتلاقيه تحت الرقم على شاشة التليفزيون|It is under the number on the TV|Elle est sous le code, sur la télé|È sotto il numero, sulla TV|Está bajo el número, en la tele
+تليفزيوناتك|Your TVs|Vos télés|Le tue TV|Tus teles
+لقينا تليفزيونك|We found your TV|Votre télé est trouvée|TV trovata|Hemos encontrado tu tele
+افتح Infinity Studio على التليفزيون، ووصّل الموبايل على نفس الواي فاي|Open Infinity Studio on the TV, with the phone on the same Wi-Fi|Ouvrez Infinity Studio sur la télé, avec le téléphone sur le même Wi-Fi|Apri Infinity Studio sulla TV, con il telefono sullo stesso Wi-Fi|Abre Infinity Studio en la tele, con el móvil en el mismo wifi
+موجود على الشبكة|On the network|Sur le réseau|In rete|En la red
+مش ظاهر دلوقتي|Not seen right now|Pas visible pour l'instant|Non visibile ora|No aparece ahora
+أول مرة: هتكتب رقم من شاشته|First time: you type a number from its screen|Première fois : vous tapez un code affiché|Prima volta: scrivi un numero dallo schermo|Primera vez: escribes un número de su pantalla
+اكتب العنوان بإيدك|Type the address yourself|Saisir l'adresse à la main|Scrivi l'indirizzo a mano|Escribir la dirección a mano
+التليفزيون جديد؟|A new TV?|Une nouvelle télé ?|TV nuova?|¿Tele nueva?
+ننقل له اشتراكاتك وشكل التطبيق وقوايمك واللي بدأته، ويبقى زي موبايلك بالظبط|Your subscriptions, look, lists and what you began can move to it, so it matches your phone|Vos abonnements, l'apparence, vos listes et ce que vous avez commencé peuvent y aller, comme sur le téléphone|Abbonamenti, aspetto, liste e ciò che hai iniziato possono passare lì, uguale al telefono|Tus suscripciones, el aspecto, tus listas y lo empezado pueden pasar a ella, igual que en el móvil
+انقل كل حاجة|Move everything|Tout envoyer|Sposta tutto|Pasar todo
+لأ، بعدين|Not now|Plus tard|Più tardi|Ahora no
+بننقل كل حاجة للتليفزيون|Moving everything to the TV|Envoi de tout vers la télé|Spostamento di tutto sulla TV|Pasando todo a la tele
+إعدادات التليفزيون|TV settings|Réglages de la télé|Impostazioni della TV|Ajustes de la tele
+اقفل التليفزيون|Turn off the TV|Éteindre la télé|Spegni la TV|Apagar la tele
+تقفل التليفزيون؟|Turn off the TV?|Éteindre la télé ?|Spegnere la TV?|¿Apagar la tele?
+اقفله|Turn it off|Éteindre|Spegni|Apagar
+قول عاوز إيه|Say what you want|Dites ce que vous voulez|Di' cosa vuoi|Di qué quieres
+صوت التليفزيون|TV volume|Volume de la télé|Volume della TV|Volumen de la tele
+اكتب من هنا|Type from here|Écrire d'ici|Scrivi da qui|Escribir desde aquí
+بنوصّل بالتليفزيون|Connecting to the TV|Connexion à la télé|Collegamento alla TV|Conectando con la tele
+حرّك صباعك عشان تتنقل، ودوس عشان تختار|Slide to move, tap to choose|Glissez pour naviguer, touchez pour choisir|Scorri per muoverti, tocca per scegliere|Desliza para moverte, toca para elegir
+القايمة|Menu|Menu|Menu|Menú
+التطبيقات|Apps|Applis|App|Apps
+التليفزيون في تطبيق تاني|The TV is in another app|La télé est dans une autre appli|La TV è in un'altra app|La tele está en otra app
+المشاهد|Scenes|Scènes|Scene|Escenas
+كمّله هنا|Continue here|Continuer ici|Continua qui|Seguir aquí
+الفيلم لسه بيفتح|The film is still opening|Le film s'ouvre encore|Il film si sta ancora aprendo|La película aún se está abriendo
+اللي فاتت|Previous|Précédente|Precedente|Anterior
+الباقات|Packages|Bouquets|Pacchetti|Paquetes
+اسمح للتطبيق بالمايك|Allow the app to use the microphone|Autorisez le micro pour l'appli|Consenti il microfono all'app|Permite el micrófono a la app
+النت مش واصل|No internet|Pas d'internet|Nessuna connessione|Sin internet
+ما سمعتكش. قول تاني|I did not hear you. Say it again|Je n'ai pas entendu. Répétez|Non ti ho sentito. Ripeti|No te he oído. Repítelo
+اكتب على التليفزيون|Type on the TV|Écrire sur la télé|Scrivi sulla TV|Escribir en la tele
+اكتب هنا|Type here|Écrivez ici|Scrivi qui|Escribe aquí
+دوّر على فيلم أو قناة|Search for a film or channel|Cherchez un film ou une chaîne|Cerca un film o un canale|Busca una película o un canal
+بنقرا إعدادات التليفزيون|Reading the TV's settings|Lecture des réglages de la télé|Lettura delle impostazioni della TV|Leyendo los ajustes de la tele
+التليفزيون مش متوصل دلوقتي|The TV is not connected now|La télé n'est pas connectée|La TV non è collegata ora|La tele no está conectada ahora
+شكل التليفزيون|TV theme|Thème de la télé|Tema della TV|Tema de la tele
+دوس عشان تشغّله أو تشيله|Tap to use or remove it|Touchez pour l'utiliser ou l'enlever|Tocca per usarlo o toglierlo|Toca para usarla o quitarla
+شغّل الاشتراك ده|Use this subscription|Utiliser cet abonnement|Usa questo abbonamento|Usar esta suscripción
+شيله من التليفزيون|Remove it from the TV|L'enlever de la télé|Toglilo dalla TV|Quitarla de la tele
+ابعت اشتراكات موبايلي|Send my phone's subscriptions|Envoyer les abonnements du téléphone|Invia gli abbonamenti del telefono|Enviar las suscripciones de mi móvil
+الاشتراكات بقت على التليفزيون|The subscriptions are on the TV|Les abonnements sont sur la télé|Gli abbonamenti sono sulla TV|Las suscripciones ya están en la tele
+آخر نسخة {}|Last copy {}|Dernière copie {}|Ultima copia {}|Última copia {}
+اعمل نسخة احتياطية|Make a backup|Faire une sauvegarde|Fai un backup|Hacer una copia de seguridad
+رجّع النسخة|Restore the backup|Restaurer la sauvegarde|Ripristina il backup|Restaurar la copia
+ترجّع النسخة للتليفزيون؟|Restore the backup to the TV?|Restaurer la sauvegarde sur la télé ?|Ripristinare il backup sulla TV?|¿Restaurar la copia en la tele?
+الشكل والاختيارات والقوايم واللي بدأته هيرجعوا زي يوم النسخة|The look, choices, lists and what you began return to the day of the copy|L'apparence, les choix, les listes et ce que vous avez commencé reviennent au jour de la copie|Aspetto, scelte, liste e ciò che hai iniziato tornano al giorno della copia|El aspecto, las opciones, las listas y lo empezado vuelven al día de la copia
+رجّعها|Restore it|Restaurer|Ripristina|Restaurar
+انقل كل إعدادات موبايلي للتليفزيون|Move all my phone's settings to the TV|Envoyer tous les réglages du téléphone à la télé|Sposta tutte le impostazioni del telefono sulla TV|Pasar todos los ajustes de mi móvil a la tele
+الشكل|Look|Apparence|Aspetto|Aspecto
+التطبيقات وترتيبها|Apps and their order|Applis et leur ordre|App e ordine|Apps y su orden
+على الشاشة الرئيسية|On the home screen|Sur l'écran d'accueil|Sulla schermata iniziale|En la pantalla de inicio
+افتحها من هنا|Open them from here|Les ouvrir d'ici|Aprile da qui|Ábrelas desde aquí
+جاهز|Ready|Prêt|Pronto|Listo
+محتاج مفتاحه من موبايلك|Needs its key from your phone|A besoin de la clé de votre téléphone|Serve la chiave dal telefono|Necesita la clave de tu móvil
+المساعد شغال على التليفزيون|The assistant works on the TV|L'assistant marche sur la télé|L'assistente funziona sulla TV|El asistente funciona en la tele
+المفتاح اتنقل مقفول للتليفزيون|The key went to the TV, locked|La clé est passée à la télé, chiffrée|La chiave è passata alla TV, cifrata|La clave ha pasado cifrada a la tele
+اكتب مفتاح المساعد على الموبايل الأول|Enter the assistant's key on the phone first|Saisissez d'abord la clé de l'assistant sur le téléphone|Inserisci prima la chiave dell'assistente sul telefono|Escribe antes la clave del asistente en el móvil
+قفل الأطفال|Children's lock|Verrou enfants|Blocco bambini|Bloqueo infantil
+مقفول|Locked|Verrouillé|Bloccato|Bloqueado
+اختار أربع أرقام. الأقسام اللي للكبار هتختفي من التليفزيون|Choose four digits. Adult sections will be hidden from the TV|Choisissez quatre chiffres. Les sections pour adultes disparaîtront de la télé|Scegli quattro cifre. Le sezioni per adulti spariranno dalla TV|Elige cuatro cifras. Las secciones para adultos desaparecerán de la tele
+التحكم جوا التطبيقات التانية|Control inside other apps|Contrôle dans les autres applis|Controllo nelle altre app|Control dentro de otras apps
+شغال|On|Activé|Attivo|Activo
+محتاج إذن مرة واحدة من التليفزيون|Needs a permission once, on the TV|Demande une autorisation, une seule fois, sur la télé|Serve un permesso, una volta, sulla TV|Necesita un permiso, una vez, en la tele
+الريموت شغال جوا كل التطبيقات|The remote works in every app|La télécommande marche dans toutes les applis|Il telecomando funziona in tutte le app|El mando funciona en todas las apps
+كمّل على شاشة التليفزيون: شغّل Infinity Studio في صفحة الوصول|Go on at the TV: turn on Infinity Studio under Accessibility|Continuez sur la télé : activez Infinity Studio dans Accessibilité|Continua sulla TV: attiva Infinity Studio in Accessibilità|Sigue en la tele: activa Infinity Studio en Accesibilidad
+لغة التليفزيون|TV language|Langue de la télé|Lingua della TV|Idioma de la tele
+افصل الموبايل عن التليفزيون|Disconnect the phone from the TV|Déconnecter le téléphone de la télé|Scollega il telefono dalla TV|Desconectar el móvil de la tele
+تفصله؟|Disconnect it?|Le déconnecter ?|Scollegarlo?|¿Desconectarlo?
+هتحتاج رقم جديد من شاشته عشان توصّله تاني|You will need a new number from its screen to connect again|Il faudra un nouveau code affiché pour le reconnecter|Servirà un nuovo numero dallo schermo per ricollegarlo|Necesitarás un número nuevo de su pantalla para volver a conectarlo
+أيوه، افصله|Yes, disconnect it|Oui, le déconnecter|Sì, scollegalo|Sí, desconectarlo
+النسخة اتحفظت على الموبايل|The copy is saved on the phone|La copie est sur le téléphone|La copia è salvata sul telefono|La copia se ha guardado en el móvil
+المساحة مش مكفية|Not enough space|Pas assez de place|Spazio insufficiente|No hay espacio suficiente
+افتح على التليفزيون|Open on the TV|Ouvrir sur la télé|Apri sulla TV|Abrir en la tele
+مش لاقيين تطبيقات تانية|No other apps found|Aucune autre appli|Nessun'altra app trovata|No hay otras apps
+ترتيب التطبيقات|Order of the apps|Ordre des applis|Ordine delle app|Orden de las apps
+طلّع|Move up|Monter|Sposta su|Subir
+نزّل|Move down|Descendre|Sposta giù|Bajar
+ده ترتيبها على الشاشة الرئيسية. دوس على الاسم يفتح|This is their order on the home screen. Tap a name to open it|C'est leur ordre sur l'écran d'accueil. Touchez un nom pour l'ouvrir|È l'ordine nella schermata iniziale. Tocca un nome per aprirla|Este es su orden en la pantalla de inicio. Toca un nombre para abrirla
+كل حاجة اتنقلت للتليفزيون|Everything moved to the TV|Tout est sur la télé|È tutto sulla TV|Todo está en la tele
+الاشتراك ده مش على الموبايل|This subscription is not on the phone|Cet abonnement n'est pas sur le téléphone|Questo abbonamento non è sul telefono|Esta suscripción no está en el móvil
+مفيش قناة رقم {} هنا|There is no channel {} here|Pas de chaîne {} ici|Qui non c'è il canale {}|No hay canal {} aquí
+دوّر|Search|Chercher|Cerca|Buscar
+قوايمي|My lists|Mes listes|Le mie liste|Mis listas
+عشان تقفل التليفزيون من هنا، شغّل «التحكم جوا التطبيقات التانية» من إعداداته|To turn off the TV from here, turn on "Control inside other apps" in its settings|Pour éteindre la télé d'ici, activez « Contrôle dans les autres applis » dans ses réglages|Per spegnere la TV da qui, attiva "Controllo nelle altre app" nelle sue impostazioni|Para apagar la tele desde aquí, activa «Control dentro de otras apps» en sus ajustes
 `.trim().split('\n').map(line=>line.split('|'));

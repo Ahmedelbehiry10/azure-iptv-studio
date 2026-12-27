@@ -45,6 +45,14 @@ final class Accounts {
     private List<JSONObject> all = new ArrayList<>();
     private volatile Set<String> hosts = Collections.emptySet();
 
+    private static Accounts only;
+
+    /** The one that the window and the line to the phones share, so that neither writes over the other. */
+    static synchronized Accounts of(Context any) {
+        if (only == null) only = new Accounts(any.getApplicationContext());
+        return only;
+    }
+
     Accounts(Context app) {
         store = app.getSharedPreferences("accounts", Context.MODE_PRIVATE);
         String kept = store.getString("all", "");
@@ -85,7 +93,47 @@ final class Accounts {
     }
 
     private static JSONObject shown(JSONObject a) throws JSONException {
-        return new JSONObject().put("id", a.getString("id")).put("kind", a.getString("kind")).put("name", a.getString("name")).put("until", a.optLong("until")).put("lines", a.optInt("lines")).put("trial", a.optBoolean("trial"));
+        return new JSONObject().put("id", a.getString("id")).put("kind", a.getString("kind")).put("name", a.getString("name")).put("until", a.optLong("until")).put("lines", a.optInt("lines")).put("trial", a.optBoolean("trial")).put("mark", mark(a));
+    }
+
+    /** The same on every device for the same subscription. Nobody can read the address out of it. */
+    static String mark(JSONObject a) {
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(("infinity\n" + a.optString("kind") + "\n" + a.optString("url") + "\n" + a.optString("user")).getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (int i = 0; i < 8; i++) hex.append(String.format(java.util.Locale.ROOT, "%02x", h[i]));
+            return hex.toString();
+        } catch (GeneralSecurityException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    /** Everything, for a television of the same person. It goes there behind the lock of Wire.java and past the page. */
+    synchronized JSONArray whole() {
+        return new JSONArray(all);
+    }
+
+    /** Subscriptions from the phone of the person. Tells which number each of them has here. */
+    synchronized JSONObject take(JSONArray list) throws IOException, JSONException {
+        JSONObject ids = new JSONObject();
+        for (int i = 0; i < Math.min(50, list.length()); i++) {
+            JSONObject from = list.getJSONObject(i);
+            String kind = from.getString("kind"), id = from.getString("id");
+            if (!kind.matches("xtream|m3u") || !id.matches("[0-9a-f]{12}")) throw new IOException("line");
+            Net.address(null, from.getString("url"));
+            JSONObject made = new JSONObject().put("kind", kind).put("url", from.getString("url")).put("name", from.optString("name")).put("until", from.optLong("until")).put("lines", from.optInt("lines")).put("trial", from.optBoolean("trial"));
+            if ("xtream".equals(kind)) made.put("user", from.getString("user")).put("pass", from.getString("pass"));
+            if (from.optJSONArray("ways") != null) made.put("ways", from.getJSONArray("ways"));
+            JSONObject old = null;
+            for (JSONObject a : all) if (mark(a).equals(mark(made))) old = a;
+            if (old == null) old = find(id);
+            made.put("id", old == null ? id : old.getString("id"));
+            if (old == null) all.add(made);
+            else all.set(all.indexOf(old), made);
+            ids.put(id, made.getString("id"));
+        }
+        keep();
+        return ids;
     }
 
     /** Asks the server first, and keeps only what it takes. */

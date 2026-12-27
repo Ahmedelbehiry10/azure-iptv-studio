@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' }
+
+// The rooms of the looks are the ones that the app has.
+def rooms = tasks.register('rooms', Sync) {
+    into layout.buildDirectory.dir('rooms')
+    from('../../../public/party/scenes') { include 'gold.webp', 'day.webp', 'gallery-rest.webp', 'cinema-live.webp', 'grid-live.webp', 'stark-live.webp', 'gate-rest.webp' }
+    // Made by the build on GitHub out of the letters of the app. Without them the television's own are used.
+    from('fonts') { include '*.ttf' }
+}
+
+android {
+    namespace = 'com.ahmedelbehiry.infinitylauncher'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.ahmedelbehiry.infinitylauncher'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
+        versionName = '1.0.0'
+    }
+    signingConfigs {
+        release {
+            if (System.getenv('SIGNING_STORE')) {
+                storeFile = file(System.getenv('SIGNING_STORE'))
+                storePassword = System.getenv('SIGNING_PASSWORD')
+                keyAlias = System.getenv('SIGNING_ALIAS')
+                keyPassword = System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig = System.getenv('SIGNING_STORE') ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = [layout.buildDirectory.dir('rooms').get().asFile] } }
+}
+tasks.named('preBuild') { dependsOn rooms }
+
+dependencies { implementation 'androidx.core:core:1.15.0' }

@@ -80,7 +80,7 @@ final class Player implements androidx.media3.common.Player.Listener {
         shape = new AspectRatioFrameLayout(app);
         surface = new SurfaceView(app);
         words = new SubtitleView(app);
-        words.setStyle(new CaptionStyleCompat(Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, Typeface.create("sans-serif-medium", Typeface.NORMAL)));
+        dress(false);
         words.setApplyEmbeddedFontSizes(false);
         words.setFractionalTextSize(0.055f);
         words.setBottomPaddingFraction(0.07f);
@@ -89,6 +89,11 @@ final class Player implements androidx.media3.common.Player.Listener {
         stage.addView(shape, middle);
         stage.addView(words, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         stage.setLayoutParams(new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    /** The words of the film with a dark ground behind them, or with only an edge. */
+    private void dress(boolean plate) {
+        words.setStyle(new CaptionStyleCompat(Color.WHITE, plate ? Color.argb(190, 0, 0, 0) : Color.TRANSPARENT, Color.TRANSPARENT, plate ? CaptionStyleCompat.EDGE_TYPE_NONE : CaptionStyleCompat.EDGE_TYPE_OUTLINE, Color.BLACK, Typeface.create("sans-serif-medium", Typeface.NORMAL)));
     }
 
     boolean on() {
@@ -175,6 +180,7 @@ final class Player implements androidx.media3.common.Player.Listener {
                 break;
             case "words":
                 words.setFractionalTextSize(0.055f * (float) Math.min(2, Math.max(0.5, ask.getDouble("v"))));
+                if (ask.has("plate")) dress(ask.optBoolean("plate"));
                 break;
             case "track":
                 choose(exo, ask.getString("kind"), ask.getString("k"));

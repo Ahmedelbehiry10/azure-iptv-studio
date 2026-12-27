@@ -1,0 +1,106 @@
+/* The app on a television: one thing is always lit, and four arrows, OK and back go everywhere. The keys come from the remote of the television,
+ * from the phone of the person (far.js), or from a keyboard while the app is being made. */
+import {shell} from './shell.js';
+import {lib} from './library.js';
+import {watch,wakeKeys} from './watch.js';
+import {headline,number,openTitle} from './pages.js';
+import {el,button,icon,closeSheet,note} from './ui.js';
+export {onTv} from './set.js';
+import {onTv} from './set.js';
+const body=document.body,FIND='button:not(:disabled),input:not(:disabled),select,[tabindex="0"]',held=new Map();
+/** Where a page begins, best first. */
+const FIRST={home:'.rail .begun,.rail .poster,.lead .main,.ways button',movies:'.grid .poster',series:'.grid .poster',live:'.chan.is-on .chan-go,.chan-go',sports:'.start .main,.s-sports [aria-checked=true],.s-sports .scroll button',title:'.acts .main',watch:'.keys .play',find:'.seek',join:'.s-join .link-phone,.s-join input',empty:'.start button',room:'.s-room .play,.s-room button',fill:'.s-room button'};
+let app,dock,ticking=0,wish=false;
+const shown=e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!e.closest('[hidden]'),page=()=>app.S[app.now()==='fill'?'room':app.now()];
+/** What the arrows may reach now: a sheet that is open, the assistant, or the page. */
+function scope(){const s=document.querySelector('.back.is-on .sheet');if(s)return s;const v=document.querySelector('.view');if(v)return v;const m=document.querySelector('.mind.is-on:not(.is-small)');return m||page();}
+const all=root=>[...root.querySelectorAll(FIND)].filter(shown),lit=()=>{const a=document.activeElement;return a&&a!==body&&!a.matches('.sheet')&&a.isConnected&&shown(a)?a:null;};
+const name=e=>(e.getAttribute('aria-label')||e.textContent||e.placeholder||'').trim();
+
+/* ---- the light goes from one thing to the next ---- */
+function bring(e){
+ const row=e.closest('.reel,.chips,.faces,.dock');if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior:'smooth'});}
+ const s=e.closest('.scroll,.list,.sheet,.finds,.cats');if(!s||s===row)return;const rail=e.closest('.rail');
+ if(rail&&app.now()==='home'){s.scrollTo({top:rail.offsetTop,behavior:'smooth'});return;}
+ const r=e.getBoundingClientRect(),b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
+ if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)s.scrollBy({top:d,behavior:'smooth'});
+}
+export function light(e){if(!e)return false;e.focus({preventScroll:true});if(document.activeElement!==e)return false;bring(e);if(!e.closest('.dock,.sheet,.mind'))held.set(app.now(),{e,cls:e.className,name:name(e)});if(e.row)headline(e.row);shell.farSoon?.();if(!dock.contains(e))wish=false;return true;}
+/** The place where the person was on this page, or where it begins. */
+function start(){
+ const root=scope();if(root!==page()){const c=all(root),on=c.find(e=>e.getAttribute('aria-checked')==='true'||e.getAttribute('aria-current')==='true');return light(on||c.find(e=>!e.closest('header'))||c[0]);}
+ if(app.now()==='watch'&&!app.S.watch.classList.contains('has-error')){const e=held.get('watch')?.e;return !app.S.watch.classList.contains('is-idle')&&light(e?.isConnected?e:app.S.watch.querySelector('.keys .play'));}
+ const h=held.get(app.now());if(h){if(h.e.isConnected&&shown(h.e)&&root.contains(h.e))return light(h.e);const same=all(root).find(e=>name(e)===h.name&&e.className===h.cls);if(same)return light(same);}
+ for(const q of (FIRST[app.now()]||'').split(',').filter(Boolean)){const e=[...root.querySelectorAll(q)].find(e=>shown(e)&&!e.disabled);if(e)return light(e);}
+ const c=all(root);return light(c.find(e=>!e.closest('.bar'))||c[0])||(dock.classList.contains('is-on')&&light(dock.querySelector('[aria-current]')||dock.querySelector('button')));
+}
+const rtl=()=>document.documentElement.dir==='rtl',toRail=dir=>dir===(rtl()?'right':'left');
+function go(dir){
+ const now=lit(),root=scope();if(!now||!root.contains(now)&&!(root===page()&&dock.contains(now)))return start();
+ const flat=dir==='left'||dir==='right',on=dir==='right'||dir==='down'?1:-1;
+ if(dock.contains(now)){const b=[...dock.querySelectorAll('button')].filter(shown),k=b.indexOf(now);if(!flat)return light(b[k+on]);return !toRail(dir)&&start();}
+ // The rows of the first page are gone through in their order, however far one of them has been pushed.
+ const rail=now.closest('.rail');
+ if(rail&&!flat){const rows=[...rail.closest('.scroll').querySelectorAll('.rail')].filter(shown),x=now.getBoundingClientRect(),to=rows[rows.indexOf(rail)+on];
+  if(to){const cards=[...to.querySelectorAll('.reel button')],mid=(x.left+x.right)/2,near=cards.map(c=>{const r=c.getBoundingClientRect();return [Math.abs((r.left+r.right)/2-mid),c];}).sort((a,b)=>a[0]-b[0])[0];if(near)return light(to.last?.isConnected?to.last:near[1]);}
+  else if(on>0)return false;}
+ const a=now.getBoundingClientRect(),W=innerWidth;let best=null,least=Infinity;
+ for(const e of all(root)){
+  if(e===now)continue;const r=e.getBoundingClientRect();if(!r.width)continue;let far,off;
+  if(flat){far=on>0?r.left-a.right:a.left-r.right;if(on>0?r.left+r.right<=a.left+a.right+4:r.left+r.right>=a.left+a.right-4)continue;off=Math.max(0,r.top-a.bottom,a.top-r.bottom);const both=Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top);if(both<Math.min(r.height,a.height)*.3)off+=60;if(off>=60&&(now.closest('.reel,.chips,.grid,.keys')||e.closest('.chips,.reel')))continue;}
+  else{if(r.right<0||r.left>W)continue;far=on>0?r.top-a.bottom:a.top-r.bottom;if(on>0?r.top+r.bottom<=a.top+a.bottom+6:r.top+r.bottom>=a.top+a.bottom-6)continue;if(far<-Math.min(r.height,a.height)*.5)continue;off=Math.max(0,r.left-a.right,a.left-r.right);}
+  const score=Math.max(0,far)+off*(flat?4:.6)+Math.abs((r.left+r.right-a.left-a.right)/2)*(flat?0:.08);if(score<least){least=score;best=e;}
+ }
+ if(rail)rail.last=now;if(best)return light(best);
+ if(flat&&toRail(dir)&&root===page()&&dock.classList.contains('is-on'))return light(dock.querySelector('[aria-current]')||dock.querySelector('button'));return false;
+}
+
+/* ---- the keys while a film fills the screen ---- */
+let pushed=0,pushAt=0;
+/** Held down, the arrow goes faster through the film. */
+const stride=()=>{const t=Date.now();pushed=t-pushAt<400?pushed+1:0;pushAt=t;return pushed>30?120:pushed>14?60:pushed>5?30:10;};
+function film(k){
+ const s=app.S.watch,idle=s.classList.contains('is-idle'),live=watch.live;if(s.classList.contains('has-error')||document.querySelector('.back.is-on'))return false;
+ if(idle){if(k==='left'||k==='right'){if(live){wakeKeys();start();}else{watch.jump((k==='right'?1:-1)*stride());wakeKeys();}return true;}if(live&&(k==='up'||k==='down')){void watch.act(k==='up'?'next_channel':'previous_channel');return true;}
+  if(k==='ok'){if(!live)watch.toggle();wakeKeys();light(s.querySelector('.keys .play'));return true;}if(k==='up'||k==='down'){wakeKeys();light(s.querySelector('.keys .play'));return true;}return false;}
+ wakeKeys();const at=lit();if((k==='left'||k==='right')&&at?.type==='range'){watch.jump((k==='right'?1:-1)*stride());return true;}return false;
+}
+/* A number that is typed is a channel. */
+const typed=el('div','typed');typed.hidden=true;let digits='',dialling;
+function digit(d){if(!['live','watch'].includes(app.now())||app.now()==='watch'&&!watch.live)return;digits=(digits+d).slice(-5);typed.textContent=digits;typed.hidden=false;clearTimeout(dialling);dialling=setTimeout(()=>{const n=+digits;digits='';typed.hidden=true;if(!number(n))note(`مفيش قناة رقم ${n} هنا`);},1300);}
+
+/** One key, wherever it was pressed. */
+export function press(k){
+ wish&&=k==='ok';if(/^\d$/.test(k))return digit(k);body.classList.remove('is-resting');clearTimeout(ticking);
+ if(k==='play'||k==='pause'||k==='toggle')return void(watch.on?watch.toggle():app.S.room&&['room','fill'].includes(app.now())&&app.S.room.querySelector('.play')?.click());
+ if(k==='forward'||k==='rewind')return void(watch.on&&!watch.live&&(watch.jump((k==='forward'?1:-1)*stride()),wakeKeys()));if(k==='next'||k==='previous')return void watch.act(k);if(k==='channel_up'||k==='channel_down')return void watch.act(k==='channel_up'?'next_channel':'previous_channel');
+ if(k==='home')return void(app.now()==='watch'&&watch.leave(),app.home());if(k==='menu')return void(dock.classList.contains('is-on')&&light(dock.querySelector('[aria-current]')||dock.querySelector('button')));
+ if(k==='back'){if(app.now()==='watch'&&!document.querySelector('.back.is-on')&&watch.playing&&!app.S.watch.classList.contains('is-idle')&&!app.S.watch.classList.contains('has-error')){app.S.watch.classList.add('is-idle');return;}return void app.back();}
+ if(app.now()==='watch'&&film(k))return;
+ if(k==='ok'){const e=lit();if(!e||!scope().contains(e)&&!dock.contains(e))return void start();if(e.matches('input:not([type=range])')){e.focus();return void shell.typeHere?.();}return void e.click();}
+ if(k==='hold'){const e=lit();e?.onpointerdown?.(new PointerEvent('pointerdown'));return;}
+ if(['up','down','left','right'].includes(k)){const e=lit();if(e?.matches('input:not([type=range])')&&(k==='left'||k==='right')&&e.value)return;go(k);}
+}
+/** Words from the phone go into the line that is lit, or start a search. */
+export function write(text,done){
+ let i=lit();if(!i?.matches?.('input:not([type=range])')){app.go('find');i=app.S.find.querySelector('.seek');}if(!i)return;i.focus({preventScroll:true});i.value=String(text).slice(0,2000);i.dispatchEvent(new Event('input',{bubbles:true}));if(done){if(i.form?.requestSubmit)i.form.requestSubmit();else i.blur();if(app.now()==='find')setTimeout(()=>light(app.S.find.querySelector('.scroll button')),500);}
+}
+/** What is lit and what stands beside it, for the phone. */
+export function around(){
+ const e=lit(),row=e?.row,box=e?.closest('.reel,.grid'),near=row&&box?[...box.children].filter(c=>c.row):[],k=near.indexOf(e),from=Math.max(0,k-4);
+ return {name:e?name(e).slice(0,80):'',field:!!e?.matches('input:not([type=range])'),row:row?{t:row.t,l:row.l||'',k:row.k}:null,at:k-from,row_of:near.slice(from,k+6).map(c=>({t:c.row.t,l:c.row.l||''}))};
+}
+
+export function television(x){
+ app=x;dock=document.querySelector('.dock');body.append(typed);
+ const label=(k,i,t,go)=>{const b=button('',t,'',go);b.dataset.k=k;b.innerHTML=icon(i)+`<b>${t}</b>`;return b;};
+ // The light goes into the page that was chosen on the rail.
+ dock.addEventListener('click',()=>{wish=true;setTimeout(()=>wish&&start(),90);});
+ dock.children[1].before(label('find','find','دوّر',()=>app.go('find')));dock.append(label('mine','heart','قوايمي',()=>app.go('lists')),label('mind','spark','المساعد',()=>app.ask()),label('me','gear','الإعدادات',()=>app.go('me')));
+ // The light never goes out: when a page is drawn anew, it comes back to where it was.
+ let due=0;const back=()=>{clearTimeout(due);due=setTimeout(()=>{const e=lit(),r=scope();if(!e||!(r.contains(e)||r===page()&&dock.contains(e))||wish&&dock.contains(e))start();},60);};new MutationObserver(back).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-s','class','hidden']});
+ shell.on('key',m=>press(m.text));
+ const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back',Backspace:'back',' ':'toggle',Home:'home',ContextMenu:'menu',PageUp:'channel_up',PageDown:'channel_down'};
+ addEventListener('keydown',e=>{const k=/^\d$/.test(e.key)?e.key:KEYS[e.key],field=document.activeElement?.matches?.('input:not([type=range])');if(!k||field&&!/^Arrow(?:Up|Down)$|^Escape$|^Enter$/.test(e.key))return;if(shell.native&&!shell.dev)return void(!field&&e.preventDefault());if(field&&e.key==='Enter')return;e.preventDefault();press(k);},true);
+ back();
+}

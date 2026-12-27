@@ -89,6 +89,11 @@ public final class MainActivity extends Activity {
     /** Hands the film of an evening to the page, on this phone only. */
     private volatile Relay near;
     private int turn;
+    /** On a television the phones of the person come in here, and on a phone the televisions are reached from here. */
+    private boolean big, writing;
+    private long pressed;
+    private Hub hub;
+    private Far far;
     private JavaScriptReplyProxy line;
     private String link = "";
     private PermissionRequest asked;
@@ -119,7 +124,8 @@ public final class MainActivity extends Activity {
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.rgb(11, 8, 6));
-        accounts = new Accounts(this);
+        big = Hub.here(this);
+        accounts = Accounts.of(this);
         cloud = new Cloud(this);
         voice = new Voice(this, this::tell);
         saves = Saves.of(this);
@@ -137,20 +143,41 @@ public final class MainActivity extends Activity {
         }));
         frame.addView(player.stage);
         setContentView(frame);
+        if (big) {
+            hub = Hub.of(this);
+            hub.ear(new Hub.Ear() {
+                @Override
+                public void tell(String event, String text) {
+                    MainActivity.this.tell(event, text);
+                }
+
+                @Override
+                public boolean shown() {
+                    return shown && line != null;
+                }
+            });
+            // The hand is of use on televisions only, so no phone lists it.
+            getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(this, Hand.class), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        } else {
+            far = Far.of(this);
+            far.ear(this::tell);
+        }
         ViewCompat.setOnApplyWindowInsetsListener(frame, (view, all) -> {
             edges = all.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            view.setPadding(0, 0, 0, all.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+            writing = all.isVisible(WindowInsetsCompat.Type.ime());
+            view.setPadding(0, 0, 0, big ? 0 : all.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             tellEdges();
             return WindowInsetsCompat.CONSUMED;
         });
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
-        small = getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+        small = !big && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
         IntentFilter pressed = new IntentFilter(PRESSED);
         pressed.addAction(TvService.STOP);
         ContextCompat.registerReceiver(this, keys, pressed, ContextCompat.RECEIVER_NOT_EXPORTED);
         // Coming back from the list of recent apps brings the old invitation again. It was seen already.
         boolean seen = saved != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         link = seen ? "" : invitation(getIntent());
+        if (big && !seen) begin(getIntent());
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) open();
         else {
             TextView old = new TextView(this);
@@ -184,6 +211,14 @@ public final class MainActivity extends Activity {
         set.setAllowContentAccess(false);
         set.setGeolocationEnabled(false);
         set.setTextZoom(100);
+        if (big) {
+            // The page is laid out 960 wide on every television, whatever its box says of its dots.
+            set.setUserAgentString(set.getUserAgentString() + " InfinityTV");
+            set.setUseWideViewPort(true);
+            set.setLoadWithOverviewMode(true);
+            page.setVerticalScrollBarEnabled(false);
+            page.setHorizontalScrollBarEnabled(false);
+        }
         set.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         page.setWebViewClient(new Pages());
         page.setWebChromeClient(new Devices());
@@ -198,6 +233,7 @@ public final class MainActivity extends Activity {
         });
         frame.addView(page, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         page.loadUrl(HOME);
+        if (big) page.requestFocus();
     }
 
     /* ---- what the page asks for ---- */
@@ -206,8 +242,8 @@ public final class MainActivity extends Activity {
         JSONObject back = new JSONObject().put("id", ask.getInt("id"));
         switch (ask.getString("op")) {
             case "ready":
-                back.put("link", link).put("small", small);
-                link = "";
+                back.put("link", link).put("small", small).put("begin", begin);
+                link = begin = "";
                 tellEdges();
                 break;
             case "signal":
@@ -239,7 +275,7 @@ public final class MainActivity extends Activity {
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 break;
             case "turn":
-                setRequestedOrientation(ask.optBoolean("lying") ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                if (!big) setRequestedOrientation(ask.optBoolean("lying") ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                 break;
             case "bars":
                 bars = ask.optBoolean("on", true);
@@ -473,6 +509,96 @@ public final class MainActivity extends Activity {
             case "level":
                 back.put("v", level(ask.getString("kind"), ask.optDouble("by")));
                 break;
+            case "hub":
+                if (!big) {
+                    fail(back, "op");
+                    break;
+                }
+                work.execute(() -> {
+                    try {
+                        back.put("hub", ask.has("pairing") ? hub.open(ask.getBoolean("pairing")) : hub.state());
+                        if (!ask.has("pairing")) {
+                            if (hub.known()) runOnUiThread(() -> HubService.show(this));
+                            hub.ready();
+                        }
+                    } catch (JSONException | RuntimeException e) {
+                        fail(back, "line");
+                    }
+                    say(to, back);
+                });
+                return;
+            case "hub-say":
+                if (big) hub.say(ask.getString("text"));
+                break;
+            case "hub-part":
+                if (big) hub.part(ask.getString("phone"));
+                break;
+            case "hub-name":
+                if (big) hub.rename(ask.getString("name"));
+                break;
+            case "apps":
+                back.put("list", big ? hub.apps() : new org.json.JSONArray());
+                break;
+            case "launch":
+                if (big && !hub.launch(ask.getString("app"))) fail(back, "none");
+                break;
+            case "order":
+                if (big) hub.order(ask.getJSONArray("list"));
+                break;
+            case "shelf":
+                if (big) hub.shelf(ask.getString("text"));
+                break;
+            case "power":
+                if (big) hub.power();
+                break;
+            case "apps-page":
+            case "hand":
+                try {
+                    startActivity(new Intent("hand".equals(ask.getString("op")) ? android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS : android.provider.Settings.ACTION_SETTINGS));
+                } catch (android.content.ActivityNotFoundException none) {
+                    fail(back, "none");
+                }
+                break;
+            case "type-here":
+                page.requestFocus();
+                page.postDelayed(() -> getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(page, 0), 60);
+                break;
+            case "homes":
+            case "home-pair":
+            case "home-give":
+                if (big) {
+                    fail(back, "op");
+                    break;
+                }
+                work.execute(() -> {
+                    try {
+                        if ("homes".equals(ask.getString("op"))) back.put("list", far.homes(ask.optBoolean("look")));
+                        else if ("home-pair".equals(ask.getString("op"))) back.put("home", far.pair(ask));
+                        else back.put("ids", far.give(ask.getJSONArray("what")).getJSONObject("ids"));
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        String m = String.valueOf(e.getMessage());
+                        fail(back, m.matches("code|busy|shut|address|gone|none") ? m : "line");
+                    }
+                    say(to, back);
+                });
+                return;
+            case "home-open":
+                if (!big) far.open(ask.getString("home"));
+                break;
+            case "home-close":
+                if (!big) far.close();
+                break;
+            case "home-part":
+                if (!big) far.part(ask.getString("home"));
+                break;
+            case "home-tell":
+                if (!big) far.tell(ask.getString("text"));
+                break;
+            case "buzz": {
+                String k = ask.optString("k");
+                page.performHapticFeedback("no".equals(k) ? Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.REJECT : android.view.HapticFeedbackConstants.LONG_PRESS : "done".equals(k) ? Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.VIRTUAL_KEY : android.view.HapticFeedbackConstants.CLOCK_TICK);
+                break;
+            }
             case "leave":
                 moveTaskToBack(true);
                 break;
@@ -538,6 +664,47 @@ public final class MainActivity extends Activity {
         return false;
     }
 
+    /** The keys of a television, by the names that the page and the phones of the person have for them. */
+    private static final Map<Integer, String> NAMES = new HashMap<>();
+
+    static {
+        int[] codes = {19, 20, 21, 22, 23, 66, 160, 96, 4, 111, 97, 82, 126, 127, 85, 90, 89, 87, 88, 166, 167, 86};
+        String[] names = {"up", "down", "left", "right", "ok", "ok", "ok", "ok", "back", "back", "back", "menu", "play", "pause", "toggle", "forward", "rewind", "next", "previous", "channel_up", "channel_down", "pause"};
+        for (int i = 0; i < codes.length; i++) NAMES.put(codes[i], names[i]);
+        for (int i = 0; i < 10; i++) {
+            NAMES.put(android.view.KeyEvent.KEYCODE_0 + i, String.valueOf(i));
+            NAMES.put(android.view.KeyEvent.KEYCODE_NUMPAD_0 + i, String.valueOf(i));
+        }
+    }
+
+    /** Every key goes to the page by its name, the same way as one from a phone. The letters of a keyboard stay what they are. */
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent press) {
+        String name = big && line != null && !writing ? NAMES.get(press.getKeyCode()) : null;
+        if (name == null) return super.dispatchKeyEvent(press);
+        if ("ok".equals(name)) {
+            // Held down it is another key, so it counts when it is let go.
+            if (press.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                if (press.getRepeatCount() == 0) pressed = press.getEventTime();
+                else if (pressed > 0 && press.getEventTime() - pressed > 560) {
+                    pressed = 0;
+                    tell("key", "hold");
+                }
+            } else if (pressed > 0) {
+                pressed = 0;
+                tell("key", "ok");
+            }
+            return true;
+        }
+        if (press.getAction() != android.view.KeyEvent.ACTION_DOWN) return true;
+        boolean way = name.matches("up|down|left|right|forward|rewind|channel_up|channel_down");
+        // A box may send forty of them in a second, and the page takes ten.
+        if (press.getRepeatCount() > 0 && (!way || press.getEventTime() - pressed < 95)) return true;
+        pressed = way ? press.getEventTime() : 0;
+        tell("key", name);
+        return true;
+    }
+
     /** The keys at the side of the phone turn the television up and down while it has the film. */
     @Override
     public boolean onKeyDown(int key, android.view.KeyEvent press) {
@@ -562,7 +729,7 @@ public final class MainActivity extends Activity {
 
     /** The part of the page that the film shows through. Without a size it is all of it. */
     private void place(JSONObject at) {
-        float one = getResources().getDisplayMetrics().density;
+        float one = big && frame.getWidth() > 0 ? frame.getWidth() / 960f : getResources().getDisplayMetrics().density;
         FrameLayout.LayoutParams all = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
         if (at.optDouble("w", 0) > 0) {
             all = new FrameLayout.LayoutParams((int) Math.round(at.optDouble("w") * one), (int) Math.round(at.optDouble("h") * one), Gravity.TOP | Gravity.LEFT);
@@ -646,11 +813,14 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         shown = true;
+        // The phones see the page again, and no longer the other app.
+        if (big && hub.known()) tell("far", "{\"op\":\"hello\"}");
     }
 
     @Override
     protected void onStop() {
         shown = false;
+        if (big) hub.away();
         // Nobody sees the film any more: no small window took it over.
         player.pause();
         super.onStop();
@@ -725,15 +895,27 @@ public final class MainActivity extends Activity {
     protected void onNewIntent(Intent from) {
         super.onNewIntent(from);
         String text = invitation(from);
+        if (big && line != null && from.getStringExtra("go") != null) {
+            tell("begin", from.getStringExtra("go"));
+            return;
+        }
         if (text.isEmpty()) return;
         if (line != null) tell("link", text);
         else link = text;
     }
 
+    private String begin = "";
+
+    /** The first screen of the television says which of the begun films goes on. The page looks for it among its own. */
+    private void begin(Intent from) {
+        String go = from == null ? null : from.getStringExtra("go");
+        begin = go == null ? "" : go.substring(0, Math.min(400, go.length()));
+    }
+
     /* ---- back ---- */
 
     private void goBack() {
-        if (line != null) tell("back", "");
+        if (line != null) tell(big ? "key" : "back", big ? "back" : "");
         else moveTaskToBack(true);
     }
 
@@ -935,6 +1117,8 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         unregisterReceiver(keys);
+        if (big) hub.ear(null);
+        else far.ear(null);
         saves.hear(null);
         voice.close();
         player.stop();

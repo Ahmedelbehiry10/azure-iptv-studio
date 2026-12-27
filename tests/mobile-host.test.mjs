@@ -19,7 +19,7 @@ test('the server of the evenings is kept only when it works, and its key stays w
 });
 test('the shell on Android keeps the key locked, and sends it to its own address only',()=>{
  const c=java('Cloud');assert.match(c,/Accounts\.lock\(c\.toString\(\)\)/);assert.match(c,/setInstanceFollowRedirects\(false\)/);assert.match(c,/"https"\.equals\(to\.getProtocol\(\)\)/);
- assert.equal(c.match(/getString\("key"\)/g).length,3);assert.doesNotMatch(c.slice(c.indexOf('JSONObject told('),c.indexOf('void forget')),/put\("key"[^)]*\)\s*\.put\("used"/);
+ /* The fourth is `take`: the key that a phone sends to the television of the same person, behind the lock of Wire.java. */assert.equal(c.match(/getString\("key"\)/g).length,4);assert.doesNotMatch(c.slice(c.indexOf('JSONObject told('),c.indexOf('void forget')),/put\("key"[^)]*\)\s*\.put\("used"/);
  assert.match(java('MainActivity'),/near\.front = "https:\/\/" \+ HOST \+ "\/near"/);
 });
 test('every file that the page of the host asks for goes into the app',()=>{

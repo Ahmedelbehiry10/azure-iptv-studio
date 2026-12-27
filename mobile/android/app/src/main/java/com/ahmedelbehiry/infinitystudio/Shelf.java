@@ -1,0 +1,54 @@
+package com.ahmedelbehiry.infinitystudio;
+
+import android.content.ContentProvider;
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.database.MatrixCursor;
+import android.net.Uri;
+
+import org.json.JSONException;
+
+/** What the first screen of the television shows of this app: the look, the films that were begun, the next match and the order of the apps. Only an app with the same signature reads it. */
+public final class Shelf extends ContentProvider {
+    static final Uri AT = Uri.parse("content://com.ahmedelbehiry.infinitystudio.shelf/now");
+
+    @Override
+    public boolean onCreate() {
+        return true;
+    }
+
+    @Override
+    public Cursor query(Uri from, String[] what, String which, String[] with, String order) {
+        MatrixCursor one = new MatrixCursor(new String[]{"text"});
+        try {
+            one.addRow(new Object[]{Hub.of(getContext()).shelf()});
+        } catch (JSONException broken) {
+            one.addRow(new Object[]{"{}"});
+        }
+        one.setNotificationUri(getContext().getContentResolver(), AT);
+        return one;
+    }
+
+    @Override
+    public String getType(Uri of) {
+        return "vnd.android.cursor.item/shelf";
+    }
+
+    @Override
+    public Uri insert(Uri to, ContentValues what) {
+        return null;
+    }
+
+    @Override
+    public int delete(Uri from, String which, String[] with) {
+        return 0;
+    }
+
+    @Override
+    public int update(Uri at, ContentValues what, String which, String[] with) {
+        // The person made the launcher their first screen.
+        if (what == null || what.getAsBoolean("front") == null) return 0;
+        Hub.of(getContext()).front(what.getAsBoolean("front"));
+        return 1;
+    }
+}
