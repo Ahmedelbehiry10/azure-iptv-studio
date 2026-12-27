@@ -11,7 +11,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  <div class="keys" dir="ltr"></div><div class="mid" role="status"><strong></strong><p></p><div></div></div>
  <div class="under"><div class="asks"></div><div class="line" dir="ltr"><span class="at"></span><div class="track"><div class="on"></div><input type="range" min="0" max="1000" value="0" aria-label="مكان الفيلم"><i></i></div><span class="end"></span></div>
  <div class="call g"><button type="button" class="open"><span class="faces"></span><span class="word">المكالمة</span></button><span class="hand"></span><span class="slot"></span></div></div>
- <div class="talk" role="log" tabindex="0"></div><div class="moods g"></div><div class="float" aria-hidden="true"></div><div class="fly" aria-hidden="true"></div>
+ <div class="talk" role="log" tabindex="0"></div><div class="float" aria-hidden="true"></div><div class="fly" aria-hidden="true"></div>
  <div class="write"><div class="names g" hidden></div><div class="emoji g" hidden></div><form class="box g"><input type="text" maxlength="240" autocomplete="off" enterkeyhint="send" aria-label="رسالة للغرفة" placeholder="اكتب للغرفة"></form>
  <div class="tape g" hidden><i></i><b dir="ltr">0:00</b><span class="wave" dir="ltr"></span></div><button type="button" class="round mic"></button><input type="file" accept="image/*" hidden></div>`;
  const $=s=>root.querySelector(s),body=document.body,log=$('.talk'),input=$('form input'),mid=$('.mid'),seek=$('.track input'),send_=$('.mic'),form=$('form'),tapeBox=$('.tape'),picker=$('[type=file]'),names=$('.names'),emoji=$('.emoji');
@@ -19,7 +19,6 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  const [lead,tail]=root.querySelectorAll('.ends');lead.append(round('home','اخرج من السهرة',()=>ask()));if(boss)lead.append(round('link','ادعي حد',()=>change('invite')));const chatKey=round('chat','اخفي الشات',()=>change('chat'),'g chat-key');tail.append(round('glass','الشات شفاف فوق الفيلم',()=>change('tall'),'g over-key'),chatKey);$('.line').append(button('tool full','شاشة كاملة','full',()=>change('full')));let unseen=0;
  const chatMoved=()=>{const off=body.classList.contains('is-bare');chatKey.innerHTML=icon(off?'nochat':'chat');chatKey.setAttribute('aria-label',off?'اظهر الشات':'اخفي الشات');unseen=0;chatKey.dataset.n='';if(!off)requestAnimationFrame(()=>{log.scrollTop=log.scrollHeight;});};
  const keys=$('.keys'),play=round('play','تشغيل',()=>toggle(),'g play');keys.append(round('back','رجوع 10 ثواني',()=>jump(-10),'jump'),play,round('next','تقديم 10 ثواني',()=>jump(10),'jump'));
- for(const m of MOODS)$('.moods').append(button('',m,'',()=>send({op:'react',text:m})));
  const hand=$('.hand'),need=n=>()=>state?n():null,pollKey=button('tool','التصويت والطلبات','vote',need(()=>polls())),crowdKey=button('tool','اللي في الغرفة','people',need(()=>crew()));const nextKey=button('tool','اللي جاي','list',need(()=>line_()));hand.append(nextKey,pollKey,crowdKey,button('tool','الخريطة','globe',need(()=>map())),button('tool i-of-sound','الصوت والمايك','sound',need(()=>openCall())));
  const smile=button('tool','إيموجي','smile',()=>openEmoji(emoji.hidden)),image=button('tool','ابعت صورة','image',()=>picker.click());form.append(image,smile);
  const drop=button('tool','امسح التسجيل','bin',()=>{tape?.cancel();recording(false);});tapeBox.append(drop);
