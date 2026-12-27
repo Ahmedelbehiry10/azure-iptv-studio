@@ -156,9 +156,9 @@ public final class MainActivity extends Activity {
                     return shown && line != null;
                 }
             });
-            // The hand is of use on televisions only, so no phone lists it.
-            getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(this, Hand.class), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
         } else {
+            // The hand is of use on televisions only, so a phone takes it off its list. It is not the television that puts it on: Android would not look at its list again before the next start.
+            getPackageManager().setComponentEnabledSetting(new android.content.ComponentName(this, Hand.class), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
             far = Far.of(this);
             far.ear(this::tell);
         }

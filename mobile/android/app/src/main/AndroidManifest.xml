@@ -92,10 +92,10 @@
             android:name=".FarService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
-        <!-- MainActivity turns it on on a television. The person allows it in the settings there. -->
+        <!-- The person allows it once in the settings of a television. MainActivity turns it off on a phone. -->
         <service
             android:name=".Hand"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:label="Infinity Studio"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
