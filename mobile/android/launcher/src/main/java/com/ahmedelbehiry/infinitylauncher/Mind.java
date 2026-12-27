@@ -164,11 +164,11 @@ final class Mind {
         l.view.setClipChildren(false);
         l.view.setElevation(44 * home.u);
         int night = home.look.night & 0xffffff;
-        l.view.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xff000000 | night, 0xff000000 | night, 0xe0000000 | night, 0x59000000 | night}));
+        l.view.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xf5000000 | night, 0xf2000000 | night, 0xe8000000 | night, 0xdc000000 | night}));
         l.inside = new FrameLayout(home);
         l.inside.setClipChildren(false);
         orb = new Orb(home, home.own.on("motion", true), true);
-        home.put(l.inside, orb, 770, 214, 380, 380);
+        home.put(l.inside, orb, 670, 34, 580, 580);
         answer = home.text(home.bold, 46, home.look.text);
         answer.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
         answer.setMaxLines(1);
@@ -191,8 +191,8 @@ final class Mind {
         type.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         GradientDrawable board = new GradientDrawable();
         board.setColor(home.look.field);
-        board.setCornerRadius(home.look.round * home.u);
-        board.setStroke(Math.round(3 * home.u), home.look.accent);
+        board.setCornerRadius(38 * home.u);
+        board.setStroke(Math.round(3 * home.u), home.look.gold);
         type.setBackground(board);
         type.setVisibility(View.GONE);
         type.setOnEditorActionListener((v, how, key) -> {

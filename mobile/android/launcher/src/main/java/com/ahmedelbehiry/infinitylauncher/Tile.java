@@ -26,17 +26,19 @@ final class Tile extends FrameLayout {
     java.util.function.IntConsumer turn;
     private TextView state;
     private boolean line;
-    private float gone;
-    private View past;
     private final FrameLayout face;
-    private final View ring;
+    private final Edge edge = new Edge();
     private final TextView words;
     private final TextView below;
     private final GradientDrawable ground = new GradientDrawable();
     private Look look;
     private final boolean key;
-    private boolean bare, hung;
-    private View under, bar;
+    private boolean bare, hung, here, named;
+    /** The ground of an app whose sign brings none. */
+    private int[] coat;
+    private float high, unit = 1;
+    private View bar;
+    private ImageView thumb;
     private Switch switched;
 
     /** The small sign at the end of a line that says whether a thing is on. */
@@ -54,12 +56,84 @@ final class Tile extends FrameLayout {
         protected void onDraw(android.graphics.Canvas c) {
             boolean lit = Tile.this.isFocused();
             float w = getWidth(), h = getHeight(), r = h / 2;
-            pen.setColor(yes ? lit ? look.on : look.accent : (lit ? look.on : look.text) & 0xffffff | 0x48000000);
+            pen.setColor(yes ? look.gold : (lit ? look.on : look.text) & 0xffffff | 0x48000000);
             c.drawRoundRect(0, 0, w, h, r, r, pen);
-            pen.setColor(yes ? lit ? look.fill : look.night : 0xffffffff);
+            pen.setColor(0xffffffff);
             boolean end = yes != (getLayoutDirection() == LAYOUT_DIRECTION_RTL);
             c.drawCircle(end ? w - r : r, r, r - 5 * u, pen);
         }
+    }
+
+    /** The thin line round a card, and the light that runs over it once when it is lit. */
+    private final class Edge extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG), light = new android.graphics.Paint();
+        private float part = 1, wide;
+        private android.animation.ValueAnimator going;
+
+        void run() {
+            if (going == null) {
+                going = android.animation.ValueAnimator.ofFloat(0, 1).setDuration(720);
+                going.setInterpolator(new android.view.animation.DecelerateInterpolator());
+                going.addUpdateListener(a -> {
+                    part = (float) a.getAnimatedValue();
+                    invalidateSelf();
+                });
+            }
+            going.cancel();
+            going.setStartDelay(50);
+            going.start();
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas c) {
+            float w = getBounds().width(), h = getBounds().height(), half = 0.75f * unit;
+            if (part > 0 && part < 1) {
+                float band = w * 0.36f;
+                if (wide != band) {
+                    wide = band;
+                    light.setShader(new android.graphics.LinearGradient(0, 0, band, 0, new int[]{0x00ffffff, 0x47ffffff, 0x00ffffff}, null, android.graphics.Shader.TileMode.CLAMP));
+                }
+                c.save();
+                c.translate(-band - h * 0.3f + (w + band * 2 + h * 0.3f) * part, 0);
+                c.skew(-0.28f, 0);
+                c.drawRect(0, 0, band, h, light);
+                c.restore();
+            }
+            if (look == null) return;
+            pen.setStyle(android.graphics.Paint.Style.STROKE);
+            pen.setStrokeWidth(1.5f * unit);
+            pen.setColor(look.line());
+            c.drawRoundRect(half, half, w - half, h - half, round(), round(), pen);
+        }
+
+        @Override
+        public void setAlpha(int a) {
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter f) {
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /** Keys are round at their ends, lines and cards are not. */
+    private float round() {
+        return key && (!line || bare) ? high / 2 : (key ? 22 : look.round) * unit;
+    }
+
+    /** It gives way under the finger. */
+    void press() {
+        face.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80).withEndAction(() -> face.animate().scaleX(1).scaleY(1).setDuration(160).setInterpolator(EASE).start()).start();
+    }
+
+    /** Nothing lies further on that side. */
+    void bump(int x, int y) {
+        face.animate().translationX(x * 14 * unit).translationY(y * 9 * unit).setDuration(90).withEndAction(() -> face.animate().translationX(0).translationY(0).setDuration(200).setInterpolator(EASE).start()).start();
     }
 
     /** Without a ground of its own until it is lit: the signs and the names in the bar. */
@@ -77,8 +151,22 @@ final class Tile extends FrameLayout {
     }
 
     void glow(boolean on) {
-        ring.animate().alpha(on ? 1 : 0).setDuration(110).start();
-        below.animate().alpha(on ? 1 : 0).setDuration(170).start();
+        if (on && !glows) edge.run();
+        glows = on;
+        rise(on);
+    }
+
+    private boolean glows;
+
+    /** Cards stand a little over the page, and what is lit stands higher. */
+    private void rise(boolean on) {
+        if (!key && look != null) face.setElevation((on ? 26 : look.pale() ? 5 : 0) * unit);
+    }
+
+    /** Its name is always under it. */
+    Tile named() {
+        named = true;
+        return this;
     }
 
     void toggle(boolean yes, float u, String said) {
@@ -93,20 +181,14 @@ final class Tile extends FrameLayout {
         setContentDescription(name + ", " + said);
     }
 
-    /** The page that is open has a line under its name. */
-    void here(boolean yes, float u, float w) {
-        if (under == null) {
-            under = new View(getContext());
-            LayoutParams at = new LayoutParams(Math.round((w - 52) * u), Math.round(3 * u), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            at.bottomMargin = Math.round(4 * u);
-            face.addView(under, at);
-        }
-        under.setTag(yes);
+    /** The page that is open, or the part of a list that is shown. */
+    void here(boolean yes) {
+        here = yes;
     }
 
     /** The one that is chosen among several. */
     void chosen(int colour, float u) {
-        ground.setStroke(Math.round(3 * u), colour);
+        ground.setStroke(Math.round(2.5f * u), colour);
     }
 
     void level(float part, float u, float w) {
@@ -114,7 +196,7 @@ final class Tile extends FrameLayout {
             bar = new View(getContext());
             face.addView(bar, new LayoutParams(Math.round(w * u), Math.round(6 * u), Gravity.START | Gravity.BOTTOM));
         }
-        bar.setBackgroundColor(isFocused() ? look.on : look.accent);
+        bar.setBackgroundColor(look.gold);
         bar.setPivotX(getLayoutDirection() == LAYOUT_DIRECTION_RTL ? w * u : 0);
         bar.animate().scaleX(Math.max(0, Math.min(1, part))).setDuration(120).start();
     }
@@ -129,46 +211,130 @@ final class Tile extends FrameLayout {
         return face;
     }
 
-    /** A picture of a film: cut to the tile, but never through the faces, which stand high in a poster. */
-    void film(android.graphics.Bitmap b, float u, float w, float h) {
-        ImageView v = new ImageView(getContext());
-        v.setScaleType(ImageView.ScaleType.MATRIX);
-        android.graphics.Matrix m = new android.graphics.Matrix();
-        float scale = Math.max(w * u / b.getWidth(), h * u / b.getHeight());
-        m.setScale(scale, scale);
-        m.postTranslate((w * u - b.getWidth() * scale) / 2, (h * u - b.getHeight() * scale) * 0.22f);
-        v.setImageMatrix(m);
-        v.setImageBitmap(b);
-        v.setAlpha(0f);
-        v.animate().alpha(1).setDuration(260).start();
-        face.addView(v, 0, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
-        if (words.getVisibility() != GONE) words.setVisibility(INVISIBLE);
-    }
-
-    /** The name at the foot of a picture, on a shade that lets it be read. */
-    void cap(String title, String small, Typeface bold, Typeface plain, float u) {
-        android.widget.LinearLayout foot = new android.widget.LinearLayout(getContext());
-        foot.setGravity(Gravity.BOTTOM);
-        foot.setPadding(Math.round(20 * u), 0, Math.round(20 * u), Math.round(18 * u));
-        foot.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xe0000000, 0}));
+    /** A film that was begun: its whole poster where reading begins, its name beside it, and how far it went. */
+    void story(String title, String small, float part, Typeface bold, Typeface plain, float u, float w, float h) {
+        words.setVisibility(GONE);
+        below.setText("");
+        thumb = new ImageView(getContext());
+        thumb.setBackgroundColor(0x14808080);
+        face.addView(thumb, new LayoutParams(Math.round(110 * u), LayoutParams.MATCH_PARENT, Gravity.START));
+        android.widget.LinearLayout side = new android.widget.LinearLayout(getContext());
+        side.setOrientation(android.widget.LinearLayout.VERTICAL);
+        side.setGravity(Gravity.CENTER_VERTICAL);
+        side.setPaddingRelative(Math.round(20 * u), 0, Math.round(22 * u), 0);
         for (int i = 0; i < 2; i++) {
             TextView t = new TextView(getContext());
             t.setText(i == 0 ? title : small);
             t.setTypeface(i == 0 ? bold : plain);
             t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (i == 0 ? 25 : 21) * u);
-            t.setTextColor(i == 0 ? 0xffffffff : 0xdcffffff);
-            t.setSingleLine(true);
+            t.setMaxLines(i == 0 ? 2 : 1);
             t.setIncludeFontPadding(false);
-            t.setTextAlignment(i == 0 ? TEXT_ALIGNMENT_VIEW_START : TEXT_ALIGNMENT_VIEW_END);
-            if (i == 1) t.setPaddingRelative(Math.round(14 * u), 0, 0, 0);
+            t.setTextAlignment(TEXT_ALIGNMENT_VIEW_START);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-            foot.addView(t, new android.widget.LinearLayout.LayoutParams(i == 0 ? 0 : LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, i == 0 ? 1 : 0));
+            android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+            if (i == 1) at.topMargin = Math.round(6 * u);
+            side.addView(t, at);
+            if (i == 0) lead = t;
+            else tail = t;
         }
-        face.addView(foot, new LayoutParams(LayoutParams.MATCH_PARENT, Math.round(100 * u), Gravity.BOTTOM));
-        words.setVisibility(GONE);
-        below.setText("");
+        gone = new Gone(getContext(), part);
+        android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.round(6 * u));
+        at.topMargin = Math.round(14 * u);
+        side.addView(gone, at);
+        LayoutParams rest = new LayoutParams(Math.round((w - 110) * u), LayoutParams.MATCH_PARENT, Gravity.END);
+        face.addView(side, rest);
         setContentDescription(title + ", " + small);
+    }
+
+    private TextView lead, tail;
+    private Gone gone;
+
+    /** How much of a film is gone. */
+    static final class Gone extends View {
+        private final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float part;
+        int ground, colour;
+
+        Gone(Context app, float part) {
+            super(app);
+            this.part = part;
+        }
+
+        void part(float p) {
+            part = p;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            float w = getWidth(), h = getHeight(), to = Math.max(h, w * Math.max(0, Math.min(1, part)));
+            pen.setColor(ground);
+            c.drawRoundRect(0, 0, w, h, h / 2, h / 2, pen);
+            if (part <= 0) return;
+            pen.setColor(colour);
+            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            c.drawRoundRect(rtl ? w - to : 0, 0, rtl ? w : to, h, h / 2, h / 2, pen);
+        }
+    }
+
+    /** The poster of that film, cut a little at its foot and never through the faces. */
+    void film(android.graphics.Bitmap b, float u, float h) {
+        if (thumb == null) return;
+        float w = 110 * u, scale = Math.max(w / b.getWidth(), h * u / b.getHeight());
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setScale(scale, scale);
+        m.postTranslate((w - b.getWidth() * scale) / 2, (h * u - b.getHeight() * scale) * 0.2f);
+        thumb.setScaleType(ImageView.ScaleType.MATRIX);
+        thumb.setImageMatrix(m);
+        thumb.setImageBitmap(b);
+        thumb.setAlpha(0f);
+        thumb.animate().alpha(1).setDuration(260).start();
+    }
+
+    /** An app that brings a small sign and no banner: its sign and its name, on a ground of its own colour. */
+    void app(Drawable icon, int[] coat, boolean white, float u) {
+        this.coat = coat;
+        sign = icon;
+        android.widget.LinearLayout in = new android.widget.LinearLayout(getContext());
+        in.setGravity(Gravity.CENTER);
+        in.setPadding(Math.round(16 * u), 0, Math.round(16 * u), 0);
+        ImageView v = new ImageView(getContext());
+        Drawable d = icon.getConstantState() == null ? icon : icon.getConstantState().newDrawable().mutate();
+        if (white) d.setTint(0xffffffff);
+        v.setImageDrawable(d);
+        int side = Math.round((white ? 38 : 62) * u);
+        in.addView(v, side, side);
+        TextView t = new TextView(getContext());
+        t.setText(name);
+        t.setTypeface(words.getTypeface());
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (name.length() > 9 ? 23 : 27) * u);
+        t.setTextColor(0xffffffff);
+        t.setIncludeFontPadding(false);
+        t.setMaxLines(name.indexOf(' ') > 0 ? 2 : 1);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        t.setPaddingRelative(Math.round(12 * u), 0, 0, 0);
+        in.addView(t, new android.widget.LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        face.addView(in, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        words.setVisibility(GONE);
+    }
+
+    /** The app that this screen belongs to. */
+    void own(Drawable logo, float u) {
+        coat = new int[]{0xff3d2e14, 0xff0d0b08};
+        sign = logo;
+        ImageView v = new ImageView(getContext());
+        v.setImageDrawable(logo);
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int gap = Math.round(24 * u);
+        v.setPadding(gap, 0, gap, 0);
+        face.addView(v, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        words.setVisibility(GONE);
+    }
+
+    int coat() {
+        return coat == null ? 0 : coat[0];
     }
 
     /** `key` is a button: lit it takes the colour of the look. An app keeps its sign, grows, and shows its name below. */
@@ -192,7 +358,6 @@ final class Tile extends FrameLayout {
         face = new FrameLayout(app);
         face.setBackground(ground);
         face.setClipToOutline(true);
-        ring = new View(app);
         words = new TextView(app);
         words.setText(name);
         words.setTypeface(bold);
@@ -230,42 +395,44 @@ final class Tile extends FrameLayout {
     }
 
     void lay(float u, float w, float h) {
-        int gap = Math.round(8 * u), iw = Math.round(w * u), ih = Math.round(h * u);
+        int iw = Math.round(w * u), ih = Math.round(h * u);
+        unit = u;
+        high = ih;
         addView(face, new LayoutParams(iw, ih));
-        LayoutParams around = new LayoutParams(iw + gap * 2, ih + gap * 2);
-        around.leftMargin = around.topMargin = -gap;
-        ring.setAlpha(0);
-        addView(ring, around);
         if (key) return;
-        ring.bringToFront();
         LayoutParams low = new LayoutParams(iw, LayoutParams.WRAP_CONTENT);
-        low.topMargin = ih + Math.round(20 * u);
+        low.topMargin = ih + Math.round(18 * u);
         addView(below, low);
     }
 
     void dress(Look look, float u) {
         this.look = look;
-        ground.setColor(bare ? 0 : key ? look.field & 0xffffff | 0xe6000000 : look.field);
-        ground.setCornerRadius(look.round * u);
-        GradientDrawable line = new GradientDrawable();
-        line.setStroke(Math.round(4 * u), look.text);
-        line.setCornerRadius((look.round + 8) * u);
-        ring.setBackground(line);
+        unit = u;
+        if (coat != null) {
+            ground.setOrientation(GradientDrawable.Orientation.TL_BR);
+            ground.setColors(coat);
+        } else ground.setColor(bare ? 0 : key && !line ? Look.mix(look.night, look.text, 0.12f) : look.field);
+        ground.setCornerRadius(round());
+        if (!bare && (line || !key)) face.setForeground(edge);
         words.setTextColor(look.text);
-        below.setTextColor(look.text);
+        if (lead != null) {
+            lead.setTextColor(look.text);
+            tail.setTextColor(look.soft);
+            gone.ground = Look.mix(look.field, look.text, 0.13f);
+            gone.colour = look.gold;
+        }
+        rise(isFocused());
         light(isFocused(), false);
     }
 
-    /** A banner fills the tile. An icon stands on it alone, and its name is below. */
-    void picture(Drawable d, boolean fills, float u) {
+    /** A banner fills the tile. */
+    void picture(Drawable d) {
         sign = d;
         ImageView v = new ImageView(getContext());
         v.setImageDrawable(d.getConstantState() == null ? d : d.getConstantState().newDrawable().mutate());
-        v.setScaleType(fills ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
-        int side = Math.round(96 * u);
-        face.addView(v, fills ? new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT) : new LayoutParams(side, side, Gravity.CENTER));
+        v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        face.addView(v, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         words.setVisibility(GONE);
-        if (past != null) past.bringToFront();
     }
 
     void mark(Drawable icon, float u) {
@@ -314,45 +481,31 @@ final class Tile extends FrameLayout {
         words.setCompoundDrawablePadding(Math.round(18 * u));
     }
 
-    /** A long name in a small tile stays on one line. */
-    void small(float size, float u) {
-        words.setMaxLines(1);
-        words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * u);
-    }
-
     void state(String now) {
         if (state == null) return;
         state.setText(now);
         setContentDescription(now.isEmpty() ? name : name + ", " + now);
     }
 
-    /** How much of a film is gone, as a line at the foot of its poster. */
-    void past(float part, int colour, float u, float w) {
-        gone = part;
-        past = new View(getContext());
-        past.setBackgroundColor(colour);
-        face.addView(past, new LayoutParams(Math.round(w * u * Math.min(1, gone)), Math.round(7 * u), Gravity.START | Gravity.BOTTOM));
-    }
-
     private void light(boolean on, boolean soft) {
         if (look == null) return;
         if (key) {
-            ground.setColor(on ? look.fill : bare ? 0 : look.field & 0xffffff | 0xe6000000);
-            boolean here = under != null && Boolean.TRUE.equals(under.getTag());
+            int calm = bare ? line && here ? look.field : 0 : line ? look.field : Look.mix(look.night, look.text, 0.12f);
+            ground.setColor(on ? look.fill : calm);
             words.setTextColor(on ? look.on : bare && !here ? look.soft : look.text);
-            if (under != null) under.setBackgroundColor(here && !on ? look.accent : 0);
             if (switched != null) switched.invalidate();
-            if (bar != null) bar.setBackgroundColor(on ? look.on : look.accent);
-            words.setCompoundDrawableTintList(ColorStateList.valueOf(on ? look.on : line ? look.accent : bare ? look.soft : look.text));
+            words.setCompoundDrawableTintList(ColorStateList.valueOf(on ? look.on : line && !bare ? look.accent : bare && line && !here ? look.soft : look.text));
             if (state != null) state.setTextColor(on ? look.on : look.soft);
+        } else {
+            below.setAlpha(named ? 1 : 0);
+            below.setTextColor(on ? look.text : look.soft);
         }
         if (hung) return;
-        float grown = on ? line ? 1.02f : key ? 1.04f : 1.07f : 1;
-        long ms = soft ? 170 : 0;
-        animate().scaleX(grown).scaleY(grown).setDuration(ms).setInterpolator(EASE).start();
-        ring.animate().alpha(on ? 1 : 0).setDuration(soft ? 110 : 0).start();
-        below.animate().alpha(on ? 1 : 0).setDuration(ms).start();
+        float grown = on ? line ? 1.018f : key ? 1.05f : 1.07f : 1;
+        animate().scaleX(grown).scaleY(grown).setDuration(soft ? 180 : 0).setInterpolator(EASE).start();
         setElevation(on ? 12 : 0);
+        rise(on);
+        if (on && soft && !key) edge.run();
     }
 
     @Override

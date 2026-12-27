@@ -63,22 +63,25 @@ final class Control {
             float w = getWidth(), h = getHeight();
             boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
             c.drawColor(look.night);
-            float side = 30 * u;
-            bar(c, rtl, w, side, 34 * u, 150 * u, 14 * u, look.fill);
-            bar(c, rtl, w, side, 62 * u, 210 * u, 9 * u, look.soft);
-            for (int i = 0; i < 4; i++) bar(c, rtl, w, side + i * 92 * u, 96 * u, 80 * u, 46 * u, i == 1 ? look.fill : look.field);
+            float side = 26 * u, far = rtl ? 26 * u : w - 100 * u;
+            bar(c, rtl, w, side, 28 * u, 150 * u, 15 * u, look.text);
+            bar(c, rtl, w, side, 54 * u, 100 * u, 9 * u, look.soft);
+            pen.setShader(new android.graphics.LinearGradient(0, 22 * u, 74 * u, 108 * u, 0xffffcf7a, 0xffb5502a, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRoundRect(far, 22 * u, far + 74 * u, 108 * u, 9 * u, 9 * u, pen);
+            pen.setShader(null);
+            for (int i = 0; i < 4; i++) bar(c, rtl, w, side + i * 94 * u, 124 * u, 80 * u, 36 * u, i == 0 ? look.gold : look.field);
             pen.setColor(look.text);
             pen.setTextSize(27 * u);
             pen.setTextAlign(rtl ? Paint.Align.RIGHT : Paint.Align.LEFT);
-            c.drawText(name, rtl ? w - side : side, h - 26 * u, pen);
+            c.drawText(name, rtl ? w - side : side, h - 20 * u, pen);
             if (!yes) return;
             float x = rtl ? 40 * u : w - 40 * u;
-            pen.setColor(look.fill);
-            c.drawCircle(x, h - 36 * u, 18 * u, pen);
-            pen.setColor(look.on);
+            pen.setColor(look.gold);
+            c.drawCircle(x, h - 28 * u, 17 * u, pen);
+            pen.setColor(0xff1b1306);
             pen.setStrokeWidth(4 * u);
-            c.drawLine(x - 8 * u, h - 36 * u, x - 2 * u, h - 29 * u, pen);
-            c.drawLine(x - 2 * u, h - 29 * u, x + 9 * u, h - 43 * u, pen);
+            c.drawLine(x - 8 * u, h - 28 * u, x - 2 * u, h - 21 * u, pen);
+            c.drawLine(x - 2 * u, h - 21 * u, x + 9 * u, h - 35 * u, pen);
         }
 
         private void bar(Canvas c, boolean rtl, float w, float start, float y, float wide, float tall, int colour) {
@@ -216,7 +219,7 @@ final class Control {
         y = 184;
         String now = PARTS[part];
         for (int i = 0; i < cats.length; i++) {
-            cats[i].here(i == part, home.u, 430);
+            cats[i].here(i == part);
             cats[i].dress(home.look, home.u);
         }
         sign.setImageDrawable(home.sign(SIGNS[part]));
@@ -383,8 +386,7 @@ final class Control {
         Home.Layer l = home.sheet("hello", home.say("hello"), 0);
         looks(l.inside, l, 500, 380, 447, name -> {
             home.choose("look", name);
-            home.redraw(null);
-            then.run();
+            home.redraw(then);
         });
         home.show(l, l.tiles.get(0), 0);
     }

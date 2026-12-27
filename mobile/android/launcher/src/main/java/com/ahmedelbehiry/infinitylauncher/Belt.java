@@ -10,12 +10,13 @@ import java.util.List;
 
 /** The apps under the display, on a belt without an end: it turns to either side, and the one in the middle is the one that opens. */
 final class Belt extends FrameLayout {
-    private static final int W = 236, H = 133, STEP = 252, SEEN = 5;
+    private static final int W = 236, H = 133, STEP = 262, SEEN = 5;
     private final float u;
     private final int way;
     private List<Tile> tiles = new ArrayList<>();
     private int count, at;
-    private float stands;
+    private float stands, up;
+    private ValueAnimator rising;
     private ValueAnimator going;
     Runnable lit, open;
 
@@ -82,10 +83,9 @@ final class Belt extends FrameLayout {
             }
             t.setVisibility(VISIBLE);
             t.setTranslationX(middle + way * d * STEP * u);
-            float size = far < 1 ? 1.12f - 0.155f * far : 1 - 0.035f * far;
+            float size = 1 + 0.08f * up * Math.max(0, 1 - far);
             t.setScaleX(size);
             t.setScaleY(size);
-            t.setAlpha(1 - 0.12f * far);
             t.setElevation(far < 0.5f ? 8 * u : 0);
         }
     }
@@ -126,6 +126,13 @@ final class Belt extends FrameLayout {
     protected void onFocusChanged(boolean on, int way, android.graphics.Rect from) {
         super.onFocusChanged(on, way, from);
         light();
+        if (rising != null) rising.cancel();
+        rising = ValueAnimator.ofFloat(up, on ? 1 : 0).setDuration(200);
+        rising.addUpdateListener(a -> {
+            up = (float) a.getAnimatedValue();
+            place();
+        });
+        rising.start();
         if (on && lit != null) lit.run();
     }
 

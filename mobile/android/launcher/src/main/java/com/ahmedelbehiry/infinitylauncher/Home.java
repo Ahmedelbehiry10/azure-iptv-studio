@@ -97,6 +97,7 @@ public final class Home extends Activity {
         FrameLayout view, inside;
         List<Tile> tiles = new ArrayList<>();
         View back;
+        View board;
         String kind = "";
         float low = 1010;
         Runnable gone;
@@ -107,7 +108,7 @@ public final class Home extends Activity {
     private final Map<String, Hero.Pic> pictures = new LinkedHashMap<>(8, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Hero.Pic> e) {
-            return size() > 5;
+            return size() > 8;
         }
     };
     private final Set<String> asked = new HashSet<>();
@@ -123,7 +124,11 @@ public final class Home extends Activity {
     private boolean hand, front, ask;
     private Hero hero;
     private Belt belt;
-    private TextView clock, day, why, title, facts, plot, note;
+    private TextView clock, day, title, plot, left, note;
+    private android.widget.LinearLayout facts, past;
+    private Tile.Gone gone1;
+    private Ring ring;
+    private View flies;
     private ImageView net;
     private Tile play, more;
     private int film, turn;
@@ -302,6 +307,10 @@ public final class Home extends Activity {
         ConnectivityManager c = getSystemService(ConnectivityManager.class);
         if (c != null) c.unregisterNetworkCallback(line);
         seen = false;
+        if (flies != null) {
+            frame.removeView(flies);
+            flies = null;
+        }
         mind.quiet();
         run();
         main.removeCallbacks(scores);
@@ -580,11 +589,40 @@ public final class Home extends Activity {
         return getDrawable(which).mutate();
     }
 
-    /** Something of a setting that this whole page is made of has changed. */
+    /** Something of a setting that this whole page is made of has changed. Another look opens like a circle from where the person chose it. */
     void redraw(Runnable then) {
-        dressed = "";
-        draw();
-        if (then != null) then.run();
+        Runnable now = () -> {
+            dressed = "";
+            draw();
+            if (then != null) then.run();
+        };
+        View lit = getCurrentFocus();
+        if (look().night == look.night || !own.on("motion", true) || !seen || lit == null || frame.getWidth() == 0) {
+            now.run();
+            return;
+        }
+        int[] at = new int[2];
+        lit.getLocationInWindow(at);
+        float x = at[0] + lit.getWidth() / 2f, y = at[1] + lit.getHeight() / 2f;
+        Bitmap was = Bitmap.createBitmap(frame.getWidth(), frame.getHeight(), Bitmap.Config.ARGB_8888);
+        boolean[] done = {false};
+        java.util.function.IntConsumer go = how -> {
+            if (done[0] || isDestroyed()) return;
+            done[0] = true;
+            now.run();
+            if (how != android.view.PixelCopy.SUCCESS) return;
+            Wipe over = new Wipe(this, was, x, y);
+            over.setElevation(90 * u);
+            frame.addView(over, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            over.go(frame.getWidth(), frame.getHeight());
+        };
+        try {
+            android.view.PixelCopy.request(getWindow(), was, go::accept, main);
+            // A picture that does not come holds nothing up.
+            main.postDelayed(() -> go.accept(-1), 400);
+        } catch (IllegalArgumentException none) {
+            go.accept(-1);
+        }
     }
 
     /** Built once for a look, a language and a size. After that only what changed is told anew. */
@@ -612,12 +650,14 @@ public final class Home extends Activity {
             frame.addView(stage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, Math.round(1900 * u), Gravity.TOP | Gravity.LEFT));
             hero = new Hero(this, look, u, rtl());
             put(stage, hero, 0, 0, 1920, 880);
+            if (film >= films.length()) film = 0;
+            hero.deck(films.length(), film, i -> pictures.get(poster(films.optJSONObject(i))));
             bar();
             words();
-            float y = 610;
+            float y = 616;
             if (films.length() > 0 && own.on("row-begun", true)) shelf(y);
             belt(app);
-            y = 1130;
+            y = 1096;
             if (games.length() > 0 && own.on("row-games", true)) y = games(y);
             if (own.on("row-inputs", true)) plugs(y);
             note = text(plain, 28, look.text);
@@ -632,6 +672,9 @@ public final class Home extends Activity {
             low.topMargin = Math.round(60 * u);
             note.setElevation(60 * u);
             frame.addView(note, low);
+            ring = new Ring(this, u, look.pale() ? 0xffc18a22 : look.accent, own.on("motion", true), this::lit);
+            ring.setElevation(58 * u);
+            frame.addView(ring, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             if (first) {
                 // The page comes up once, when the television is turned on.
                 first = false;
@@ -659,13 +702,18 @@ public final class Home extends Activity {
         run();
     }
 
+    /** What the line of gold goes round. Keys are filled when they are lit and need none. */
+    private View lit() {
+        View v = getCurrentFocus();
+        if (flies != null) return null;
+        if (v == belt && belt != null) return belt.middle().inside();
+        return v instanceof Tile && !((Tile) v).keyed() ? ((Tile) v).inside() : null;
+    }
+
     /** The three pages, and at the other end what is asked for, the state of the network, and the hour. */
     private void bar() {
         bar = new Row();
         String[] names = {"home", "apps", "studio"};
-        float whole = 255 + 46;
-        for (String n : names) whole += wide(say(n), bold, 28) + 62;
-        board(EDGE - 28, whole + 50);
         ImageView logo = new ImageView(this);
         logo.setImageResource(look.pale() ? R.drawable.logo_day : R.drawable.logo);
         put(stage, logo, EDGE, 48, 255, 60);
@@ -676,19 +724,18 @@ public final class Home extends Activity {
             float w = wide(n, bold, 28) + 56;
             Tile t = new Tile(this, n, true, u, 28, bold, does[i]).bare();
             t.lay(u, w, 66);
-            t.here(i == 0, u, w);
+            t.here(i == 0);
             t.dress(look, u);
             put(stage, t, x, 46, w, 66);
             bar.things.add(t);
             x += w + 6;
         }
-        int icons = own.on("mind-bar", true) ? 3 : 2;
-        board(1920 - EDGE - 260 - 26 - 34 - icons * 74 - 22, 260 + 26 + 34 + icons * 74 + 50);
         clock = text(bold, 35, look.text);
         clock.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         clock.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
         put(stage, clock, 1920 - EDGE - 260, 42, 260, 42);
-        day = text(plain, 22, look.soft);
+        day = text(plain, 21, look.text);
+        day.setAlpha(0.84f);
         day.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
         put(stage, day, 1920 - EDGE - 260, 84, 260, 32);
         net = new ImageView(this);
@@ -700,14 +747,11 @@ public final class Home extends Activity {
             Tile m = new Tile(this, "", true, u, 28, bold, () -> mind.open("", "", 0)).bare();
             m.setContentDescription(say("mind"));
             m.lay(u, 66, 66);
-            m.hold(new Orb(this, own.on("motion", true), false), Math.round(44 * u), Math.round(44 * u));
+            m.hold(new Orb(this, own.on("motion", true), false), Math.round(50 * u), Math.round(50 * u));
             t.add(m);
         }
         t.add(mark("panel", R.drawable.sliders, this::panel));
         x = 1920 - EDGE - 260 - 26 - 34 - t.size() * 74;
-        View part = new View(this);
-        part.setBackgroundColor(look.soft & 0xffffff | 0x59000000);
-        put(stage, part, 1920 - EDGE - 260 - 26 - 20, 64, 2, 30);
         for (Tile one : t) {
             one.dress(look, u);
             put(stage, one, x, 46, 66, 66);
@@ -715,17 +759,6 @@ public final class Home extends Activity {
             x += 74;
         }
         rows.add(bar);
-    }
-
-    /** By day the bar has light behind it, since the picture goes up to the edge. */
-    private void board(float start, float w) {
-        if (!look.pale()) return;
-        View v = new View(this);
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(look.night & 0xffffff | 0xd9000000);
-        d.setCornerRadius(46 * u);
-        v.setBackground(d);
-        put(stage, v, start, 34, w, 92);
     }
 
     private Tile mark(String name, int sign, Runnable go) {
@@ -736,38 +769,55 @@ public final class Home extends Activity {
         return t;
     }
 
-    /** What the display is about, and its two keys. */
+    /** What the display is about, and its two keys. The words stand on the keys, so that few of them leave no hole. */
     private void words() {
         about = new FrameLayout(this);
         put(stage, about, 0, 0, 1920, 610);
-        why = text(plain, 26, look.accent);
-        put(about, why, EDGE, 150, 860, 38);
+        android.widget.LinearLayout in = new android.widget.LinearLayout(this);
+        in.setOrientation(android.widget.LinearLayout.VERTICAL);
+        in.setGravity(Gravity.BOTTOM);
+        put(about, in, EDGE, 126, 860, 334);
         title = text(bold, 66, look.text);
-        title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        put(about, title, EDGE, 190, 860, 92);
-        facts = text(plain, 26, look.soft);
-        facts.setSingleLine(true);
-        put(about, facts, EDGE, 288, 860, 38);
-        plot = text(plain, 27, look.text);
+        title.setLineSpacing(0, 1.05f);
+        below(in, title, 0, -2);
+        facts = new android.widget.LinearLayout(this);
+        below(in, facts, 16, 42);
+        plot = text(plain, 26, look.text);
         plot.setMaxLines(2);
         plot.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        plot.setLineSpacing(8 * u, 1);
-        put(about, plot, EDGE, 334, 780, 96);
+        plot.setLineSpacing(9 * u, 1);
+        below(in, plot, 18, -2);
+        past = new android.widget.LinearLayout(this);
+        past.setGravity(Gravity.CENTER_VERTICAL);
+        gone1 = new Tile.Gone(this, 0);
+        gone1.ground = look.text & 0xffffff | 0x30000000;
+        gone1.colour = look.gold;
+        past.addView(gone1, Math.round(360 * u), Math.round(8 * u));
+        left = text(plain, 23, look.pale() ? look.text : look.soft);
+        left.setPaddingRelative(Math.round(20 * u), 0, 0, 0);
+        past.addView(left);
+        below(in, past, 22, 32);
         keys = new Row();
-        play = new Tile(this, say("go"), true, u, 30, bold, this::go);
-        play.lay(u, 236, 82);
-        play.mark(sign(R.drawable.play), u, 38);
-        more = new Tile(this, say("more"), true, u, 30, bold, this::details);
-        more.lay(u, 256, 82);
-        more.mark(sign(R.drawable.info), u, 38);
+        play = new Tile(this, say("go"), true, u, 28, bold, this::go);
+        play.lay(u, 216, 76);
+        play.mark(sign(R.drawable.play), u, 34);
+        more = new Tile(this, say("more"), true, u, 28, bold, this::details);
+        more.lay(u, 244, 76);
+        more.mark(sign(R.drawable.info), u, 34);
         play.dress(look, u);
         more.dress(look, u);
-        put(stage, play, EDGE, 446, 236, 82);
-        put(stage, more, EDGE + 256, 446, 256, 82);
+        put(stage, play, EDGE, 488, 216, 76);
+        put(stage, more, EDGE + 234, 488, 244, 76);
         keys.things.add(play);
         keys.things.add(more);
         rows.add(keys);
+    }
+
+    private void below(android.widget.LinearLayout in, View v, float gap, float h) {
+        android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, h < 0 ? android.widget.LinearLayout.LayoutParams.WRAP_CONTENT : Math.round(h * u));
+        at.topMargin = Math.round(gap * u);
+        in.addView(v, at);
     }
 
     private TextView head(String name, float y) {
@@ -783,8 +833,8 @@ public final class Home extends Activity {
         Row r = shelfRow = new Row();
         r.box = new FrameLayout(this);
         r.box.setClipChildren(false);
-        r.step = 350;
-        r.see = 5;
+        r.step = 436;
+        r.see = 3;
         for (int i = 0; i < films.length(); i++) {
             JSONObject f = films.optJSONObject(i);
             if (f == null) continue;
@@ -793,40 +843,50 @@ public final class Home extends Activity {
                 film = mine;
                 go();
             });
-            one.lay(u, 326, 184);
+            one.lay(u, 410, 164);
             one.sign = i;
-            String from = f.optString("w").isEmpty() ? f.optString("l") : f.optString("w");
+            String from = poster(f), sub = episode(f);
             if (from.matches("https?://.*")) work.execute(() -> {
-                Bitmap b = load(from, 400);
+                Bitmap b = load(from, 160);
                 if (b != null) main.post(() -> {
-                    if (!isDestroyed()) one.film(b, u, 326, 184);
+                    if (!isDestroyed()) one.film(b, u, 164);
                 });
             });
             long d = f.optLong("d"), at = f.optLong("at");
-            one.cap(f.optString("t"), at > 30 && d > at ? say("min", Math.max(1, (d - at) / 60)) : "", bold, plain, u);
-            if (d > 0 && at > 0) one.past(at / (float) d, 0xffe3c37f, u, 326);
+            one.story(f.optString("t"), !sub.isEmpty() ? sub : at > 30 && d > at ? say("left", Math.max(1, (d - at) / 60)) : say("next-ep"), d > 0 ? at / (float) d : 0, bold, plain, u, 410, 164);
             one.dress(look, u);
-            put(r.box, one, EDGE + r.things.size() * r.step, 0, 326, 184);
+            put(r.box, one, EDGE + r.things.size() * r.step, 0, 410, 164);
             r.things.add(one);
         }
-        put(stage, r.box, 0, y + 58, 1920, 200);
+        put(stage, r.box, 0, y + 58, 1920, 164);
         rows.add(r);
     }
 
-    private Tile hung(App a) {
-        Tile t = new Tile(this, a.name, false, u, 30, bold, () -> open(a.id));
-        dress(t, a);
-        return t;
+    /** The upright picture of a film, or the wide one when it has no other. */
+    private static String poster(JSONObject f) {
+        return f == null ? "" : f.optString("l").isEmpty() ? f.optString("w") : f.optString("l");
     }
 
-    /** The sign of an app on its tile. One that is not there yet has its name beside the sign. */
+    private String episode(JSONObject f) {
+        String sub = f.optString("sub");
+        return sub.matches("\\d+×\\d+") ? say("episode", (Object[]) sub.split("×")) : "";
+    }
+
+    private Tile hung(App a) {
+        Tile[] t = new Tile[1];
+        t[0] = new Tile(this, a.name, false, u, 30, bold, () -> launch(t[0], a));
+        dress(t[0], a);
+        return t[0];
+    }
+
+    /** The banner of an app fills its tile. Others have their sign and their name on a ground of their own colour. */
     private void dress(Tile t, App a) {
-        if (a.missing) {
-            Drawable down = sign(R.drawable.down);
-            down.setTint(look.accent);
-            t.mark(down, u, 34);
-            t.small(24, u);
-        } else t.picture(a.sign, a.banner, u);
+        if (a.missing) t.app(a.sign, new int[]{0xffd9580f, 0xffb23c08}, true, u);
+        else if (a.banner) t.picture(a.sign);
+        else {
+            int c = Hero.tint(a.sign);
+            t.app(a.sign, new int[]{Look.mix(c, 0xff0e0e12, 0.5f), Look.mix(c, 0xff0e0e12, 0.78f)}, false, u);
+        }
     }
 
     private void belt(int at) {
@@ -834,15 +894,19 @@ public final class Home extends Activity {
         List<Tile> t = new ArrayList<>();
         int count = all.size() + 1;
         for (int c = Belt.times(count); c > 0; c--) {
-            Tile mine = new Tile(this, "Infinity Studio", false, u, 30, bold, () -> studio(null));
-            mine.picture(banner(), true, u);
-            t.add(mine);
+            Tile[] mine = new Tile[1];
+            mine[0] = new Tile(this, "Infinity Studio", false, u, 30, bold, () -> {
+                fly(mine[0], null);
+                studio(null);
+            });
+            mine[0].own(getDrawable(R.drawable.logo), u);
+            t.add(mine[0]);
             for (App a : all) t.add(hung(a));
         }
         belt.fill(t, count, look, at < count ? at : 0);
         belt.lit = this::about;
         belt.open = () -> belt.middle().go.run();
-        put(stage, belt, 0, 892, 1920, Belt.height());
+        put(stage, belt, 0, 902, 1920, Belt.height());
         beltRow = new Row();
         beltRow.things.add(belt);
         rows.add(beltRow);
@@ -860,10 +924,10 @@ public final class Home extends Activity {
         r.box.setClipChildren(false);
         r.step = Match.W + 26;
         r.see = 3;
-        r.up = 470;
+        r.up = 430;
         for (int i = 0; i < games.length(); i++) {
             JSONObject g = games.optJSONObject(i);
-            Match m = new Match(this, g, u, rtl(), bold, plain, this::say, this::hour);
+            Match m = new Match(this, look, g, u, rtl(), bold, plain, this::say, this::hour);
             String id = g.optString("id");
             Tile t = new Tile(this, "", false, u, 28, bold, () -> {
                 try {
@@ -889,7 +953,7 @@ public final class Home extends Activity {
                 });
             }
         }
-        put(stage, r.box, 0, y + 62, 1920, Match.H);
+        put(stage, r.box, 0, y + 58, 1920, Match.H);
         rows.add(r);
         return y + 62 + Match.H + 56;
     }
@@ -926,14 +990,16 @@ public final class Home extends Activity {
     private void climb(Row to) {
         boolean moved = on != to;
         on = to;
-        stage.animate().translationY(-(to == null ? 0 : to.up) * u).setDuration(300).setInterpolator(Tile.EASE).start();
+        stage.animate().translationY(-(to == null ? 0 : to.up) * u).setDuration(440).setInterpolator(Tile.EASE).start();
+        // The posters stay behind a little and leave the page to what is below them.
+        hero.animate().translationY(to == null ? 0 : to.up * 0.4f * u).alpha(to == null || to.up == 0 ? 1 : 0).setDuration(300).start();
         if (moved) run();
     }
 
     private void slide(Row in) {
         if (in.box == null) return;
         float by = Math.max(0, in.at - in.see + 1) * in.step * u;
-        in.box.animate().translationX(rtl() ? by : -by).setDuration(260).setInterpolator(Tile.EASE).start();
+        in.box.animate().translationX(rtl() ? by : -by).setDuration(400).setInterpolator(Tile.EASE).start();
     }
 
     private Bitmap asset(String name) {
@@ -972,73 +1038,87 @@ public final class Home extends Activity {
         if (hero == null) return;
         View lit = getCurrentFocus();
         if (on == shelfRow && lit instanceof Tile && ((Tile) lit).sign instanceof Integer) film = (Integer) ((Tile) lit).sign;
-        if (on == beltRow && belt.now() > 0) {
-            App a = middle();
-            if (a == null) return;
-            hero.show(a.missing ? room() : a.sign);
-            words(a.id, "", a.name, a.missing ? say("loader-get") : say(a.kind == 1 ? "kind-film" : a.kind == 2 ? "kind-game" : "apps"), "");
-            play.say(say("open"));
-            return;
-        }
         JSONObject f = films.optJSONObject(film);
         play.say(say(f == null ? "open" : "go"));
         if (f == null) {
             hero.show(room());
-            words("", "Infinity Studio", say("welcome"), "", say("welcome-said"));
+            words("", "Infinity Studio", List.of(say("welcome")), say("welcome-said"), 0, "");
             return;
         }
         long d = f.optLong("d"), at = f.optLong("at");
-        String sub = f.optString("sub");
         List<String> of = new ArrayList<>();
-        if (!f.optString("y").isEmpty()) of.add(f.optString("y"));
-        if (sub.matches("\\d+×\\d+")) of.add(say("episode", (Object[]) sub.split("×")));
-        JSONArray g = f.optJSONArray("g");
-        for (int i = 0; g != null && i < g.length(); i++) of.add(g.optString(i));
         if (f.optDouble("r", 0) > 0) of.add("★ " + String.format(Locale.ROOT, "%.1f", f.optDouble("r")));
-        if (at > 30 && d > at) of.add(say("left", Math.max(1, (d - at) / 60)));
-        words(f.optString("i") + f.optString("k"), at > 30 ? say("from-min", Math.max(1, at / 60)) : say("next-ep"), f.optString("t"), String.join("   ", of), f.optString("p"));
-        String from = f.optString("w").isEmpty() ? f.optString("l") : f.optString("w");
-        Hero.Pic had = pictures.get(from);
-        hero.show(had == null ? room() : had);
-        if (had == null && from.matches("https?://.*") && asked.add(from)) work.execute(() -> {
-            Bitmap done = load(from, 1280);
-            Hero.Pic pic = done == null ? null : new Hero.Pic(done);
-            main.post(() -> {
-                asked.remove(from);
-                if (pic == null || isDestroyed()) return;
-                pictures.put(from, pic);
-                about();
+        if (!f.optString("y").isEmpty()) of.add(f.optString("y"));
+        if (!episode(f).isEmpty()) of.add(episode(f));
+        JSONArray g = f.optJSONArray("g");
+        for (int i = 0; g != null && i < g.length() && of.size() < 4; i++) of.add(g.optString(i));
+        words(f.optString("i") + f.optString("k"), f.optString("t"), of, f.optString("p"), d > 0 ? at / (float) d : 0, at > 30 && d > at ? say("left", Math.max(1, (d - at) / 60)) : say("next-ep"));
+        hero.turn(film, own.on("motion", true));
+        Hero.Pic had = pictures.get(poster(f));
+        if (had != null) hero.show(had);
+        // Those that stand behind are fetched too, and the one that may come back.
+        int n = films.length();
+        for (int k : new int[]{0, 1, 2, n - 1}) {
+            if (k >= n) continue;
+            String from = poster(films.optJSONObject((film + k) % n));
+            if (pictures.containsKey(from) || !from.matches("https?://.*") || !asked.add(from)) continue;
+            work.execute(() -> {
+                Bitmap done = load(from, 340);
+                Hero.Pic pic = done == null ? null : new Hero.Pic(done);
+                main.post(() -> {
+                    asked.remove(from);
+                    if (pic == null || isDestroyed()) return;
+                    pictures.put(from, pic);
+                    JSONObject now = films.optJSONObject(film);
+                    if (from.equals(poster(now))) hero.show(pic);
+                    hero.invalidate();
+                });
             });
-        });
+        }
     }
 
-    private void words(String id, String a, String b, String c, String d) {
-        boolean other = !told.equals(id + b);
-        told = id + b;
-        why.setText(a);
-        title.setText(b);
-        facts.setText(c);
-        plot.setText(d);
-        if (!other) return;
-        about.setAlpha(0);
-        about.setTranslationY(10 * u);
-        about.animate().alpha(1).translationY(0).setDuration(320).setInterpolator(Tile.EASE).start();
+    private void words(String id, String name, List<String> of, String story, float part, String rest) {
+        boolean other = !told.equals(id + name);
+        told = id + name;
+        title.setMaxLines(story.isEmpty() ? 2 : 1);
+        title.setText(name);
+        facts.removeAllViews();
+        for (String s : of) {
+            TextView t = text(plain, 22, look.text);
+            t.setText(s);
+            t.setSingleLine(true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(Math.round(18 * u), 0, Math.round(18 * u), 0);
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(look.text & 0xffffff | 0x1a000000);
+            pill.setCornerRadius(21 * u);
+            t.setBackground(pill);
+            android.widget.LinearLayout.LayoutParams at = new android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, Math.round(42 * u));
+            at.setMarginEnd(Math.round(12 * u));
+            facts.addView(t, at);
+        }
+        facts.setVisibility(of.isEmpty() ? View.GONE : View.VISIBLE);
+        plot.setText(story);
+        plot.setVisibility(story.isEmpty() ? View.GONE : View.VISIBLE);
+        left.setText(rest);
+        gone1.part(part);
+        past.setVisibility(rest.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!other || !own.on("motion", true)) return;
+        View[] all = {title, facts, plot, past};
+        for (int i = 0; i < all.length; i++) {
+            all[i].setAlpha(0);
+            all[i].setTranslationX((rtl() ? 30 : -30) * u);
+            all[i].animate().alpha(1).translationX(0).setStartDelay(35L * i).setDuration(360).setInterpolator(Tile.EASE).start();
+        }
     }
 
     private Hero.Pic room() {
         if (room == null || !roomed.equals(look.room)) {
             Bitmap b = asset(look.room + ".webp");
-            if (b != null) room = new Hero.Pic(b);
+            if (b != null) room = new Hero.Pic(b, false);
             roomed = look.room;
         }
         return room;
-    }
-
-    private Drawable banner;
-
-    private Drawable banner() {
-        if (banner == null) banner = getDrawable(R.drawable.banner);
-        return banner;
     }
 
     private static final int ROLL = 9000;
@@ -1240,7 +1320,8 @@ public final class Home extends Activity {
     }
 
     private void press(String k) {
-        if (play == null) return;
+        // An app that is on its way is waited for.
+        if (play == null || flies != null) return;
         touched = SystemClock.uptimeMillis();
         View was = getCurrentFocus();
         int at = belt.now();
@@ -1268,9 +1349,13 @@ public final class Home extends Activity {
             return;
         }
         if ("ok".equals(k)) {
-            if (lit == belt) belt.open.run();
-            else if (lit instanceof Tile) ((Tile) lit).go.run();
-            else play.requestFocus();
+            if (lit == belt) {
+                belt.middle().press();
+                belt.open.run();
+            } else if (lit instanceof Tile) {
+                ((Tile) lit).press();
+                ((Tile) lit).go.run();
+            } else play.requestFocus();
             return;
         }
         if ("hold".equals(k) || "menu".equals(k)) {
@@ -1291,13 +1376,19 @@ public final class Home extends Activity {
         in.at = in.things.indexOf(lit);
         if (way != 0) {
             int to = in.at + way;
-            if (to < 0 || to >= in.things.size()) return;
+            if (to < 0 || to >= in.things.size()) {
+                if (lit instanceof Tile) ((Tile) lit).bump(plain, 0);
+                return;
+            }
             in.at = to;
             slide(in);
             in.things.get(to).requestFocus();
         } else {
             int to = rows.indexOf(in) + ("down".equals(k) ? 1 : -1);
-            if (to < 0 || to >= rows.size()) return;
+            if (to < 0 || to >= rows.size()) {
+                if (lit instanceof Tile) ((Tile) lit).bump(0, to < 0 ? -1 : 1);
+                return;
+            }
             Row next = rows.get(to);
             // Into the bar and to the keys of the display one always comes at the beginning.
             if (next == bar || next == keys) next.at = 0;
@@ -1322,8 +1413,10 @@ public final class Home extends Activity {
             if (!l.tiles.isEmpty()) l.tiles.get(0).requestFocus();
             return;
         }
-        if ("ok".equals(k)) t.go.run();
-        else if ("hold".equals(k)) {
+        if ("ok".equals(k)) {
+            t.press();
+            t.go.run();
+        } else if ("hold".equals(k)) {
             if (t.hold != null) t.hold.run();
         } else if ("menu".equals(k)) {
             if (t.hold != null) t.hold.run();
@@ -1336,6 +1429,7 @@ public final class Home extends Activity {
                 else if (!cat && way < 0) to = control.cat();
             }
             if (to != null) to.requestFocus();
+            else t.bump(plain, plain != 0 ? 0 : "up".equals(k) ? -1 : 1);
         }
     }
 
@@ -1466,8 +1560,7 @@ public final class Home extends Activity {
     /* ---- where the keys lead ---- */
 
     private void go() {
-        if (on == beltRow) belt.open.run();
-        else film(false);
+        film(false);
     }
 
     private void details() {
@@ -1491,11 +1584,14 @@ public final class Home extends Activity {
     void studio(String go) {
         Intent it = new Intent(Intent.ACTION_MAIN).setClassName(STUDIO, STUDIO + ".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (go != null) it.putExtra("go", go);
-        try {
-            startActivity(it);
-        } catch (RuntimeException none) {
-            note(say("missing"));
-        }
+        soon(() -> {
+            try {
+                startActivity(it);
+            } catch (RuntimeException none) {
+                land();
+                note(say("missing"));
+            }
+        });
     }
 
     void open(String name) {
@@ -1512,12 +1608,85 @@ public final class Home extends Activity {
             loader();
             return;
         }
-        try {
-            if (it == null) throw new android.content.ActivityNotFoundException();
-            startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        } catch (RuntimeException none) {
-            note(say("refused"));
-        }
+        Intent to = it;
+        soon(() -> {
+            try {
+                if (to == null) throw new android.content.ActivityNotFoundException();
+                startActivity(to.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (RuntimeException none) {
+                land();
+                note(say("refused"));
+            }
+        });
+    }
+
+    private void launch(Tile from, App a) {
+        if (!a.missing && !own.locked(a.id)) fly(from, a);
+        open(a.id);
+    }
+
+    private static final int FLIGHT = 300;
+
+    /** The tile grows until it is the whole screen, and the app opens behind it. */
+    private void fly(Tile from, App a) {
+        if (flies != null || !own.on("motion", true) || !from.isAttachedToWindow()) return;
+        View face = from.inside();
+        int[] at = new int[2];
+        face.getLocationInWindow(at);
+        float grown = from.getScaleX(), w = face.getWidth() * grown, h = face.getHeight() * grown;
+        android.graphics.RectF one = new android.graphics.RectF(at[0], at[1], at[0] + w, at[1] + h), box = new android.graphics.RectF(one);
+        Drawable sign = a == null ? getDrawable(R.drawable.logo) : a.sign.getConstantState() == null ? a.sign : a.sign.getConstantState().newDrawable().mutate();
+        boolean whole = a != null && a.banner;
+        int colour = from.coat() != 0 ? from.coat() : edge(sign);
+        float sw = Math.max(1, sign.getIntrinsicWidth()), sh = Math.max(1, sign.getIntrinsicHeight());
+        android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        pen.setColor(colour);
+        float[] part = {0};
+        View v = new View(this) {
+            @Override
+            protected void onDraw(android.graphics.Canvas c) {
+                float p = part[0], round = look.round * u * (1 - p);
+                box.set(one.left * (1 - p), one.top * (1 - p), one.right + (getWidth() - one.right) * p, one.bottom + (getHeight() - one.bottom) * p);
+                c.drawRoundRect(box, round, round, pen);
+                float iw = whole ? w * (1 + 0.9f * p) : Math.min(w * 0.72f, h * 0.5f * sw / sh) * (1 + 0.9f * p), ih = iw * sh / sw;
+                sign.setBounds(Math.round(box.centerX() - iw / 2), Math.round(box.centerY() - ih / 2), Math.round(box.centerX() + iw / 2), Math.round(box.centerY() + ih / 2));
+                sign.draw(c);
+            }
+        };
+        v.setElevation(80 * u);
+        flies = v;
+        frame.addView(v, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        android.animation.ValueAnimator go = android.animation.ValueAnimator.ofFloat(0, 1).setDuration(FLIGHT);
+        go.setInterpolator(new android.view.animation.PathInterpolator(0.3f, 0, 0.15f, 1));
+        go.addUpdateListener(x -> {
+            part[0] = (float) x.getAnimatedValue();
+            v.invalidate();
+        });
+        go.start();
+        main.postDelayed(this::land, 3000);
+    }
+
+    /** The colour at the corner of a banner, which goes on round it. */
+    private static int edge(Drawable d) {
+        Bitmap b = Bitmap.createBitmap(32, 18, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, 32, 18);
+        d.draw(new android.graphics.Canvas(b));
+        return b.getPixel(2, 2) | 0xff000000;
+    }
+
+    private void land() {
+        if (flies == null) return;
+        View v = flies;
+        flies = null;
+        v.animate().alpha(0).setDuration(160).withEndAction(() -> frame.removeView(v)).start();
+    }
+
+    /** At once, or when the tile has grown. */
+    private void soon(Runnable go) {
+        if (flies == null) go.run();
+        else main.postDelayed(() -> {
+            if (!isDestroyed()) go.run();
+        }, FLIGHT);
     }
 
     /** Where Downloader is had: the store of the television, or its page. */
@@ -1765,7 +1934,7 @@ public final class Home extends Activity {
         main.postDelayed(() -> page(way), 2600);
     }
 
-    /** Every app, six in a line, and above them the kinds. */
+    /** Every app, five in a line, and above them the kinds. */
     void every(int kind) {
         List<Tile> t = new ArrayList<>();
         Layer l = sheet("apps", say("apps"), 0);
@@ -1782,7 +1951,7 @@ public final class Home extends Activity {
             });
             one.lay(u, w, 60);
             one.dress(look, u);
-            if (i == kind) one.chosen(look.accent, u);
+            if (i == kind) one.chosen(look.gold, u);
             put(l.inside, one, x, 168, w, 60);
             l.tiles.add(one);
             x += w + 14;
@@ -1791,23 +1960,25 @@ public final class Home extends Activity {
         Tile lit = null;
         for (App a : all) {
             if (kind > 0 && a.kind != kind) continue;
-            Tile one = new Tile(this, a.name, false, u, 28, bold, () -> {
+            Tile[] me = new Tile[1];
+            Tile one = me[0] = new Tile(this, a.name, false, u, 28, bold, () -> {
+                if (!a.missing && !own.locked(a.id)) fly(me[0], a);
                 close();
                 open(a.id);
-            });
+            }).named();
             dress(one, a);
-            one.lay(u, 266, 150);
+            one.lay(u, 318, 179);
             one.dress(look, u);
             if (!a.missing) one.hold = () -> {
                 close();
                 options(a);
             };
-            put(l.inside, one, EDGE + n % 6 * 292.4f, 280 + n / 6 * 226, 266, 212);
+            put(l.inside, one, EDGE + n % 5 * 352.5f, 282 + n / 5 * 258, 318, 232);
             l.tiles.add(one);
             if (lit == null) lit = one;
             n++;
         }
-        show(l, lit == null ? l.tiles.get(kind) : lit, 280 + (n / 6 + 1) * 226 + 80);
+        show(l, lit == null ? l.tiles.get(kind) : lit, 282 + (n / 5 + 1) * 258 + 80);
     }
 
     /* ---- what lies over the page ---- */
@@ -1823,13 +1994,20 @@ public final class Home extends Activity {
         l.view.setClickable(true);
         l.view.setElevation((40 + layers.size()) * u);
         if (w > 0) {
-            l.view.setBackgroundColor(0x73000000);
-            View board = new View(this);
-            board.setBackgroundColor(Look.mix(look.night, look.field, 0.35f));
-            put(l.view, board, 1920 - w, 0, w, 1080);
+            l.view.setBackgroundColor(look.night & 0xffffff | 0xb8000000);
+            // A card that stands free at the side, as tall as what it holds.
+            l.board = new View(this);
+            GradientDrawable d = new GradientDrawable();
+            d.setColor(Look.mix(look.night, look.field, look.pale() ? 0.5f : 0.4f));
+            d.setCornerRadius(38 * u);
+            d.setStroke(Math.max(1, Math.round(1.5f * u)), look.line());
+            l.board.setBackground(d);
+            l.board.setElevation(24 * u);
+            put(l.view, l.board, 1920 - w + 16, 28, w - 44, 1024);
         } else l.view.setBackgroundColor(look.night);
         l.inside = new FrameLayout(this);
         l.inside.setClipChildren(false);
+        l.inside.setElevation(25 * u);
         TextView title = text(bold, w > 0 ? 38 : 48, look.text);
         title.setText(name);
         title.setMaxLines(w > 0 ? 2 : 1);
@@ -1845,6 +2023,10 @@ public final class Home extends Activity {
         layers.push(l);
         l.view.setAlpha(0);
         l.view.animate().alpha(1).setDuration(180).start();
+        if (l.board != null && own.on("motion", true)) for (View v : new View[]{l.board, l.inside}) {
+            v.setTranslationX((rtl() ? -120 : 120) * u);
+            v.animate().translationX(0).setDuration(360).setInterpolator(Tile.EASE).start();
+        }
         run();
         if (lit != null) lit.requestFocus();
     }
@@ -1876,6 +2058,7 @@ public final class Home extends Activity {
             l.tiles.add(t);
             y += 94;
         }
+        l.board.getLayoutParams().height = Math.round(Math.min(1024, y + 26 - 28) * u);
         show(l, tiles.get(0), y + 60);
     }
 
