@@ -1,7 +1,7 @@
 // A seller of subscriptions on this computer, with films, a show and channels that are made here. Needs ffmpeg.
 import http from 'node:http';
 import {execFileSync} from 'node:child_process';
-import {createReadStream,existsSync,mkdirSync,readdirSync,statSync,writeFileSync} from 'node:fs';
+import {createReadStream,existsSync,mkdirSync,readFileSync,readdirSync,statSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 const ff=(...a)=>execFileSync(process.env.FFMPEG||'ffmpeg',['-hide_banner','-loglevel','error','-y',...a],{stdio:['ignore','inherit','inherit'],timeout:110000});
 const NAMES=['ليل المدينة','The Last Harbor','رسالة من الصحراء','Glass Mountain','حكاية شارع','Northern Lights','البيت القديم','Paper Boats','ظل القمر','The Quiet Signal','آخر قطار','Salt and Honey','على باب البحر','Red Orchard','نجمة الجنوب','Wintering','سر الجزيرة','The Long Way Down','مفتاح الذاكرة','Blue Hour','عطر المطر','Second Sunrise','صوت الجبل','Falling Slowly'].map((n,k)=>process.env.LONG&&k%2?n+(k%4===1?' وإفتتاح مهرجان البحر الأحمر السينمائي الدولي الكامل':' The Extraordinary Unabridged Directors Edition'):n);
@@ -18,6 +18,9 @@ export function makeMedia(folder,art=''){
   // A film in locked pieces, with two voices of their own beside the picture.
   writeFileSync(at('cut.key'),Buffer.from('0123456789abcdef'));writeFileSync(at('cut.txt'),`cut.key\n${at('cut.key')}\n`);
   ff('-i',at('film.mkv'),'-map','0:v','-map','0:a:0','-map','0:a:1','-c:v','copy','-c:a','aac','-f','hls','-hls_time','4','-hls_list_size','0','-hls_playlist_type','vod','-hls_key_info_file',at('cut.txt'),'-master_pl_name','cut.m3u8','-var_stream_map','v:0,agroup:voice a:0,agroup:voice,language:ar,default:yes a:1,agroup:voice,language:en','-hls_segment_filename',at('cut%v-%d.ts'),at('cut%v.m3u8'));
+  // A smaller picture of the same film, open and with its sound inside.
+  ff('-i',at('film.mp4'),'-t','40','-vf','scale=640:360','-c:v','libx264','-preset','ultrafast','-b:v','500k','-g','48','-c:a','aac','-f','hls','-hls_time','4','-hls_list_size','0','-hls_playlist_type','vod','-hls_segment_filename',at('cutlow-%d.ts'),at('cutlow.m3u8'));
+  writeFileSync(at('cut.m3u8'),readFileSync(at('cut.m3u8'),'utf8').trimEnd()+'\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360,CODECS="avc1.42c01e,mp4a.40.2"\ncutlow.m3u8\n');
  }
  return n=>own.length?own[n%own.length]:at(`p${n%24}.jpg`);
 }

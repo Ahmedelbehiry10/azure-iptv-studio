@@ -1944,7 +1944,7 @@ function saveTextFile(content, name, type='text/plain') {
 let downloadFilter='all', downloadQuery='';
 let downloadConcurrent=2;
 let downloadSpeed=0;
-let downloadRetries=2;
+let downloadRetries=2,downloadTall=0;
 let downloadOptionsOpen=false,downloadTool=null,downloadDrag=null;
 const openSeasons=new Set(),brokenArt=new Set();
 function renderDownloads() {
@@ -1956,7 +1956,7 @@ function renderDownloads() {
   if(downloadDrag)return;
   const content=document.createElement('template');
   content.innerHTML=downloadsMarkup({tasks:all,filter:downloadFilter,query:downloadQuery,open:openSeasons,settingsOpen:downloadOptionsOpen,
-    options:{concurrent:downloadConcurrent,speed:downloadSpeed,retries:downloadRetries},tool:downloadTool,lang:settings.language,label,escape:e,icon,
+    options:{concurrent:downloadConcurrent,speed:downloadSpeed,retries:downloadRetries,tall:downloadTall},tool:downloadTool,lang:settings.language,label,escape:e,icon,
     image:src=>{const url=settings.images?safeImage(src):'';return brokenArt.has(url)?'':url;}});
   const main=$('#mainView'),fresh=content.content;
   if(!main.querySelector('.dl-page')){main.replaceChildren(fresh);return;}
@@ -1966,7 +1966,7 @@ function renderDownloads() {
   if(list&&nextList)patchRows(list,nextList);
   else (list||main.querySelector('.dl-none')).replaceWith(nextList||fresh.querySelector('.dl-none'));
   $('#downloadOptions').hidden=!downloadOptionsOpen;
-  for(const id of ['downloadConcurrency','downloadSpeed','downloadRetries'])if(document.activeElement!==$('#'+id))$('#'+id).value=fresh.querySelector('#'+id).value;
+  for(const id of ['downloadConcurrency','downloadSpeed','downloadRetries','downloadTall'])if(document.activeElement!==$('#'+id))$('#'+id).value=fresh.querySelector('#'+id).value;
 }
 function patchNode(now,next){
   if(!now||!next)return;
@@ -2033,7 +2033,7 @@ async function playDownload(id){
 async function refreshDownloads() {
   if (!window.novaDesktop?.downloadsList) return renderDownloads();
   const dlOptions=await window.novaDesktop.downloadsSettings?.();
-  downloadConcurrent=dlOptions?.concurrent||2;downloadSpeed=dlOptions?.speedKBps||0;downloadRetries=dlOptions?.maxRetries??2;
+  downloadConcurrent=dlOptions?.concurrent||2;downloadSpeed=dlOptions?.speedKBps||0;downloadRetries=dlOptions?.maxRetries??2;downloadTall=dlOptions?.tall||0;
   if(!downloadTool)window.novaDesktop.ytdlp?.().then(state=>{downloadTool=state;if(app.view==='downloads')renderDownloads();}).catch(()=>{});
   const tasks=await window.novaDesktop.downloadsList();
   localDownloads.clear();for(const t of tasks)localDownloads.set(t.id,t);
@@ -3416,9 +3416,9 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change', ev => {
   if (ev.target.id === 'seasonSelect') { const season=String(ev.target.value);if(season.startsWith('related:')){const next=(app.relatedSeries||[]).find(row=>String(row.id)===season.slice(8));if(next)showDetails(next,'series');return;}app.activeSeason=season;app.currentDetail.episodeQuery='';app.currentDetail.episodeLimit=40;renderDetails(); }
-  if (ev.target.id === 'downloadSpeed' || ev.target.id === 'downloadRetries') {
-    const options={concurrent:downloadConcurrent,speedKBps:ev.target.id==='downloadSpeed'?Number(ev.target.value):downloadSpeed,maxRetries:ev.target.id==='downloadRetries'?Number(ev.target.value):downloadRetries};
-    window.novaDesktop?.downloadsSettings(options).then(out=>{downloadConcurrent=out.concurrent;downloadSpeed=out.speedKBps;downloadRetries=out.maxRetries;renderDownloads();toast('تم حفظ إعدادات التنزيلات');}).catch(error=>toast(error.message,true));return;
+  if (['downloadSpeed','downloadRetries','downloadTall'].includes(ev.target.id)) {
+    const options={concurrent:downloadConcurrent,speedKBps:ev.target.id==='downloadSpeed'?Number(ev.target.value):downloadSpeed,maxRetries:ev.target.id==='downloadRetries'?Number(ev.target.value):downloadRetries,tall:ev.target.id==='downloadTall'?Number(ev.target.value):downloadTall};
+    window.novaDesktop?.downloadsSettings(options).then(out=>{downloadConcurrent=out.concurrent;downloadSpeed=out.speedKBps;downloadRetries=out.maxRetries;downloadTall=out.tall;renderDownloads();toast('تم حفظ إعدادات التنزيلات');}).catch(error=>toast(error.message,true));return;
   }
   if (ev.target.id === 'downloadConcurrency') { if(window.novaDesktop?.downloadsSettings) window.novaDesktop.downloadsSettings({concurrent:Number(ev.target.value),speedKBps:downloadSpeed,maxRetries:downloadRetries}).then(out=>{downloadConcurrent=out.concurrent;toast(`عدد التنزيلات المتزامنة: ${downloadConcurrent}`);renderDownloads();}).catch(error=>toast(error.message,true));return; }
   if (ev.target.id === 'sortQuick') { settings.sort = ev.target.value; persistSettings(); if(app.indexedPage)loadCatalog(app.view,app.category);else renderCatalog(); }

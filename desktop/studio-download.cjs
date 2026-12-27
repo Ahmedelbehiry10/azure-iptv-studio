@@ -50,6 +50,7 @@ async function downloadFragments(task, manager) {
     '--remux-video',format,'--ffmpeg-location',path.dirname(ffmpeg),
     '--progress-template','download:AZURE|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.fragment_index)s|%(progress.fragment_count)s',
     '-o','media.%(ext)s'];
+  if(task.tall)args.push('--format-sort','res:'+task.tall);
   if(manager.speedKBps)args.push('--limit-rate',manager.speedKBps+'K');
   args.push('--',address.href);return args;};
   let lastError='';

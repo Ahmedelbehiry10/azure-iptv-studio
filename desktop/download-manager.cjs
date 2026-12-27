@@ -9,6 +9,8 @@ const { spawn } = require('node:child_process');
 
 const {downloadFragments, stagePath, stopWorker}=require('./studio-download.cjs');
 const MODES = new Set(['direct','hls']);
+// The tallest picture that is taken when a source offers several; 0 is the best there is. A task keeps the one it was begun with.
+const TALL = [0,1080,720,480];
 const REF_TYPES = new Set(['movie','series']);
 const REDACT = value => String(value || 'تعذر تنزيل الملف').replace(/https?:\/\/[^\s"']+/gi, '[رابط مخفي]').slice(0, 320);
 // What the downloads page shows beside a task. The queue file is plain text, so an address that carries a login is dropped.
@@ -25,7 +27,7 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 class DownloadManager {
   constructor({ notify = () => {}, maxConcurrent = 2, fetchImpl = fetch, spawnImpl = spawn, storeFile = null, renewUrl = null, resolveFfmpeg = null, resolveYtdlp = null, connectionLimit = null, retryDelayMs = 1500 } = {}) {
-    this.fragments=12;this.resolveYtdlp=resolveYtdlp;this.connectionLimit=connectionLimit;this.learned=new Map();this.learnedForMs=15*60000;
+    this.tall=0;this.fragments=12;this.resolveYtdlp=resolveYtdlp;this.connectionLimit=connectionLimit;this.learned=new Map();this.learnedForMs=15*60000;
     this.tasks = new Map(); this.notify = notify; this.maxConcurrent = maxConcurrent;
     this.fetchImpl = fetchImpl; this.spawnImpl = spawnImpl; this.active = 0;
     this.storeFile = storeFile; this.renewUrl = renewUrl; this.resolveFfmpeg = resolveFfmpeg;
@@ -55,9 +57,9 @@ class DownloadManager {
     return {id,name,status,received,total,error,format,fragmentPercent,filePath: status==='completed'?filePath:null,speed: status==='downloading'?speed:0,createdAt,retryCount:retryCount||0,meta:meta||null};
   }
   snapshot() {
-    return JSON.stringify({version:1,fragments:this.fragments,concurrency:this.maxConcurrent,speedKBps:this.speedKBps,maxRetries:this.maxRetries,tasks:[...this.tasks.values()].filter(t=>t.source).map(t=>({
+    return JSON.stringify({version:1,fragments:this.fragments,tall:this.tall,concurrency:this.maxConcurrent,speedKBps:this.speedKBps,maxRetries:this.maxRetries,tasks:[...this.tasks.values()].filter(t=>t.source).map(t=>({
       id:t.id,name:t.name,format:t.format,filePath:t.filePath,source:t.source,status:t.status,
-      received:t.received,total:t.total,createdAt:t.createdAt,error:t.error,meta:t.meta||undefined
+      received:t.received,total:t.total,createdAt:t.createdAt,error:t.error,meta:t.meta||undefined,tall:t.tall||undefined
     }))},null,2);
   }
   async initialize() {
@@ -65,7 +67,7 @@ class DownloadManager {
     let saved;
     try { saved=JSON.parse(await fsp.readFile(this.storeFile,'utf8')); } catch(e) { if (e.code !== 'ENOENT') console.warn('NOVA downloads: queue could not be loaded:',e.message); return; }
     if (saved?.version !== 1 || !Array.isArray(saved.tasks)) return;
-    this.fragments=[4,8,12,16].includes(saved.fragments)?saved.fragments:12;
+    this.fragments=[4,8,12,16].includes(saved.fragments)?saved.fragments:12;this.tall=TALL.includes(saved.tall)?saved.tall:0;
     this.maxConcurrent = Number.isInteger(saved.concurrency) && saved.concurrency>=1 && saved.concurrency<=5 ? saved.concurrency : this.maxConcurrent;
     this.speedKBps=Number.isInteger(saved.speedKBps)&&saved.speedKBps>=0&&saved.speedKBps<=10240?saved.speedKBps:0;
     this.maxRetries=Number.isInteger(saved.maxRetries)&&saved.maxRetries>=0&&saved.maxRetries<=3?saved.maxRetries:2;
@@ -78,7 +80,7 @@ class DownloadManager {
       const gone = status === 'completed' && !fs.existsSync(row.filePath);
       if (gone) status = 'error';
       const task = this.makeTask({id:row.id,url:null,source:row.source,name:row.name.slice(0,160),
-        filePath:row.filePath,format:row.format,createdAt:row.createdAt,meta:row.meta});
+        filePath:row.filePath,format:row.format,createdAt:row.createdAt,meta:row.meta,tall:TALL.includes(row.tall)?row.tall:0});
       task.status = status;
       task.received = Number.isFinite(row.received) && row.received > 0 ? row.received : 0;
       task.total = Number.isFinite(row.total) && row.total >= task.received ? row.total : null;
@@ -93,10 +95,10 @@ class DownloadManager {
       REF_TYPES.has(source.type) && typeof source.id==='string' && /^[0-9a-f]{1,20}$/i.test(source.id) &&
       typeof source.ext==='string' && /^[a-z0-9]{2,5}$/i.test(source.ext) && MODES.has(source.format);
   }
-  makeTask({id=randomUUID(),url,source=null,filePath,name,format='direct',ffmpeg=null,createdAt=Date.now(),meta=null}) {
+  makeTask({id=randomUUID(),url,source=null,filePath,name,format='direct',ffmpeg=null,createdAt=Date.now(),meta=null,tall=this.tall}) {
     return {id,url,source,filePath,part:filePath+'.nova-part',name,format,ffmpeg,
       createdAt,status:'queued',received:0,total:null,error:'',speed:0,sampleAt:Date.now(),sampleBytes:0,
-      controller:null,child:null,cancelMode:null,lastEvent:0,retryCount:0,pacerAt:0,meta:cleanMeta(meta)};
+      controller:null,child:null,cancelMode:null,lastEvent:0,retryCount:0,pacerAt:0,meta:cleanMeta(meta),tall};
   }
   emit(t) { this.notify(this.public(t)); this.scheduleSave(); }
   scheduleSave() {
@@ -176,12 +178,13 @@ class DownloadManager {
     await fsp.rm(t.part,{force:true});
     if(t.format==='hls') await fsp.rm(stagePath(t),{recursive:true,force:true});
   }
-  options() {return {concurrent:this.maxConcurrent,speedKBps:this.speedKBps,maxRetries:this.maxRetries};}
+  options() {return {concurrent:this.maxConcurrent,speedKBps:this.speedKBps,maxRetries:this.maxRetries,tall:this.tall};}
   setOptions(options={}) {
     if(options.fragments!==undefined){
       if(![4,8,12,16].includes(options.fragments))throw new Error('عدد الأجزاء المتزامنة غير صالح');
       this.fragments=options.fragments;
     }
+    if(options.tall!==undefined){if(!TALL.includes(options.tall))throw new Error('جودة التنزيل غير صالحة');this.tall=options.tall;}
     const concurrent=options.concurrent??this.maxConcurrent, speedKBps=options.speedKBps??this.speedKBps, maxRetries=options.maxRetries??this.maxRetries;
     if(!Number.isInteger(concurrent)||concurrent<1||concurrent>5)throw new Error('الحد الأقصى 5 تنزيلات متزامنة');
     if(!Number.isInteger(speedKBps)||speedKBps<0||speedKBps>10240)throw new Error('حد السرعة غير صالح');

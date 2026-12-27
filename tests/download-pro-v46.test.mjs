@@ -17,7 +17,7 @@ test('v4.6: bounded automatic retry on temporary HTTP 503 persists successful fi
     try{
       const storeFile=path.join(dir,'queue.json');const target=path.join(dir,'film.mp4');
       const mgr=new DownloadManager({storeFile,renewUrl:async()=>url,retryDelayMs:25});
-      assert.deepEqual(mgr.setOptions({concurrent:1,speedKBps:512,maxRetries:2}),{concurrent:1,speedKBps:512,maxRetries:2});
+      assert.deepEqual(mgr.setOptions({concurrent:1,speedKBps:512,maxRetries:2,tall:720}),{concurrent:1,speedKBps:512,maxRetries:2,tall:720});
       const task=mgr.add({url,source,filePath:target,name:'film.mp4'});
       await until(()=>mgr.list().find(t=>t.id===task.id)?.status==='completed');
       assert.equal(attempts,2);
@@ -27,7 +27,7 @@ test('v4.6: bounded automatic retry on temporary HTTP 503 persists successful fi
       assert.equal(saved.speedKBps,512);assert.equal(saved.maxRetries,2);
       assert.doesNotMatch(JSON.stringify(saved),/127\.0\.0\.1/);
       const mgr2=new DownloadManager({storeFile});await mgr2.initialize();
-      assert.deepEqual(mgr2.options(),{concurrent:1,speedKBps:512,maxRetries:2});
+      assert.deepEqual(mgr2.options(),{concurrent:1,speedKBps:512,maxRetries:2,tall:720});
     }finally{await rm(dir,{recursive:true,force:true});}
   });
 });

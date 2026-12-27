@@ -130,6 +130,7 @@ export function downloadsMarkup({tasks,filter='all',query='',open=new Set(),sett
     '<div class="dl-options" id="downloadOptions"'+(settingsOpen?'':' hidden')+'>'+choose('downloadConcurrency','ملفات في نفس الوقت',[1,2,3,4,5].map(n=>[n,n]),options.concurrent)+
       choose('downloadSpeed','حد السرعة لكل ملف',[[0,L('غير محدود')],...[256,512,1024,2048,5120,10240].map(n=>[n,n<1024?n+' KB/s':n/1024+' MB/s'])],options.speed)+
       choose('downloadRetries','محاولات تلقائية',[0,1,2,3].map(n=>[n,n]),options.retries)+
+      choose('downloadTall','جودة التنزيل',[[0,L('أعلى جودة متاحة')],[1080,'1080p'],[720,'720p'],[480,'480p']],options.tall||0)+
       '<button type="button" class="dl-pill" data-action="download-clear">'+icon('trash')+'<span>'+e(L('مسح المكتمل من السجل'))+'</span></button></div>'+
     '<div class="dl-filter"><div class="dl-tabs" role="group" aria-label="'+e(L('عرض'))+'">'+FILTERS.map(([key,name])=>'<button type="button" data-action="download-filter" data-filter="'+key+'" aria-pressed="'+(filter===key)+'"><span>'+e(L(name))+'</span> <b>'+tasks.filter(t=>inFilter(t,key)).length+'</b></button>').join('')+'</div>'+
       '<label class="dl-search">'+icon('search')+'<input type="search" id="downloadFilterText" value="'+e(query)+'" placeholder="'+e(L('البحث في التنزيلات'))+'" aria-label="'+e(L('البحث في التنزيلات'))+'"></label></div>'+

@@ -54,6 +54,12 @@ test('a missing piece is retried, and a lasting one reports the real reason',asy
     x.m.maxRetries=0;const bad=x.add('2');await until(()=>x.m.tasks.get(bad.id).status==='error','error');assert.match(x.m.tasks.get(bad.id).error,/fragment 223 not found.*HTTP Error 458/);
   }finally{await x.end();}
 });
+test('the chosen quality goes with the file it was chosen for',async()=>{
+  const asked=[],tool=fakeTool(({done})=>done()),spawn=tool.spawnImpl;tool.spawnImpl=(file,args,options)=>{const k=args.indexOf('--format-sort');asked.push(k<0?'':args[k+1]);return spawn(file,args,options);};
+  const x=await setup(tool);
+  try{const free=x.add('1');await until(()=>x.m.tasks.get(free.id).status==='completed','first');x.m.setOptions({tall:720});const t=x.add('2');x.m.setOptions({tall:0});await until(()=>x.m.tasks.get(t.id).status==='completed','second');
+    assert.deepEqual(asked,['','res:720']);assert.throws(()=>x.m.setOptions({tall:333}));}finally{await x.end();}
+});
 test('an HLS download retries after a dropped connection',async()=>{
   const tool=fakeTool(({cp,run,done})=>run===1?(cp.stderr.write('ERROR: Read timed out. Giving up after 10 retries\n'),setTimeout(()=>cp.finish(1),5)):done());
   const x=await setup(tool);

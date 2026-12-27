@@ -121,6 +121,7 @@ final class Saves {
                     .put("title", title.substring(0, Math.min(160, title.length()))).put("row", row).put("at", System.currentTimeMillis()).put("state", WAIT);
             all.add(had);
         } else if (!DONE.equals(had.getString("state"))) had.put("state", WAIT).put("why", "").put("e", ask.optString("e")).put("row", row);
+        if (!DONE.equals(had.getString("state"))) had.put("tall", ask.optInt("tall")).put("rate", ask.optLong("rate"));
         keep();
         go();
     }
@@ -268,7 +269,7 @@ final class Saves {
 
     private String pieces(JSONObject s, java.net.URL at, String text, Map<String, String> headers, java.util.Set<String> hosts) throws IOException {
         long[] since = {System.currentTimeMillis(), -1};
-        boolean all = new Pieces(folder(s), (address, more) -> {
+        boolean all = new Pieces(folder(s), s.optInt("tall"), s.optLong("rate"), (address, more) -> {
             Map<String, String> say = new HashMap<>(headers);
             say.putAll(more);
             HttpURLConnection line = Net.open(address, hosts, say, 30000);
@@ -304,12 +305,27 @@ final class Saves {
         return all ? "" : "stopped";
     }
 
-    /** Brings the rest of a film. What is there already is not asked for again. */
-    private String fetch(JSONObject s) throws IOException {
-        List<String> ways = new ArrayList<>();
-        Map<String, String> headers = new HashMap<>();
-        // The subscription may have been changed since the app was opened.
+    /** What a film can be had in, before it is begun. Its server is asked once, and the line is shut at once. A film of one file offers only its size. */
+    JSONObject offers(JSONObject ask) throws IOException, JSONException {
         Accounts fresh = new Accounts(app);
+        Map<String, String> headers = new HashMap<>();
+        HttpURLConnection line = Net.open(way(ask, fresh, headers), fresh.hosts(), headers, 12000);
+        try (InputStream in = line.getInputStream()) {
+            JSONArray list = new JSONArray();
+            if (line.getResponseCode() != 200) throw new IOException("server");
+            byte[] start = new byte[24];
+            int ready = 0;
+            for (int n; ready < 24 && (n = in.read(start, ready, 24 - ready)) > 0; ) ready += n;
+            boolean cut = Pieces.list(start, ready);
+            if (cut) for (long[] o : Pieces.offers(new String(Pieces.read(in, start, ready, 8_000_000), StandardCharsets.UTF_8))) list.put(new JSONObject().put("h", o[0]).put("rate", o[1]).put("real", o[2]));
+            return new JSONObject().put("list", list).put("size", cut ? 0 : Math.max(0, line.getContentLengthLong()));
+        } finally {
+            line.disconnect();
+        }
+    }
+
+    private static String way(JSONObject s, Accounts fresh, Map<String, String> headers) throws IOException {
+        List<String> ways = new ArrayList<>();
         JSONObject account = fresh.find(s.optString("account"));
         if (account == null) throw new IOException("gone");
         try {
@@ -322,11 +338,20 @@ final class Saves {
         if (!s.optString("ua").isEmpty()) headers.put("User-Agent", s.optString("ua").replaceAll("[^\\x20-\\x7e]", ""));
         if (!s.optString("rf").isEmpty()) headers.put("Referer", s.optString("rf").replaceAll("[^\\x21-\\x7e]", ""));
         headers.put("Accept-Encoding", "identity");
+        return ways.get(0);
+    }
+
+    /** Brings the rest of a film. What is there already is not asked for again. */
+    private String fetch(JSONObject s) throws IOException {
+        Map<String, String> headers = new HashMap<>();
+        // The subscription may have been changed since the app was opened.
+        Accounts fresh = new Accounts(app);
+        String way = way(s, fresh, headers);
         File to = file(s);
         if (!home.isDirectory() && !home.mkdirs()) throw new IOException("full");
         long had = to.length();
         if (had > 0) headers.put("Range", "bytes=" + had + "-");
-        HttpURLConnection line = Net.open(ways.get(0), fresh.hosts(), headers, 30000);
+        HttpURLConnection line = Net.open(way, fresh.hosts(), headers, 30000);
         open = line;
         try {
             int status = line.getResponseCode();

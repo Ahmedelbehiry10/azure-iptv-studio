@@ -395,6 +395,16 @@ public final class MainActivity extends Activity {
                     say(to, back);
                 });
                 return;
+            case "save-offers":
+                work.execute(() -> {
+                    try {
+                        back.put("offers", saves.offers(ask));
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        fail(back, "line");
+                    }
+                    say(to, back);
+                });
+                return;
             case "saves":
                 back.put("list", saves.shown());
                 break;

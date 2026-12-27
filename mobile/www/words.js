@@ -962,4 +962,13 @@ export const WORDS=`
 خلّصوا الاختيار وابدأوا الترتيب|End the choosing and start the order|Finir le choix et passer à l'ordre|Fine della scelta, si passa all'ordine|Terminar la elección y empezar a ordenar
 دوس عليهم بالترتيب اللي نفسك فيه. دوسة تانية تشيل الرقم|Press them in the order you want. Press again to take the number off|Appuyez dans l'ordre voulu. Appuyez encore pour retirer le numéro|Premi nell'ordine che vuoi. Premi ancora per togliere il numero|Pulsa en el orden que quieras. Pulsa otra vez para quitar el número
 ابدأ من الأول|Start again|Recommencer|Ricomincia|Empezar de nuevo
+جودة التنزيل|Download quality|Qualité du téléchargement|Qualità del download|Calidad de descarga
+اسألني|Ask me|Demander|Chiedimi|Preguntar
+الأعلى|Highest|Maximale|Massima|Máxima
+الجودة الأصلية|Original quality|Qualité d'origine|Qualità originale|Calidad original
+بنشوف الجودات الموجودة…|Checking the available qualities…|Recherche des qualités disponibles…|Controllo le qualità disponibili…|Buscando las calidades disponibles…
+ليه جودة واحدة بس. بدأ التنزيل|Only one quality is available. Download started|Une seule qualité disponible. Téléchargement lancé|C'è una sola qualità. Download avviato|Solo hay una calidad. Descarga iniciada
+حوالي {} جيجا|About {} GB|Environ {} Go|Circa {} GB|Unos {} GB
+حوالي {} ميجا|About {} MB|Environ {} Mo|Circa {} MB|Unos {} MB
+تقدر تثبّت جودة واحدة من الإعدادات|You can set one quality in Settings|Vous pouvez fixer une qualité dans les réglages|Puoi fissare una qualità nelle impostazioni|Puedes fijar una calidad en Ajustes
 `.trim().split('\n').map(line=>line.split('|'));

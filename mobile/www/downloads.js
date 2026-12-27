@@ -8,24 +8,50 @@ let list=[],ears=new Set(),app=null;
 const hear=all=>{list=all||[];for(const e of [...ears])e();};
 shell.on('saves',m=>{try{hear(JSON.parse(m.text));}catch{}});
 const keyOf=(r,ep)=>clean((r.acc||lib.now?.id||'')+r.k+(ep||r).i);
+/** How the shell is asked for a film or an episode. The page of a film knows its ending better than the list does, and the server has no other file. */
+async function wanted(r,ep){
+ const x=ep?{...ep}:{...r},{t,i,l,y,k,u,ua,rf}=r,more=!ep&&!u&&(!r.acc||r.acc===lib.now?.id)?await lib.about(r).catch(()=>null):null;if(!ep)x.e=more?.ext||r.e;
+ const row={t,i,l,y,k,e:ep?r.e:x.e,u,ua,rf,acc:r.acc||lib.now.id,...(ep?{ep:{i:ep.i,s:ep.s,e:ep.e,x:ep.x,u:ep.u,m:ep.m}}:{})};
+ return {minutes:ep?.m||more?.minutes||0,ask:{account:row.acc,type:k,i:x.i,e:ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',title:ep?`${t} ${ep.s}×${ep.e}`:t,row}};
+}
+const TALL={best:4320,1080:1080,720:720,480:480},tallName=h=>{const n=[2160,1440,1080,720,576,480,360,240].find(s=>Math.abs(s-h)<=s*.05)||h;return n===2160?'4K':n+'p';};
+/** Everything that a title can be had in: the pictures inside its own file, and the other copies of the film in the subscription. */
+async function offersOf(r,ep){
+ const x=await wanted(r,ep),near=!ep&&r.k==='movie'&&!r.u&&x.ask.account===lib.now?.id;
+ const [own,all]=await Promise.all([shell.saveOffers(x.ask),near?lib.copies('movie',r.i).catch(()=>[]):[]]),self=all.find(c=>c.i===r.i),out=[],seen=new Set();
+ for(const o of own?.list||[]){const name=o.h?tallName(o.h):o.rate>0?(o.rate/1e6).toFixed(1)+' Mbps':'';if(!name||seen.has(name))continue;seen.add(name);out.push({h:o.h,name,dub:self?.dub||'',more:x.minutes&&o.real?'حوالي '+size(o.real/8*x.minutes*60):'',row:r,how:{tall:o.h||TALL.best,rate:o.rate}});}
+ if(!out.length){const h=self?.h||r.h||0;out.push({h,name:h?tallName(h):'الجودة الأصلية',dub:self?.dub||'',more:own?.size?size(own.size):'',row:r,how:{tall:TALL.best}});}
+ const mine=self?.dub||'';for(const c of all)if(c.i!==r.i)out.push({h:c.h||0,name:[c.h?tallName(c.h):'نسخة',c.dub].filter(Boolean).join('، '),dub:c.dub||'',more:c.raw,row:c,how:{tall:TALL.best,of:r.i}});
+ return {all:out.map((o,n)=>[o,n]).sort(([a,m],[b,n])=>b.h-a.h||m-n).map(([o])=>o),mine};
+}
+/** The one that the settings ask for: the best that is not taller, or else the smallest there is. A copy in another language is never taken by itself. */
+export function chosen({all,mine},want){const fit=all.filter(o=>o.h&&o.dub===mine);return fit.find(o=>o.h<=want*1.05)||fit.at(-1)||all.find(o=>!o.how.of);}
+async function begin(r,ep,key){
+ const tell=(x,text='بدأ التنزيل. هتلاقيه في «تنزيلاتي»')=>note(x.ok?text:WHY[x.why]||'ما قدرناش نبدأ التنزيل');if(key.dataset.busy)return;key.dataset.busy='1';
+ try{
+  note('بنشوف الجودات الموجودة…');const have=await offersOf(r,ep),{all}=have,want=TALL[app.pref.saves],go=async(o,text)=>tell(await saves.add(o.row,ep,o.how),text);if(!key.isConnected)return;
+  if(want)return void await go(chosen(have,want));if(all.length===1)return void await go(all[0],'ليه جودة واحدة بس. بدأ التنزيل');note('');
+  sheet('جودة التنزيل',box=>{for(const o of all){const b=button('row','','',()=>{closeSheet();void go(o);}),t=el('span'),m=el('small','',o.more);m.dir='auto';t.append(el('strong','',o.name));if(o.more)t.append(m);b.append(t);box.append(b);}box.append(el('p','soft','تقدر تثبّت جودة واحدة من الإعدادات'));});
+ }finally{delete key.dataset.busy;}
+}
 export const saves={
  async start(){hear(await shell.saves());},get list(){return list;},hear(go){ears.add(go);return()=>ears.delete(go);},
- of(r,ep){const id=keyOf(r,ep);return list.find(s=>s.id===id)||null;},
+ /** The copy that was taken for this title: its own, or another one of the same film that was chosen on its page. */
+ of(r,ep){const id=keyOf(r,ep),acc=r.acc||lib.now?.id;return list.find(s=>s.id===id)||!ep&&list.find(s=>s.row?.of===r.i&&s.row.k===r.k&&s.row.acc===acc)||null;},
  /** The number of the copy that lies on the phone, for the player. */
  done(r,ep){const s=this.of(r,ep);return s?.state==='done'?s.id:'';},
- async add(r,ep=null){
+ async add(r,ep=null,how=null){
   if(r.k==='live'||ep===null&&r.k==='series')return {ok:false,error:'Only a film or an episode can be downloaded.'};const had=this.of(r,ep);if(had?.state==='done')return {ok:true,already:true};
-  // The page of a film knows its ending better than the list does, and the server has no other file.
-  const x=ep?{...ep}:{...r},{t,i,l,y,k,u,ua,rf}=r;if(!ep&&!u&&(!r.acc||r.acc===lib.now?.id))x.e=(await lib.about(r).catch(()=>null))?.ext||r.e;const e=ep?r.e:x.e,row={t,i,l,y,k,e,u,ua,rf,acc:r.acc||lib.now.id,...(ep?{ep:{i:ep.i,s:ep.s,e:ep.e,x:ep.x,u:ep.u,m:ep.m}}:{})};
-  try{await shell.save({account:row.acc,type:k,i:x.i,e:ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',title:ep?`${t} ${ep.s}×${ep.e}`:t,row});hear(await shell.saves());return {ok:true};}catch(err){return {ok:false,error:'The phone could not begin the download.',why:err.message};}
+  how||={tall:TALL[app?.pref.saves]||1080};const x=await wanted(r,ep);
+  try{await shell.save({...x.ask,tall:how.tall||0,rate:how.rate||0,row:{...x.ask.row,tall:how.tall||0,rate:how.rate||0,...(how.of?{of:how.of}:{})}});hear(await shell.saves());return {ok:true};}catch(err){return {ok:false,error:'The phone could not begin the download.',why:err.message};}
  },
  /** One that did not come is asked for as if it were new, since its address may have been wrong. */
- again(s){const {ep,...r}=s.row||{};return (s.state==='lost'||!s.got)&&r.k?this.add(r,ep||null):shell.saveDo(s.id,'go').catch(()=>{});}
+ again(s){const {ep,of,tall,rate,...r}=s.row||{};return (s.state==='lost'||!s.got)&&r.k?this.add(r,ep||null,{tall:tall||1080,rate,of}):shell.saveDo(s.id,'go').catch(()=>{});}
 };
-const play=s=>{const {ep,...r}=s.row;app.play(r,ep||null);};
+const play=s=>{const {ep,of,tall,rate,...r}=s.row;app.play(r,ep||null);};
 /** What stands on a button of a title: nothing yet, how far it came, or that it is there. */
 export function saveKey(r,ep=null,cls='g'){
- const b=round('save','نزّله على الموبايل',async()=>{const s=saves.of(r,ep);if(s)return about(s);const x=await saves.add(r,ep);note(x.ok?'بدأ التنزيل. هتلاقيه في «تنزيلاتي»':WHY[x.why]||'ما قدرناش نبدأ التنزيل');},cls);b.classList.add('save-key');
+ const b=round('save','نزّله على الموبايل',()=>{const s=saves.of(r,ep);if(s)return about(s);void begin(r,ep,b);},cls);b.classList.add('save-key');
  const draw=()=>{if(!b.isConnected&&b.dataset.seen){off();return;}if(b.isConnected)b.dataset.seen='1';const s=saves.of(r,ep),state=s?.state||'',key=state==='done'?'check':'save';if(b.dataset.key!==key){b.dataset.key=key;b.innerHTML=icon(key);}b.dataset.state=state;b.style.setProperty('--at',(s?shareOf(s):0)+'%');b.setAttribute('aria-label',!s?'نزّله على الموبايل':state==='done'?'متنزّل على الموبايل':`بيتنزّل ${shareOf(s)}%`);};
  const off=saves.hear(draw);draw();return b;
 }

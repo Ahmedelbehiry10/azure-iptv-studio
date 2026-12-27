@@ -92,7 +92,11 @@ public class PiecesTest {
     }
 
     private boolean bring(String name) throws IOException {
-        return new Pieces(home, (address, more) -> Net.open(address, Set.of(ME), new HashMap<>(more), 5000), new Pieces.Watch() {
+        return bring(name, 0, 0);
+    }
+
+    private boolean bring(String name, int tall, long rate) throws IOException {
+        return new Pieces(home, tall, rate, (address, more) -> Net.open(address, Set.of(ME), new HashMap<>(more), 5000), new Pieces.Watch() {
             @Override
             public boolean goes() {
                 return goes;
@@ -135,6 +139,29 @@ public class PiecesTest {
         assertEquals("voice", text("a0" + "0.aac"));
         assertEquals(got, size);
         assertFalse(asked.toString(), asked.contains("a/low.m3u8") || asked.contains("a/huge.m3u8"));
+    }
+
+    @Test
+    public void thePictureThatWasChosen() throws IOException {
+        put("top.m3u8", "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2500000,AVERAGE-BANDWIDTH=2000000,RESOLUTION=1280x534\nb.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x800\nc.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=90000,CODECS=\"mp4a.40.2\"\nd.m3u8\n");
+        for (String n : new String[]{"a", "b", "c"}) {
+            put(n + ".m3u8", "#EXTM3U\n#EXTINF:4,\n" + n + ".ts\n#EXT-X-ENDLIST\n");
+            put(n + ".ts", "picture " + n);
+        }
+        List<long[]> all = Pieces.offers(new String(files.get("top.m3u8"), StandardCharsets.UTF_8));
+        assertEquals(3, all.size());
+        assertEquals(1080, all.get(0)[0]);
+        assertEquals(720, all.get(1)[0]);
+        assertEquals(2000000, all.get(1)[2]);
+        assertTrue(bring("top.m3u8", 720, 0));
+        assertEquals("picture b", text("v0.ts"));
+        // Another choice does not take the pieces of the first, though it has as many.
+        assertTrue(bring("top.m3u8", 0, 0));
+        assertEquals("picture c", text("v0.ts"));
+        assertTrue(bring("top.m3u8", 1080, 900000));
+        assertEquals("picture a", text("v0.ts"));
+        assertTrue(bring("top.m3u8", 240, 0));
+        assertEquals("picture a", text("v0.ts"));
     }
 
     @Test

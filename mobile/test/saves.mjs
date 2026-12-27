@@ -18,7 +18,7 @@ const list=()=>phone.run(async()=>(await import('./downloads.js')).saves.list.ma
 const back=async s=>{await calm(phone);sh('input','keyevent','4');await at(s);await sleep(2000);};
 const title=async i=>{await until('the film '+i,()=>phone.run(i=>{const b=[...document.querySelectorAll('.s-movies .poster')].find(b=>String(b.row.i)===i);b?.click();return !!b;},i));await at('title');await until('the story',()=>phone.run(()=>document.querySelector('.s-title .plot')?.textContent.length>40));};
 /** Presses the button of the page and waits for the end of it, good or bad. */
-const keep=async(name,q)=>{const was=pid(),had=(await list()).length;await click(q);try{const s=await until('the end of '+name,async()=>{if(pid()!==was)return {state:'the app fell'};const l=await list();return l.length>had&&/done|lost/.test(l.at(-1).state)&&l.at(-1);},50000);report[name]=s;}catch(e){report[name]={state:e.message,list:await list().catch(()=>null)};}
+const keep=async(name,q,pick='')=>{const was=pid(),had=(await list()).length;await click(q);try{if(pick)report[name+' offers']=await until('the qualities',()=>phone.run(pick=>{const all=[...document.querySelectorAll('.sheet .row')];all.find(b=>b.innerText.includes(pick))?.click();return all.length&&all.map(b=>b.innerText.replace('\n',' / '));},pick),20000);const s=await until('the end of '+name,async()=>{if(pid()!==was)return {state:'the app fell'};const l=await list();return l.length>had&&/done|lost/.test(l.at(-1).state)&&l.at(-1);},50000);report[name]=s;}catch(e){report[name]={state:e.message,list:await list().catch(()=>null)};}
  await sleep(1500);report[name].note=await phone.run(()=>document.querySelector('#note').textContent).catch(()=>'');report[name].fell=pid()!==was;shot(name);if(report[name].fell){phone.close();await open();await sleep(4000);await phone.run(()=>document.querySelector('.dock button[data-k=movies]').click());}return report[name];};
 const good=(name,ok)=>{if(!ok)report.wrong.push(name);};
 try{
@@ -34,9 +34,12 @@ try{
  await back('title');await back('movies');
  for(const [name,i,want] of [['ending','122','done'],['broken','121','done'],['refused','123','lost']]){await title(i);const s=await keep(name,'.s-title .save-key');good(name,s.state===want&&!s.fell&&(want==='done'||s.why==='refused'));if(!s.fell)await back('movies');}
  // A film that the server only has in locked pieces: it comes down, and plays with nothing asked of the server.
- await title('119');good('pieces',(await keep('pieces','.s-title .save-key')).state==='done'&&!report.pieces.fell&&report.pieces.got>1e6);
+ await title('119');good('pieces',(await keep('pieces','.s-title .save-key','480p')).state==='done'&&!report.pieces.fell&&report.pieces.got>1e6);
  {const count=()=>Object.values(seller.seen).reduce((n,v)=>n+v,0),was=count();await click('.s-title .main');report.piecesPlay=await until('the film in pieces',()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w.querySelector('.at').textContent.split(':').map(Number);return !w.classList.contains('has-error')&&m*60+s>2&&{at:m*60+s,all:w.querySelector('.all').textContent};}),40000).catch(e=>e.message);
   report.piecesAsked=Object.keys(seller.seen).filter(k=>/cut/.test(k)).length&&count()-was;shot('pieces-play');good('pieces play',report.piecesPlay.at>2&&/1:3\d/.test(report.piecesPlay.all));await back('title');await back('movies');}
+ // The other picture of the same film takes the place of the first, once that is taken away.
+ await phone.run(async()=>{const {saves}=await import('./downloads.js'),{shell}=await import('./shell.js');await shell.saveDo(saves.list.at(-1).id,'remove');});await sleep(1500);
+ await title('119');good('small picture',(await keep('small','.s-title .save-key','360p')).state==='done'&&!report.small.fell&&report.small.got<report.pieces.got/2);await back('movies');
  await click('.dock button[data-k=series]');await until('the shows',()=>phone.run(()=>{const b=document.querySelector('.s-series .poster');b?.click();return !!b;}));await until('the episodes',()=>phone.run(()=>document.querySelectorAll('.ep-box .save-key').length>5));await sleep(1500);
  good('episode',(await keep('episode','.ep-box .save-key')).state==='done'&&!report.episode.fell);
  good('episode in pieces',(await keep('episode2','.ep-box:nth-child(2) .save-key')).state==='done'&&!report.episode2.fell);

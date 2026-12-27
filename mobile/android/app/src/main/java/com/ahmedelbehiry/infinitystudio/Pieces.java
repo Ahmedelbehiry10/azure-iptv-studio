@@ -61,11 +61,17 @@ final class Pieces {
     private final Way way;
     private final Watch watch;
     private final File home;
+    /** The tallest picture that is wanted, and the exact rate of the one that was chosen. */
+    private final int tall;
+    private final long rate;
+    private String chosen = "";
     private long got, size, told;
     private double done, whole;
 
-    Pieces(File home, Way way, Watch watch) {
+    Pieces(File home, int tall, long rate, Way way, Watch watch) {
         this.home = home;
+        this.tall = tall > 0 ? tall : 1080;
+        this.rate = rate;
         this.way = way;
         this.watch = watch;
     }
@@ -129,7 +135,22 @@ final class Pieces {
         return true;
     }
 
-    /** The best picture that a phone has a use for, with every voice and all the words that belong to it. */
+    /** The pictures that a list of lists offers: how tall each is, its rate as the list says it, and what it takes a second. The best comes first. */
+    static List<long[]> offers(String text) {
+        List<long[]> out = new ArrayList<>();
+        for (String l : text.split("\\r?\\n")) {
+            if (!l.startsWith("#EXT-X-STREAM-INF:")) continue;
+            Map<String, String> a = pairs(l);
+            // Sound alone is no film.
+            if (a.containsKey("CODECS") && !a.containsKey("RESOLUTION") && !a.get("CODECS").matches("(?i).*(avc|hvc|hev|dvh|vp0?9|av01).*")) continue;
+            long rate = number(a.get("BANDWIDTH")), real = number(a.get("AVERAGE-BANDWIDTH"));
+            out.add(new long[]{height(a), rate, real > 0 ? real : rate});
+        }
+        out.sort((a, b) -> a[0] != b[0] ? Long.compare(b[0], a[0]) : Long.compare(b[1], a[1]));
+        return out;
+    }
+
+    /** The best picture that is wanted, with every voice and all the words that belong to it. */
     private void choose(URL at, String text, List<Track> tracks, StringBuilder top) throws IOException {
         String[] lines = text.split("\\r?\\n");
         Map<String, String> best = null;
@@ -146,6 +167,7 @@ final class Pieces {
             }
         }
         if (best == null) throw new IOException("format");
+        chosen = height(best) + " " + number(best.get("BANDWIDTH")) + "\n";
         Track film = load(at, where, "v");
         tracks.add(film);
         StringBuilder line = new StringBuilder("#EXT-X-STREAM-INF:BANDWIDTH=" + Math.max(1, number(best.get("BANDWIDTH"))));
@@ -182,17 +204,21 @@ final class Pieces {
         top.append(line).append("\nv.m3u8\n");
     }
 
-    private static boolean better(Map<String, String> a, Map<String, String> b) {
+    private boolean better(Map<String, String> a, Map<String, String> b) {
         long x = height(a), y = height(b);
-        // Larger than the phone's own picture only costs its room.
-        if ((x > 1080) != (y > 1080)) return y > 1080;
-        if (x > 1080 && x != y) return x < y;
+        if (rate > 0 && (number(a.get("BANDWIDTH")) == rate) != (number(b.get("BANDWIDTH")) == rate)) return number(a.get("BANDWIDTH")) == rate;
+        // Larger than what is wanted only costs its room.
+        if ((x > tall) != (y > tall)) return y > tall;
+        if (x > tall && x != y) return x < y;
         return x != y && x > 0 && y > 0 ? x > y : number(a.get("BANDWIDTH")) > number(b.get("BANDWIDTH"));
     }
 
     private static long height(Map<String, String> a) {
         String[] r = a.getOrDefault("RESOLUTION", "").split("x");
-        return r.length == 2 ? Math.min(number(r[0]), number(r[1])) : 0;
+        if (r.length != 2) return 0;
+        // A wide film of 1920 by 800 is what everybody calls 1080.
+        long wide = Math.max(number(r[0]), number(r[1])), low = Math.min(number(r[0]), number(r[1]));
+        return Math.max(low, Math.round(wide * 9 / 16.0));
     }
 
     static Map<String, String> pairs(String line) {
@@ -321,7 +347,7 @@ final class Pieces {
 
     /** Pieces of another copy of the film must not be mixed with these. */
     private void same(List<Track> tracks) throws IOException {
-        StringBuilder s = new StringBuilder();
+        StringBuilder s = new StringBuilder(chosen);
         for (Track t : tracks) s.append(t.name).append(' ').append(t.first).append(' ').append(t.ended ? t.parts.size() + " " + Math.round(seconds(t)) : "grows").append('\n');
         byte[] now = s.toString().getBytes(StandardCharsets.UTF_8);
         File plan = new File(home, "plan");

@@ -992,6 +992,7 @@ rows.push(...[["خصص المظهر، والمكتبة، وتجربة المشا
 ["مدة التقديم أو التأخير","Seek interval","Intervalle de saut","Intervallo di salto","Intervalo de salto"],
 ["الجودة الافتراضية للبث HLS","HLS quality","Qualité HLS","Qualità HLS","Calidad HLS"],
 ["تلقائي حسب سرعة الإنترنت","Automatic, adaptive","Automatique, adaptatif","Automatico, adattivo","Automática, adaptativa"],
+["جودة التنزيل","Download quality","Qualité du téléchargement","Qualità del download","Calidad de descarga"],
 ["أعلى جودة متاحة","Highest available","Qualité maximale","Massima disponibile","Máxima disponible"],
 ["توفير بيانات (أقل جودة)","Data saver, lowest","Économie de données","Risparmio dati","Ahorro de datos"],
 ["حتى 720p","Up to 720p","Jusqu’à 720p","Fino a 720p","Hasta 720p"],

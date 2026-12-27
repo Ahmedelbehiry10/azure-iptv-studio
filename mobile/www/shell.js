@@ -41,7 +41,7 @@ export const shell={
  /** The ears and the voice of the phone itself, for when Google's are not there. `listen` ends with what was said. */
  listen:(tongue,names=[])=>ask('listen',{tongue,names}),deaf:()=>quiet('deaf'),speak:(text,tongue)=>ask('speak',{text,tongue}),hush:()=>quiet('hush'),
  /* ---- the films that are kept on the phone ---- */
- save:x=>ask('save',x),saves:()=>ask('saves').then(m=>m.list||[],()=>[]),saveDo:(save,cmd)=>ask('save-do',{save,cmd}),
+ save:x=>ask('save',x),saveOffers:x=>ask('save-offers',x).then(m=>m.offers||null,()=>null),saves:()=>ask('saves').then(m=>m.list||[],()=>[]),saveDo:(save,cmd)=>ask('save-do',{save,cmd}),
  follow:list=>quiet('follow',{list}),/** Each part of the app has a list of its own, and the phone is given all of them. */
  remind(list,of='matches'){let all={};try{all=JSON.parse(localStorage.getItem('infinity.bells')||'{}');}catch{}all[of]=list;try{localStorage.setItem('infinity.bells',JSON.stringify(all));}catch{}quiet('remind',{list:Object.values(all).flat().filter(x=>x?.at>Date.now()-60000).sort((a,b)=>a.at-b.at)});},web:url=>quiet('web',{url}),
  level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
