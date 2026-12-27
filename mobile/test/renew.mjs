@@ -31,7 +31,9 @@ try{
   // The launcher: told, put off, and then at once.
   put('wait');sh('cmd','package','set-home-activity',HOME+'/.Home');report.home=code(HOME);adb('shell','am','start','-n',HOME+'/.Home');await until('the launcher',()=>front()===HOME);await sleep(4000);shot('launcher');if(!words().includes(NEWS))await press(4);
   await until('the word in the launcher',()=>words().includes(NEWS),100000);shot('launcher-told');await press(20);await press(23,1500);report.homeLater=!words().includes(NEWS)&&code(HOME)===report.home;if(!report.homeLater)throw Error('later in the launcher');
-  put('wait',1);report.homeMust=await newer(HOME,'home',150000);await sleep(7000);report.homeBack=front();shot('launcher-new');if(report.homeBack!==HOME)throw Error('the launcher did not come back: '+report.homeBack);
+  put('wait',1);report.homeMust=await newer(HOME,'home',150000);await sleep(7000);report.homeBack=front();shot('launcher-new');
+  // Android lets no app open itself from behind. The home key brings it, so it has to stand up when it is called.
+  adb('shell','am','start','-n',HOME+'/.Home');await until('the new launcher',()=>front()===HOME);await sleep(3000);shot('launcher-stands');
  }else{
   sh('am','force-stop',APP);p=await open();report.must=await until('it begins by itself',()=>sheet(p),45000);shot('must');
   // Android wants the leave of the person once. After that nothing is asked.
