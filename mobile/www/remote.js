@@ -7,7 +7,7 @@ import {dial,worth} from './dial.js';
 import {rows as choiceRows,askPin} from './choices.js';
 import {pack} from './luggage.js';
 import {sportsPicks} from './sports.js';
-import {tongue,TONGUES} from './tongue.js';
+import {tongue,TONGUES,named} from './tongue.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
 const WHY={code:'الرقم مش صح. فيه رقم جديد على شاشة التليفزيون',busy:'التليفزيون مشغول بموبايل تاني. جرّب بعد شوية',shut:'افتح «وصّل موبايلك» في إعدادات التليفزيون الأول',line:'مش واصلين للتليفزيون. اتأكد إنه شغال وعلى نفس الواي فاي',address:'العنوان ده مش مظبوط',gone:'التليفزيون نسي الموبايل ده. وصّله من جديد'},why=e=>WHY[e?.message]||WHY.line;
 let S,app,homes=[],home=null,on=false,view='',s=null,list=[],set=null,shown='',art='',keysFree=null,tracks=null,dragging=false,looking=0,retry=0,wantSettings=false,apps=null,free=false,still=0,quietAt=.3;
@@ -140,7 +140,7 @@ function tracksSheet(){pickSheet('الصوت والترجمة',(box,t)=>{
  if(v.length>1)trackList(box,'الجودة',[['','تلقائي'],...[...v].sort((p,q)=>q.h-p.h).map(t=>[t.k,t.h+'p',t.can])],'',go('video'));
 });}
 /** What comes one after the other on the television: a press goes to it. */
-function lineSheet(){pickSheet(s?.playing?.live?'القنوات':'قايمة التشغيل',(box,t)=>{const l=t.line;if(!l?.rows.length)return void box.append(el('p','soft','مفيش قايمة شغالة'));const g=el('div','pick-list');l.rows.forEach((name,n)=>{const k=n+l.from,b=button('row',name,'',()=>{closeSheet();shell.buzz('done');act('pick',{k});});b.dir='auto';b.setAttribute('aria-current',String(k===l.at));g.append(b);});box.append(g);requestAnimationFrame(()=>g.querySelector('[aria-current=true]')?.scrollIntoView({block:'center'}));});}
+function lineSheet(){pickSheet(s?.playing?.live?'القنوات':'قايمة التشغيل',(box,t)=>{const l=t.line;if(!l?.rows.length)return void box.append(el('p','soft','مفيش قايمة شغالة'));const g=el('div','pick-list');l.rows.forEach((name,n)=>{const k=n+l.from,b=button('row',named(name),'',()=>{closeSheet();shell.buzz('done');act('pick',{k});});b.dir='auto';b.setAttribute('aria-current',String(k===l.at));g.append(b);});box.append(g);requestAnimationFrame(()=>g.querySelector('[aria-current=true]')?.scrollIntoView({block:'center'}));});}
 /** The places of a film. */
 function scenes(){pickSheet('المشاهد',(box,t)=>{
  const d=s?.playing?.d||0,g=el('div','marks');if(!d)return void box.append(el('p','soft','الفيلم لسه بيفتح'));const step=d>5400?600:d>2400?300:120;for(let k=0;k<d-20;k+=step){const b=button('chip',hms(k),'',()=>{closeSheet();act('seek',{t:k});});b.dir='ltr';b.setAttribute('aria-checked',String(s.playing.at>=k&&s.playing.at<k+step));g.append(b);}box.append(g);

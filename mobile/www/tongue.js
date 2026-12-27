@@ -25,6 +25,8 @@ export function say(text,deep=0){
  }
  out=out===undefined?text:a+out+z;if(memo.size>4000)memo.clear();memo.set(text,out);return out;
 }
+/** The name of an episode, in the chosen language. Other names are left as they are. */
+export const named=t=>/^الموسم \S+، الحلقة \S+$/.test(t)?say(t):t;
 /** Facts in one line, in the chosen language. */
 export const joined=facts=>facts.filter(Boolean).map(x=>say(x)).join(now==='ar'?'، ':', ');
 export const tongue={get now(){return now;},get date(){return DATE[now];},/** For numbers and days in the pages: the same digits as the years and the ratings beside them. */get place(){return DATE[now];},/** For ears and voices. */get voice(){return {ar:'ar-EG',en:'en-US',fr:'fr-FR',es:'es-ES',it:'it-IT'}[now];},get chosen(){return !!read();},get phone(){return phone();},

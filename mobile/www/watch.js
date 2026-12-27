@@ -7,6 +7,7 @@ import {onTv} from './set.js';
 import {own} from './choices.js';
 import {lists,whichList,putAway,titleOf} from './lists.js';
 import {knownHomes,toHome} from './remote.js';
+import {named} from './tongue.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
 const WHY={line:'النت قطع أو السيرفر مش بيرد',refused:'السيرفر رفض التشغيل. ممكن الاشتراك شغال على جهاز تاني',gone:'الملف ده مش موجود على السيرفر',server:'السيرفر عنده مشكلة دلوقتي',format:'الموبايل ده مش بيعرف يشغّل النوع ده'},
  FAR={...WHY,format:'التليفزيون ده مش بيعرف النوع ده. جرّب «مرآة الشاشة» أو طريقة تانية',away:'التليفزيون مش ظاهر على الشبكة. اتأكد إنه شغال',unasked:'التليفزيون ما فتحش الفيلم. اتأكد إن الموبايل والتليفزيون على نفس الواي فاي',noanswer:'التليفزيون ما ردش. جرّب تقفله وتفتحه',lost:'الاتصال بالتليفزيون قطع',screen:'ما قدرناش نوصل للتليفزيون'};
@@ -90,7 +91,7 @@ function pickLine(k){const was=line_();if(k===was.at||!was.rows[k])return;if(liv
 function playlist(){
  if(document.querySelector('.back .in-line'))return closeSheet();const {rows,at}=line_(),title=live?'القنوات':chain?'قايمة التشغيل':eps?.length?'الحلقات':'قايمة التشغيل';
  sheet(title,box=>{
-  const g=el('div','pick-list in-line'),from=Math.max(0,at-60);rows.slice(from,from+200).forEach((x,n)=>{const k=n+from,b=el('button','row found-row'),a=el('span','thumb'),t=el('span'),h=el('strong','',x.t),src=pic(x.l,160);b.type='button';h.dir='auto';a.append(el('b','',Array.from(x.t)[0]||''));if(src){const i=new Image();i.alt='';i.loading='lazy';i.onerror=()=>i.remove();i.src=src;a.append(i);}t.append(h,...(k===at||x.sub?[el('small','',k===at?'شغال دلوقتي':x.sub)]:[]));b.append(a,t);if(k===at)b.setAttribute('aria-current','true');b.onclick=()=>{closeSheet();pickLine(k);wakeKeys();};g.append(b);});box.append(g);
+  const g=el('div','pick-list in-line'),from=Math.max(0,at-60);rows.slice(from,from+200).forEach((x,n)=>{const k=n+from,b=el('button','row found-row'),a=el('span','thumb'),t=el('span'),h=el('strong','',named(x.t)),src=pic(x.l,160);b.type='button';h.dir='auto';a.append(el('b','',Array.from(x.t)[0]||''));if(src){const i=new Image();i.alt='';i.loading='lazy';i.onerror=()=>i.remove();i.src=src;a.append(i);}t.append(h,...(k===at||x.sub?[el('small','',k===at?'شغال دلوقتي':x.sub)]:[]));b.append(a,t);if(k===at)b.setAttribute('aria-current','true');b.onclick=()=>{closeSheet();pickLine(k);wakeKeys();};g.append(b);});box.append(g);
   const mine=[];if(lists.all.some(p=>p.rows.length))mine.push(button('row','شغّل قايمة محفوظة','',()=>setTimeout(()=>whichList(p=>void lists.play(p.id)),320)));mine.push(button('row',ep?'ضيف الحلقة دي على قايمة':live?'ضيف القناة دي على قايمة':'ضيف الفيلم ده على قايمة','',()=>{const r=row,e=ep;closeSheet();setTimeout(()=>putAway(r,e),320);}));box.append(...mine);requestAnimationFrame(()=>g.querySelector('[aria-current]')?.scrollIntoView({block:'center'}));
  });
 }
