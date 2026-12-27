@@ -43,7 +43,7 @@ try{
  say({op:'do',cmd:'go',page:'movies'});await told('the films',s=>s.page==='movies');await until('the posters',()=>page.run(()=>document.querySelectorAll('.s-movies .poster').length>11));await sleep(4000);shot('movies');
  await page.run(()=>document.querySelectorAll('.s-movies .poster')[1].focus());await press(OK,2500);await told('the page of the film',s=>s.page==='title');await sleep(2500);shot('title');report.title=await lit();
  await press(OK,2500);const film=await told('the film',s=>s.playing?.on&&s.playing.at>2,60000);report.film=film.playing.d;await sleep(5000);report.seen=colours(shot('film'));
- await press(OK,1200);shot('keys');say({op:'do',cmd:'seek',t:40});report.seek=(await told('the jump',s=>s.playing?.at>=40&&!s.playing.wait)).playing.at;say({op:'do',cmd:'toggle'});await told('the pause',s=>s.playing&&!s.playing.on);say({op:'do',cmd:'toggle'});await told('the film again',s=>s.playing?.on);
+ await press(OK,1200);await told('the pause',s=>s.playing&&!s.playing.on);await sleep(900);shot('keys');say({op:'do',cmd:'seek',t:40});report.seek=(await told('the jump',s=>s.playing?.at>=40&&!s.playing.wait)).playing.at;for(const on of [true,false,true]){say({op:'do',cmd:'toggle'});await told(on?'the film again':'the pause',s=>s.playing&&s.playing.on===on);}
  say({op:'do',cmd:'tracks'});const tracks=await answer('tracks');report.tracks=[tracks.audio?.length,tracks.text?.length];
  // The film goes to the phone, and stays among the begun ones here.
  say({op:'do',cmd:'take'});report.taken=(await answer('taken')).at>=40;await sleep(1500);

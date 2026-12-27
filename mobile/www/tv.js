@@ -21,7 +21,7 @@ const name=e=>(e.getAttribute('aria-label')||e.textContent||e.placeholder||'').t
 function bring(e){
  const row=e.closest('.reel,.chips,.faces,.dock');if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior:'smooth'});}
  const s=e.closest('.scroll,.list,.sheet,.finds,.cats');if(!s||s===row)return;const rail=e.closest('.rail');
- if(rail&&app.now()==='home'){s.scrollTo({top:rail.offsetTop,behavior:'smooth'});return;}
+ if(rail&&app.now()==='home'){s.scrollTo({top:rail.offsetTop-14,behavior:'smooth'});return;}
  const r=e.getBoundingClientRect(),b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
  if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)s.scrollBy({top:d,behavior:'smooth'});
 }
@@ -32,7 +32,7 @@ function start(){
  if(app.now()==='watch'&&!app.S.watch.classList.contains('has-error')){const e=held.get('watch')?.e;return !app.S.watch.classList.contains('is-idle')&&light(e?.isConnected?e:app.S.watch.querySelector('.keys .play'));}
  const h=held.get(app.now());if(h){if(h.e.isConnected&&shown(h.e)&&root.contains(h.e))return light(h.e);const same=all(root).find(e=>name(e)===h.name&&e.className===h.cls);if(same)return light(same);}
  for(const q of (FIRST[app.now()]||'').split(',').filter(Boolean)){const e=[...root.querySelectorAll(q)].find(e=>shown(e)&&!e.disabled);if(e)return light(e);}
- const c=all(root);return light(c.find(e=>!e.closest('.bar'))||c[0])||(dock.classList.contains('is-on')&&light(dock.querySelector('[aria-current]')||dock.querySelector('button')));
+ const c=all(root);return light(c.find(e=>!e.closest('.bar'))||c[0])||(dock.classList.contains('is-on')&&light(dock.querySelector('[aria-current]')||dock.querySelector('button'))&&/* A page that is still empty: the light goes in as soon as there is something. */(wish=true));
 }
 const rtl=()=>document.documentElement.dir==='rtl',toRail=dir=>dir===(rtl()?'right':'left');
 function go(dir){
@@ -99,6 +99,7 @@ export function television(x){
  dock.children[1].before(label('find','find','دوّر',()=>app.go('find')));dock.append(label('mine','heart','قوايمي',()=>app.go('lists')),label('mind','spark','المساعد',()=>app.ask()),label('me','gear','الإعدادات',()=>app.go('me')));
  // The light never goes out: when a page is drawn anew, it comes back to where it was.
  let due=0;const back=()=>{clearTimeout(due);due=setTimeout(()=>{const e=lit(),r=scope();if(!e||!(r.contains(e)||r===page()&&dock.contains(e))||wish&&dock.contains(e))start();},60);};new MutationObserver(back).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-s','class','hidden']});
+ let up=false;new MutationObserver(()=>{const on=app.now()==='watch'&&!app.S.watch.classList.contains('is-idle');if(on!==up){up=on;shell.film('lift',{on});}}).observe(app.S.watch,{attributes:true,attributeFilter:['class','hidden']});
  shell.on('key',m=>press(m.text));
  const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back',Backspace:'back',' ':'toggle',Home:'home',ContextMenu:'menu',PageUp:'channel_up',PageDown:'channel_down'};
  addEventListener('keydown',e=>{const k=/^\d$/.test(e.key)?e.key:KEYS[e.key],field=document.activeElement?.matches?.('input:not([type=range])');if(!k||field&&!/^Arrow(?:Up|Down)$|^Escape$|^Enter$/.test(e.key))return;if(shell.native&&!shell.dev)return void(!field&&e.preventDefault());if(field&&e.key==='Enter')return;e.preventDefault();press(k);},true);

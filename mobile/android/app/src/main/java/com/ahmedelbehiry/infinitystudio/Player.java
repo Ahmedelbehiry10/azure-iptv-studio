@@ -182,6 +182,10 @@ final class Player implements androidx.media3.common.Player.Listener {
                 words.setFractionalTextSize(0.055f * (float) Math.min(2, Math.max(0.5, ask.getDouble("v"))));
                 if (ask.has("plate")) dress(ask.optBoolean("plate"));
                 break;
+            case "lift":
+                // The keys of a television stand where the words are, so the words go above them.
+                words.setBottomPaddingFraction(ask.optBoolean("on") ? 0.27f : 0.07f);
+                break;
             case "track":
                 choose(exo, ask.getString("kind"), ask.getString("k"));
                 break;
