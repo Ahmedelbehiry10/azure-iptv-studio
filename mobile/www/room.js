@@ -193,7 +193,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
 
  function render(next){
   const first=!state;state=next;base=performance.now();body.classList.add('is-in');
-  $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`+(state.place&&state.film&&state.title?`${tongue.now==='ar'?'، ':', '}\u2068${state.title}\u2069`:'');
+  $('.head h2').textContent=state.place||state.title||'السهرة';$('.head small').textContent=tr(`${state.people.length+1} ${state.film?'بيتفرجوا':'في الغرفة'}`)+(state.place&&state.film&&state.title?`${tongue.now==='ar'?'، ':', '}\u2068${state.title}\u2069`:'');
   if(blocked!==state.blocked){blocked=state.blocked;voice.restrict(!!blocked);}change('state',state);mapped();crowd();middle();asks();
   const low=log.scrollHeight-log.scrollTop-log.clientHeight<70;let fresh=false;
   for(const m of state.messages){if(m.seq<=last)continue;last=m.seq;fresh=true;message(m,first);if(m.reaction&&!first)rise(m);if(!first){if(body.classList.contains('is-bare')&&!own(m.number)&&!m.reaction)chatKey.dataset.n=Math.min(99,++unseen);cross(m);if(!own(m.number))change('word',m);}}
@@ -203,11 +203,27 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  }
  function wake(){body.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(body.classList.contains('is-running')&&!document.querySelector('.back')&&document.activeElement!==input&&!body.classList.contains('is-waiting'))body.classList.add('is-idle');else wake();},3400);}
  root.addEventListener('pointerdown',wake);const clock=setInterval(tick,250);key();middle();wake();pulse();
+ // A finger puts the chat away towards the side where it stands, and brings it back the other way. Upright that is the side where the words begin; lying down the chat stands on the left. It goes with the finger.
+ const touch=new AbortController(),{signal}=touch;let from=null,slid=0;const parts=[log,$('.write')],away=()=>getComputedStyle(log).position==='absolute'||document.documentElement.dir!=='rtl'?-1:1,at=(x,sure=false)=>{for(const p of parts){p.style.transition=sure?'translate .24s ease-out,opacity .24s':'none';p.style.translate=x?`${x}px 0`:'';p.style.opacity=x?String(Math.max(0,1-Math.abs(x)/220)):'';}},still=()=>{for(const p of parts)p.style.transition=p.style.translate=p.style.opacity='';};
+ root.addEventListener('pointerdown',e=>{from=e.isPrimary&&!tape&&!e.target.closest('input,.emoji,.names,.track')?{x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,on:false}:null;},{signal});
+ root.addEventListener('pointermove',e=>{
+  if(!from||e.pointerId!==from.id)return;const x=e.clientX-from.x,y=e.clientY-from.y,bare=body.classList.contains('is-bare');
+  if(!from.on){if(Math.abs(y)>14&&Math.abs(y)>=Math.abs(x)){from=null;return;}if(Math.abs(x)<14||Math.abs(x)<Math.abs(y)*1.4)return;if(Math.sign(x)!==(bare?-away():away())){from=null;return;}from.on=true;from.bare=bare;try{root.setPointerCapture(e.pointerId);}catch{}}
+  if(!from.bare)at(away()*Math.max(0,x*away()-14));
+ },{signal});
+ const lift=e=>{
+  if(!from||e.pointerId!==from.id)return;const f=from;from=null;if(!f.on)return;slid=e.timeStamp;const way=(e.clientX-f.x)*(f.bare?-away():away()),done=e.type==='pointerup'&&(way>70||way>34&&way/(e.timeStamp-f.t)>.45);
+  if(!f.bare){at(done?away()*260:0,true);setTimeout(()=>{if(over)return;if(done&&!body.classList.contains('is-bare'))change('chat');still();},250);}
+  else if(done){change('chat');at(away()*160);void log.offsetWidth;at(0,true);setTimeout(still,260);}
+ };
+ root.addEventListener('pointerup',lift,{signal});root.addEventListener('pointercancel',lift,{signal});
+ // The button under a finger that slid was not pressed.
+ root.addEventListener('click',e=>{if(slid&&e.timeStamp-slid<350){e.stopPropagation();e.preventDefault();}slid=0;},{capture:true,signal});
  const low=()=>{log.scrollTop=log.scrollHeight;},settle=new ResizeObserver(low);settle.observe(log);
  /** While the assistant listens the film goes down, and the call does not hear what is said to it. */
  let hushed=0,shut=false;const quiet=on=>{clearInterval(hushed);hushed=0;if(on){ducks.lower(900,.18);hushed=setInterval(()=>ducks.lower(900,.18),500);if(voice.mic==='on'){shut=true;voice.press();}}else if(shut){shut=false;voice.press();}};
  chatMoved();
  return {ask,middle,chatMoved,quiet,asks(){if(state){votesKey='';asks();middle();}},get state(){return state;},get inside(){return voice.inside;},toggle,jump,get running(){return play.dataset.is==='true';},get mic(){return voice.mic;},pressMic:()=>voice.press(),wake,
   /** The sound may wait for the first touch. */
-  close(){over=true;clearInterval(hushed);atlas?.map?.stop();atlas=null;clearTimeout(timer);settle.disconnect();clearTimeout(idle);clearInterval(clock);clearInterval(counting);tape?.cancel();playing?.pause();ducks.restore();files.close();voice.dispose();closeSheet();sound.remove();root.replaceChildren();body.classList.remove('is-in','is-idle','is-running','is-waiting','is-typing');}};
+  close(){over=true;touch.abort();clearInterval(hushed);atlas?.map?.stop();atlas=null;clearTimeout(timer);settle.disconnect();clearTimeout(idle);clearInterval(clock);clearInterval(counting);tape?.cancel();playing?.pause();ducks.restore();files.close();voice.dispose();closeSheet();sound.remove();root.replaceChildren();body.classList.remove('is-in','is-idle','is-running','is-waiting','is-typing');}};
 }
