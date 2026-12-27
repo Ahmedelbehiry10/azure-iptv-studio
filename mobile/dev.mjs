@@ -34,7 +34,7 @@ export async function serveMobile(port=0){
  const home=on=>({id:'aa11',name:line.name,known:line.phones.length>0,here:true,on});
  Object.assign(shell,{
   hub(m){if('pairing' in m){line.open=m.pairing;line.code=m.pairing?String(1000+Math.floor(Math.random()*9000)):'';}return {hub:hub()};},'hub-say':m=>(put('phone','home-said',m.text),{}),'hub-part':()=>(line.phones=[],put('tv','hub',hub()),put('phone','home',{home:'aa11',on:false,why:'gone'}),{}),'hub-name':m=>(line.name=m.name,{}),
-  homes:()=>({list:[home(false)]}),'home-pair'(m){if(!line.open)return {error:'shut'};if(m.code!==line.code){line.code=String(1000+Math.floor(Math.random()*9000));put('tv','hub',hub());return {error:'code'};}line.phones=[{id:'bb22',name:'Pixel 9',on:true}];put('tv','hub',hub());return {home:home(true)};},
+  gift:m=>({gift:{tv:'',own:'1.9.5',at:m.cmd==='close'?'':'192.168.1.5:8080'}}),homes:()=>({list:[home(false)]}),'home-pair'(m){if(!line.open)return {error:'shut'};if(m.code!==line.code){line.code=String(1000+Math.floor(Math.random()*9000));put('tv','hub',hub());return {error:'code'};}line.phones=[{id:'bb22',name:'Pixel 9',on:true}];put('tv','hub',hub());return {home:home(true)};},
   'home-open'(){if(!line.phones.length)return {};line.phones[0].on=true;put('tv','hub',hub());put('phone','home',{home:'aa11',on:true,name:line.name});return {};},'home-close'(){for(const p of line.phones)p.on=false;return {};},'home-part':()=>(line.phones=[],put('tv','hub',hub()),{}),'home-tell':m=>(put('tv','far',m.text),{}),'home-give':m=>(given||=m.what.includes('accounts'),put('tv','far',{op:'given',accounts:m.what.includes('accounts'),mind:m.what.includes('mind')}),{ids:{}}),
   apps:()=>({list:[{id:'yt',name:'YouTube'},{id:'nf',name:'Netflix'},{id:'sh',name:'Shahid'}]})
  });

@@ -338,7 +338,7 @@ final class Hub implements Wire.House {
         try {
             JSONArray list = new JSONArray();
             for (JSONObject p : phones.values()) list.put(new JSONObject().put("id", p.getString("id")).put("name", p.optString("name")).put("on", lines.containsKey(p.getString("id"))));
-            return new JSONObject().put("name", title()).put("code", pairing ? code : "").put("at", address()).put("hand", Hand.on()).put("launcher", installed(app, LAUNCHER)).put("phones", list);
+            return new JSONObject().put("name", title()).put("code", pairing ? code : "").put("at", address()).put("hand", Hand.on()).put("version", Gift.version(app)).put("renew", Renew.can(app)).put("launcher", installed(app, LAUNCHER)).put("phones", list);
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -417,6 +417,13 @@ final class Hub implements Wire.House {
                 return;
             case "give":
                 take(from, x);
+                return;
+            case "renew":
+                // Android shows its question only over an app that is in sight.
+                if (!open) {
+                    say(new JSONObject().put("op", "renewed").put("state", "away"));
+                    main.post(this::front);
+                } else Renew.begin(app, from.host(), x);
                 return;
             case "key":
                 if (open) to.tell("key", x.optString("k"));

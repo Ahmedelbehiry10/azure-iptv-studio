@@ -26,7 +26,7 @@ function tell(force=false){
 export const soon=()=>{due||=setTimeout(()=>tell(),90);};
 async function settings(){
  const apps=await shell.apps().catch(()=>[]);
- say({op:'settings',look:app.pref.look,own:own.all,lock:lock.on,accounts:lib.accounts.map(({id,name,kind,mark,until})=>({id,name,kind,mark,until})),now:lib.now?.id||'',mind:mind.ready(),tongue:tongue.now,name:hub.name||'',hand:!!hub.hand,launcher:!!hub.launcher,apps,looks,phones:hub.phones.length});
+ say({op:'settings',look:app.pref.look,own:own.all,lock:lock.on,accounts:lib.accounts.map(({id,name,kind,mark,until})=>({id,name,kind,mark,until})),now:lib.now?.id||'',mind:mind.ready(),tongue:tongue.now,name:hub.name||'',hand:!!hub.hand,version:hub.version||'',renew:!!hub.renew,launcher:!!hub.launcher,apps,looks,phones:hub.phones.length});
 }
 
 /* ---- what the phone asks for ---- */

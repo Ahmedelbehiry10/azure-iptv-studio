@@ -48,6 +48,6 @@ export const shell={
  /* ---- the television: its phones, its first screen and its other apps ---- */
  hub:pairing=>ask('hub',pairing===undefined?{}:{pairing}).then(m=>m.hub),hubSay:text=>quiet('hub-say',{text}),hubPart:phone=>quiet('hub-part',{phone}),hubName:name=>quiet('hub-name',{name}),apps:()=>ask('apps').then(m=>m.list||[]),launch:app=>quiet('launch',{app}),appsPage:()=>quiet('apps-page'),order:list=>quiet('order',{list}),power:()=>quiet('power'),hand:()=>quiet('hand'),shelf:text=>quiet('shelf',{text}),typeHere:()=>quiet('type-here'),
  /* ---- the phone: its televisions ---- */
- homes:look=>ask('homes',{look:!!look}).then(m=>m.list||[]),homePair:(x,code)=>ask('home-pair',{...x,code}).then(m=>m.home),homeOpen:home=>quiet('home-open',{home}),homeClose:()=>quiet('home-close'),homePart:home=>quiet('home-part',{home}),homeTell:x=>quiet('home-tell',{text:JSON.stringify(x)}),homeGive:what=>ask('home-give',{what}),buzz:(k='tick')=>quiet('buzz',{k}),
+ gift:cmd=>ask('gift',{cmd}).then(m=>m.gift||{}),homes:look=>ask('homes',{look:!!look}).then(m=>m.list||[]),homePair:(x,code)=>ask('home-pair',{...x,code}).then(m=>m.home),homeOpen:home=>quiet('home-open',{home}),homeClose:()=>quiet('home-close'),homePart:home=>quiet('home-part',{home}),homeTell:x=>quiet('home-tell',{text:JSON.stringify(x)}),homeGive:what=>ask('home-give',{what}),buzz:(k='tick')=>quiet('buzz',{k}),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

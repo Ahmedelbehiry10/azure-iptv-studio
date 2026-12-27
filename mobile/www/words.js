@@ -917,4 +917,27 @@ export const WORDS=`
 دوّر|Search|Chercher|Cerca|Buscar
 قوايمي|My lists|Mes listes|Le mie liste|Mis listas
 عشان تقفل التليفزيون من هنا، شغّل «التحكم جوا التطبيقات التانية» من إعداداته|To turn off the TV from here, turn on "Control inside other apps" in its settings|Pour éteindre la télé d'ici, activez « Contrôle dans les autres applis » dans ses réglages|Per spegnere la TV da qui, attiva "Controllo nelle altre app" nelle sue impostazioni|Para apagar la tele desde aquí, activa «Control dentro de otras apps» en sus ajustes
+التطبيق على التليفزيون|The app on the TV|L'appli sur la télé|L'app sulla TV|La app en la tele
+الملف ده مش ملف Infinity Studio للتليفزيون|This is not the Infinity Studio file for TVs|Ce n'est pas le fichier Infinity Studio pour télé|Questo non è il file di Infinity Studio per TV|Este no es el archivo de Infinity Studio para teles
+ده ملف الموبايل. اختار الملف اللي في اسمه TV|This is the phone file. Choose the one with TV in its name|C'est le fichier du téléphone. Choisissez celui dont le nom contient TV|Questo è il file del telefono. Scegli quello con TV nel nome|Este es el archivo del móvil. Elige el que lleva TV en el nombre
+وصّل الموبايل بالواي فاي الأول|Connect the phone to Wi-Fi first|Connectez d'abord le téléphone au Wi-Fi|Collega prima il telefono al Wi-Fi|Conecta primero el móvil al Wi-Fi
+ما قدرناش نجهّز الملف|Could not prepare the file|Impossible de préparer le fichier|Impossibile preparare il file|No se pudo preparar el archivo
+بينزل على التليفزيون|Downloading to the TV|Téléchargement sur la télé|Download sulla TV|Descargando en la tele
+وافق على التحديث من شاشة التليفزيون|Accept the update on the TV screen|Acceptez la mise à jour sur l'écran de la télé|Accetta l'aggiornamento sullo schermo della TV|Acepta la actualización en la pantalla de la tele
+التحديث اتلغى من التليفزيون|The update was cancelled on the TV|La mise à jour a été annulée sur la télé|L'aggiornamento è stato annullato sulla TV|La actualización se canceló en la tele
+التليفزيون رفض الملف|The TV refused the file|La télé a refusé le fichier|La TV ha rifiutato il file|La tele rechazó el archivo
+فتحنا التطبيق على التليفزيون. دوس تاني|The app is now open on the TV. Press again|L'appli est ouverte sur la télé. Appuyez encore|L'app è aperta sulla TV. Premi di nuovo|La app está abierta en la tele. Pulsa otra vez
+النسخة اللي على التليفزيون مش بتتحدّث من هنا. نزّلها من المتصفح مرة|The version on the TV cannot be updated from here. Install it once from the browser|La version sur la télé ne se met pas à jour d'ici. Installez-la une fois depuis le navigateur|La versione sulla TV non si aggiorna da qui. Installala una volta dal browser|La versión de la tele no se actualiza desde aquí. Instálala una vez desde el navegador
+التحديث وقف. اتأكد من الواي فاي وجرّب تاني|The update stopped. Check the Wi-Fi and try again|La mise à jour s'est arrêtée. Vérifiez le Wi-Fi et réessayez|L'aggiornamento si è fermato. Controlla il Wi-Fi e riprova|La actualización se detuvo. Revisa el Wi-Fi e inténtalo de nuevo
+غيّر ملف التليفزيون|Change the TV file|Changer le fichier télé|Cambia il file per la TV|Cambiar el archivo de la tele
+اختار ملف التليفزيون|Choose the TV file|Choisir le fichier télé|Scegli il file per la TV|Elegir el archivo de la tele
+افتح العنوان ده من متصفح التليفزيون أو من تطبيق Downloader، والاتنين على نفس الواي فاي|Open this address in the TV's browser or in the Downloader app, with both on the same Wi-Fi|Ouvrez cette adresse dans le navigateur de la télé ou l'appli Downloader, sur le même Wi-Fi|Apri questo indirizzo nel browser della TV o nell'app Downloader, sullo stesso Wi-Fi|Abre esta dirección en el navegador de la tele o en la app Downloader, con el mismo Wi-Fi
+ملف التليفزيون {}|TV file {}|Fichier télé {}|File per la TV {}|Archivo de la tele {}
+من غير ملف التليفزيون هينزل ملف الموبايل. هيشتغل، بس الريموت مش هيحرّك التطبيقات التانية|Without the TV file, the phone file is installed. It works, but the remote cannot control other apps|Sans le fichier télé, celui du téléphone sera installé. Il fonctionne, mais la télécommande ne contrôle pas les autres applis|Senza il file per la TV si installa quello del telefono. Funziona, ma il telecomando non controlla le altre app|Sin el archivo de la tele se instala el del móvil. Funciona, pero el mando no controla otras apps
+حدّث «{}»|Update "{}"|Mettre à jour « {} »|Aggiorna «{}»|Actualizar «{}»
+على التليفزيون دلوقتي {}|On the TV now: {}|Sur la télé : {}|Sulla TV ora: {}|En la tele ahora: {}
+نزّل التطبيق على تليفزيون أندرويد|Install the app on an Android TV|Installer l'appli sur une télé Android|Installa l'app su una TV Android|Instalar la app en una tele Android
+نسخة التطبيق على التليفزيون|App version on the TV|Version de l'appli sur la télé|Versione dell'app sulla TV|Versión de la app en la tele
+محتاجة تحديث من المتصفح|Needs an update from the browser|À mettre à jour depuis le navigateur|Da aggiornare dal browser|Necesita actualizarse desde el navegador
+ملف التليفزيون جاهز|The TV file is ready|Le fichier télé est prêt|Il file per la TV è pronto|El archivo de la tele está listo
 `.trim().split('\n').map(line=>line.split('|'));

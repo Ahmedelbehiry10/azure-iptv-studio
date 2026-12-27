@@ -2,7 +2,9 @@
 // over, and is the remote in the app, in the launcher, and from the one to the other.
 // Needs `adb` with one device, both apps installed, and ffmpeg. node mobile/test/tv.mjs OUTPUT_FOLDER
 import {execFileSync,spawn} from 'node:child_process';
-import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {createWriteStream,existsSync,mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
+import http from 'node:http';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {adb,pageOf,sleep,until,clear} from './phone.mjs';
@@ -66,7 +68,12 @@ try{
  // The long key opens the line without a number, and a stranger stays outside.
  clearInterval(line.beat);line.close();await sleep(1200);line=await join({key});await told('its state again',s=>s.page);report.key=true;const strange=Buffer.from(key);strange[0]^=1;report.stranger=await call({host:'127.0.0.1',id:ID,name:'x',key:strange}).then(()=>'let in',()=>'outside');
  report.problems=page.problems;report.crash=/FATAL EXCEPTION/.test(adb('logcat','-d','-b','crash').toString());
- report.vol=state.vol;const wrong=['listed','launcher','hand','taken','key'].filter(k=>!report[k]);if(report.size[0]!==960||report.size[2]>960)wrong.push('size');if(report.wrong!=='code')wrong.push('wrong');if(report.stranger!=='outside')wrong.push('stranger');if(report.seen<30)wrong.push('seen');if(report.gave!==1)wrong.push('gave');if(!report.home.seen||!report.first.seen)wrong.push('light');if(report.problems.length||report.crash)wrong.push('problems');if(wrong.length)throw Error('not right: '+wrong);
+ /* A phone brings a newer file: here the same one again. Android asks on the screen, and the person agrees. */
+ if(existsSync('test-tv.apk')){const file=readFileSync('test-tv.apk'),shop=http.createServer((q,s)=>{s.writeHead(200,{'Content-Length':file.length});s.end(file);});await new Promise(ok=>shop.listen(8099,'127.0.0.1',ok));adb('reverse','tcp:8099','tcp:8099');sh('appops','set',APP,'REQUEST_INSTALL_PACKAGES','allow');const when=()=>sh('dumpsys','package',APP).match(/lastUpdateTime=(.*)/)?.[1],old=when();
+  sh('am','start','-n',APP+'/.MainActivity');await until('the app before its update',()=>front()===APP);await sleep(2500);say({op:'renew',port:8099,path:'/tv.apk',size:file.length,mark:'0'.repeat(64),version:'x'});report.spoiled=(await until('the word on a spoiled file',()=>heard.find(x=>x.op==='renewed'&&!['run'].includes(x.state)),60000)).state;heard.length=0;await sleep(1500);
+  say({op:'renew',port:8099,path:'/tv.apk',size:file.length,mark:createHash('sha256').update(file).digest('hex'),version:'x'});await until('the question of Android',()=>/packageinstaller/.test(front()),90000);await sleep(3000);shot('renew');
+  for(const keys of [[OK],[RIGHT,OK],[DOWN,OK]]){if(when()!==old||!/packageinstaller/.test(front()))break;for(const k of keys)await press(k,900);await sleep(9000);}report.renewed=await until('the new file',()=>when()!==old,60000);shop.close();}
+ report.vol=state.vol;const wrong=['listed','launcher','hand','taken','key'].filter(k=>!report[k]);if(report.size[0]!==960||report.size[2]>960)wrong.push('size');if(existsSync('test-tv.apk')&&(!report.renewed||report.spoiled!=='line'))wrong.push('renew');if(report.wrong!=='code')wrong.push('wrong');if(report.stranger!=='outside')wrong.push('stranger');if(report.seen<30)wrong.push('seen');if(report.gave!==1)wrong.push('gave');if(!report.home.seen||!report.first.seen)wrong.push('light');if(report.problems.length||report.crash)wrong.push('problems');if(wrong.length)throw Error('not right: '+wrong);
  report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{report.state=state;report.front=front();shot('failed');report.problems=page?.problems;report.page=await page.run(()=>document.body.dataset.s+' '+document.body.className+' '+document.querySelector('#note').textContent);}catch{}}
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);page?.close();line?.close();seller.close();setTimeout(()=>process.exit(),500);

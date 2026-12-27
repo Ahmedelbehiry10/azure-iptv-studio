@@ -34,6 +34,9 @@ try{
  for(const [name,i,want] of [['ending','122','done'],['broken','121','done'],['refused','123','lost']]){await title(i);const s=await keep(name,'.s-title .save-key');good(name,s.state===want&&!s.fell&&(want==='done'||s.why==='refused'));if(!s.fell)await back('movies');}
  await click('.dock button[data-k=series]');await until('the shows',()=>phone.run(()=>{const b=document.querySelector('.s-series .poster');b?.click();return !!b;}));await until('the episodes',()=>phone.run(()=>document.querySelectorAll('.ep-box .save-key').length>5));await sleep(1500);
  good('episode',(await keep('episode','.ep-box .save-key')).state==='done'&&!report.episode.fell);
+ // The app gives itself to a television of the home, from a page of this phone.
+ const gift=await phone.run(async()=>{const {shell}=await import('./shell.js');return shell.gift('open');}),size=Number(sh('stat','-c','%s',sh('pm','path',APP).trim().replace('package:','')));report.gift={at:gift.at,page:/href="\/phone.apk"/.test(sh('curl','-s',`http://${gift.at}/`)),size:Number(sh('curl','-s','-o','/dev/null','-w','%{size_download}',`http://${gift.at}/phone.apk`)),want:size};good('gift',report.gift.page&&report.gift.size===size);
+ await phone.run(async()=>{const {shell}=await import('./shell.js');return shell.gift('close');});
  // A new start of the app finds them again.
  const kept=(await list()).filter(s=>s.state==='done').length;phone.close();sh('am','force-stop',APP);await open();report.again=await until('the list again',async()=>(await list()).filter(s=>s.state==='done').length,20000).catch(()=>0);good('again',report.again===kept&&kept>0);
  await phone.run(async()=>{const {saves}=await import('./downloads.js');return saves.list.length;});await sleep(1500);shot('again');

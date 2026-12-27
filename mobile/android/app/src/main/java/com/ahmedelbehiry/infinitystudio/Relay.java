@@ -288,7 +288,7 @@ final class Relay {
         if (!head) out.write(body);
     }
 
-    private static void head(OutputStream out, int status, Map<String, String> headers) throws IOException {
+    static void head(OutputStream out, int status, Map<String, String> headers) throws IOException {
         StringBuilder s = new StringBuilder("HTTP/1.1 ").append(status).append(status == 206 ? " Partial Content" : status < 300 ? " OK" : status < 400 ? " See Other" : " Refused").append("\r\n");
         for (Map.Entry<String, String> h : headers.entrySet()) s.append(h.getKey()).append(": ").append(h.getValue().replaceAll("[\r\n]", " ")).append("\r\n");
         out.write(s.append("Connection: close\r\n\r\n").toString().getBytes(StandardCharsets.UTF_8));

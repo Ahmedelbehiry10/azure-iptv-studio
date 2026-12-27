@@ -71,7 +71,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
     private static final String STEPS = "https://github.com/Ahmedelbehiry10/azure-iptv-studio/blob/design/royal-gold/cloud/README.md";
-    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3, ASK_EAR = 4;
+    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3, ASK_EAR = 4, GIFT = 5;
     private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
     private final ExecutorService work = Executors.newFixedThreadPool(4);
@@ -580,6 +580,34 @@ public final class MainActivity extends Activity {
                     } catch (IOException | JSONException | RuntimeException e) {
                         String m = String.valueOf(e.getMessage());
                         fail(back, m.matches("code|busy|shut|address|gone|none") ? m : "line");
+                    }
+                    say(to, back);
+                });
+                return;
+            case "gift":
+                if (big) {
+                    fail(back, "op");
+                    break;
+                }
+                if ("pick".equals(ask.optString("cmd"))) {
+                    try {
+                        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), GIFT);
+                    } catch (android.content.ActivityNotFoundException none) {
+                        fail(back, "none");
+                    }
+                    break;
+                }
+                work.execute(() -> {
+                    try {
+                        Gift gift = Gift.of(this);
+                        String cmd = ask.optString("cmd");
+                        if ("open".equals(cmd)) gift.open();
+                        else if ("close".equals(cmd)) gift.close();
+                        else if ("send".equals(cmd)) far.tell(gift.letter().toString());
+                        back.put("gift", gift.state());
+                    } catch (IOException | JSONException | RuntimeException e) {
+                        String why = String.valueOf(e.getMessage());
+                        fail(back, why.matches("net|none") ? why : "line");
                     }
                     say(to, back);
                 });
@@ -1109,6 +1137,19 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
+        if (code == GIFT && result == RESULT_OK && data != null && data.getData() != null) {
+            Uri file = data.getData();
+            work.execute(() -> {
+                String why = "";
+                try {
+                    Gift.of(this).take(file);
+                } catch (IOException | RuntimeException e) {
+                    why = String.valueOf(e.getMessage()).matches("phone|full") ? e.getMessage() : "other";
+                }
+                tell("gift", why);
+            });
+            return;
+        }
         if (code != PICK || picking == null) return;
         Uri one = result == RESULT_OK && data != null ? data.getData() : null;
         picking.onReceiveValue(one == null ? null : new Uri[]{one});

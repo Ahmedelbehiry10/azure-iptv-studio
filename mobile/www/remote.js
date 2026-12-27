@@ -30,13 +30,29 @@ function pairing(){
  const scene=el('div','tv-scene');scene.append(el('i'));
  box.append(scene,el('h1','',known.length?'تليفزيوناتك':fresh.length?'لقينا تليفزيونك':'ريموت التليفزيون'),el('p','soft',known.length||fresh.length?'اختار التليفزيون':'افتح Infinity Studio على التليفزيون، ووصّل الموبايل على نفس الواي فاي'));
  for(const h of known)box.append(row(h,h.here?'موجود على الشبكة':'مش ظاهر دلوقتي',()=>open(h)));for(const h of fresh)box.append(row(h,'أول مرة: هتكتب رقم من شاشته',()=>ask(h)));
- if(!homes.length)box.append(el('i','spin'));box.append(button('row','دوّر تاني','',()=>{homes=homes.filter(h=>h.known);pairing();void look();}),button('row','اكتب العنوان بإيدك','',byHand));p.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','التليفزيون'),el('span','round')),box);p.className='s-remote is-pairing';
+ if(!homes.length)box.append(el('i','spin'));box.append(button('row','دوّر تاني','',()=>{homes=homes.filter(h=>h.known);pairing();void look();}),button('row','اكتب العنوان بإيدك','',byHand),button('row','نزّل التطبيق على تليفزيون أندرويد','',giftSheet));p.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','التليفزيون'),el('span','round')),box);p.className='s-remote is-pairing';
 }
 async function open(h){home=h;on=false;s=null;list=[];set=null;localStorage.setItem('infinity.home',h.id);shell.homeOpen(h.id);view='remote';shown='';paint();}
 /** Right after the first meeting the television is empty: everything of this phone may go there at once. */
 function firstTime(){setTimeout(()=>{if(on&&lib.accounts.length)sheet('التليفزيون جديد؟',box=>box.append(el('p','soft','ننقل له اشتراكاتك وشكل التطبيق وقوايمك واللي بدأته، ويبقى زي موبايلك بالظبط'),button('main','انقل كل حاجة','',()=>{closeSheet();void moveAll();}),button('row','لأ، بعدين','',()=>closeSheet())));},1400);}
 async function moveAll(){
  note('بننقل كل حاجة للتليفزيون');try{const {ids={}}=await shell.homeGive(['accounts','mind','cloud']);const x={op:'move',data:pack(),ids,sports:await sportsPicks()};if(JSON.stringify(x).length>3000000)delete x.data.nights;tell(x);}catch(e){note(why(e));}
+}
+
+/* ---- the app itself, for a television of Android ---- */
+const GIFT={other:'الملف ده مش ملف Infinity Studio للتليفزيون',phone:'ده ملف الموبايل. اختار الملف اللي في اسمه TV',full:'مساحة الموبايل خلصت',net:'وصّل الموبايل بالواي فاي الأول',line:'ما قدرناش نجهّز الملف'};
+const NEWS={run:'بينزل على التليفزيون',ask:'وافق على التحديث من شاشة التليفزيون',no:'التحديث اتلغى من التليفزيون',refused:'التليفزيون رفض الملف',away:'فتحنا التطبيق على التليفزيون. دوس تاني',none:'النسخة اللي على التليفزيون مش بتتحدّث من هنا. نزّلها من المتصفح مرة',line:'التحديث وقف. اتأكد من الواي فاي وجرّب تاني'};
+let giftNews=null,giftDraw=null;
+function giftSheet(){
+ sheet('التطبيق على التليفزيون',box=>{
+  const body=el('div','gift'),news=el('p','soft gift-news');news.setAttribute('role','status');box.append(body,news);giftNews=m=>{news.replaceChildren(el('span','',NEWS[m.state]||''),...(m.state==='run'?[el('b','',` ${m.part}%`)]:[]));};
+  const file=g=>button('row',g.tv?'غيّر ملف التليفزيون':'اختار ملف التليفزيون','',()=>void shell.gift('pick').catch(()=>note(GIFT.line)));
+  const draw=g=>{const at=el('strong','gift-at',g.at);at.dir='ltr';const up=set?.renew&&home&&on;
+   body.replaceChildren(el('p','soft','افتح العنوان ده من متصفح التليفزيون أو من تطبيق Downloader، والاتنين على نفس الواي فاي'),at,el('p','soft',g.tv?`ملف التليفزيون ${g.tv}`:'من غير ملف التليفزيون هينزل ملف الموبايل. هيشتغل، بس الريموت مش هيحرّك التطبيقات التانية'),
+    ...(up&&g.tv?[button('main',`حدّث «${home.name}»`,'',()=>void shell.gift('send').catch(e=>note(GIFT[e?.message]||GIFT.line)))]:[]),...(up&&set.version?[el('p','soft',`على التليفزيون دلوقتي ${set.version}`)]:[]),file(g));};
+  giftDraw=()=>shell.gift('state').then(draw,()=>{});shell.gift('open').then(draw,e=>{body.replaceChildren(el('p','soft',GIFT[e?.message]||GIFT.line));});
+  const watchShut=setInterval(()=>{if(!body.isConnected){clearInterval(watchShut);giftNews=giftDraw=null;void shell.gift('close').catch(()=>{});}},1000);
+ });
 }
 
 /* ---- the frame that every way of the remote stands in ---- */
@@ -144,6 +160,7 @@ function paintSettings(){
   row('apps','التطبيقات وترتيبها',set.launcher?'على الشاشة الرئيسية':'افتحها من هنا',()=>orderSheet()),row('spark','المساعد',set.mind?'جاهز':'محتاج مفتاحه من موبايلك',async()=>{if(set.mind)return note('المساعد شغال على التليفزيون');try{await shell.homeGive(['mind']);note('المفتاح اتنقل مقفول للتليفزيون');setTimeout(()=>tell({op:'settings'}),900);}catch(e){note(e?.message==='none'?'اكتب مفتاح المساعد على الموبايل الأول':why(e));}}),
   row('lock','قفل الأطفال',set.lock?'مقفول':'مفتوح',()=>set.lock?put('lock',false):askPin('اقفل على الأطفال',async pin=>{put('lock',pin);return true;},'اختار أربع أرقام. الأقسام اللي للكبار هتختفي من التليفزيون')),
   row('far','التحكم جوا التطبيقات التانية',set.hand?'شغال':'محتاج إذن مرة واحدة من التليفزيون',()=>{if(!set.hand)act('hand');note(set.hand?'الريموت شغال جوا كل التطبيقات':'كمّل على شاشة التليفزيون: شغّل Infinity Studio في صفحة الوصول');}),
+  row('save','نسخة التطبيق على التليفزيون',set.version||'محتاجة تحديث من المتصفح',giftSheet),
   choice('لغة التليفزيون',TONGUES,set.tongue,v=>put('tongue',v)),el('h2','','نسخة احتياطية'),safe,button('row is-bad','افصل الموبايل عن التليفزيون','',()=>sheet('تفصله؟',box=>box.append(el('p','soft','هتحتاج رقم جديد من شاشته عشان توصّله تاني'),button('row is-bad','أيوه، افصله','',()=>{closeSheet();shell.homePart(home.id);homes=homes.filter(h=>h.id!==home.id);home=null;on=false;pairing();void look();}),button('row','لأ','',()=>closeSheet())))),el('div','dock-gap'));
  p.replaceChildren(bar,box);box.scrollTop=old;
 }
@@ -164,6 +181,7 @@ function heard(m){
  if(m.op==='channels'){list=m.list||[];if(view==='remote'&&shown==='live')fresh?.();return;}if(m.op==='tracks'){tracks=m;keysFree?.(m);return;}
  if(m.op==='settings'){set=m;if(apps){const go=apps;apps=null;go();}else if(view==='settings'&&!document.querySelector('.back.is-on'))paintSettings();return;}
  if(m.op==='copied')return keepCopy(m);if(m.op==='moved')return note('كل حاجة اتنقلت للتليفزيون');if(m.op==='said'){if(m.text)note(m.text);return;}
+ if(m.op==='renewed'){if(giftNews)giftNews(m);else if(NEWS[m.state]&&m.state!=='run')note(NEWS[m.state]);return;}
  if(m.op==='taken')return void here(m);
 }
 /** The film of the television goes on in this hand. */
@@ -184,5 +202,6 @@ export const remoteBack=()=>{if(view==='settings'){view='remote';shown='';paint(
 export const remoteLeft=()=>{clearInterval(retry);};
 export function remote(x){
  app=x;S=x.S;shell.on('home',m=>{const n=JSON.parse(m.text);if(!home||n.home!==home.id)return;const was=on;on=!!n.on;if(n.name)home.name=n.name;if(n.why==='gone'){note(WHY.gone);home=null;homes=[];pairing();void look();return;}if(on&&!was){tell({op:'hello'});pending?.();pending=null;if(view==='settings')tell({op:'settings'});}if(view==='remote')paint();});
+ shell.on('gift',m=>{if(m.text)note(GIFT[m.text]||GIFT.other);else{note('ملف التليفزيون جاهز');giftDraw?.();}});
  shell.on('home-said',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}heard(x);});
 }

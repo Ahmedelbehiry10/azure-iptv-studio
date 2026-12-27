@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A phone of the person brings a newer file, and Android asks on the screen before it takes it. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application>
+        <receiver
+            android:name="com.ahmedelbehiry.infinitystudio.Renew"
+            android:exported="false" />
         <!-- The person allows it once in the settings of a television. Only the file for televisions has it: on a phone it has no use, and Play Protect refuses a file from a chat that asks for it. -->
         <service
             android:name="com.ahmedelbehiry.infinitystudio.Hand"
