@@ -1,3 +1,4 @@
+import {lined} from '../public/party/lounge.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
@@ -152,4 +153,27 @@ test('a message crosses the film at the pace of its length, and none runs over a
  const {crossTime,laneFor}=await import('../public/party/lounge.js');assert.ok(crossTime(8,1440)>=6000&&crossTime(8,1440)<=7000);assert.ok(crossTime(120,1440)>crossTime(30,1440));assert.ok(crossTime(5000,1440)<=15000);
  assert.deepEqual(laneFor([],{now:0,last:7000}),{lane:0,wait:0});assert.equal(laneFor([{clear:2000,end:7000}],{now:100,last:7000}).lane,1);
  const full=Array(3).fill({clear:2000,end:12000});assert.deepEqual(laneFor(full,{now:1000,last:7000}),{lane:0,wait:4000});assert.equal(laneFor(full,{now:6000,last:7000}).wait,0);
+});
+test('two rounds: everybody marks what they like, then the order, and the result is told once',()=>{
+ const {a,b,s}=room();
+ assert.equal(s.act({op:'openRounds',options:['A','B','C']},a).votes,null);
+ const v=s.act({op:'openRounds',options:['A','B','C','A']}).votes;assert.deepEqual([v.many,v.steps,v.options.length],[true,2,3]);
+ s.act({op:'vote',vote:v.id,choice:2},a);s.act({op:'vote',vote:v.id,choice:1},a);s.act({op:'vote',vote:v.id,choice:2},b);s.act({op:'vote',vote:v.id,choice:0});s.act({op:'vote',vote:v.id,choice:0});
+ assert.deepEqual(s.view().votes.options.map(o=>o.count),[0,1,2]);
+ const o=s.act({op:'closeVote',vote:v.id}).order;assert.deepEqual([o.second,o.closed,o.items.map(x=>x.t)],[true,false,['C','B']]);assert.equal(s.view().result,null);
+ s.act({op:'order',order:o.id,picks:[1,0,1,9,'x']},a);s.act({op:'order',order:o.id,picks:[1]},b);assert.deepEqual(s.view(a).order.items.map(x=>x.rank),[2,1]);
+ assert.equal(s.act({op:'closeOrder',order:o.id},a).order.closed,false);
+ const done=s.act({op:'closeOrder',order:o.id});assert.deepEqual(done.result,{id:o.id,items:['B','C']});
+ s.act({op:'order',order:o.id,picks:[0]},b);assert.deepEqual(s.view().result.items,['B','C']);
+});
+test('one round goes straight to the result, and an order can be voted on by itself',()=>{
+ const {a,s}=room();const v=s.act({op:'openRounds',options:['A','B'],steps:1}).votes;s.act({op:'vote',vote:v.id,choice:1},a);
+ assert.deepEqual(s.act({op:'closeVote',vote:v.id}).result,{id:v.id,items:['B']});
+ s.act({op:'queue',items:[{t:'one'},{t:'two'},{t:'three'}]});const o=s.act({op:'openOrder'}).order;assert.equal(s.view().result,null);
+ assert.equal(s.act({op:'openRounds',options:['A','B']}).votes.closed,true);
+ s.act({op:'order',order:o.id,picks:[2]},a);assert.deepEqual(s.act({op:'closeOrder',order:o.id}).result.items,['three','one','two']);
+ const p=s.act({op:'openOrder'}).order;assert.equal(s.act({op:'closeOrder',order:p.id}).result,null);
+});
+test('the playlist takes the result: voted names first, the rest as it was',()=>{
+ const out=lined(['a','b','c'],['c','new','gone'],x=>x,n=>n==='new'?n:null);assert.deepEqual(out,{list:['c','new','a','b'],missing:['gone']});
 });

@@ -79,17 +79,19 @@ export function relayCall(request){
   },50);
  }};
 }
-const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/><path class="off" d="M4 4l16 16"/></svg>',END='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c5-5 11-5 16 0l-3 2-2.5-2.5h-5L7 17z"/></svg>';
+const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/><path class="off" d="M4 4l16 16"/></svg>',END='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.500c-3.300 0-6.400 1-8.700 2.800-.7.5-.8 1.400-.3 2.100l1.500 2.200c.4.6 1.200.8 1.900.4l2.200-1.200c.5-.3.8-.8.8-1.300v-1.400a11 11 0 0 1 5.200 0v1.400c0 .5.3 1 .8 1.300l2.200 1.200c.7.4 1.500.2 1.900-.4l1.500-2.200c.5-.7.4-1.600-.3-2.100-2.300-1.800-5.400-2.800-8.700-2.800z"/></svg>';
+const own=d=>`<svg class="of" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`,TALKING=own('M8.500 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.4-3.300 2.600-5 5.500-5s5.100 1.700 5.500 5M16.500 7.500a5 5 0 0 1 0 6M19 5a8.500 8.500 0 0 1 0 11'),FILM=own('M5 5h14a1.500 1.500 0 0 1 1.500 1.500v11A1.500 1.500 0 0 1 19 19H5a1.500 1.500 0 0 1-1.500-1.500v-11A1.500 1.500 0 0 1 5 5zM10.300 9v6l4.700-3z'),DUCK=own('M4 10v4h3l4 3.500v-11L7 10zM15 10l2.500 2.500L20 10M17.500 7v5.500'),GATE=own('M4 10v4M8 7v10M12 4v16M16 8v8M20 10.500v3');
 /** Joins and leaves the call. Once inside, the microphone stays open until the person closes it. `move` opens the secure page, and `ask` brings these controls in sight when the person has to choose. */
 export function voiceControls(root,transport,video,{stage,move,ask}={}){
  const el=document.createElement('div');el.className='voiceBar';
  el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>ادخل المكالمة</span></button><button type="button" class="callHear">اسمع بس</button></div>
- <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button><label><input type="checkbox"> وطّي صوت الفيلم وقت الكلام</label></div>
- <div class="callSound"><label><span>صوت الشات</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label><span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
- <label class="callGate"><input type="checkbox"><span>شغّل حساسية المايك</span></label><label class="callSense" hidden><span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
+ <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button></div>
+ <div class="callSound"><label>${TALKING}<span>صوت الشات</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label>${FILM}<span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
+ <label class="callDuck">${DUCK}<span>وطّي صوت الفيلم وقت الكلام</span><input type="checkbox" role="switch"></label>
+ <label class="callGate">${GATE}<span>شغّل حساسية المايك</span><input type="checkbox" role="switch"></label><label class="callSense" hidden>${own('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4')}<span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
  <div class="callMove" hidden><p>المتصفح بيفتح المايك على رابط مؤمّن بس. هيظهرلك تحذير إن الاتصال مش خاص، عشان الرابط طالع من كمبيوتر صاحب الغرفة مش من موقع. لو واثق فيه، دوس «خيارات متقدمة» وبعدها «متابعة».</p><button type="button" class="callGo">افتح الرابط المؤمّن</button></div><output></output>`;
  root.append(el);
- const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callLive input'),duck=ducking(video),film=loudness(video);
+ const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callDuck input'),duck=ducking(video),film=loudness(video);
  let kept={};try{kept=JSON.parse(localStorage.getItem('infinity.party.sound')||'{}')||{}}catch{}
  const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,gate:kept.gate===true,lower:kept.lower===true,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
  const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
@@ -105,7 +107,7 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
   const m=find('.callMeter'),db=20*Math.log10(Math.max(level,1e-5));m.querySelector('i').style.width=Math.min(100,Math.max(0,(db+65)/0.45))+'%';m.classList.toggle('is-open',through&&open);pill?.querySelector('.callMic').classList.toggle('is-heard',talks);
  }
  function paint(){
-  for(const k of ['chat','film','mic']){const i=slider(k);if(document.activeElement!==i||Number(i.value)!==sound[k])i.value=sound[k];i.nextElementSibling.textContent=sound[k]+'%';}
+  for(const k of ['chat','film','mic']){const i=slider(k);if(document.activeElement!==i||Number(i.value)!==sound[k])i.value=sound[k];i.style.setProperty('--v',sound[k]+'%');i.nextElementSibling.textContent=sound[k]+'%';}
   find('.callMeter u').style.insetInlineStart=100-sound.mic+'%';
  }
  // Each person sets only what they hear themselves and what leaves their own microphone.

@@ -1,5 +1,6 @@
 /** The page of the watch party: the film of the evening, the room itself, a vote with posters, the evenings to come and those that were.
  * The room is drawn by party/host.js and only stands here. Everything kept is on this computer: names of films and guests, never an invitation. */
+import {lined} from '../party/lounge.js';
 const PLANS='infinity.party.plans.v1',PAST='infinity.party.past.v1',KINDS={movie:['أفلام','film'],series:['مسلسلات','series'],live:['قنوات','tv']};
 const text=(v,n)=>String(v??'').replace(/[\u0000-\u001f\u202a-\u202e]/g,' ').trim().slice(0,n);
 const film=f=>f&&f.id!=null&&KINDS[f.type]?{id:String(f.id).slice(0,300),type:f.type,profile:text(f.profile,100),name:text(f.name,200)}:null;
@@ -39,7 +40,7 @@ export function createPartyPage(h){
   }
   function paintTray(){
     const box=part('.pp-tray');if(!box)return;const s=party.state,n=voting.size;box.hidden=!(s.open&&(n||balloting)||!s.open&&chosen);if(box.hidden)return;
-    box.innerHTML=s.open?`<span class="pp-tray-pics">${[...voting.values()].map(i=>poster(i)).join('')}</span><span class="pp-tray-text"><strong>خلّي الضيوف يختاروا</strong><small>${n<2?'اختار فيلمين على الأقل':'كل واحد هيصوّت من جهازه'}</small></span><button type="button" class="btn btn-ghost" data-pp="ballot-clear">إلغاء</button><button type="button" class="btn btn-primary" data-pp="vote"${n<2?' disabled':''}>افتح التصويت</button>`
+    box.innerHTML=s.open?`<span class="pp-tray-pics">${[...voting.values()].map(i=>poster(i)).join('')}</span><span class="pp-tray-text"><strong>خلّي الضيوف يختاروا</strong><small>${n<2?'اختار فيلمين على الأقل':'كل واحد هيصوّت من جهازه'}</small></span><button type="button" class="btn btn-ghost" data-pp="ballot-clear">إلغاء</button>${s.rounds?`<button type="button" class="btn btn-ghost" data-pp="vote:1"${n<2?' disabled':''}>مرحلة واحدة</button><button type="button" class="btn btn-primary" data-pp="vote:2"${n<2?' disabled':''}>تصويت على مرحلتين</button>`:`<button type="button" class="btn btn-primary" data-pp="vote:0"${n<2?' disabled':''}>افتح التصويت</button>`}`
       :`<span class="pp-tray-pics">${poster(chosen)}</span><span class="pp-tray-text"><strong dir="auto">${e(chosen.name)}</strong><small>هيشتغل أول ما تفتح الغرفة</small></span><button type="button" class="btn btn-ghost" data-pp="unpick">إلغاء</button><button type="button" class="btn btn-primary" data-pp="to-room">كمّل وافتح الغرفة</button>`;
   }
   async function search(){
@@ -72,10 +73,18 @@ export function createPartyPage(h){
   const paintEvenings=()=>{const box=root()?.querySelector('.pp-evenings');if(box)box.innerHTML=evenings();h.translate(box);};
 
   function result(s){
-    const v=s.votes;if(!v?.closed||offered===v.id)return;const top=Math.max(...v.options.map(o=>o.count)),win=top?v.options.find(o=>o.count===top):null,item=win&&ballots.get(win.text);
+    if(s.result&&settled!==s.result.id){settled=s.result.id;void settle(s.result.items);}
+    const v=s.votes;if(!v?.closed||v.many||offered===v.id)return;const top=Math.max(...v.options.map(o=>o.count)),win=top?v.options.find(o=>o.count===top):null,item=win&&ballots.get(win.text);
     offered=v.id;if(item)party.offer({name:win.text,play:()=>void start(item),skip(){}});
   }
-  let ballots=new Map(),offered=0;
+  /** The result of a vote goes into the playlist by itself. A title that somebody else named is looked for in the library. */
+  async function settle(names){
+    const same=i=>text(i.name,80),have=new Map(names.map(n=>[n,ballots.get(n)]));
+    for(const type of ['movie','series'])if(h.active()&&names.some(n=>!have.get(n)&&!line.some(i=>same(i)===n))){const all=await h.getCatalog(type,'',h.active()).catch(()=>[]);for(const n of names)if(!have.get(n)){const i=all.find(i=>same(i)===n);if(i)have.set(n,{...i,type,profile:h.active()});}}
+    if(!party.state.open)return;const out=lined(line,names,i=>i.name,n=>{const i=have.get(n);return i&&{...i};}),free=!party.state.film&&!starting;line=out.list.slice(0,LINE);
+    if(free&&line.length)void take(0);else told();party.room?.note(t(out.missing.length?'مش موجود في مكتبتك':'البلايليست اترتبت بالتصويت')+(out.missing.length?': '+out.missing.join('، '):''));
+  }
+  let ballots=new Map(),offered=0,settled=0;
 
   function render(){
     const s=party.state;shown=true;document.querySelector('#mainView').innerHTML=`<section id="partyPage" class="pp"><div class="pp-head">${top()}</div><div class="pp-spot"></div>${s.open?'':finder()}<div class="pp-evenings">${evenings()}</div></section>`;
@@ -84,7 +93,7 @@ export function createPartyPage(h){
   }
   function changed(s){
     badge(s);
-    if(s.over){past=cleanPast([s.over,...past]);h.save(PAST,past);ballots=new Map();voting.clear();offered=0;line=[];running=null;}
+    if(s.over){past=cleanPast([s.over,...past]);h.save(PAST,past);ballots=new Map();voting.clear();offered=settled=0;line=[];running=null;}
     if(s.open&&!was.open){
       was.open=true;was.phase=s.phase;
       // The film that was chosen starts when its room opens. Whatever plays already moves into the room.
@@ -135,10 +144,10 @@ export function createPartyPage(h){
     else if(name==='more'){find.count+=36;paintTiles();}
     else if(name==='pick'){const i=rowOf(el.dataset.key);if(!i)return;if(s.open)return void start(i);chosen=chosen&&keyOf(chosen)===keyOf(i)?null:i;party.dress(chosen?picture(chosen):'',chosen?.name||'');paintTiles();if(planning)paintEvenings();h.translate(part('.pp-find'));}
     else if(name==='unpick'){chosen=null;party.dress('','');paintTiles();}
-    else if(name==='ballot'){const i=rowOf(el.dataset.key),k=el.dataset.key;if(!i)return;if(voting.has(k))voting.delete(k);else if(voting.size<5)voting.set(k,i);else return toast(t('التصويت لحد خمسة أفلام'));paintTiles();h.translate(part('.pp-find'));}
+    else if(name==='ballot'){const i=rowOf(el.dataset.key),k=el.dataset.key;if(!i)return;if(voting.has(k))voting.delete(k);else if(voting.size<most())voting.set(k,i);else return toast(t(most()>5?'التصويت لحد 12 اختيار':'التصويت لحد خمسة أفلام'));paintTiles();h.translate(part('.pp-find'));}
     else if(name==='line'){const i=rowOf(el.dataset.key),n=line.findIndex(x=>keyOf(x)===el.dataset.key);if(!i)return;if(n>=0){line=line.filter((_,k)=>k!==n);told();}else if(put([i]))party.room?.note(t('بقى في اللي جاي')+': '+i.name);h.translate(part('.pp-find'));}
     else if(name==='ballot-clear'){voting.clear();paintTiles();}
-    else if(name==='vote')void openVote();
+    else if(name==='vote')void openVote(Number(arg));
     else if(name==='plan'){const n=new Date();planning={name:'',day:n.getHours()<21?0:1,time:21*60};paintEvenings();part('.pp-plan-form input')?.focus();}
     else if(name==='plan-close'){planning=null;paintEvenings();}
     else if(name==='day'||name==='hour'){planning.name=part('.pp-plan-form [name=name]').value;if(name==='day')planning.day=Number(arg);else planning.time=Number(arg)*60;paintEvenings();}
@@ -147,21 +156,23 @@ export function createPartyPage(h){
     else if(name==='forget'){if(armed!=='past'){armed='past';return paintEvenings();}armed='';past=[];keep();paintEvenings();}
     else if(name==='begin')begin(arg);
   }
-  async function openVote(){
-    const s=party.state,list=[...voting.values()];if(s.votes&&!s.votes.closed){toast(t('في تصويت مفتوح. اقفله الأول'));return {ok:false,error:'A vote is already open. It has to be closed first.'};}
-    ballots=new Map(list.filter(i=>i.id!=null).map(i=>[text(i.name,80),i]));const options=[...new Set(list.map(i=>text(i.name,80)))];
-    try{const r=await party.say({op:'openVote',options});if(r?.error)return {ok:false,error:r.error};voting.clear();paintTiles();pick(false);return {ok:true,started:options};}catch{toast(t('تعذر تحديث الغرفة'),true);return {ok:false,error:'The room did not answer.'};}
+  const most=()=>party.state.rounds?12:5;
+  async function openVote(steps=2){
+    const s=party.state,list=[...voting.values()];if(s.busy){toast(t('في تصويت مفتوح. اقفله الأول'));return {ok:false,error:'A vote is already open. It has to be closed first.'};}
+    ballots=new Map([...ballots,...list.filter(i=>i.id!=null).map(i=>[text(i.name,80),i])]);const options=[...new Set(list.map(i=>text(i.name,80)))];
+    try{const r=await party.say(s.rounds?{op:'openRounds',options,steps}:{op:'openVote',options});if(r?.error)return {ok:false,error:r.error};voting.clear();paintTiles();pick(false);return {ok:true,started:options};}catch{toast(t('تعذر تحديث الغرفة'),true);return {ok:false,error:'The room did not answer.'};}
   }
   /** What the assistant does in the room. `items` are titles of the library, `names` plain words. */
   async function act(what,items=[],names=[]){
     const s=party.state,choices=()=>[...voting.values()].map(i=>i.name);if(!s.open)return {ok:false,error:'No watch party is open. The page party opens one.'};
     if(what==='next_play')return await take(0)?{ok:true}:{ok:false,error:'Nothing waits after this film.'};
     if(what==='next_add'){if(!items.length)return {ok:false,error:'Give the refs of the titles in "text", such as 1,3. Use find first.'};put(items);return {ok:true,after_this_film:line.map(i=>i.name)};}
-    if(s.votes&&!s.votes.closed)return {ok:false,error:'A vote is already open in the room. It has to be closed first.'};
+    if(what==='next_vote'&&!s.busy){if(!s.rounds)return {ok:false,error:'The server of this room does not know votes on an order yet.'};if(line.length<2)return {ok:false,error:'Fewer than two titles wait after this film.'};await party.say({op:'openOrder'});return {ok:true,voting_on:line.map(i=>i.name)};}
+    if(s.busy)return {ok:false,error:'A vote is already open in the room. It has to be closed first.'};
     if(what==='vote_start')return voting.size<2?{ok:false,error:'A vote needs at least two choices.',choices:choices()}:openVote();
     const rows=[...items,...names.map(n=>({id:null,type:'movie',profile:'',name:text(n,80)}))],full=[];if(!rows.length)return {ok:false,error:'Give the refs of the titles in "text", such as 1,3, or plain names split by |.'};
-    for(const i of rows){const same=[...voting].find(([,x])=>text(x.name,80)===text(i.name,80))?.[0];if(what==='vote_remove')voting.delete(same);else if(!same){if(voting.size<5)voting.set(i.id==null?'name|'+i.name:keyOf(i),i);else full.push(i.name);}}
-    pick(true,true);paintTiles();return {ok:full.length<rows.length,choices:choices(),...(full.length?{not_added:full,note:'A vote has five choices at most.'}:{}),...(voting.size<2?{note:'At least two choices are needed.'}:{})};
+    for(const i of rows){const same=[...voting].find(([,x])=>text(x.name,80)===text(i.name,80))?.[0];if(what==='vote_remove')voting.delete(same);else if(!same){if(voting.size<most())voting.set(i.id==null?'name|'+i.name:keyOf(i),i);else full.push(i.name);}}
+    pick(true,true);paintTiles();return {ok:full.length<rows.length,choices:choices(),...(full.length?{not_added:full,note:`A vote has ${most()} choices at most.`}:{}),...(voting.size<2?{note:'At least two choices are needed.'}:{})};
   }
   async function begin(id){
     const p=plans.find(x=>x.id===id);if(!p)return;if(!root())await h.open();
@@ -186,6 +197,6 @@ export function createPartyPage(h){
   return {render,act,
     /** The film is over. True when the line of the evening goes on; `more` plays the next episode of a show that came from it. */
     over(more){if(!party.state.open||!line.length)return false;if(running?.type==='series'&&more())return true;void take(0);return true;},
-    get told(){const s=party.state;return s.open?{party:{after_this_film:line.slice(0,10).map(i=>i.name),vote_choices:[...voting.values()].map(i=>i.name),vote_open:!!s.votes&&!s.votes.closed}}:null;},
+    get told(){const s=party.state;return s.open?{party:{after_this_film:line.slice(0,10).map(i=>i.name),vote_choices:[...voting.values()].map(i=>i.name),vote_open:s.busy}}:null;},
     leave(){if(theatre)exit();shown=false;party.place(null);},get plans(){return plans;}};
 }

@@ -940,4 +940,26 @@ export const WORDS=`
 نسخة التطبيق على التليفزيون|App version on the TV|Version de l'appli sur la télé|Versione dell'app sulla TV|Versión de la app en la tele
 محتاجة تحديث من المتصفح|Needs an update from the browser|À mettre à jour depuis le navigateur|Da aggiornare dal browser|Necesita actualizarse desde el navegador
 ملف التليفزيون جاهز|The TV file is ready|Le fichier télé est prêt|Il file per la TV è pronto|El archivo de la tele está listo
+البلايليست|Playlist|Playlist|Playlist|Lista
+البلايليست اترتبت بالتصويت|The vote put the playlist in order|Le vote a ordonné la playlist|Il voto ha ordinato la playlist|El voto ordenó la lista
+البلايليست اترتبت بتصويتكم|Your vote put the playlist in order|Votre vote a ordonné la playlist|Il vostro voto ha ordinato la playlist|Vuestro voto ordenó la lista
+مش موجود في مكتبتك: {}|Not in your library: {}|Absent de votre bibliothèque : {}|Non è nella tua libreria: {}|No está en tu biblioteca: {}
+صوّتوا على الترتيب|Vote on the order|Voter pour l'ordre|Votate l'ordine|Votar el orden
+التصويت لحد 12 اختيار|A vote has 12 choices at most|12 choix au plus par vote|Un voto ha al massimo 12 scelte|Una votación admite hasta 12 opciones
+مرحلة واحدة، والأعلى يتنفذ على طول|One round, and the top ones are used at once|Un seul tour, les premiers sont retenus aussitôt|Un solo turno, i primi valgono subito|Una sola ronda, y lo más votado se aplica ya
+تصويت على مرحلتين|Vote in two rounds|Voter en deux tours|Votare in due turni|Votar en dos rondas
+اختار من 2 لـ 12، من مكتبتك أو بأي اسم|Choose 2 to 12, from your library or by any name|Choisissez de 2 à 12 titres, de votre bibliothèque ou par leur nom|Scegli da 2 a 12 titoli, dalla libreria o con un nome|Elige de 2 a 12, de tu biblioteca o con cualquier nombre
+المرحلة 1: اختاروا كل اللي عاجبكم|Round 1: mark everything you like|Tour 1 : marquez tout ce qui vous plaît|Turno 1: segnate tutto ciò che vi piace|Ronda 1: marcad todo lo que os guste
+المرحلة 2: رتّبوا اللي اخترتوه|Round 2: put your choices in order|Tour 2 : ordonnez vos choix|Turno 2: ordinate le vostre scelte|Ronda 2: ordenad lo elegido
+اختاروا كل اللي عاجبكم|Mark everything you like|Marquez tout ce qui vous plaît|Segnate tutto ciò che vi piace|Marcad todo lo que os guste
+رتّبوا البلايليست|Put the playlist in order|Ordonnez la playlist|Ordinate la playlist|Ordenad la lista
+صوّت {} من {}|{} of {} voted|{} sur {} ont voté|{} su {} hanno votato|Han votado {} de {}
+محدش صوّت|Nobody voted|Personne n'a voté|Nessuno ha votato|Nadie ha votado
+عدّل ترتيبك|Change your order|Modifier votre ordre|Cambia il tuo ordine|Cambiar tu orden
+رتّب على مزاجك|Put them in your order|Ordonnez à votre goût|Ordina a modo tuo|Ordena a tu gusto
+اقفل التصويت ونفّذ الترتيب|Close the vote and use the order|Clore le vote et appliquer l'ordre|Chiudi il voto e applica l'ordine|Cerrar la votación y aplicar el orden
+اقفل التصويت ونفّذ النتيجة|Close the vote and use the result|Clore le vote et appliquer le résultat|Chiudi il voto e applica il risultato|Cerrar la votación y aplicar el resultado
+خلّصوا الاختيار وابدأوا الترتيب|End the choosing and start the order|Finir le choix et passer à l'ordre|Fine della scelta, si passa all'ordine|Terminar la elección y empezar a ordenar
+دوس عليهم بالترتيب اللي نفسك فيه. دوسة تانية تشيل الرقم|Press them in the order you want. Press again to take the number off|Appuyez dans l'ordre voulu. Appuyez encore pour retirer le numéro|Premi nell'ordine che vuoi. Premi ancora per togliere il numero|Pulsa en el orden que quieras. Pulsa otra vez para quitar el número
+ابدأ من الأول|Start again|Recommencer|Ricomincia|Empezar de nuevo
 `.trim().split('\n').map(line=>line.split('|'));

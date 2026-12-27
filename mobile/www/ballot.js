@@ -2,7 +2,7 @@
 import {lib,pic} from './library.js';
 import {el,button,icon,sheet,closeSheet,note} from './ui.js';
 import {joined} from './tongue.js';
-export const MOST=5;
+export const MOST=12;
 const KIND={movie:'فيلم',series:'مسلسل'},nameOf=x=>String(typeof x==='string'?x:x?.t||'').replace(/\s+/g,' ').trim().slice(0,80);
 /** The search of the library in a sheet: chips of the kinds, the posters, and the rest when it is asked for. */
 export function finder(body,{room,has,pick,free=true,helper=null}){
@@ -34,31 +34,33 @@ export function finder(body,{room,has,pick,free=true,helper=null}){
 }
 /** `room` gives the state of the room and its line, or null when this person may not open a vote. */
 export function ballot({room,helper}){
- const picked=new Map(),asked=new Map();let paint=null;
+ const picked=new Map(),asked=new Map(),rounds=()=>'order' in (room()?.state||{}),most=()=>rounds()?MOST:5;let paint=null;
  const box={
-  get list(){return [...picked.keys()];},has:x=>picked.has(nameOf(x)),get can(){return !!room()?.state?.manager;},get open(){const v=room()?.state?.votes;return !!v&&!v.closed;},
+  get list(){return [...picked.keys()];},has:x=>picked.has(nameOf(x)),get can(){return !!room()?.state?.manager;},get most(){return most();},get rounds(){return rounds();},get open(){const s=room()?.state;return !!(s?.votes&&!s.votes.closed||s?.order&&!s.order.closed);},
   /** The title in the library behind a choice that was voted for. */
   row:text=>asked.get(text)||null,
-  add(x){const t=nameOf(x);if(!t)return false;if(picked.has(t)){if(typeof x!=='string')picked.set(t,x);return true;}if(picked.size>=MOST)return false;picked.set(t,typeof x==='string'?null:x);paint?.();return true;},
+  add(x){const t=nameOf(x);if(!t)return false;if(picked.has(t)){if(typeof x!=='string')picked.set(t,x);return true;}if(picked.size>=most())return false;picked.set(t,typeof x==='string'?null:x);paint?.();return true;},
   drop(x){const had=picked.delete(nameOf(x));if(had)paint?.();return had;},
-  toggle(x){if(box.has(x)){box.drop(x);return true;}if(box.add(x))return true;note('التصويت لحد خمس اختيارات');return false;},
+  toggle(x){if(box.has(x)){box.drop(x);return true;}if(box.add(x))return true;note(rounds()?'التصويت لحد 12 اختيار':'التصويت لحد خمس اختيارات');return false;},
   clear(){picked.clear();paint?.();},
-  async start(){
+  async start(steps=2){
    const r=room();if(!box.can)return {ok:false,error:'No watch party is open here, or this person may not open a vote.'};if(box.open){note('في تصويت مفتوح. اقفله الأول');return {ok:false,error:'A vote is already open. It has to be closed first.'};}if(picked.size<2)return {ok:false,error:'A vote needs at least two choices.'};
    const options=box.list;for(const [t,row] of picked)if(row)asked.set(t,row);
-   try{const s=await r.line.social({op:'openVote',options});if(s?.error){note(s.error);return {ok:false,error:s.error};}}catch{note('ما اتبعتتش. جرّب تاني');return {ok:false,error:'The room did not answer.'};}
+   try{const s=await r.line.social(rounds()?{op:'openRounds',options,steps}:{op:'openVote',options});if(s?.error){note(s.error);return {ok:false,error:s.error};}}catch{note('ما اتبعتتش. جرّب تاني');return {ok:false,error:'The room did not answer.'};}
    picked.clear();closeSheet();note('التصويت بدأ');return {ok:true,started:options};
   },
+  /** A vote on the order of the playlist that is there. */
+  async order(){const r=room();if((r.state.queue||[]).length<2)return {ok:false,error:'Fewer than two titles wait after this film.'};try{await r.line.social({op:'openOrder'});return {ok:true,voting_on:r.state.queue.map(x=>x.t)};}catch{return {ok:false,error:'The room did not answer.'};}},
   show(){
    if(!box.can)return;if(box.open)return note('في تصويت مفتوح. اقفله الأول');
    const b=sheet('نتفرج على إيه بعده؟',body=>{
-    const chosen=el('div','chosen'),go=button('main','ابدأ التصويت','',()=>box.start());body.append(chosen);
-    const f=finder(body,{room,helper,has:x=>box.has(x),pick:x=>typeof x==='string'&&box.has(x)?false:box.toggle(x)});body.append(go);
+    const chosen=el('div','chosen'),go=button('main','ابدأ التصويت','',()=>box.start(2)),once=button('row','مرحلة واحدة، والأعلى يتنفذ على طول','',()=>box.start(1));once.hidden=!rounds();body.append(chosen);
+    const f=finder(body,{room,helper,has:x=>box.has(x),pick:x=>typeof x==='string'&&box.has(x)?false:box.toggle(x)});body.append(go,once);
     paint=()=>{
      if(!body.isConnected&&chosen.childElementCount){paint=null;return;}
      chosen.replaceChildren(...[...picked].map(([t,r])=>{const x=el('button','pick-chip g'),n=el('span','',t);n.dir='auto';x.type='button';x.setAttribute('aria-label','شيل '+t);const src=r?pic(r.l,96):'';if(src){const i=new Image();i.alt='';i.onerror=()=>i.remove();i.src=src;x.append(i);}x.append(n);x.insertAdjacentHTML('beforeend',icon('close'));x.onclick=()=>box.drop(t);return x;}));
-     if(!picked.size)chosen.append(el('p','soft','اختار من ٢ لـ ٥، من مكتبتك أو بأي اسم'));f.mark();
-     go.disabled=picked.size<2;go.textContent=picked.size?`ابدأ التصويت على ${picked.size}`:'ابدأ التصويت';
+     if(!picked.size)chosen.append(el('p','soft',rounds()?'اختار من 2 لـ 12، من مكتبتك أو بأي اسم':'اختار من ٢ لـ ٥، من مكتبتك أو بأي اسم'));f.mark();
+     go.disabled=once.disabled=picked.size<2;go.textContent=rounds()?'تصويت على مرحلتين':picked.size?`ابدأ التصويت على ${picked.size}`:'ابدأ التصويت';
     };
     paint();f.look();
    });b.classList.add('is-ballot');

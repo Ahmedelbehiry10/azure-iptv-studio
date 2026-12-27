@@ -55,7 +55,7 @@ const listeners=new Set(),tell=()=>{for(const f of listeners)f(party.state)};
 function settle(){const inPage=!panel.open&&spot?.isConnected;for(const el of kept)(inPage?spot:panel).append(el)}
 export const party={
  on(f){listeners.add(f)},
- get state(){return {open:!!room?.owner,opening:!!room&&!room.owner,since:room?.since||0,film:!!room?.film,title:room?.film?filmName():'',poster:room?.film?poster:'',phase:room?.social?.phase||'',people:room?.social?.people||[],waiting:room?.members?.filter(m=>!m.admitted).length||0,votes:room?.social?.votes||null,link:link.value,wait:!!room?.waiting,over}},
+ get state(){return {open:!!room?.owner,opening:!!room&&!room.owner,since:room?.since||0,film:!!room?.film,title:room?.film?filmName():'',poster:room?.film?poster:'',phase:room?.social?.phase||'',people:room?.social?.people||[],waiting:room?.members?.filter(m=>!m.admitted).length||0,votes:room?.social?.votes||null,rounds:!!room?.social&&'order' in room.social,busy:!!(room?.social?.votes&&!room.social.votes.closed||room?.social?.order&&!room.social.order.closed),result:room?.social?.result||null,link:link.value,wait:!!room?.waiting,over}},
  place(el){spot=el;dress();settle();if(el){loadNetworks();if(!room&&!internet.checked)lanAccessNotice(mode)}},
  dress(art,name){hall={art,name};dress()},
  say:data=>room?.owner?room.api('social',room.owner,{data}):Promise.reject(Error('الغرفة غير متاحة')),

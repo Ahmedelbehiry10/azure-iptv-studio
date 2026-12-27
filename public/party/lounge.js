@@ -8,7 +8,7 @@ const ICON={
  home:'<path d="M5 12h14M13 6l6 6-6 6"/>',play:'<path class="fill" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.4-7.8a.8.8 0 0 0 0-1.4L8.2 3.5A.8.8 0 0 0 7 4.2z"/>',pause:'<path class="fill" d="M6 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>',
  back:'<path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5"/><text x="12" y="15">10</text>',next:'<path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5M20 4v4.5h-4.5"/><text x="12" y="15">10</text>',
  mic:'<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/>',image:'<rect x="4" y="5" width="16" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.500-4 3 2.500 3.500-3.500 3.500 3.500"/>',smile:'<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14a4.200 4.200 0 0 0 7 0M9 9.800v.2M15 9.800v.2"/>',bin:'<path d="M5 7h14M10 7V4.500h4V7M7 7l.8 12.500h8.400L17 7M10.300 10.500v5.500M13.700 10.500v5.500"/>',
- send:'<path d="M12 19V5M6 11l6-6 6 6"/>',up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',list:'<path d="M4 7h16M4 12h16M4 17h10"/>',panel:'<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',vote:'<path d="M5 20V11M12 20V4M19 20v-6"/>',words:'<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M7 11h4M14 11h3M7 15h7"/>',cup:'<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8 3v2.500M12 3v2.500"/>',hand:'<circle cx="12" cy="12" r="8"/><path d="M10 8.800v6.400l5.200-3.200z"/>',more:'<path class="fill" d="M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
+ send:'<path d="M12 19V5M6 11l6-6 6 6"/>',up:'<path d="M6 15l6-6 6 6"/>',down:'<path d="M6 9l6 6 6-6"/>',list:'<path d="M4 6h15M4 11h9M4 16h6M14.500 12.500v7l5.500-3.500z"/>',panel:'<rect x="4" y="4" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="2"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="2"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2"/>',vote:'<path d="M5 20V11M12 20V4M19 20v-6"/>',words:'<rect x="3.500" y="5" width="17" height="14" rx="3"/><path d="M7 11h4M14 11h3M7 15h7"/>',cup:'<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8 3v2.500M12 3v2.500"/>',hand:'<circle cx="12" cy="12" r="8"/><path d="M10 8.800v6.400l5.200-3.200z"/>',more:'<path class="fill" d="M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 16a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/>',
  call:'<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>',full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',globe:'<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/>',people:'<circle cx="9" cy="9" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.500M15.5 6.200a3 3 0 0 1 0 5.600M17 14.800c2 .5 3.2 1.9 3.6 4.2"/>',chat:'<path d="M5 5h14v10h-8l-4.5 4v-4H5z"/>',heart:'<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',close:'<path d="M6 6l12 12M18 6L6 18"/>',film:'<path d="M4 5h16v14H4zM8 5v14M16 5v14M4 9.7h4M4 14.3h4M16 9.7h4M16 14.3h4"/>'
 };
 const svg=name=>`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
@@ -42,6 +42,13 @@ export function appDoor(form,invite,{agent=navigator.userAgent,origin=location.o
 /** How long a message takes over the film: long enough to be read while it is wholly in sight, and never a crawl. */
 export const crossTime=(length,width)=>Math.round(Math.min(15000,Math.max(6500,5200+length*62)*Math.min(1.25,Math.max(.9,width/1440))));
 /** The first of three lines that is free: the one before has come in, and will not be caught up with. */
+const cut=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,80);
+/** The playlist after a vote: the voted names first in their order, then the rest as it was. `more` gives what is not in the list yet. */
+export function lined(list,names,nameOf,more=()=>null){
+ const rest=[...list],first=[],missing=[];
+ for(const n of names){const k=rest.findIndex(x=>cut(nameOf(x))===cut(n)),x=k>=0?rest.splice(k,1)[0]:more(n);if(x)first.push(x);else missing.push(n);}
+ return {list:[...first,...rest],missing};
+}
 export function laneFor(lanes,{now,last,count=3}){
  let best={lane:0,wait:Infinity};for(let i=0;i<count;i++){const b=lanes[i],wait=b?Math.max(0,b.clear-now,b.end-now-last):0;if(wait<best.wait)best={lane:i,wait};if(!wait)break;}return best;
 }
@@ -53,7 +60,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  <div class="pr-mid"><p class="pr-big" role="status"></p><p class="pr-small"></p><div class="pr-mid-acts"></div></div>
  <div class="pr-low"><div class="pr-line"><div class="pr-asks"></div></div>
   <div class="pr-way" dir="ltr"><b class="pr-at"></b><div class="pr-time"><div class="pr-faces"></div><input class="pr-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="${say('مكان الفيلم','Place in the film')}"><div class="pr-track"><i></i></div><span class="pr-peek" aria-hidden="true"></span></div><b class="pr-end"></b></div>
-  <div class="pr-keys" dir="ltr"><div class="pr-tools"><span class="pr-mic"></span><button type="button" class="pr-round pr-quiet" data-open="call" aria-label="${say('المكالمة والصوت','Call and sound')}" title="${say('المكالمة والصوت','Call and sound')}">${svg('call')}</button><button type="button" class="pr-round pr-quiet pr-chat-toggle">${svg('chat')}</button><button type="button" class="pr-round pr-quiet pr-full" aria-label="${say('ملء الشاشة','Full screen')}" title="${say('ملء الشاشة','Full screen')}">${svg('full')}</button><button type="button" class="pr-pill pr-quiet pr-panel-key" data-open="more">${svg('panel')}<span>${say('الغرفة','Room')}</span></button></div>
+  <div class="pr-keys" dir="ltr"><div class="pr-tools"><span class="pr-mic"></span><button type="button" class="pr-round pr-quiet" data-open="call" aria-label="${say('المكالمة والصوت','Call and sound')}" title="${say('المكالمة والصوت','Call and sound')}">${svg('call')}</button><button type="button" class="pr-round pr-quiet pr-chat-toggle">${svg('chat')}</button>${host?.next?`<button type="button" class="pr-round pr-quiet pr-next-key" data-open="next" aria-label="${say('البلايليست','Playlist')}" title="${say('البلايليست','Playlist')}">${svg('list')}</button>`:''}<button type="button" class="pr-round pr-quiet pr-full" aria-label="${say('ملء الشاشة','Full screen')}" title="${say('ملء الشاشة','Full screen')}">${svg('full')}</button><button type="button" class="pr-pill pr-quiet pr-panel-key" data-open="more">${svg('panel')}<span>${say('الغرفة','Room')}</span></button></div>
    <div class="pr-mid-keys"><button type="button" class="pr-round pr-quiet pr-jump" data-jump="-10" aria-label="${say('رجوع 10 ثواني','Back 10 seconds')}">${svg('back')}</button><button type="button" class="pr-play"></button><button type="button" class="pr-round pr-quiet pr-jump" data-jump="10" aria-label="${say('تقديم 10 ثواني','Forward 10 seconds')}">${svg('next')}</button></div>
    <div class="pr-title"><h1 dir="auto"><bdi></bdi></h1><p dir="auto"><bdi></bdi></p></div></div></div>
  <div class="pr-pop" data-pop="call" hidden><h3>${say('المكالمة والصوت','Call and sound')}</h3><div class="micArea"></div></div>
@@ -250,7 +257,7 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(x!==undefined){const p=find('[data-pop=face]');p.style.left=Math.min(stage.clientWidth-p.offsetWidth-12,Math.max(12,x-p.offsetWidth/2))+'px';p.style.bottom=up+'px';}
   box.dispatchEvent(new CustomEvent('party-pop',{detail:opened}));wake();
  }
- find('[data-tab]').onclick=()=>{const was=opened;show('');if(!was&&box.classList.contains('is-reel'))setChat(!chat);};find('.pr-heart').onclick=ev=>ev.currentTarget.setAttribute('aria-expanded',String(box.classList.toggle('is-moody')));for(const b of box.querySelectorAll('[data-open]'))b.onclick=()=>{if(b.dataset.open==='more')more();if(b.dataset.open==='set')settings();if(b.dataset.open==='people')people();if(b.dataset.open==='door'&&opened!=='door')host.copy().then(ok=>{if(!ok)return;b.textContent=say('اللينك اتنسخ','Link copied');setTimeout(()=>{b.textContent=say('دعوة','Invite')},1800);});show(b.dataset.open);};
+ find('[data-tab]').onclick=()=>{const was=opened;show('');if(!was&&box.classList.contains('is-reel'))setChat(!chat);};find('.pr-heart').onclick=ev=>ev.currentTarget.setAttribute('aria-expanded',String(box.classList.toggle('is-moody')));for(const b of box.querySelectorAll('[data-open]'))b.onclick=()=>{if(b.dataset.open==='more')more();if(b.dataset.open==='next')nexts();if(b.dataset.open==='set')settings();if(b.dataset.open==='people')people();if(b.dataset.open==='door'&&opened!=='door')host.copy().then(ok=>{if(!ok)return;b.textContent=say('اللينك اتنسخ','Link copied');setTimeout(()=>{b.textContent=say('دعوة','Invite')},1800);});show(b.dataset.open);};
  /** Sound, subtitles and quality of the film, chosen here without leaving the room. */
  function tracks(){
   const pop=find('[data-pop=tracks]'),{groups,file}=host.tracks();pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('الترجمة والجودة','Subtitles and quality');pop.append(h);
@@ -262,15 +269,16 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   act(pop,say('حمّل ملف ترجمة من جهازك','Load a subtitle file'),()=>file(),'pr-pill pr-wide');
   const small=document.createElement('small');small.textContent=say('الترجمة بتظهر عندك أنت بس. الجودة والصوت بيتغيروا عند الكل.','Subtitles show only for you. Quality and sound change for everybody.');pop.append(small);
  }
+ const busy=()=>!!(state?.votes&&!state.votes.closed||state?.order&&!state.order.closed);
  /** What comes after this film: the host puts it in order, takes out, or plays one now. */
  function nexts(){
-  const pop=find('[data-pop=next]'),n=host.next,rows=n.list,top=pop.scrollTop;pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('اللي جاي','Up next');pop.append(h);
+  const pop=find('[data-pop=next]'),n=host.next,rows=n.list,top=pop.scrollTop;pop.replaceChildren();const h=document.createElement('h3');h.textContent=say('البلايليست','Playlist');pop.append(h);
   if(!rows.length){const p=document.createElement('p');p.textContent=say('ضيف أفلام ومسلسلات، وكل واحد يشتغل لوحده أول ما اللي قبله يخلص.','Add films and series. Each starts by itself when the one before it ends.');pop.append(p);}
   const list=document.createElement('ol');list.className='pr-line';
   rows.forEach((name,k)=>{const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.dir='auto';b.className='pr-line-name';b.textContent=name;b.title=say('شغّله دلوقتي','Play it now');b.onclick=()=>{show('');n.play(k);};li.append(b);
    for(const [i,t,go,off] of [['up',say('قدّمه','Move up'),()=>n.move(k,k-1),!k],['down',say('أخّره','Move down'),()=>n.move(k,k+1),k===rows.length-1],['close',say('شيله','Take it out'),()=>n.drop(k)]]){const x=document.createElement('button');x.type='button';x.innerHTML=svg(i);x.title=t;x.setAttribute('aria-label',t+': '+name);x.disabled=!!off;x.onclick=go;li.append(x);}
    list.append(li);});
-  pop.append(list);act(pop,say('ضيف من المكتبة','Add from the library'),()=>{show('');n.add();},'pr-pill pr-wide');
+  pop.append(list);if(rows.length>1&&state&&'order' in state&&!busy())act(pop,say('صوّتوا على الترتيب','Vote on the order'),()=>{show('');send({op:'openOrder'});},'pr-pill pr-wide');act(pop,say('ضيف من المكتبة','Add from the library'),()=>{show('');n.add();},'pr-pill pr-wide');
   const saved=n.saved;if(saved.length){const g=document.createElement('h4');g.textContent=say('من قوائم التشغيل','From your playlists');pop.append(g);const box=document.createElement('div');box.className='pr-list';for(const p of saved.slice(0,12)){const b=document.createElement('button');b.type='button';b.dir='auto';b.textContent=p.name+' '+p.count;b.onclick=()=>p.go();box.append(b);}pop.append(box);}
   pop.scrollTop=top;
  }
@@ -279,13 +287,13 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const pop=find('[data-pop=more]');pop.replaceChildren();let grid;
   const group=title=>{const h=document.createElement('h4');h.textContent=title;grid=document.createElement('div');grid.className='pr-tiles';pop.append(h,grid);};
   const tile=(icon,title,small,go,off=false)=>{const b=document.createElement('button'),t=document.createElement('span'),w=document.createElement('small');b.type='button';b.innerHTML=svg(icon);t.textContent=title;w.textContent=small;t.append(w);b.append(t);b.disabled=off;b.onclick=()=>{show('');go();};grid.append(b);};
-  const poll=state?.votes,open=poll&&!poll.closed;
+  const poll=state?.votes,open=busy();
   if(host){
    group(say('الفيلم','The film'));
    tile('film',state?.film?say('غيّر الفيلم','Change the film'):say('اختار الفيلم','Choose the film'),state?.film?'':say('من مكتبتك','From your library'),()=>host.pick());
    if(state?.film)tile('words',say('الترجمة والجودة','Subtitles and quality'),'',()=>{if(!host.tracks)return host.player();tracks();show('tracks');});
-   if(host.next)tile('list',say('اللي جاي','Up next'),host.next.list.length?String(host.next.list.length):'',()=>{nexts();show('next');});
-   if(open)tile('vote',say('اقفل التصويت','Close the vote'),say('شغال دلوقتي','Open now'),()=>send({op:'closeVote',vote:poll.id}));else if(host.vote)tile('vote',say('تصويت على الفيلم الجاي','Vote on the next film'),'',()=>host.vote());
+   if(host.next)tile('list',say('البلايليست','Playlist'),host.next.list.length?String(host.next.list.length):'',()=>{nexts();show('next');});
+   if(open)tile('vote',say('اقفل التصويت','Close the vote'),say('شغال دلوقتي','Open now'),()=>send(poll&&!poll.closed?{op:'closeVote',vote:poll.id}:{op:'closeOrder',order:state.order.id}));else if(host.vote)tile('vote',say('تصويت على اللي جاي','Vote on what comes next'),'',()=>host.vote());
    if(state?.film&&state.phase==='live')tile(state.paused?'hand':'cup',state.paused?say('كمّلوا الفيلم','Continue'):say('استراحة جماعية','Take a break'),'',()=>send({op:'break',paused:!state.paused}));
   }
   group(say('الغرفة','The room'));
@@ -326,13 +334,28 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   if(rows.length&&area.dataset.n!==String(rows.length))wake();area.dataset.n=rows.length;
  }
  function votes(){
-  const poll=state.votes,area=find('.pr-votes'),key=JSON.stringify([poll,state.manager]);if(seen.votes===key)return;seen.votes=key;area.replaceChildren();if(!poll||seen.hide===poll.id)return;
+  const poll=state.votes,area=find('.pr-votes'),key=JSON.stringify([poll,state.order,state.result,state.manager]);if(seen.votes===key)return;seen.votes=key;area.replaceChildren();if(ranks(area)||!poll||seen.hide===poll.id)return;
   // The vote stands in the chat, so a hidden chat comes back for it, once.
   if(!poll.closed&&seen.asked!==poll.id){seen.asked=poll.id;if(!chat)setChat(true);}
-  const all=poll.options.reduce((n,o)=>n+o.count,0),top=Math.max(...poll.options.map(o=>o.count)),h=document.createElement('h3');h.textContent=poll.closed?say('نتيجة التصويت','The result'):say('نتفرج على إيه بعده؟','What do we watch next?');area.append(h);
+  const all=poll.many?poll.voters:poll.options.reduce((n,o)=>n+o.count,0),top=Math.max(...poll.options.map(o=>o.count)),h=document.createElement('h3');h.textContent=poll.closed?say('نتيجة التصويت','The result'):poll.many?(poll.steps===2?say('المرحلة 1: اختاروا كل اللي عاجبكم','Round 1: mark everything you like'):say('اختاروا كل اللي عاجبكم','Mark everything you like')):say('نتفرج على إيه بعده؟','What do we watch next?');area.append(h);
   poll.options.forEach((o,choice)=>{const b=document.createElement('button');b.type='button';b.className='pr-vote'+(o.mine?' is-mine':'')+(poll.closed&&top&&o.count===top?' is-top':'');b.disabled=poll.closed;b.style.setProperty('--part',all?o.count/all:0);b.setAttribute('aria-pressed',String(o.mine));const s=document.createElement('span'),n=document.createElement('b');s.dir='auto';s.textContent=o.text;n.textContent=o.count;b.append(s,n);b.onclick=()=>send({op:'vote',vote:poll.id,choice});area.append(b);});
-  if(state.manager&&!poll.closed)act(area,say('اقفل التصويت','Close the vote'),()=>send({op:'closeVote',vote:poll.id}),'pr-text');
+  if(state.manager&&!poll.closed)act(area,poll.many?poll.steps===2?say('خلّصوا الاختيار وابدأوا الترتيب','End the choosing and start the order'):say('اقفل التصويت ونفّذ النتيجة','Close the vote and use the result'):say('اقفل التصويت','Close the vote'),()=>send({op:'closeVote',vote:poll.id}),'pr-text');
   else if(poll.closed)act(area,say('إخفاء','Hide'),()=>{seen.hide=poll.id;area.replaceChildren();},'pr-text');
+ }
+ /** The vote on the order, and what came out of a vote. True when one of them has the place. */
+ function ranks(area){
+  const o=state.order,r=state.result,head=(big,small)=>{const h=document.createElement('h3'),p=document.createElement('p');h.textContent=big;p.textContent=small;area.append(h,p);};
+  if(o&&!o.closed){
+   if(seen.asked!==o.id){seen.asked=o.id;if(!chat)setChat(true);}
+   head(o.second?say('المرحلة 2: رتّبوا اللي اخترتوه','Round 2: put your choices in order'):say('رتّبوا البلايليست','Put the playlist in order'),say('دوس عليهم بالترتيب اللي نفسك فيه','Press them in the order you want'));
+   const mine=o.items.map((x,k)=>[x.rank,k]).filter(x=>x[0]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]),best=Math.max(1,...o.items.map(x=>x.points)),tell=picks=>send({op:'order',order:o.id,picks});
+   o.items.forEach((x,k)=>{const b=document.createElement('button'),s=document.createElement('span'),n=document.createElement('b');b.type='button';b.className='pr-vote'+(x.rank?' is-mine':'');b.style.setProperty('--part',x.points/best);b.setAttribute('aria-pressed',String(!!x.rank));s.dir='auto';s.textContent=x.t;n.textContent=x.rank||'';b.append(s,n);b.onclick=()=>tell(x.rank?mine.filter(y=>y!==k):[...mine,k]);area.append(b);});
+   if(state.manager)act(area,say('اقفل التصويت ونفّذ الترتيب','Close the vote and use the order'),()=>send({op:'closeOrder',order:o.id}),'pr-text');return true;
+  }
+  if(r&&seen.hide!==r.id&&!(state.votes&&!state.votes.closed)){
+   head(say('البلايليست اترتبت بتصويتكم','Your vote put the playlist in order'),r.items.slice(0,3).join('، '));act(area,say('إخفاء','Hide'),()=>{seen.hide=r.id;area.replaceChildren();},'pr-text');return true;
+  }
+  return !!(state.votes?.many&&state.votes.closed&&state.votes.voters);
  }
  /** The middle of the picture speaks only when there is no film to see. */
  let ends=0,counting;
@@ -474,6 +497,6 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
  addEventListener('resize',fit);
  wear();setChat(true);wake();const clock=setInterval(tick,250),grow=new ResizeObserver(()=>{layout();tick();});grow.observe(stage);grow.observe(find('.pr-low'));addEventListener('resize',layout);layout();
  if(!host){early();refresh();}
- return {el:box,stage,get frame(){layout();return area;},show(on){box.hidden=scene.el.hidden=!on;if(on)layout();},render,note,pop:show,next(){if(opened==='next')nexts();},find,offer(w){winner=w;if(state)asks();},art(src){const i=find('.pr-art');i.hidden=!src;if(src&&i.src!==src)i.src=src;},call:speak=>voice?.join(speak),
+ return {el:box,stage,get frame(){layout();return area;},show(on){box.hidden=scene.el.hidden=!on;if(on)layout();},render,note,pop:show,next(){const k=find('.pr-next-key');if(k)k.dataset.n=host.next.list.length||'';if(opened==='next')nexts();},find,offer(w){winner=w;if(state)asks();},art(src){const i=find('.pr-art');i.hidden=!src;if(src&&i.src!==src)i.src=src;},call:speak=>voice?.join(speak),
   dispose(){disposed=true;void atlas?.then(m=>m?.stop());clearTimeout(passing);cancelAnimationFrame(breath);vv?.removeEventListener('resize',fit);removeEventListener('resize',fit);tape?.cancel();playing?.pause();ducks?.restore();files.close();scene.remove();document.documentElement.classList.remove('party-crop');removeEventListener('resize',layout);removeEventListener('keydown',keys,true);voice?.dispose();grow.disconnect();clearTimeout(timer);clearTimeout(idle);clearTimeout(noteTimer);clearInterval(clock);clearInterval(counting);if(!host&&video)root.append(video);box.remove();}};
 }

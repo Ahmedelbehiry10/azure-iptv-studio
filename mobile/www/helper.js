@@ -137,6 +137,7 @@ async function run(step,_,stage=go=>go()){
 async function queues(a,step){
  const words=String(step.text||'').trim(),L=app.lists;
  if(a==='next_play'){if(!app.hosting)return {ok:false,error:'No watch party of this person is open.'};if(!app.next())return {ok:false,error:'Nothing waits after this film.'};return {ok:true};}
+ if(a==='next_vote'){const s=app.vote;if(!s.can)return {ok:false,error:'No watch party is open here, or this person may not open a vote.'};if(s.open)return {ok:false,error:'A vote is already open in the room.'};if(!s.rounds)return {ok:false,error:'The server of this room does not know votes on an order yet.'};return s.order();}
  if(a==='next_add'){if(!app.hosting)return {ok:false,error:'No watch party of this person is open.'};const refs=/^[\d\s,،]+$/.test(words)?words.match(/\d+/g).map(Number):[step.ref],rows=refs.map(n=>found[n-1]).filter(r=>r?.t&&['movie','series'].includes(r.k));if(!rows.length)return {ok:false,error:'Give the refs of films or series in "text", such as 1,3.'};app.line.put(rows.map(r=>entry(r)));return {ok:true,added:rows.map(r=>r.t)};}
  if(a==='list_make'){if(!words)return {ok:false,error:'A playlist needs a name in "text".'};if(L.all.some(p=>p.name.toLowerCase()===words.toLowerCase()))return {ok:false,error:'There is a playlist of this name already.'};return L.make(words)?{ok:true,made:words}:{ok:false,error:'The playlist could not be kept.'};}
  const p=L.named(words);if(!p)return {ok:false,error:'No playlist has this name.',playlists:L.all.map(p=>p.name)};if(a==='list_play'){shrink();return L.play(p.id);}
@@ -148,7 +149,7 @@ async function choices(a,step){
  if(!v.can)return {ok:false,error:'No watch party is open here, or this person may not open a vote.'};if(v.open)return {ok:false,error:'A vote is already open in the room. It has to be closed first.'};
  if(a==='vote_start'){const r=await v.start();if(r.ok){voting=false;setTimeout(()=>{if(on)finish();},2600);}return r;}
  const all=[...items,...names];if(!all.length)return {ok:false,error:'Give the numbers of the titles in "text", such as 1,3,4.'};const full=[];for(const x of all)if(a==='vote_remove')v.drop(x);else if(!v.add(x))full.push(typeof x==='string'?x:x.t);
- if(shelf.length)light(lit);paint();return {ok:!full.length||full.length<all.length,choices:v.list,...(full.length?{not_added:full,note:'A vote has five choices at most.'}:{}),...(v.list.length<2?{note:'At least two choices are needed.'}:{})};
+ if(shelf.length)light(lit);paint();return {ok:!full.length||full.length<all.length,choices:v.list,...(full.length?{not_added:full,note:`A vote has ${v.most} choices at most.`}:{}),...(v.list.length<2?{note:'At least two choices are needed.'}:{})};
 }
 const context=()=>{const look=document.documentElement.dataset.look,manner={stark:'butler',gate:'guide'}[look],out={page:app.now()};if(tongue.now!=='ar')out.language=tongue.now;if(manner)out.manner=manner;if(watch.on)out.playing=watch.row.t;if(app.lists.all.length)out.playlists=app.lists.all.slice(0,20).map(p=>p.name);if(app.vote.can)out.party={...(app.hosting?{next:app.queued()}:{}),choices:app.vote.list,vote_open:app.vote.open,...(voting?{now_making_a_vote:true}:{})};if(on&&!small&&shelf[lit])out.pointed_at={ref:shelf[lit].ref,name:nameOf(shelf[lit].row)};else if(app.now()==='title'&&openNow())out.open_page={ref:0,name:openNow().t,type:openNow().k};return out;};
 

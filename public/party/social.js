@@ -10,7 +10,7 @@ const loudOf=pcm=>{let sum=0;for(const n of pcm)sum+=n*n;return Math.sqrt(sum/pc
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[],media=new Map(),erased=[];let mediaSeq=0;
- let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,pollId=0,queue=[],wishes=[],wishId=0;
+ let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,order=null,result=null,pollId=0,queue=[],wishes=[],wishId=0;
  function voice(data,person){
   const time=now();person.called=time;
   const users=[host,...admitted()];
@@ -72,19 +72,25 @@ export function socialRoom(guests,now=Date.now){
   const people=admitted();
   if(!people.some(p=>p.number===moderator))moderator=0;
   const self=g||host;
-  const votes=vote&&{id:vote.id,closed:vote.closed,options:vote.options.map((text,index)=>({
-   text,count:vote.totals?.[index]??[host,...people].filter(p=>p.ballot===vote.id&&p.choice===index).length,
-   mine:self.ballot===vote.id&&self.choice===index
+  const voted=[host,...people].filter(p=>p.ballot===vote?.id),took=(p,index)=>vote.many?!!p.choices?.includes(index):p.choice===index;
+  const votes=vote&&{id:vote.id,closed:vote.closed,many:!!vote.many,steps:vote.steps||1,voters:vote.voters??voted.length,options:vote.options.map((text,index)=>({
+   text,count:vote.totals?.[index]??voted.filter(p=>took(p,index)).length,
+   mine:self.ballot===vote.id&&took(self,index)
   }))};
   const film_=clock&&{t:at(),length:clock.length,playing:clock.playing};
   return {title,sub,place,look,clock:film_,shared,control:!g||shared||g.number===moderator,...(g?{}:{asks}),host:{name:host.name,country:host.country||''},inside:[host,...people].filter(p=>p.called!==undefined&&now()-p.called<3000).map(p=>p.number||0),
    speaking:[host,...people].filter(p=>!p.blocked&&p.spoke!==undefined&&now()-p.spoke<1300).map(p=>p.number||0),
-   queue:queue.map(x=>({...x})),moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,wishes:wishes.map(w=>({...w})),
+   queue:queue.map(x=>({...x})),moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,order:ranking(self),result:result&&{...result,items:[...result.items]},wishes:wishes.map(w=>({...w})),
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
    people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,country:p.country||'',blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,late:late(p)})),
    erased:[...erased],messages:messages.filter(m=>m.seq>(g?.since||0))
   };
+ }
+ /** The vote on an order. The first of a person's list gets the most points, and what nobody named keeps its place behind. */
+ function ranking(self){
+  if(!order)return null;const voters=[host,...admitted()].filter(p=>p.sorted===order.id&&p.picks?.length),n=order.items.length;
+  return {id:order.id,closed:order.closed,second:order.second,voters:order.voters??voters.length,items:order.items.map((t,k)=>({t,points:order.totals?.[k]??voters.reduce((sum,p)=>sum+(p.picks.includes(k)?n-p.picks.indexOf(k):0),0),rank:self.sorted===order.id?self.picks.indexOf(k)+1:0}))};
  }
  /** What the invitation shows before anybody asks to come in: no messages and no full names of the guests. */
  function peek(){
@@ -138,9 +144,24 @@ export function socialRoom(guests,now=Date.now){
     const options=[...new Set(data.options.filter(x=>typeof x==='string').map(x=>x.trim()).filter(x=>x&&x.length<=80))];
     if(options.length>=2)vote={options,id:++pollId,closed:false};
    }
+   // Everybody marks all that they like. With two steps, what was liked is then put in order by a second vote.
+   if(op==='openRounds'&&Array.isArray(data.options)&&(!vote||vote.closed)&&(!order||order.closed)){
+    const options=[...new Set(data.options.filter(x=>typeof x==='string').map(x=>x.trim()).filter(x=>x&&x.length<=80))].slice(0,12);
+    if(options.length>=2){vote={options,id:++pollId,closed:false,many:true,steps:data.steps===1?1:2};result=null;}
+   }
+   if(op==='openOrder'&&queue.length>1&&(!vote||vote.closed)&&(!order||order.closed)){order={id:++pollId,closed:false,second:false,items:queue.slice(0,20).map(x=>x.t)};result=null;}
+   if(op==='closeOrder'&&order&&!order.closed&&order.id===data.order){
+    const now_=ranking(host);order.totals=now_.items.map(x=>x.points);order.voters=now_.voters;order.closed=true;
+    if(order.second||now_.voters)result={id:order.id,items:now_.items.map((x,k)=>({...x,k})).sort((a,b)=>b.points-a.points||a.k-b.k).map(x=>x.t)};
+   }
    if(op==='closeVote'&&vote&&!vote.closed&&vote.id===data.vote){
-    vote.totals=view().votes.options.map(o=>o.count);
+    const v=view().votes;vote.totals=v.options.map(o=>o.count);vote.voters=v.voters;
     vote.closed=true;
+    if(vote.many){
+     const liked=v.options.map((o,k)=>({...o,k})).filter(o=>o.count).sort((a,b)=>b.count-a.count||a.k-b.k).map(o=>o.text);
+     if(vote.steps===2&&liked.length>1)order={id:++pollId,closed:false,second:true,items:liked};
+     else if(liked.length)result={id:vote.id,items:liked};
+    }
    }
    if(op==='start'&&view().canStart){phase='countdown';deadline=now()+5000}
    if(op==='cancel'&&phase==='countdown')phase='lobby';
@@ -163,7 +184,11 @@ export function socialRoom(guests,now=Date.now){
    let sum=0;for(const f of media.values())sum+=f.data.length*.75;for(const [k,f] of media){if(sum<=MEDIA.all)break;sum-=f.data.length*.75;media.delete(k);}
   }
   if(op==='vote'&&vote&&!vote.closed&&data.vote===vote.id&&Number.isInteger(data.choice)&&vote.options[data.choice]){
-   author.ballot=vote.id;author.choice=data.choice;
+   if(vote.many){const had=author.ballot===vote.id?author.choices||[]:[];author.choices=had.includes(data.choice)?had.filter(k=>k!==data.choice):[...had,data.choice];}else author.choice=data.choice;
+   author.ballot=vote.id;
+  }
+  if(op==='order'&&order&&!order.closed&&data.order===order.id&&Array.isArray(data.picks)){
+   author.picks=[...new Set(data.picks.filter(k=>Number.isInteger(k)&&order.items[k]!==undefined))];author.sorted=order.id;
   }
   if(!g){
    if(op==='lobby'&&!guests.size&&!serial)phase='lobby';

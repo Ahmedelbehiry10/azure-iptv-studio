@@ -13,7 +13,7 @@ import {sports,paintSports,paintPicks,keep as keepPicks} from './sports.js';
 import {helper} from './helper.js';
 import {downloads,paintDownloads,saves} from './downloads.js';
 import {send} from './share.js';
-import {lists,listsPages,paintLists,listsBack,ordered,gather,whichList,entry} from './lists.js';
+import {lists,listsPages,paintLists,listsBack,ordered,gather,whichList,entry,titleOf} from './lists.js';
 import {unpack} from './shared/share-link.js';
 import {onTv,television,press,write,around} from './tv.js';
 import {television as receive} from './receive.js';
@@ -132,7 +132,7 @@ function paintHost(){
  f.onsubmit=async e=>{
   e.preventDefault();me.name=input.value.trim();if(!me.name){input.focus();return note('اكتب اسمك الأول');}save('me',me);input.blur();if(server&&!server.ready)return go('server');
   b.disabled=true;b.textContent='بنفتح الغرفة…';watch.stop();video.muted=false;let made=null;
-  try{made=await hostRoom({video,name:me.name,look:pref.look,wait:pref.lobby,level:pref.send,door:pref.door,changed:what=>{if(!boss||boss!==made)return;if(what==='tracks'){reTracks?.();return;}if(what==='queue'){reQueue?.();return;}live?.asks();if(what!=='members'){hang();}else if(now!=='room'&&boss.asking.length)note(boss.asking[0].name+' عايز يدخل السهرة');dress();},words:text=>{subs.textContent=text;subs.hidden=!text;},over:text=>{out(false);wear(pref.look);poster('');go('empty');note(text);}});}
+  try{made=await hostRoom({video,name:me.name,look:pref.look,wait:pref.lobby,level:pref.send,door:pref.door,changed:what=>{if(!boss||boss!==made)return;if(what==='tracks'){reTracks?.();return;}if(what==='queue'){reQueue?.();return;}if(what==='result'){void settle(boss.result.items);return;}live?.asks();if(what!=='members'){hang();}else if(now!=='room'&&boss.asking.length)note(boss.asking[0].name+' عايز يدخل السهرة');dress();},words:text=>{subs.textContent=text;subs.hidden=!text;},over:text=>{out(false);wear(pref.look);poster('');go('empty');note(text);}});}
   catch(err){b.disabled=false;b.textContent='افتح الغرفة';return note(cloudWhy(err));}
   boss=made;line=made.line;invite={link:made.url,token:''};about={title:'',place:'',host:''};const first=plan?.start;plan=null;from=[];sitDown();dress();if(first)first();else setTimeout(()=>boss===made&&inviteSheet(),700);
  };
@@ -147,11 +147,18 @@ function inviteSheet(){
 }
 /* What comes after the film: the host changes the order, plays one now, or puts more behind it. */
 let reQueue=null,reTracks=null;
+async function settle(names){
+ const mine=boss,more=new Map(),same=x=>String(x??'').replace(/\s+/g,' ').trim().slice(0,80);
+ for(const n of names){let row=vote.row(n);if(!row&&!boss.queue.some(x=>same(titleOf(x))===n)){const f=lib.now?await lib.find(n).catch(()=>null):null;row=f&&[...f.movie.rows,...f.series.rows].find(r=>same(r.t)===n);}if(row)more.set(n,entry(row));}
+ if(!boss||boss!==mine)return;const lost=boss.settle(names,more);note(lost.length?`مش موجود في مكتبتك: ${lost.join('، ')}`:'البلايليست اترتبت بالتصويت');
+}
 function queueSheet(){
- const b=sheet('قايمة السهرة',box=>{
-  const rows=el('div','order'),keys=el('div','two');box.append(rows,keys);
+ const b=sheet('البلايليست',box=>{
+  const now_=el('div','now-on'),rows=el('div','order'),polls=el('div','pick'),keys=el('div','two');box.append(now_,rows,polls,keys);
   reQueue=()=>{
    if(!rows.isConnected||!boss){if(rows.childElementCount)reQueue=null;return;}const q=boss.queue,ep=boss.film?.eps?.[boss.film.eps.indexOf(boss.film.ep)+1];
+   now_.hidden=!boss.film;if(boss.film){const t=el('span'),s=el('strong','',boss.film.row.t);s.dir='auto';t.append(el('small','','شغال دلوقتي'),s);now_.replaceChildren(t);}
+   const st=live?.state,open=st?.votes&&!st.votes.closed||st?.order&&!st.order.closed;polls.replaceChildren(...(q.length>1&&st&&'order' in st&&!open?[button('main','صوّتوا على الترتيب','',()=>{closeSheet();void line.social({op:'openOrder'});})]:[]));
    rows.replaceChildren(...q.map((x,n)=>ordered(x,n,q.length,{go:()=>{closeSheet();void boss.take(n);},move:(a,b)=>boss.move(a,b),drop:k=>boss.drop(k)})));if(!q.length)rows.append(el('p','soft',ep?`مفيش حاجة في القايمة، فهتشتغل الحلقة ${ep.e} بعد دي`:'ضيف أفلام وحلقات، وكل واحد يشتغل لوحده أول ما اللي قبله يخلص'));
   };
   keys.append(button('row','ضيف من المكتبة','',()=>lib.now?gather('ضيف للي جاي',{has:r=>!!boss?.queue.some(x=>x.row.i===r.i&&x.row.k===r.k),toggle:r=>{const n=boss.queue.findIndex(x=>x.row.i===r.i&&x.row.k===r.k);if(n>=0)boss.drop(n);else if(!boss.put([entry(r)])&&boss.queue.length>=60)note('القايمة دي اتملت');}}):go('join')),button('row','هات قايمة محفوظة','',()=>whichList(p=>lineUp(p.rows))));

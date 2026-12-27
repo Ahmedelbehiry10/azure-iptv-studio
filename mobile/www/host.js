@@ -1,5 +1,6 @@
 /* The evening of the person who holds this phone. The film of their own subscription plays here, goes up once to their own server, and from there to every guest.
  * To room.js this is a line like the one of a guest; what only the host may do is beside it. */
+import {lined} from './party/lounge.js';
 import {onlineParty} from './party/online.js';
 import {relayCall} from './party/voice.js';
 import {shell} from './shell.js';
@@ -16,7 +17,7 @@ let maker=null;
 const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
 
 export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
- let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[];
+ let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0;
  const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
  function end(text){if(closed)return;close(false);over(text);}
@@ -86,7 +87,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
 
  /* ---- the pulse of the room ---- */
  function took(s){
-  if(!s?.people)return s;social=s;
+  if(!s?.people)return s;social=s;if(s.result&&s.result.id!==settled){settled=s.result.id;changed('result');}
   if(s.paused&&!onBreak){onBreak=true;again=deck?deck.state.want:!video.paused;halt();}else if(!s.paused&&onBreak){onBreak=false;if(again)run(true);}
   if(waiting&&s.phase==='live'){waiting=false;if(held){held=false;run(true);}}
   for(const a of s.asks||[])if(a.seq>answered){answered=a.seq;const p=s.people.find(p=>p.number===a.number);steer(a);if(p)note(p.name+' '+({play:'شغّل الفيلم',pause:'وقّف الفيلم',wait:'طلب تستنوا'}[a.act]||'حرّك الفيلم'));}
@@ -114,7 +115,9 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  return {line,url,share,admit,refuse,get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},
   get asking(){return members.filter(m=>!m.admitted);},id:number=>members.find(m=>m.admitted&&m.number===number)?.id,
   retry:()=>film&&share({...film,studio:false,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},
-  get queue(){return queue;},put,take,next(){if(shown)keep();after();},move(n,to){if(to<0||to>=queue.length)return;queue.splice(to,0,...queue.splice(n,1));told();},drop(n){queue.splice(n,1);told();},clear(){queue=[];told();},
+  get queue(){return queue;},put,take,next(){if(shown)keep();after();},get result(){return social?.result||null;},
+  /** The result of a vote goes into the playlist. Gives the names that were not found. */
+  settle(names,more){const out=lined(queue,names,titleOf,n=>more.get(n)),free=!film&&!busy;queue=out.list.slice(0,60);if(free&&queue.length)void take(0);else told();return out.missing;},move(n,to){if(to<0||to>=queue.length)return;queue.splice(to,0,...queue.splice(n,1));told();},drop(n){queue.splice(n,1);told();},clear(){queue=[];told();},
   /** The languages inside the film. The page cannot see them: the player of the app reads them, and the film begins again at the same place. */
   get tracks(){return deck?deck.tracks:null;},readTracks(){if(film&&!film.studio)share({...film,studio:true,at:film.live?0:place().t||film.at||0});},track(kind,k){deck?.track(kind,k);}};
 }
