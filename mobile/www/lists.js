@@ -10,7 +10,7 @@ const same=(a,b)=>a.row.k===b.row.k&&String(a.row.i)===String(b.row.i)&&a.row.ac
 /** What was kept, without what cannot be understood. */
 export const clean=v=>(Array.isArray(v)?v:[]).filter(p=>p&&p.id&&typeof p.name==='string').slice(0,LISTS).map(p=>({id:String(p.id),name:p.name.slice(0,60),rows:(Array.isArray(p.rows)?p.rows:[]).filter(fits).slice(0,ROWS)}));
 let all=[],app=null;try{all=clean(JSON.parse(localStorage.getItem('infinity.lists')||'[]'));}catch{}
-const keep=()=>{try{localStorage.setItem('infinity.lists',JSON.stringify(all));return true;}catch{note('مساحة الحفظ خلصت. امسح قايمة قديمة');return false;}};
+const keep=()=>{try{localStorage.setItem('infinity.lists',JSON.stringify(all));return true;}catch{note('امتلأت مساحة الحفظ. احذف قائمة قديمة');return false;}};
 /** Whole shows become their episodes. What belongs to another subscription is left out. */
 export async function spread(rows){
  const out=[];for(const x of rows){if(x.row.acc&&x.row.acc!==lib.now?.id)continue;if(x.row.k!=='series'||x.ep){out.push(x);continue;}const a=await lib.about(x.row).catch(()=>null);for(const e of (a?.seasons||[]).flatMap(s=>s.list))out.push({row:x.row,ep:e});}return out;
@@ -22,35 +22,35 @@ export const lists={
  move(id,n,to){const p=lists.get(id);if(!p||to<0||to>=p.rows.length)return;p.rows.splice(to,0,...p.rows.splice(n,1));keep();},
  drop(id,n){const p=lists.get(id);if(p){p.rows.splice(n,1);keep();}},name(id,name){const p=lists.get(id);name=name.trim().slice(0,60);if(p&&name){p.name=name;keep();}},
  remove(id){all=all.filter(p=>p.id!==id);keep();},
- async play(id,n=0){const p=lists.get(id);if(!p?.rows.length)return {ok:false,error:'This playlist is empty.'};const rest=p.rows.slice(n);if(app.hosting){app.line.put(rest);app.go('room');return {ok:true,put_in_the_line_of_the_room:rest.length};}note('بنجهّز القايمة');const run=await spread(rest);if(!run.length){note('اللي في القايمة مش من الاشتراك الشغال');return {ok:false,error:'Its titles belong to another subscription.'};}app.run(run);return {ok:true,playing:titleOf(run[0]),titles:run.length};}
+ async play(id,n=0){const p=lists.get(id);if(!p?.rows.length)return {ok:false,error:'This playlist is empty.'};const rest=p.rows.slice(n);if(app.hosting){app.line.put(rest);app.go('room');return {ok:true,put_in_the_line_of_the_room:rest.length};}note('جار تجهيز القائمة');const run=await spread(rest);if(!run.length){note('عناوين القائمة ليست من الاشتراك الحالي');return {ok:false,error:'Its titles belong to another subscription.'};}app.run(run);return {ok:true,playing:titleOf(run[0]),titles:run.length};}
 };
 const art=x=>{const a=el('span','thumb'),src=pic(x.ep?.l||x.row.l,160);a.append(el('b','',Array.from(x.row.t)[0]||''));if(src){const i=new Image();i.alt='';i.loading='lazy';i.onerror=()=>i.remove();i.src=src;a.append(i);}return a;};
-const many=n=>n===1?'عنوان واحد':n===2?'عنوانين':n<11?`${n} عناوين`:`${n} عنوان`;
+const many=n=>n===1?'عنوان واحد':n===2?'عنوانان':n<11?`${n} عناوين`:`${n} عنوان`;
 /** One line of an order that a finger may change. */
 export function ordered(x,n,count,{go,move,drop,mark=''}){
  const w=el('div','order-row'),b=el('button','row found-row'),t=el('span'),h=el('strong','',titleOf(x));b.type='button';h.dir='auto';t.append(h,el('small','',mark||KIND[x.row.k]));b.append(art(x),t);b.onclick=go;
- const up=round('up','قدّمه خطوة',()=>move(n,n-1),''),down=round('down','أخّره خطوة',()=>move(n,n+1),'');up.disabled=!n;down.disabled=n>=count-1;w.append(b,up,down,round('close','شيله من القايمة',()=>drop(n),''));return w;
+ const up=round('up','تقديم خطوة',()=>move(n,n-1),''),down=round('down','تأخير خطوة',()=>move(n,n+1),'');up.disabled=!n;down.disabled=n>=count-1;w.append(b,up,down,round('close','إزالة من القائمة',()=>drop(n),''));return w;
 }
 /** Asks for a name, and gives it. */
-export function naming(title,now,go){sheet(title,box=>{const f=el('form','ask-link'),i=el('input'),b=button('main','احفظ','',()=>{});b.type='submit';i.maxLength=60;i.value=now;i.placeholder='مثال: أفلام الخميس';i.setAttribute('aria-label','اسم القايمة');f.noValidate=true;f.append(i,b);f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v)return i.focus();closeSheet();go(v);};box.append(f);setTimeout(()=>i.focus(),380);});}
+export function naming(title,now,go){sheet(title,box=>{const f=el('form','ask-link'),i=el('input'),b=button('main','حفظ','',()=>{});b.type='submit';i.maxLength=60;i.value=now;i.placeholder='مثال: أفلام الخميس';i.setAttribute('aria-label','اسم القائمة');f.noValidate=true;f.append(i,b);f.onsubmit=e=>{e.preventDefault();const v=i.value.trim();if(!v)return i.focus();closeSheet();go(v);};box.append(f);setTimeout(()=>i.focus(),380);});}
 /** The key beside a title: into which list? */
 export function putAway(r,ep=null,give=null){
- const x=entry(r,ep),done=name=>{closeSheet();note(`بقى في «${name}»`);};
- sheet('ضيفه على قايمة',box=>{
-  if(app.hosting&&r.k!=='live')box.append(button('main','قايمة السهرة','',()=>{closeSheet();app.line.put([x]);}));
-  const make=el('button','row');make.type='button';make.innerHTML=icon('plus');make.append(el('span','','قايمة جديدة'));make.onclick=()=>naming('قايمة جديدة','',v=>{const p=lists.make(v,[x]);if(p)done(p.name);});box.append(make);
-  for(const p of all){const b=el('button','row'),t=el('span'),n=el('strong','',p.name),had=p.rows.some(y=>same(x,y));b.type='button';n.dir='auto';t.append(n,el('small','',had?'موجود فيها':many(p.rows.length)));b.append(t);b.onclick=()=>{if(lists.add(p.id,x))done(p.name);else note('القايمة دي اتملت');};box.append(b);}
-  if(give)box.append(button('row','ابعت لينك الحلقة','',()=>{closeSheet();give();}));
+ const x=entry(r,ep),done=name=>{closeSheet();note(`أضيف إلى «${name}»`);};
+ sheet('إضافة إلى قائمة',box=>{
+  if(app.hosting&&r.k!=='live')box.append(button('main','قائمة السهرة','',()=>{closeSheet();app.line.put([x]);}));
+  const make=el('button','row');make.type='button';make.innerHTML=icon('plus');make.append(el('span','','قائمة جديدة'));make.onclick=()=>naming('قائمة جديدة','',v=>{const p=lists.make(v,[x]);if(p)done(p.name);});box.append(make);
+  for(const p of all){const b=el('button','row'),t=el('span'),n=el('strong','',p.name),had=p.rows.some(y=>same(x,y));b.type='button';n.dir='auto';t.append(n,el('small','',had?'مضاف إليها':many(p.rows.length)));b.append(t);b.onclick=()=>{if(lists.add(p.id,x))done(p.name);else note('امتلأت هذه القائمة');};box.append(b);}
+  if(give)box.append(button('row','إرسال رابط الحلقة','',()=>{closeSheet();give();}));
  });
 }
 /** The search, where a press adds or takes away. `has` and `toggle` speak of rows of the library. */
-export function gather(title,{has,toggle,room=()=>null,end='تمام'}){
+export function gather(title,{has,toggle,room=()=>null,end='تم'}){
  const b=sheet(title,body=>{const f=finder(body,{room,has,pick:r=>{toggle(r);f.mark();},free:false});body.append(button('main',end,'',()=>closeSheet()));f.look();});b.classList.add('is-ballot','is-gather');
 }
 /** Which of the kept lists? */
 export function whichList(go){
- if(!all.length)return note('لسه ما عملتش قوايم. افتح أي فيلم ودوس على زرار القايمة');
- sheet('هات قايمة محفوظة',box=>{for(const p of all.filter(p=>p.rows.length)){const b=el('button','row'),t=el('span'),n=el('strong','',p.name);b.type='button';n.dir='auto';t.append(n,el('small','',many(p.rows.length)));b.append(t);b.onclick=()=>{closeSheet();go(p);};box.append(b);}});
+ if(!all.length)return note('لا توجد قوائم بعد. افتح أي فيلم واضغط زر القائمة');
+ sheet('فتح قائمة محفوظة',box=>{for(const p of all.filter(p=>p.rows.length)){const b=el('button','row'),t=el('span'),n=el('strong','',p.name);b.type='button';n.dir='auto';t.append(n,el('small','',many(p.rows.length)));b.append(t);b.onclick=()=>{closeSheet();go(p);};box.append(b);}});
 }
 
 /* ---- the page ---- */
@@ -59,14 +59,14 @@ export function paintLists(){
  const s=app.S.lists,p=lists.get(open),scroll=el('div','scroll'),again=paintLists;if(!p)open='';
  const bar=(name,...ends)=>{const h=el('h2','',name);if(p)h.dir='auto';const e=el('span','ends');e.append(...ends);return app.bar(round('home','رجوع',()=>app.back()),h,e);};
  if(p){
-  const top=el('div','list-top'),rows=el('div','order');top.append(button('main','شغّل القايمة','',()=>lists.play(p.id)));top.firstChild.disabled=!p.rows.length;top.append(round('plus','ضيف أفلام ومسلسلات',()=>gather('ضيف للقايمة',{has:r=>p.rows.some(y=>same(entry(r),y)),toggle:r=>{const x=entry(r),n=p.rows.findIndex(y=>same(x,y));if(n>=0)lists.drop(p.id,n);else lists.add(p.id,x);again();}})),
-   round('gear','اسم القايمة ومسحها',()=>sheet(p.name,box=>box.append(button('row','غيّر الاسم','',()=>naming('اسم القايمة',p.name,v=>{lists.name(p.id,v);again();})),button('row is-bad','امسح القايمة','',()=>sheet('تمسح القايمة؟',b=>b.append(el('p','soft','الأفلام نفسها هتفضل في مكتبتك'),button('row is-bad','أيوه، امسحها','',()=>{closeSheet();lists.remove(p.id);open='';again();}),button('row','لأ، سيبها','',()=>closeSheet()))))))));
-  p.rows.forEach((x,n)=>rows.append(ordered(x,n,p.rows.length,{go:()=>lists.play(p.id,n),move:(a,b)=>{const y=scroll.scrollTop;lists.move(p.id,a,b);again();s.querySelector('.scroll').scrollTop=y;},drop:k=>{const y=scroll.scrollTop;lists.drop(p.id,k);again();s.querySelector('.scroll').scrollTop=y;},mark:x.row.acc!==lib.now?.id?'من اشتراك تاني':''})));
-  if(!p.rows.length)rows.append(el('p','soft','القايمة فاضية. دوس + وضيف اللي نفسك فيه'));scroll.append(top,rows,el('div','dock-gap'));s.replaceChildren(bar(p.name),scroll);return;
+  const top=el('div','list-top'),rows=el('div','order');top.append(button('main','تشغيل القائمة','',()=>lists.play(p.id)));top.firstChild.disabled=!p.rows.length;top.append(round('plus','إضافة أفلام ومسلسلات',()=>gather('إضافة إلى القائمة',{has:r=>p.rows.some(y=>same(entry(r),y)),toggle:r=>{const x=entry(r),n=p.rows.findIndex(y=>same(x,y));if(n>=0)lists.drop(p.id,n);else lists.add(p.id,x);again();}})),
+   round('gear','تسمية القائمة وحذفها',()=>sheet(p.name,box=>box.append(button('row','تغيير الاسم','',()=>naming('اسم القائمة',p.name,v=>{lists.name(p.id,v);again();})),button('row is-bad','حذف القائمة','',()=>sheet('حذف القائمة؟',b=>b.append(el('p','soft','ستبقى الأفلام في مكتبتك'),button('row is-bad','نعم، امسحها','',()=>{closeSheet();lists.remove(p.id);open='';again();}),button('row','إبقاء','',()=>closeSheet()))))))));
+  p.rows.forEach((x,n)=>rows.append(ordered(x,n,p.rows.length,{go:()=>lists.play(p.id,n),move:(a,b)=>{const y=scroll.scrollTop;lists.move(p.id,a,b);again();s.querySelector('.scroll').scrollTop=y;},drop:k=>{const y=scroll.scrollTop;lists.drop(p.id,k);again();s.querySelector('.scroll').scrollTop=y;},mark:x.row.acc!==lib.now?.id?'من اشتراك آخر':''})));
+  if(!p.rows.length)rows.append(el('p','soft','القائمة فارغة. اضغط + وأضف ما تحب'));scroll.append(top,rows,el('div','dock-gap'));s.replaceChildren(bar(p.name),scroll);return;
  }
- const box=el('div','shelf');for(const x of all){const b=el('button','list-card'),fan=el('span','fan'),n=el('strong','',x.name);b.type='button';n.dir='auto';fan.append(...x.rows.slice(0,3).map(art));if(!x.rows.length)fan.innerHTML=icon('list');b.append(fan,n,el('small','',x.rows.length?many(x.rows.length):'فاضية لسه'));b.onclick=()=>{open=x.id;again();s.querySelector('.scroll').scrollTop=0;};box.append(b);}
- if(!all.length)box.append(el('p','soft','اعمل قايمة لأفلامك أو لحلقات ورا بعض، وشغّلها كلها بدوسة، لوحدك أو في السهرة'));
- scroll.append(box,el('div','dock-gap'));s.replaceChildren(bar('قوائم التشغيل',round('plus','قايمة جديدة',()=>naming('قايمة جديدة','',v=>{const p=lists.make(v);if(p){open=p.id;again();}}))),scroll);
+ const box=el('div','shelf');for(const x of all){const b=el('button','list-card'),fan=el('span','fan'),n=el('strong','',x.name);b.type='button';n.dir='auto';fan.append(...x.rows.slice(0,3).map(art));if(!x.rows.length)fan.innerHTML=icon('list');b.append(fan,n,el('small','',x.rows.length?many(x.rows.length):'فارغة'));b.onclick=()=>{open=x.id;again();s.querySelector('.scroll').scrollTop=0;};box.append(b);}
+ if(!all.length)box.append(el('p','soft','أنشئ قائمة لأفلامك أو لحلقات متتالية، وشغلها كاملة بضغطة واحدة، وحدك أو في السهرة'));
+ scroll.append(box,el('div','dock-gap'));s.replaceChildren(bar('قوائم التشغيل',round('plus','قائمة جديدة',()=>naming('قائمة جديدة','',v=>{const p=lists.make(v);if(p){open=p.id;again();}}))),scroll);
 }
 /** One step back inside the page. */
 export const listsBack=()=>{if(!open)return false;open='';paintLists();return true;};

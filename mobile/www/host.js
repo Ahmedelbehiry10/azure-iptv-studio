@@ -9,8 +9,8 @@ import {drawn} from './drawn.js';
 import {note} from './ui.js';
 import {studio} from './studio.js';
 import {titleOf} from './lists.js';
-const WHY={line:'النت قطع أو السيرفر مش بيرد',refused:'السيرفر رفض التشغيل. ممكن الاشتراك شغال على جهاز تاني',gone:'الملف ده مش موجود على السيرفر',server:'السيرفر عنده مشكلة دلوقتي',format:'النوع ده مش بيتشارك من الموبايل. جرّب نسخة تانية',locked:'الفيديو ده محمي ومش بيتشارك'},HLS='application/vnd.apple.mpegurl';
-export const CLOUD={refused:'مفتاح السيرفر مش مظبوط',busy:'في غرفة مفتوحة بالفعل. استنى ثواني وجرّب تاني',full:'خلص الاستهلاك المجاني للشهر ده',server:'سيرفر السهرة مش بيرد دلوقتي',line:'مش واصلين للسيرفر. راجع الإنترنت والعنوان',address:'العنوان لازم يبدأ بـ https ومن غير حاجة بعده',key:'المفتاح ٦٤ حرف ورقم. انسخه كله',none:'اكتب بيانات السيرفر الأول',keep:'الموبايل مقدرش يحفظ البيانات'};
+const WHY={line:'انقطع الاتصال أو الخادم لا يستجيب',refused:'رفض الخادم التشغيل. قد يكون الاشتراك مستخدما على جهاز آخر',gone:'هذا الملف غير موجود على الخادم',server:'توجد مشكلة في الخادم الآن',format:'لا يمكن مشاركة هذا النوع من الهاتف. جرب نسخة أخرى',locked:'هذا الفيديو محمي ولا يمكن مشاركته'},HLS='application/vnd.apple.mpegurl';
+export const CLOUD={refused:'مفتاح الخادم غير صحيح',busy:'توجد غرفة مفتوحة بالفعل. انتظر لحظات ثم أعد المحاولة',full:'انتهت الحصة المجانية لهذا الشهر',server:'خادم السهرة لا يستجيب الآن',line:'تعذر الوصول إلى الخادم. تحقق من الإنترنت والعنوان',address:'يجب أن يبدأ العنوان بـ https دون أي إضافة بعده',key:'المفتاح ٦٤ حرفا ورقما. انسخه كاملا',none:'اكتب بيانات الخادم أولا',keep:'تعذر حفظ البيانات على الهاتف'};
 export const cloudWhy=e=>CLOUD[e?.message]||CLOUD.line;
 let maker=null;
 /** Channels come in a list of parts, and this reads it. It is only fetched when a channel is shared. */
@@ -42,7 +42,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   try{
    if(next.studio){
     let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn)fail(e);}});
-    if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زرار التشغيل عشان الفيلم يبدأ');});return;
+    if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});return;
    }
    const {url:from,mime}=await shell.shareFilm(what);if(mine!==turn||closed)return;begun=performance.now();
    video.srcObject=null;video.crossOrigin='anonymous';video.muted=false;
@@ -51,7 +51,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
     own.on(Hls.Events.ERROR,(_,e)=>{if(!e.fatal||own!==hls)return;if(++tries>4)return fail(e.type===Hls.ErrorTypes.NETWORK_ERROR?'line':'format');if(e.type===Hls.ErrorTypes.NETWORK_ERROR)setTimeout(()=>own===hls&&own.startLoad(),1200);else if(e.type===Hls.ErrorTypes.MEDIA_ERROR)own.recoverMediaError();else fail('format');});own.loadSource(from);own.attachMedia(video);
    }else video.src=from;
    if(next.at>0)video.addEventListener('loadedmetadata',()=>{if(mine===turn)video.currentTime=Math.min(next.at,Math.max(0,(video.duration||next.at)-5));},{once:true});
-   video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زرار التشغيل عشان الفيلم يبدأ');});
+   video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});
   }catch(e){console.warn('share',e);if(mine===turn&&e.message!=='other')fail(e.message);}
  }
  function attach(){
@@ -71,9 +71,9 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  /** The rest of a show that came from the line is played first. Otherwise the line goes before the next episode. */
  function after(){const {eps,ep,row,run}=film||{},k=eps?eps.indexOf(ep):-1;if(k>=0&&k<eps.length-1&&(run||!queue.length))return void share({row,eps,ep:eps[k+1],at:0,run});if(queue.length)return void take(0);off(true);film=null;busy=false;error='';changed();}
  async function take(n){
-  const [x]=queue.splice(n,1);told();if(!x)return;if(x.row.acc&&x.row.acc!==lib.now?.id){note('ده من اشتراك تاني');return queue.length?take(0):undefined;}
+  const [x]=queue.splice(n,1);told();if(!x)return;if(x.row.acc&&x.row.acc!==lib.now?.id){note('من اشتراك آخر');return queue.length?take(0):undefined;}
   if(x.row.k!=='series'||x.ep)return share({row:x.row,ep:x.ep||null,live:x.row.k==='live',at:0});
-  const all=((await lib.about(x.row).catch(()=>null))?.seasons||[]).flatMap(s=>s.list);if(closed)return;if(all.length)return share({row:x.row,ep:all[0],eps:all,at:0,run:true});note(`حلقات «${x.row.t}» ما وصلتش من السيرفر`);if(queue.length)return take(0);
+  const all=((await lib.about(x.row).catch(()=>null))?.seasons||[]).flatMap(s=>s.list);if(closed)return;if(all.length)return share({row:x.row,ep:all[0],eps:all,at:0,run:true});note(`حلقات «${x.row.t}» لم تصل من الخادم`);if(queue.length)return take(0);
  }
  function put(rows){const was=queue.length,first=!film&&!busy;queue.push(...rows.slice(0,60-was));if(first)void take(0);else told();return queue.length-was;}
  function steer({act:what,t,who}){
@@ -90,7 +90,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   if(!s?.people)return s;social=s;if(s.result&&s.result.id!==settled){settled=s.result.id;changed('result');}
   if(s.paused&&!onBreak){onBreak=true;again=deck?deck.state.want:!video.paused;halt();}else if(!s.paused&&onBreak){onBreak=false;if(again)run(true);}
   if(waiting&&s.phase==='live'){waiting=false;if(held){held=false;run(true);}}
-  for(const a of s.asks||[])if(a.seq>answered){answered=a.seq;const p=s.people.find(p=>p.number===a.number);steer(a);if(p)note(p.name+' '+({play:'شغّل الفيلم',pause:'وقّف الفيلم',wait:'طلب تستنوا'}[a.act]||'حرّك الفيلم'));}
+  for(const a of s.asks||[])if(a.seq>answered){answered=a.seq;const p=s.people.find(p=>p.number===a.number);steer(a);if(p)note(p.name+' '+({play:'شغل الفيلم',pause:'أوقف الفيلم',wait:'طلب الانتظار'}[a.act]||'غير موضع الفيلم'));}
   if(stay&&performance.now()-stayed>2500){const p=s.people.find(p=>p.number===stay);if(!p||p.here)run(true);}return s;
  }
  async function beat(){
@@ -98,11 +98,11 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
    await clock();
    // Nothing to see after a while: a picture that the page has no eyes for, or a server that says nothing.
    if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))deck?fail('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
-   if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&(!stream.getAudioTracks().length||video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('بنجهّز صوت الفيلم');other('format');}else note('صوت النسخة دي نوع الموبايل مش بيعرفه. جرّب نسخة تانية');}}
+   if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&(!stream.getAudioTracks().length||video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('جار تجهيز صوت الفيلم');other('format');}else note('نوع الصوت في هذه النسخة غير مدعوم على الهاتف. جرب نسخة أخرى');}}
    const r=await net.api('poll',owner);if(closed)return;misses=0;took(r.social);const before=members.map(m=>m.id+m.admitted).join();members=r.members;
    if(door==='open')for(const m of members)if(!m.admitted)admit(m.id);
    if(before!==members.map(m=>m.id+m.admitted).join())changed('members');net.cast(r.social.phase==='live'&&members.some(m=>m.admitted));
-  }catch(e){if(closed)return;if(e.status===410||e.status===403||++misses>3)return end('السهرة قفلت. النت قطع عندك فترة');}
+  }catch(e){if(closed)return;if(e.status===410||e.status===403||++misses>3)return end('انتهت السهرة بسبب انقطاع اتصالك');}
   if(!closed)timer=setTimeout(beat,1000);
  }
  const admit=id=>say({op:'admit',id}),refuse=id=>net.api('remove',owner,{id}).catch(()=>{});

@@ -55,9 +55,9 @@ for(const [how,options] of [['refuses the format',{refuse:m=>m==='video/x-matros
 });
 test('another refusal is told as it is, without converting',async t=>{const tv=await television(t,{refuse:()=>501}),{output,made,freed}=setup(tv),[d]=await output.list();await assert.rejects(output.start(d.id,{}),/HTTP 500/);assert.equal(made.length,0);assert.ok(freed.includes('source'));});
 test('names stay with the television, and one that was used shows at once',async t=>{
-  const tv=await television(t),a=setup(tv),[d]=await a.output.list();await a.output.rename(d.id,' الصالة <b> ');await a.output.start(d.id,{});await a.output.stop();await settle(5);assert.doesNotMatch(JSON.stringify(a.kept()),/127\.0\.0\.1:1\/|film/);
-  const b=setup(tv,{memory:{read:async()=>a.kept(),write:async()=>{}}}),[k]=await b.output.known();assert.deepEqual([k.id,k.name,k.saved,k.last],[d.id,'الصالة b',true,true]);assert.equal((await b.output.start(k.id,{})).device,'الصالة b');await b.output.stop();
-  const c=setup(tv,{discover:async()=>[],memory:{read:async()=>a.kept(),write:async()=>{}}}),[gone]=await c.output.known();await assert.rejects(c.output.start(gone.id,{}),/مش ظاهر/);
+  const tv=await television(t),a=setup(tv),[d]=await a.output.list();await a.output.rename(d.id,' غرفة المعيشة <b> ');await a.output.start(d.id,{});await a.output.stop();await settle(5);assert.doesNotMatch(JSON.stringify(a.kept()),/127\.0\.0\.1:1\/|film/);
+  const b=setup(tv,{memory:{read:async()=>a.kept(),write:async()=>{}}}),[k]=await b.output.known();assert.deepEqual([k.id,k.name,k.saved,k.last],[d.id,'غرفة المعيشة b',true,true]);assert.equal((await b.output.start(k.id,{})).device,'غرفة المعيشة b');await b.output.stop();
+  const c=setup(tv,{discover:async()=>[],memory:{read:async()=>a.kept(),write:async()=>{}}}),[gone]=await c.output.known();await assert.rejects(c.output.start(gone.id,{}),/غير ظاهر/);
 });
 test('Google Cast is followed and controlled, and says when the film ended',async()=>{
   const writes=[],s=new EventEmitter();s.destroy=()=>{s.destroyed=true;};s.end=()=>{};const peer=(from,ns,body)=>queueMicrotask(()=>s.emit('data',castPacket(from,'l',ns,body)));let state='PLAYING',at=50,extra={};

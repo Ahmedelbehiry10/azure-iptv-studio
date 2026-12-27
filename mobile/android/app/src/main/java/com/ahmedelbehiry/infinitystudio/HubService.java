@@ -35,9 +35,9 @@ public final class HubService extends Service {
 
     @Override
     public int onStartCommand(Intent what, int flags, int id) {
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(ROOM, "ريموت الموبايل", NotificationManager.IMPORTANCE_MIN));
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(ROOM, "التحكم من الهاتف", NotificationManager.IMPORTANCE_MIN));
         PendingIntent open = PendingIntent.getActivity(this, 21, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification said = new Notification.Builder(this, ROOM).setSmallIcon(R.drawable.play).setContentTitle("Infinity Studio").setContentText("جاهز لريموت الموبايل").setOngoing(true).setContentIntent(open).build();
+        Notification said = new Notification.Builder(this, ROOM).setSmallIcon(R.drawable.play).setContentTitle("Infinity Studio").setContentText("جاهز للتحكم من الهاتف").setOngoing(true).setContentIntent(open).build();
         try {
             if (Build.VERSION.SDK_INT >= 29) startForeground(21, said, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
             else startForeground(21, said);

@@ -10,7 +10,7 @@ export function neat(name){
  s=s.replace(/[\[(]\s*((?:19|20)\d{2})\s*[\])]/g,(_,y)=>{year=y;return ' ';}).replace(/\s+/g,' ').trim();
  for(let i=0;i<3;i++){const was=s;s=s.replace(HEAD,'').replace(TAIL,'').replace(/^[\s|•★:–-]+|[\s|•★:–-]+$/g,'').trim();if(s===was)break;}
  const last=/^(.*\S)\s*[-–]\s*((?:19|20)\d{2})$/.exec(s);if(last&&!year){s=last[1];year=last[2];}
- return {title:s||raw||'من غير اسم',year,height:/\b(?:4k|uhd|2160p?)\b/i.test(raw)?2160:/\b(?:fhd|1080[pi]?)\b/i.test(raw)?1080:/\b(?:hd|720p)\b/i.test(raw)?720:/\b(?:sd|480p?)\b/i.test(raw)?480:0,dub:/مدبلج|\bdub/i.test(raw)?'مدبلج':/مترجم|\bsub/i.test(raw)?'مترجم':''};
+ return {title:s||raw||'بدون اسم',year,height:/\b(?:4k|uhd|2160p?)\b/i.test(raw)?2160:/\b(?:fhd|1080[pi]?)\b/i.test(raw)?1080:/\b(?:hd|720p)\b/i.test(raw)?720:/\b(?:sd|480p?)\b/i.test(raw)?480:0,dub:/مدبلج|\bdub/i.test(raw)?'مدبلج':/مترجم|\bsub/i.test(raw)?'مترجم':''};
 }
 /** Cuts a long answer into its objects while it comes in, so that a library of any size never stands in the memory twice. */
 export function cutter(each){
@@ -32,7 +32,7 @@ const word=(v,max=400)=>v===null||v===undefined||typeof v==='object'?'':String(v
 /** One title, short: there may be a hundred thousand of them. */
 export function row(o,type){
  const i=word(type==='series'?o.series_id??o.id:o.stream_id??o.id,24);if(!/^\d{1,18}$/.test(i))return null;
- const ids=Array.isArray(o.category_ids)?o.category_ids:[],r=num(o.rating)||num(o.rating_5based)*2,out={i,n:word(o.name||o.title,300)||'من غير اسم',c:word(o.category_id??ids[0],24),l:word(o.stream_icon||o.cover||o.cover_big||o.movie_image,900),r:Math.min(10,Math.round(r*10)/10)};
+ const ids=Array.isArray(o.category_ids)?o.category_ids:[],r=num(o.rating)||num(o.rating_5based)*2,out={i,n:word(o.name||o.title,300)||'بدون اسم',c:word(o.category_id??ids[0],24),l:word(o.stream_icon||o.cover||o.cover_big||o.movie_image,900),r:Math.min(10,Math.round(r*10)/10)};
  if(ids.length>1)out.cs=ids.slice(0,12).map(String);
  const y=/(?:19|20)\d{2}/.exec(word(o.year||o.releaseDate||o.release_date||o.releasedate,40))?.[0];if(y)out.y=y;
  const a=num(type==='series'?o.last_modified||o.added:o.added);if(a)out.a=a>1e11?Math.round(a/1000):Math.round(a);
@@ -41,7 +41,7 @@ export function row(o,type){
  if(type==='live'&&/^https?:/i.test(word(o.direct_source)))out.u=word(o.direct_source,2000);
  const g=type!=='live'&&word(o.genre,90);if(g)out.g=g;const w=type!=='live'&&word(o.cast||o.actors||o.director,160);if(w)out.w=w;return out;
 }
-export const shelves=list=>(Array.isArray(list)?list:Object.values(list||{})).filter(c=>c&&c.category_id!==undefined).map(c=>({id:String(c.category_id),name:word(c.category_name,120)||'من غير اسم'}));
+export const shelves=list=>(Array.isArray(list)?list:Object.values(list||{})).filter(c=>c&&c.category_id!==undefined).map(c=>({id:String(c.category_id),name:word(c.category_name,120)||'بدون اسم'}));
 /** A short name for an address, so that the address itself is no key anywhere. */
 export function mark(text){let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return String(4294967296*(2097151&b)+(a>>>0));}
 /** An M3U list, line by line. Films, shows with their episodes, and channels come out of one file. */
@@ -51,7 +51,7 @@ export function playlist(){
  const line=raw=>{
   const s=raw.trim();if(!s)return;
   if(s.startsWith('#EXTM3U')){opened=true;return;}
-  if(s.startsWith('#EXTINF')){const at={};for(const m of s.matchAll(/([\w-]+)="([^"]*)"/g))at[m[1].toLowerCase()]=m[2];const rest=s.replace(/"[^"]*"/g,q=>'_'.repeat(q.length)),k=rest.indexOf(',');about={n:(k<0?'':s.slice(k+1).trim())||at['tvg-name']||'من غير اسم',l:at['tvg-logo']||'',g:at['group-title']||''};return;}
+  if(s.startsWith('#EXTINF')){const at={};for(const m of s.matchAll(/([\w-]+)="([^"]*)"/g))at[m[1].toLowerCase()]=m[2];const rest=s.replace(/"[^"]*"/g,q=>'_'.repeat(q.length)),k=rest.indexOf(',');about={n:(k<0?'':s.slice(k+1).trim())||at['tvg-name']||'بدون اسم',l:at['tvg-logo']||'',g:at['group-title']||''};return;}
   if(s.startsWith('#EXTGRP:')){group=s.slice(8).trim();return;}
   if(about&&/^#EXTVLCOPT:http-user-agent=/i.test(s)){about.ua=s.slice(s.indexOf('=')+1,s.indexOf('=')+301).trim();return;}
   if(about&&/^#EXTVLCOPT:http-referr?er=/i.test(s)){about.rf=s.slice(s.indexOf('=')+1,s.indexOf('=')+501).trim();return;}
@@ -129,7 +129,7 @@ export function decent(rows,cats){const bad=new Set(cats.filter(c=>ADULT.test(c.
 /** The first page: what is new, what is loved, and the first shelves of the seller. `day` keeps the picture of the evening the same for a whole day. */
 export function front(parts,day=0){
  const out=[],add=(id,name,type,ask)=>{const l=parts[type]?.list({n:18,...ask}).rows.filter(r=>r.l)||[];if(l.length>2)out.push({id,name,type,ask,rows:l});return l;};
- const film=add('new-movie','أفلام وصلت جديد','movie',{sort:'new'}),show=add('new-series','مسلسلات اتحدثت','series',{sort:'new'});
+ const film=add('new-movie','أفلام أضيفت حديثا','movie',{sort:'new'}),show=add('new-series','مسلسلات محدثة','series',{sort:'new'});
  const loved=(parts.movie?.list({sort:'best',n:60}).rows||[]).filter(r=>r.l&&r.r<10&&r.r>=6.5);if(loved.length>4)out.push({id:'best',name:'أعلى تقييم',type:'movie',ask:{sort:'best'},rows:loved.slice(0,18)});
  for(const type of ['movie','series'])for(const c of (parts[type]?.counts()||[]).filter(c=>c.n>5).slice(0,4))add(type+c.id,c.name,type,{cat:c.id,sort:'new'});
  const pool=[...(parts.movie?.list({sort:'new',n:120}).rows||[]),...(parts.series?.list({sort:'new',n:60}).rows||[])].filter(r=>r.l&&r.r>=6&&r.r<10).sort((a,b)=>b.r-a.r).slice(0,24),lead=[];
@@ -167,5 +167,5 @@ export function seasons(answer){
 }
 export function parts(eps){const m=new Map();for(const x of eps||[]){if(!m.has(x.s))m.set(x.s,[]);m.get(x.s).push(x);}return [...m].sort((a,b)=>a[0]-b[0]).map(([n,list])=>({n,list:list.sort((a,b)=>a.e-b.e)}));}
 /** "Show - S01E02 - Name" says only "Name", and nothing when it has none. */
-export function episodeName(x,show=''){let s=neat(x.n).title;s=s.replace(/^.*?\bS\d{1,2}[\s._-]*E\d{1,4}\b[\s._:|-]*/i,'').trim();return !s||s==='من غير اسم'||plain(s)===plain(neat(show).title)||/^(?:episode|ep|الحلقة|حلقة)?\s*\d+$/i.test(s)?'':s;}
+export function episodeName(x,show=''){let s=neat(x.n).title;s=s.replace(/^.*?\bS\d{1,2}[\s._-]*E\d{1,4}\b[\s._:|-]*/i,'').trim();return !s||s==='بدون اسم'||plain(s)===plain(neat(show).title)||/^(?:episode|ep|الحلقة|حلقة)?\s*\d+$/i.test(s)?'':s;}
 export function guide(answer,now=Date.now()/1000){return (Array.isArray(answer?.epg_listings)?answer.epg_listings:[]).map(p=>({t:b64(p.title),d:b64(p.description).slice(0,600),a:num(p.start_timestamp),b:num(p.stop_timestamp||p.end_timestamp)})).filter(p=>p.t&&p.b>now&&p.a).sort((a,b)=>a.a-b.a).slice(0,4);}

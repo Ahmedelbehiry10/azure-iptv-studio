@@ -14,7 +14,7 @@
     v.onloadedmetadata=function(){try{if(at&&isFinite(v.duration))v.currentTime=at;}catch(e){}go();};
   }
   function go(){var p=v.play();if(p&&p['catch'])p['catch'](function(){msg.textContent='Press OK / Play · اضغط OK أو تشغيل';});}
-  function fail(){if(failed)return;failed=true;msg.textContent='One moment · لحظة، بنجهّز صيغة تانية';report();}
+  function fail(){if(failed)return;failed=true;msg.textContent='One moment · لحظة، جار تجهيز صيغة أخرى';report();}
   function obey(o){
     if(o.load)load(o.load,o.at,o.list,o.text);
     if(o.play)go();if(o.pause)v.pause();

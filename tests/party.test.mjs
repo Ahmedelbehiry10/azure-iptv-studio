@@ -6,7 +6,7 @@ test('private invitations, isolation, any number of guests, removal and shutdown
  const host=(action,id,sdp)=>r.handle({token:r.owner,action,id,sdp});
  t.after(()=>{if(!r.closed)host('stop')});
  const {origin,hash}=new URL(r.url);
- const send=(token,action='join',from=origin)=>fetch(origin+'/signal',{method:'POST',headers:{origin:from,'content-type':'application/json'},body:JSON.stringify({token,action,name:'ضيف'})});
+ const send=(token,action='join',from=origin)=>fetch(origin+'/signal',{method:'POST',headers:{origin:from,'content-type':'application/json'},body:JSON.stringify({token,action,name:'إضافة'})});
  assert.equal((await fetch(origin+'/api/profiles')).status,403);
  assert.equal((await send(r.owner)).status,403);
  assert.equal((await send(hash.slice(1),'join','https://invalid.example')).status,403);

@@ -527,7 +527,7 @@ final class Hub implements Wire.House {
             case "fr" -> "La télé s'éteint dans une minute";
             case "it" -> "La TV si spegne tra un minuto";
             case "es" -> "La tele se apaga en un minuto";
-            default -> "التليفزيون هيقفل بعد دقيقة";
+            default -> "سيتوقف التلفاز بعد دقيقة";
         };
     }
 
@@ -716,7 +716,7 @@ final class Hub implements Wire.House {
     void power() {
         if (Hand.sleep()) return;
         try {
-            say(new JSONObject().put("op", "said").put("text", "عشان تقفل التليفزيون من هنا، شغّل «التحكم جوا التطبيقات التانية» من إعداداته"));
+            say(new JSONObject().put("op", "said").put("text", "لإيقاف التلفاز من هنا، فعل «التحكم داخل التطبيقات الأخرى» من إعداداته"));
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         }

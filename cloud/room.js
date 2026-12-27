@@ -91,6 +91,6 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
    if(action!=='join')throw no(403);
    // No limit on viewers. Only requests that the host has not answered are bounded, so a leaked link cannot fill the memory.
    if([...r.guests.values()].filter(g=>!g.admitted).length>=200)throw no(409);
-   const id=key();r.guests.set(id,{avatar:data.avatar,name:String(data.name||'ضيف').slice(0,32),last:now(),country:from});return {id};
+   const id=key();r.guests.set(id,{avatar:data.avatar,name:String(data.name||'إضافة').slice(0,32),last:now(),country:from});return {id};
   }};
 }

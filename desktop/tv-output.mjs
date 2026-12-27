@@ -61,7 +61,7 @@ export function labelDevices(rows){
  const count=new Map();for(const d of rows)count.set(d.type+d.name,(count.get(d.type+d.name)||0)+1);
  return rows.map(d=>count.get(d.type+d.name)>1&&d.ip?{...d,name:d.name+' · '+d.ip.split('.').slice(-1)[0]}:d);
 }
-const firewallHint='التلفزيون لم يطلب الفيديو. غالبًا جدار حماية ويندوز يمنعه من الوصول إلى البرنامج: اسمح للبرنامج على الشبكة الخاصة ثم أعد المحاولة';
+const firewallHint='لم يطلب التلفاز الفيديو. غالبا يمنعه جدار حماية ويندوز من الوصول إلى البرنامج: اسمح للبرنامج على الشبكة الخاصة ثم أعد المحاولة';
 /** What stays the same about a television from one day to the next. */
 export const deviceKey=d=>d.type+':'+(d.deviceId||(d.name+'@'+d.ip));
 const deviceId=d=>createHash('sha256').update(deviceKey(d)).digest('hex').slice(0,32);
@@ -97,23 +97,23 @@ export function tvOutput({sourceFor,discover=discoverTV,cast=playCast,dlna=playD
        // Some take the address, look at the film and quietly give up.
        if(mine.state)for(let i=0,gone=0,good=0;i<8;i++){const now=await mine.state().catch(()=>null);if(!now||['paused','unknown'].includes(now.phase)||now.phase==='playing'&&++good>=2)break;gone=['waiting','stopped'].includes(now.phase)?gone+1:0;if(gone>=3)throw Object.assign(Error('التلفزيون لم يقبل صيغة الفيديو'),{format:true});await new Promise(ok=>setTimeout(ok,checkEvery));}
      }
-     if(rev!==generation)throw Error('أُلغي العرض');
+     if(rev!==generation)throw Error('ألغي العرض');
      s.player=mine;s.relay=pipe;s.made=converted?source:null;s.offset=source.offset||0;
    }catch(e){await mine?.stop().catch(()=>{});pipe?.close();if(converted)source.close();throw e;}
  }
  async function start(id,item){
-   let d=devices.get(id);if(!d)throw Error('أعد البحث عن أجهزة التلفزيون');if(busy)throw Error('جاري الاتصال بالتلفزيون');busy=true;
+   let d=devices.get(id);if(!d)throw Error('أعد البحث عن أجهزة التلفزيون');if(busy)throw Error('جار الاتصال بالتلفزيون');busy=true;
    let s;try{
      await notes();
      // Remembered from another day: its address may be another one now.
-     if(d.saved||scan){await list();d=devices.get(id);if(!d)throw Error('التلفزيون ده مش ظاهر على الشبكة دلوقتي. اتأكد إنه شغال.');}
+     if(d.saved||scan){await list();d=devices.get(id);if(!d)throw Error('هذا التلفاز غير ظاهر على الشبكة الآن. تأكد من أنه يعمل.');}
      const same=d.type==='Browser'&&active?.id===id&&active.player.info().paired?active:null;if(!same)await stop();const rev=generation,position=Math.max(0,Number(item.position)||0);s={id,type:d.type,device:book.names[id]||d.name,source:await sourceFor(item),title:String(item.title||'Infinity Studio').slice(0,220),duration:Math.max(0,Number(item.duration)||0),subtitle:typeof item.subtitle==='string'?item.subtitle.slice(0,2e6):''};
-     if(rev!==generation)throw Error('أُلغي العرض');
+     if(rev!==generation)throw Error('ألغي العرض');
      const film={...item,subtitle:s.subtitle};
      if(d.type==='Browser'){
        const more={position,duration:s.duration,subtitle:s.subtitle,again:s.source.live?null:at=>made(s.source,d,at)};
-       if(same){await same.player.change(original(s.source),more);same.source.close?.();s.player=same.player;if(rev!==generation)throw Error('أُلغي العرض');active=s;return {device:s.device,id,type:d.type,title:s.title,receiver:s.player.info()};}
-       s.player=await receiver(d,original(s.source),{relay,onIdle:()=>{if(active)void idle(active);},...more});if(rev!==generation)throw Error('أُلغي العرض');active=s;return {device:s.device,id,type:d.type,title:s.title,receiver:s.player.info()};}
+       if(same){await same.player.change(original(s.source),more);same.source.close?.();s.player=same.player;if(rev!==generation)throw Error('ألغي العرض');active=s;return {device:s.device,id,type:d.type,title:s.title,receiver:s.player.info()};}
+       s.player=await receiver(d,original(s.source),{relay,onIdle:()=>{if(active)void idle(active);},...more});if(rev!==generation)throw Error('ألغي العرض');active=s;return {device:s.device,id,type:d.type,title:s.title,receiver:s.player.info()};}
      try{await connect(s,d,film,position,false,rev);}
      catch(e){
        if(!e.format||rev!==generation)throw e;
@@ -127,13 +127,13 @@ export function tvOutput({sourceFor,discover=discoverTV,cast=playCast,dlna=playD
  }
  const LIMITS={volume:[0,100],seek:[0,360000]};
  async function control(action,value){
-   const s=active;if(!s?.player?.control)throw Error('مفيش عرض شغال على التلفزيون');
+   const s=active;if(!s?.player?.control)throw Error('لا يوجد عرض على التلفاز');
    if(!['play','pause','seek','volume','mute','captions'].includes(action))throw Error('أمر غير معروف');
    if(LIMITS[action]){value=Number(value);if(!Number.isFinite(value))throw Error('قيمة غير صالحة');value=Math.max(LIMITS[action][0],Math.min(LIMITS[action][1],value));}else value=value===true;
    if(action==='seek'&&s.duration>0)value=Math.min(value,Math.max(0,s.duration-2));
    if(action==='seek'&&s.made){
      // Made while it is watched: another place means making it again from there.
-     if(busy)throw Error('جاري الاتصال بالتلفزيون');busy=true;
+     if(busy)throw Error('جار الاتصال بالتلفزيون');busy=true;
      try{const rev=generation,before=s.player,pipe=s.relay,old=s.made;s.moving=value;await before.stop().catch(()=>{});pipe.close();old.close();s.made=null;await connect(s,s.dev,s.film,value,true,rev);}
      catch(e){if(active===s)await stop().catch(()=>{});throw e;}finally{busy=false;s.moving=undefined;s.last=null;}
    }else await s.player.control(action,value);
@@ -153,6 +153,6 @@ export function tvOutput({sourceFor,discover=discoverTV,cast=playCast,dlna=playD
    if(over)await stop().catch(()=>{});return answer;
  }
  const status=()=>({device:active?.device||'',...(active?{id:active.id,type:active.type,title:active.title,can:abilities(active),converted:Boolean(active.made)}:{}),...(active?.player?.info?{receiver:active.player.info()}:{})});
- const byId=id=>{const d=devices.get(id);if(!apple||d?.type!=='AirPlay')throw Error('أعد اختيار تلفزيون AirPlay');return d;};
+ const byId=id=>{const d=devices.get(id);if(!apple||d?.type!=='AirPlay')throw Error('أعد اختيار تلفاز AirPlay');return d;};
  return {list,known,rename,start,stop,control,live,status,pair:id=>apple.pair(byId(id)),confirm:(id,pin)=>apple.confirm(byId(id),pin)};
 }

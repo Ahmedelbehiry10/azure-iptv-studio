@@ -1,6 +1,6 @@
 // The competitions the app knows by name, in the order that the owner asked for: Arab first, then European, then the continents, then the rest.
 // A competition that a match page lists and that is not here is still shown: its name decides its place.
-export const GROUPS=[['arab','عربية','Arab'],['europe','أوروبية','European'],['continent','قارية','Continental'],['other','رياضات وبطولات تانية','Everything else']];
+export const GROUPS=[['arab','عربية','Arab'],['europe','أوروبية','European'],['continent','قارية','Continental'],['other','رياضات وبطولات أخرى','Everything else']];
 export const fold=s=>String(s||'').normalize('NFKD').replace(/[\u064b-\u065f\u0670\u0640\u0300-\u036f]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase().replace(/[^\p{L}\p{N}|]+/gu,' ').trim();
 // [id, Arabic, English, group, country, names on the match pages, ESPN's address, what else is known]
 // nations: played by national teams; side: by their women or youth; q: a qualifying round; of: the competition it leads to.
@@ -25,7 +25,7 @@ const L=[
   ['irq1','دوري نجوم العراق','Iraq Stars League','arab','العراق','دوري نجوم العراق'],
   ['jor1','الدوري الأردني','Jordanian Pro League','arab','الأردن','الدوري الأردني'],['jorcup','كأس الأردن','Jordan Cup','arab','الأردن','كأس الأردن'],
   ['bhr1','الدوري البحريني','Bahraini Premier League','arab','البحرين','الدوري البحريني'],['syr1','الدوري السوري','Syrian Premier League','arab','سوريا','الدوري السوري'],
-  ['kuw1','الدوري الكويتي','Kuwait Premier League','arab','الكويت','الدوري الكويتي'],['omn1','الدوري العماني','Oman Professional League','arab','عُمان','الدوري العماني'],
+  ['kuw1','الدوري الكويتي','Kuwait Premier League','arab','الكويت','الدوري الكويتي'],['omn1','الدوري العماني','Oman Professional League','arab','عمان','الدوري العماني'],
   ['gulf','كأس الخليج','Arabian Gulf Cup','arab','بطولات عربية','خليجي|كأس الخليج','soccer/global.gulf_cup',{nations:true}],
   ['arabcup','كأس العرب','Arab Cup','arab','بطولات عربية','كأس العرب|كأس العرب لكرة القدم','',{nations:true}],['arabcupq','تصفيات كأس العرب','Arab Cup qualifying','arab','بطولات عربية','تصفيات كأس العرب|ملحق كأس العرب','',{nations:true,q:true}],['arabclub','البطولة العربية للأندية','Arab Club Champions Cup','arab','بطولات عربية','البطولة العربية للأندية|كأس الملك سلمان للأندية'],['qatuae','كأس السوبر القطري الإماراتي','Qatar–UAE Super Cup','arab','بطولات عربية','كأس السوبر القطري الإماراتي'],
   ['eng1','الدوري الإنجليزي','Premier League','europe','إنجلترا','الدوري الإنجليزي الممتاز|الدوري الإنجليزي','soccer/eng.1'],['engfa','كأس الاتحاد الإنجليزي','FA Cup','europe','إنجلترا','كأس الاتحاد الإنجليزي','soccer/eng.fa'],['englc','كأس الرابطة الإنجليزية','Carabao Cup','europe','إنجلترا','كأس الرابطة الإنجليزية|كأس كاراباو','soccer/eng.league_cup'],['engcs','درع المجتمع','Community Shield','europe','إنجلترا','درع المجتمع الإنجليزي','soccer/eng.charity'],['eng2','الدرجة الأولى الإنجليزية','Championship','europe','إنجلترا','الدوري الإنجليزي | الدرجة الأولى','soccer/eng.2'],
@@ -64,7 +64,7 @@ const plain=n=>n.replace(/(^| )20\d\d(?= |$)/g,'$1').replace(/^(خليجي) \d+/
 const byName=new Map(LEAGUES.flatMap(l=>l.names.map(n=>[plain(n),l])));export const byId=new Map(LEAGUES.map(l=>[l.id,l]));
 const ARAB=/مصر|سعود|امارات|قطر|مغرب|تونس|جزائر|عراق|اردن|بحرين|سوري(?:ا|$| )|كويت|عمان|لبنان|ليبي|سودان|فلسطين|يمن|عربي|عرب |العرب|خليج|القسم الثاني/,EUROPE=/انجليز|اسبان|ايطال|المان|فرنس|برتغال|هولند|ترك|بلجيك|اسكتلند|يونان|سويسر|اوروب|خوان جامبر/,CONTINENT=/افريقي|اسيا|كوبا|امم/;
 /** The competition behind a name that a page writes; an unknown one gets a place by the words in its name. */
-const LANDS=[[/مصر/,'مصر'],[/سعود/,'السعودية'],[/امارات/,'الإمارات'],[/قطر/,'قطر'],[/مغرب/,'المغرب'],[/تونس/,'تونس'],[/جزائر/,'الجزائر'],[/عراق/,'العراق'],[/اردن/,'الأردن'],[/بحرين/,'البحرين'],[/كويت/,'الكويت'],[/عمان/,'عُمان'],[/لبنان/,'لبنان'],[/ليبي/,'ليبيا'],[/سودان/,'السودان']];
+const LANDS=[[/مصر/,'مصر'],[/سعود/,'السعودية'],[/امارات/,'الإمارات'],[/قطر/,'قطر'],[/مغرب/,'المغرب'],[/تونس/,'تونس'],[/جزائر/,'الجزائر'],[/عراق/,'العراق'],[/اردن/,'الأردن'],[/بحرين/,'البحرين'],[/كويت/,'الكويت'],[/عمان/,'عمان'],[/لبنان/,'لبنان'],[/ليبي/,'ليبيا'],[/سودان/,'السودان']];
 const seen=new Map();
 const QUALIFY=new Map(LEAGUES.filter(l=>l.from).map(l=>[l.of,l])),CAIRO=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Cairo',month:'numeric',day:'numeric'});
 /** The same competition, or its qualifying rounds when the match is played in their part of the year. */

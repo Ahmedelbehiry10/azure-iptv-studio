@@ -160,15 +160,15 @@ async function indexAfterClose() {
   const show = text => {
     if (text === shown || !tray) return; shown = text;
     tray.setToolTip('Infinity · ' + text);
-    tray.setContextMenu(Menu.buildFromTemplate([{ label: text, enabled: false }, { type: 'separator' }, { label: 'افتح Infinity', click: () => leaveBackground() }, { label: 'وقّف لحد ما أفتح التطبيق', click: () => app.quit() }]));
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: text, enabled: false }, { type: 'separator' }, { label: 'افتح Infinity', click: () => leaveBackground() }, { label: 'إيقاف حتى أفتح التطبيق', click: () => app.quit() }]));
   };
-  show('بيجهّز الفهرسة');
+  show('جار تجهيز الفهرسة');
   // Said once, so nobody wonders why the icon stays after the window is gone.
   let told = false; try { told = JSON.parse(await fs.readFile(settingsFile(), 'utf8')).toldIndexing === true; } catch {}
-  if (!told && Notification.isSupported()) { new Notification({ title: 'Infinity بيكمّل الفهرسة', body: 'هيقفل لوحده لما يخلص. تقدر توقفه من الأيقونة جنب الساعة.', silent: true }).show(); await saveSettings({ toldIndexing: true }).catch(() => {}); }
+  if (!told && Notification.isSupported()) { new Notification({ title: 'Infinity يكمل الفهرسة', body: 'سيغلق تلقائيا عند الانتهاء. يمكنك إيقافه من الأيقونة بجوار الساعة.', silent: true }).show(); await saveSettings({ toldIndexing: true }).catch(() => {}); }
   indexRun = background.runBackground({
     index: backendApi.backgroundIndex, onBattery: () => powerMonitor.isOnBatteryPower(), onDone: () => app.quit(),
-    onState: s => show(s.paused ? 'الفهرسة واقفة لحد ما توصّل الشاحن' : s.offline ? 'مستني الإنترنت' : s.checked < s.total ? `الفهرسة ${Math.floor(s.checked / s.total * 100)}%` : 'بيكمّل بيانات العناوين العربية')
+    onState: s => show(s.paused ? 'توقفت الفهرسة حتى توصيل الشاحن' : s.offline ? 'بانتظار الإنترنت' : s.checked < s.total ? `الفهرسة ${Math.floor(s.checked / s.total * 100)}%` : 'جار استكمال بيانات العناوين العربية')
   });
 }
 // --- backup and restore
@@ -388,14 +388,14 @@ ipcMain.handle('nova:downloadBatch', async (event,payload) => {
   let ffmpeg = null;
   if (links.some(x => x.format === 'hls')) {
     ffmpeg = await findFfmpeg(savedFfmpegPath);
-    if (!ffmpeg) throw new Error('ثبّت FFmpeg أو حمّل حلقات MP4/MKV المباشرة منفردة');
+    if (!ffmpeg) throw new Error('ثبت FFmpeg أو حمل حلقات MP4/MKV المباشرة منفردة');
   }
   const automatic=payload.followEpisodes===true;
   const target=path.join(app.getPath('downloads'),'Infinity Studio','Episodes');
   if(automatic)await fs.mkdir(target,{recursive:true});
   const folder = automatic?{filePaths:[target]}:await dialog.showOpenDialog(window,{title:'اختر مجلد حفظ الفيديوهات',properties:['openDirectory','createDirectory']});
   if (folder.canceled || !folder.filePaths?.length) return {cancelled:true};
-  if(downloads.tasks.size+links.length>3000)throw new Error('الطابور ممتلئ؛ امسح المكتمل ثم أعد المحاولة.');
+  if(downloads.tasks.size+links.length>3000)throw new Error('القائمة ممتلئة؛ امسح المكتمل ثم أعد المحاولة.');
   const used = new Set(downloads.list().filter(x=>!['cancelled','completed'].includes(x.status)).map(x=>x.name.toLowerCase()));
   const tasks = links.map((x,i) => {
     const proposed = x.format === 'hls' ? x.name.replace(/\.[^.]+$/,'')+'.mp4' : x.name;
@@ -420,7 +420,7 @@ ipcMain.handle('azure:downloadPlay',async(event,id)=> {
   assertSender(event);
   const task=downloads.list().find(x=>x.id===id&&x.status==='completed');
   if(!task)throw new Error('ملف غير معروف');
-  if(!fsSync.existsSync(task.filePath))throw new Error('الملف اتنقل أو اتمسح من مكانه');
+  if(!fsSync.existsSync(task.filePath))throw new Error('نقل الملف أو حذف من مكانه');
   const known=await backendApi.offlineLibrary.idFor(task.filePath);
   if(known)return known;
   await backendApi.offlineLibrary.addFiles([task.filePath],'local');
@@ -457,7 +457,7 @@ ipcMain.handle('nova:chooseSubtitle', async (event,nativeId) => {
 });
 ipcMain.handle('azure:update', async (event, action, value) => {
   assertSender(event);
-  if (!updater) throw Error('التحديث مش جاهز');
+  if (!updater) throw Error('التحديث غير جاهز');
   if (action === 'state') return updater.view();
   if (action === 'check') return updater.check();
   if (action === 'download') return updater.download();
@@ -472,7 +472,7 @@ ipcMain.handle('azure:tvScreens',async(event,action,id)=>{
   assertSender(event);televisions??=require('./tv-screens.cjs').tvScreens({screen,window:()=>window,tell:v=>{if(window&&!window.isDestroyed())window.webContents.send('azure:tvScreens',v);}});
   if(action==='move')return televisions.move(id);if(action==='back')return televisions.back();if(action==='wait')return televisions.wait();if(action==='cancel')return televisions.cancel();
   // Only when the person presses the button: the television shows its own picture instead of a copy of this screen.
-  if(action==='extend'&&process.platform==='win32'){televisions.wait();await new Promise((ok,no)=>require('node:child_process').execFile(path.join(process.env.SystemRoot||'C:\\Windows','System32','DisplaySwitch.exe'),['/extend'],{windowsHide:true,timeout:15000},e=>e?no(Error('ويندوز مقدرش يفصل الشاشتين')):ok()));}
+  if(action==='extend'&&process.platform==='win32'){televisions.wait();await new Promise((ok,no)=>require('node:child_process').execFile(path.join(process.env.SystemRoot||'C:\\Windows','System32','DisplaySwitch.exe'),['/extend'],{windowsHide:true,timeout:15000},e=>e?no(Error('تعذر على ويندوز فصل الشاشتين')):ok()));}
   return televisions.view();
 });
 ipcMain.handle('nova:windowFullscreen', async (event, value) => {
@@ -493,7 +493,7 @@ async function createWindow() {
     if (!backend) {
       const engine = openBackend({ fork: utilityProcess.fork, protector: globalThis.__azureKeyProtector, watchFile, onLost: () => {
         if (quitting) return;
-        dialog.showErrorBox('Infinity Studio', 'محرك المكتبة وقف فجأة. التطبيق هيفتح تاني لوحده.');
+        dialog.showErrorBox('Infinity Studio', 'توقف محرك المكتبة فجأة. سيعاد فتح التطبيق تلقائيا.');
         app.relaunch({ args: background.plainArgs(process.argv) }); app.quit();
       } });
       backendApi = engine.api;
@@ -559,7 +559,7 @@ app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{
   .catch(err => {
     // Copied just now and the keys did not open: Windows shows another AppData to an app that was started from inside some programs.
     const again = !backend && HOME && takeBack(HOME.root);
-    dialog.showErrorBox('Infinity Studio: error', again ? 'ما قدرناش نفتح مفاتيحك المحفوظة. بياناتك القديمة زي ما هي. اقفل التطبيق وافتحه من فولدره على ويندوز، مش من جوه برنامج تاني.' : err.message); app.quit(); });
+    dialog.showErrorBox('Infinity Studio: error', again ? 'تعذر فتح مفاتيحك المحفوظة. بياناتك السابقة كما هي. أغلق التطبيق وافتحه من مجلده في ويندوز، لا من داخل برنامج آخر.' : err.message); app.quit(); });
 app.on('activate', () => { if (!window) createWindow().catch(console.error); });
 app.on('before-quit', event => {
   if (quitting) return;

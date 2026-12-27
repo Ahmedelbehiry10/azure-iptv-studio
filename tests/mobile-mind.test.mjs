@@ -51,3 +51,6 @@ test('a name that is written as it sounds finds its film',async()=>{
  const c=await import(page('catalog.js'));assert.equal(c.bones('انسبشن'),c.bones('Inception'));assert.equal(c.bones('el gezira'),c.bones('الجزيرة'));assert.equal(c.bones('3omar we salma'),c.bones('عمر وسلمى'));assert.equal(c.bones('صايع باهر'),c.bones('صايع بحر'));assert.notEqual(c.bones('ليل المدينة'),c.bones('حكاية شارع'));
  const s=c.shelf('movie',[{i:'1',n:'Inception (2010)',c:'1',l:'',r:8,a:1},{i:'2',n:'صايع بحر (2004)',c:'1',l:'',r:7,a:2}],[{id:'1',name:'x'}]);assert.equal(s.guess('انسبشن')[0]?.i,'1');assert.equal(s.guess('صايع باهر')[0]?.i,'2');assert.equal(s.guess('بتنجان').length,0);
 });
+test('the examples that the phone writes itself are understood',async()=>{
+ const {sense:s}=await import(page('sense.js'));assert.equal(s('رشح لي فيلما لليلة').find.type,'movie');assert.deepEqual(s('ما أفضل الأعمال الكوميدية؟').find.genres,['comedy']);assert.deepEqual(s('تابع ما كنت أشاهده'),{recent:true});assert.equal(s('أريد مشاهدة فيلم رعب').words,'');
+});

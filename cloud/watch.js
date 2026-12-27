@@ -6,4 +6,4 @@ try{
   document.querySelector('#what').textContent=k==='c'?'قناة':[k==='s'?'مسلسل':'فيلم',n(y)||'',n(e)?`الموسم ${n(s)||1} · الحلقة ${n(e)}`:''].filter(Boolean).join(' · ');
   document.querySelector('#open').href='infinity-studio://open?link='+encodeURIComponent('?w='+code);
  }
-}catch{document.querySelector('h1').textContent='الرابط ده ناقص';document.querySelector('#what').textContent='اطلب من صاحبك يبعته تاني';document.querySelector('#open').hidden=true;}
+}catch{document.querySelector('h1').textContent='هذا الرابط ناقص';document.querySelector('#what').textContent='اطلب من صديقك إرساله مجددا';document.querySelector('#open').hidden=true;}

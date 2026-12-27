@@ -51,11 +51,11 @@ public final class TvService extends Service {
     @Override
     public int onStartCommand(Intent what, int flags, int id) {
         String title = what == null ? "" : String.valueOf(what.getStringExtra("title"));
-        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(ROOM, "العرض على التليفزيون", NotificationManager.IMPORTANCE_LOW));
+        getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(ROOM, "العرض على التلفاز", NotificationManager.IMPORTANCE_LOW));
         PendingIntent open = PendingIntent.getActivity(this, 7, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop = PendingIntent.getBroadcast(this, 8, new Intent(STOP).setPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification said = new Notification.Builder(this, ROOM).setSmallIcon(R.drawable.play).setContentTitle(title).setContentText("شغال على التليفزيون من الموبايل ده").setOngoing(true).setContentIntent(open)
-                .addAction(new Notification.Action.Builder(null, "وقّف العرض", stop).build()).build();
+        Notification said = new Notification.Builder(this, ROOM).setSmallIcon(R.drawable.play).setContentTitle(title).setContentText("يعرض على التلفاز من هذا الهاتف").setOngoing(true).setContentIntent(open)
+                .addAction(new Notification.Action.Builder(null, "إيقاف العرض", stop).build()).build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, said, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
         else startForeground(1, said);
         seen = true;

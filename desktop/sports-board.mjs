@@ -14,6 +14,7 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books=
   const load=()=>loaded||=(async()=>{try{data={...data,...JSON.parse(await readFile(FILE,'utf8'))};}catch{}try{mine=renamed({...mine,v:0,...JSON.parse(await readFile(MINE,'utf8'))});}catch{}})();
   /** Choices that were made before national teams and qualifying rounds had their own place. */
   function renamed(m){
+    m={...m,teams:m.teams.map(x=>x.replace('~عُمان','~عمان'))};
     if(m.v>=2)return m;const was=new Map(LEAGUES.flatMap(l=>l.names.map(n=>[idFromName(n),l.id]))),leagues=m.leagues.map(id=>was.get(id)||id);
     return {...m,v:2,leagues:[...new Set([...leagues,...LEAGUES.filter(l=>l.of&&leagues.includes(l.of)).map(l=>l.id)])],teams:[...new Set(m.teams.map(x=>{const [n,land]=x.split('~'),t=land&&REGION.test(land)&&nationOf(n);return t?t.name+'~'+NATION:x;}))]};
   }

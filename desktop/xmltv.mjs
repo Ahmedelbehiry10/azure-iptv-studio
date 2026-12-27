@@ -45,7 +45,7 @@ export async function readXmltv(stream, wanted, {from = Date.now() - 3 * 3600e3,
     size += chunk.length;
     if (size > maxBytes) throw Error('ملف دليل البرامج أكبر من الحد المسموح');
     buffer += decoder.decode(chunk, {stream: true});
-    if (first) { if (!/<tv[\s>]/i.test(buffer) && buffer.length > 4096) throw Error('الرابط مش ملف XMLTV'); if (/<tv[\s>]/i.test(buffer)) first = false; }
+    if (first) { if (!/<tv[\s>]/i.test(buffer) && buffer.length > 4096) throw Error('الرابط ليس ملف XMLTV'); if (/<tv[\s>]/i.test(buffer)) first = false; }
     let cut = 0;
     // <channel id="x"><display-name>Name</display-name>…</channel>
     for (const m of buffer.matchAll(/<channel\b([^>]*)>([\s\S]*?)<\/channel>/gi)) {

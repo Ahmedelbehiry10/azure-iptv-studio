@@ -176,7 +176,7 @@ export function socialRoom(guests,now=Date.now){
   if(op==='send'){
    const {kind,mime,file}=data,size=typeof file==='string'?file.length*.75:0;
    if(!['image','voice'].includes(kind)||!MEDIA[kind].includes(mime)||!size||size>MEDIA.bytes||!/^[A-Za-z0-9+\/]+={0,2}$/.test(file)||kind==='voice'&&!(data.length>0&&data.length<=MEDIA.seconds))return {...view(g),error:'الملف غير صالح أو كبير'};
-   if(author.blocked)return {...view(g),error:'المشرف كتمك'};
+   if(author.blocked)return {...view(g),error:'كتم المشرف صوتك'};
    if(now()<(author.next||0))return {...view(g),error:'انتظر لحظة قبل الإرسال'};
    author.next=now()+1500;const key='m'+(++mediaSeq);media.set(key,{mime,data:file});
    const about=kind==='voice'?{length:Math.round(data.length*10)/10,wave:/^[0-9]{8,64}$/.test(data.wave)?data.wave:''}:{width:Math.min(4000,Math.max(1,Number(data.width)||1)),height:Math.min(4000,Math.max(1,Number(data.height)||1))};

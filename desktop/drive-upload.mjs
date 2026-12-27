@@ -1,7 +1,7 @@
 import {randomUUID,createHash} from 'node:crypto';
 const endpoint='https://www.googleapis.com/drive/v3/files',block=8*1024*1024;
 const retryable=s=>s===408||s===429||s>=500;
-const delay=(ms,signal)=>new Promise((resolve,reject)=>{const done=()=>{signal.removeEventListener('abort',abort);resolve();},timer=setTimeout(done,ms);const abort=()=>{clearTimeout(timer);reject(Error('أُلغي الرفع'));};signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();});
+const delay=(ms,signal)=>new Promise((resolve,reject)=>{const done=()=>{signal.removeEventListener('abort',abort);resolve();},timer=setTimeout(done,ms);const abort=()=>{clearTimeout(timer);reject(Error('ألغي الرفع'));};signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();});
 export function driveUploads({access,canUpload,fetchImpl,library}){
   const jobs=new Map();let folderTask;
   async function send(url,options,signal){
@@ -32,7 +32,7 @@ export function driveUploads({access,canUpload,fetchImpl,library}){
       let offset=0,retries=0,probe=false;
       while(offset<size){
         signal.throwIfAborted();const length=Math.min(block,size-offset);let body;
-        if(!probe){body=Buffer.allocUnsafe(length);let read=0;while(read<length){const part=await file.handle.read(body,read,length-read,offset+read);if(!part.bytesRead)throw Error('تغيّر الملف أثناء الرفع');read+=part.bytesRead;}}
+        if(!probe){body=Buffer.allocUnsafe(length);let read=0;while(read<length){const part=await file.handle.read(body,read,length-read,offset+read);if(!part.bytesRead)throw Error('تغير الملف أثناء الرفع');read+=part.bytesRead;}}
         let reply;
         try{reply=await send(session.href,{method:'PUT',headers:{'Content-Type':file.mime,'Content-Length':String(probe?0:length),'Content-Range':probe?'bytes */'+size:`bytes ${offset}-${offset+length-1}/${size}`},body:probe?Buffer.alloc(0):body},signal);}
         catch(error){if(signal.aborted||++retries>4)throw error;probe=true;await delay(250*2**retries,signal);continue;}
@@ -49,7 +49,7 @@ export function driveUploads({access,canUpload,fetchImpl,library}){
   }
   function status(job){return {id:job.id,state:job.state,bytes:job.bytes,total:job.total,message:job.message||'',existing:!!job.existing};}
   async function start(id){
-    if(!await canUpload())throw Error('اسمح بالرفع إلى Google Drive أولًا');
+    if(!await canUpload())throw Error('اسمح بالرفع إلى Google Drive أولا');
     for(const job of jobs.values())if(job.file===id&&job.state==='uploading')return status(job);
     if([...jobs.values()].filter(j=>j.state==='uploading').length>=3)throw Error('انتظر اكتمال أحد الملفات المرفوعة');
     for(const [k,j] of jobs)if(j.state!=='uploading'&&jobs.size>=30)jobs.delete(k);

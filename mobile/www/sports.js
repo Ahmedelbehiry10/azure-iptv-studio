@@ -15,7 +15,7 @@ const ask=(op,x={})=>{
 };
 const DAY=864e5,num=n=>new Intl.NumberFormat('en',{useGrouping:false}).format(n),fmt=(ms,o)=>new Intl.DateTimeFormat(tongue.date,o).format(ms),hour=ms=>fmt(ms,{hour:'numeric',minute:'2-digit'});
 const start=(ms,add=0)=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime();},away=ms=>Math.round((start(ms)-start(Date.now()))/DAY);
-const dayName=ms=>({'-2':'أول امبارح','-1':'امبارح',0:'النهارده',1:'بكرة',2:'بعد بكرة'})[away(ms)]||fmt(ms,{weekday:'long'}),games=n=>n===1?'ماتش واحد':n===2?'ماتشين':num(n)+(n<11?' ماتشات':' ماتش');
+const dayName=ms=>({'-2':'أول أمس','-1':'أمس',0:'اليوم',1:'غدا',2:'بعد غد'})[away(ms)]||fmt(ms,{weekday:'long'}),games=n=>n===1?'مباراة واحدة':n===2?'مباراتان':num(n)+(n<11?' مباريات':' مباراة');
 let view='matches',only='',calm=null,tables=null,S,app,data=null,menu=null,day=0,all=false,shows={},turn=0,ticking=0,looking=0,kind='arab',typed='',mine=null,dirty=false;
 
 /* ---- small parts ---- */
@@ -27,7 +27,7 @@ const told=m=>m.score?.every(n=>n!=null);
 function middle(m){
  const b=el('span','mid-of is-'+m.state),top=el('b');
  if(told(m)&&m.state!=='soon')top.append(el('i','',num(m.score[0])),el('u'),el('i','',num(m.score[1])));else top.textContent=m.state==='off'?'—':hour(m.start);
- b.append(top,el('small','',m.state==='live'?m.minute?`الدقيقة ${num(m.minute)}`:m.said||'شغال دلوقتي':m.state==='over'?'انتهت':m.state==='off'?m.said||'اتأجلت':m.unsure?'الميعاد مش مؤكد':''));return b;
+ b.append(top,el('small','',m.state==='live'?m.minute?`الدقيقة ${num(m.minute)}`:m.said||'يعرض الآن':m.state==='over'?'انتهت':m.state==='off'?m.said||'مؤجلة':m.unsure?'الموعد غير مؤكد':''));return b;
 }
 const first=g=>firstChoice(g.options.map(o=>({...o,quality:o.q})),localStorage.getItem('infinity.quality')||'')||g.options[0];
 function play(g,o=first(g)){closeSheet();if(o.q)try{localStorage.setItem('infinity.quality',o.q);}catch{}let k=g.options.findIndex(x=>x.row.i===o.row.i);const at=i=>{watch.tune(g.options[i].row,{from:'sports',...(g.options.length>1?{step:d=>{k=(k+d+g.options.length)%g.options.length;at(k);note(g.options[k].row.t);}}:{})});};at(Math.max(0,k));if(!app.hosting)watch.full();}
@@ -38,9 +38,9 @@ function channel(m){
  const b=el('button','tv-of is-mine'+(c.sure||c.fixed?' is-sure':''));b.type='button';b.innerHTML=icon(c.group?'play':'tv');const n=el('b','',c.sure&&!c.fixed?c.name:c.group?.name||c.name);n.dir='auto';b.append(n);if(word)b.append(el('small','',word));b.onclick=e=>{e.stopPropagation();c.group?play(c.group):openMatch(m);};return b;
 }
 function bell(m){
- const b=button('love bell','فكّرني بالماتش','bell',e=>{e.stopPropagation();ring(m,!m.bell).then(()=>b.setAttribute('aria-pressed',String(!!m.bell)));});b.setAttribute('aria-pressed',String(!!m.bell));return b;
+ const b=button('love bell','تذكير بالمباراة','bell',e=>{e.stopPropagation();ring(m,!m.bell).then(()=>b.setAttribute('aria-pressed',String(!!m.bell)));});b.setAttribute('aria-pressed',String(!!m.bell));return b;
 }
-async function ring(m,on){try{await ask('bell',{change:{id:m.id,on}});m.bell=on;note(on?`هنفكّرك قبلها بـ ${minutesAr(num(data?.remind?.before||15)+' دقيقة')}`:'مش هنفكّرك بالماتش ده');plan();}catch{note('الماتش ده اتغيّر. افتح القسم تاني');}}
+async function ring(m,on){try{await ask('bell',{change:{id:m.id,on}});m.bell=on;note(on?`سنذكرك قبلها بـ ${minutesAr(num(data?.remind?.before||15)+' دقيقة')}`:'ألغي تذكير هذه المباراة');plan();}catch{note('تغيرت بيانات هذه المباراة. أعد فتح القسم');}}
 const plan=()=>ask('plan').then(list=>shell.remind(list)).catch(()=>{});
 /** One match with two teams on it, or an event that has only a name. */
 function duel(m,big=false){
@@ -58,37 +58,37 @@ const order=()=>menu?.leagues.map(l=>l.id)||[];
 async function load(){const got=await ask('matches',{everything:all});data=got;const near=got.matches.filter(m=>m.start>Date.now()-6*36e5&&m.start<start(Date.now(),8)&&['soon','live'].includes(m.state));shows=lib.sizes.live?{...shows,...await lib.tv({matches:near.map(({id,league,channels})=>({id,league,channels})),fixes:got.fixes,seen:got.seen}).catch(()=>({}))}:{};return got;}
 export async function paintSports(){
  const s=S.sports,mine=++turn;clearInterval(ticking);
- if(!s.firstChild)s.replaceChildren(head(),wait('بنجيب الماتشات'));
- try{menu=await ask('menu');await load();}catch{if(mine===turn)s.replaceChildren(head(),wait('مقدرناش نجيب الماتشات',()=>{s.replaceChildren();paintSports();}));return;}if(mine!==turn)return;
+ if(!s.firstChild)s.replaceChildren(head(),wait('جار تحميل المباريات'));
+ try{menu=await ask('menu');await load();}catch{if(mine===turn)s.replaceChildren(head(),wait('تعذر تحميل المباريات',()=>{s.replaceChildren();paintSports();}));return;}if(mine!==turn)return;
  if(!menu.mine.picked){
-  const low=el('div','start');low.append(el('h1','','لسه ما اخترتش فرقك'),el('p','soft','اختار البطولات والفرق، وهتلاقي هنا المواعيد والنتايج والقناة اللي بتذيع الماتش'),button('main','اختار اللي تتابعه','',()=>app.go('picks')));s.replaceChildren(app.bar(el('h1','','الرياضة'),el('span','ends')),low,el('div','dock-gap'));return;
+  const low=el('div','start');low.append(el('h1','','لم تختر فرقك بعد'),el('p','soft','اختر البطولات والفرق، لتجد هنا المواعيد والنتائج والقناة الناقلة'),button('main','اختيار ما تتابعه','',()=>app.go('picks')));s.replaceChildren(app.bar(el('h1','','الرياضة'),el('span','ends')),low,el('div','dock-gap'));return;
  }
  draw(true);plan();
 }
-const head=()=>{const b=app.bar(el('h1','','الرياضة'),el('span','ends'));b.lastChild.append(round('bell','التنبيهات',()=>bells()),round('star','اختار اللي تتابعه',()=>app.go('picks')));return b;};
-const wait=(text,again)=>{const low=el('div','start');low.append(el('h1','',text));if(again)low.append(button('main','جرّب تاني','',again));else low.append(el('i','running'));return low;};
+const head=()=>{const b=app.bar(el('h1','','الرياضة'),el('span','ends'));b.lastChild.append(round('bell','التنبيهات',()=>bells()),round('star','اختيار ما تتابعه',()=>app.go('picks')));return b;};
+const wait=(text,again)=>{const low=el('div','start');low.append(el('h1','',text));if(again)low.append(button('main','أعد المحاولة','',again));else low.append(el('i','running'));return low;};
 /** The page stays where the hand has it: what has not changed is left alone, and while somebody scrolls nothing is drawn at all. */
 function draw(now=false){if(now||!calm)paint();else calm(()=>{if(app.now()==='sports'&&data&&menu?.mine.picked)paint();});}
 const signOf=m=>JSON.stringify([m,shows[m.id],away(m.start),tongue.now]);
 function paint(){
  const s=S.sports;let scroll=s.querySelector(':scope>.scroll'),h=s.querySelector(':scope>.head-glass');
  if(!scroll||!h){
-  scroll=el('div','scroll');h=el('div','head-glass');const modes=choice('القسم',[['matches','الماتشات'],['table','الجداول والمخططات']],view,v=>{view=v;only='';scroll.scrollTop=0;draw(true);});modes.classList.add('modes');
+  scroll=el('div','scroll');h=el('div','head-glass');const modes=choice('القسم',[['matches','المباريات'],['table','الجداول والمخططات']],view,v=>{view=v;only='';scroll.scrollTop=0;draw(true);});modes.classList.add('modes');
   const days=el('div','chips days');days.setAttribute('role','radiogroup');days.setAttribute('aria-label','اليوم');h.append(head(),modes,days);s.replaceChildren(scroll,h);calm=hand(s);clearInterval(ticking);ticking=setInterval(tick,1000);
  }
  s.dataset.view=view;for(const [k,b] of [...h.querySelectorAll('.modes [role=radio]')].entries())b.setAttribute('aria-checked',String((k===1)===(view==='table')));
  if(view==='table'){h.querySelector('.days').hidden=true;tables.fresh();const box=scroll.querySelector('.sp-body');if(!box){scroll.replaceChildren(Object.assign(el('div','sp-body')),el('div','dock-gap'));}const b=scroll.querySelector('.sp-body'),html=tables.html();if(b.was===html)return;const typing=document.activeElement?.dataset.sp==='rowfind'&&document.activeElement.selectionStart;tables.before(b);b.innerHTML=b.was=html;tables.after(b);if(typing!==false&&typing!==undefined){const i=b.querySelector('[data-sp=rowfind]');i?.focus();i?.setSelectionRange(typing,typing);}return;}
  const now=Date.now(),list=only?data.matches.filter(m=>m.league===only):data.matches,first=start(now,-2),days=h.querySelector('.days'),per=new Map();days.hidden=false;for(const m of list){const k=away(m.start);per.set(k,(per.get(k)||0)+1);}
- const tabs=[];for(let k=-2;k<31;k++){if(k!==day&&k!==0&&!per.get(k))continue;const t=start(first,k+2),low=k===0&&list.some(m=>m.state==='live')?'فيه شغال':fmt(t,{day:'numeric',month:'short'});tabs.push([String(t),low+tongue.now,()=>{const b=el('button','chip day');b.type='button';b.setAttribute('role','radio');b.append(el('b','',dayName(t)),el('small','',low));b.onclick=()=>{day=k;scroll.scrollTop=0;draw(true);};return b;},b=>b.setAttribute('aria-checked',String(k===day))]);}
+ const tabs=[];for(let k=-2;k<31;k++){if(k!==day&&k!==0&&!per.get(k))continue;const t=start(first,k+2),low=k===0&&list.some(m=>m.state==='live')?'مباشر الآن':fmt(t,{day:'numeric',month:'short'});tabs.push([String(t),low+tongue.now,()=>{const b=el('button','chip day');b.type='button';b.setAttribute('role','radio');b.append(el('b','',dayName(t)),el('small','',low));b.onclick=()=>{day=k;scroll.scrollTop=0;draw(true);};return b;},b=>b.setAttribute('aria-checked',String(k===day))]);}
  const strip=days.childElementCount;sync(days,tabs);if(!strip)days.querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest',inline:'center'});
  const front=only?[]:inFront(list.filter(m=>!all||m.mine),{order:order(),most:6}),here=list.filter(m=>away(m.start)===day||day===0&&m.state==='live'),out=[];
  if(day===0&&front.length)out.push(['front','',()=>el('div','reel duels'),row=>sync(row,front.map(m=>[m.id,signOf(m),()=>{const b=el('button','duel-go');b.type='button';b.append(duel(m,true));const c=channel(m);b.onclick=()=>openMatch(m);const w=el('div','duel-of');w.append(b);if(c)w.append(c);return w;}]))]);
  if(only)out.push(['only',only+tongue.now,()=>{const w=el('div','only'),b=button('chip','كل البطولات','',()=>{only='';day=0;draw(true);});w.append(el('h2','',called(only)),b);return w;}]);
- else out.push(['scope',String(all),()=>{const seg=choice('عرض',[['mine','اللي بتابعه'],['all','كل الماتشات']],all?'all':'mine',v=>{all=v==='all';load().then(()=>draw(true)).catch(()=>{});});seg.classList.add('scope');return seg;}]);
+ else out.push(['scope',String(all),()=>{const seg=choice('عرض',[['mine','ما أتابعه'],['all','كل المباريات']],all?'all':'mine',v=>{all=v==='all';load().then(()=>draw(true)).catch(()=>{});});seg.classList.add('scope');return seg;}]);
  const groups=new Map();for(const m of here){if(!groups.has(m.league))groups.set(m.league,[]);groups.get(m.league).push(m);}const place=new Map(order().map((id,k)=>[id,k])),RANK={live:0,soon:1,over:2,off:3},has=id=>menu?.leagues.find(l=>l.id===id)?.table;
  for(const [id,ms] of [...groups].sort((a,b)=>(place.get(a[0])??1e4)-(place.get(b[0])??1e4)))out.push(['l'+id,'',()=>el('div','league'),box=>sync(box,[['h',tongue.now+!!has(id),()=>{const w=el('div','league-head');w.append(el('h2','',called(id)));if(has(id))w.append(button('chip','الجدول','',()=>toTable(()=>tables.show(id))));return w;}],...ms.sort((a,b)=>RANK[a.state]-RANK[b.state]||a.start-b.start).map(m=>[m.id,signOf(m),()=>game(m)])])]);
- if(!here.length){const next=list.find(m=>m.start>now&&away(m.start)>day),t=data.busy&&!list.length?'بنجيب مواعيد الشهر':all||only?'مفيش ماتشات في اليوم ده':'مفيش ماتشات للي بتتابعهم في اليوم ده';out.push(['none',t,()=>el('p','soft hint',t)]);if(next)out.push(['next',next.id+tongue.now,()=>button('row more-row',`${say('أقرب ماتش')}: ${say(dayName(next.start))} ${fmt(next.start,{day:'numeric',month:'long'})}`,'',()=>{day=away(next.start);draw(true);})]);}
- if(data.busy)out.push(['busy','',()=>el('p','soft hint small','بنجيب باقي الشهر')]);if(data.trouble&&!data.busy&&!list.length)out.push(['trouble','',()=>el('p','soft hint','مش واصلين لمواقع الماتشات. راجع الإنترنت')]);
+ if(!here.length){const next=list.find(m=>m.start>now&&away(m.start)>day),t=data.busy&&!list.length?'جار تحميل مواعيد الشهر':all||only?'لا توجد مباريات في هذا اليوم':'لا توجد مباريات لمن تتابعهم في هذا اليوم';out.push(['none',t,()=>el('p','soft hint',t)]);if(next)out.push(['next',next.id+tongue.now,()=>button('row more-row',`${say('المباراة الأقرب')}: ${say(dayName(next.start))} ${fmt(next.start,{day:'numeric',month:'long'})}`,'',()=>{day=away(next.start);draw(true);})]);}
+ if(data.busy)out.push(['busy','',()=>el('p','soft hint small','جار تحميل باقي الشهر')]);if(data.trouble&&!data.busy&&!list.length)out.push(['trouble','',()=>el('p','soft hint','تعذر الوصول إلى مواقع المباريات. تحقق من الإنترنت')]);
  out.push(['gap','',()=>el('div','dock-gap')]);sync(scroll,out);tick();
 }
 /** Goes to the tables, and there does what was asked. */
@@ -110,7 +110,7 @@ function pressed(e){
  calm=null;tables.press(w,b);draw(true);calm=hand(S.sports);
 }
 /** The clocks that run down to a beginning. */
-function tick(){if(app.now()!=='sports'||document.hidden)return;if(view==='table'&&data){tables.fresh();return;}for(const d of S.sports.querySelectorAll('.duel.is-big[data-at]')){const left=+d.dataset.at-Date.now(),u=untilStart(left),s=d.querySelector('.mid-of small');if(left<DAY&&left>-6e4)s.textContent=u.over?'هيبدأ حالاً':u.clock;else if(left>=DAY)s.textContent=dayName(+d.dataset.at);}}
+function tick(){if(app.now()!=='sports'||document.hidden)return;if(view==='table'&&data){tables.fresh();return;}for(const d of S.sports.querySelectorAll('.duel.is-big[data-at]')){const left=+d.dataset.at-Date.now(),u=untilStart(left),s=d.querySelector('.mid-of small');if(left<DAY&&left>-6e4)s.textContent=u.over?'ستبدأ حالا':u.clock;else if(left>=DAY)s.textContent=dayName(+d.dataset.at);}}
 let soon=0;
 /** The worker brought more. The page is drawn anew when nobody holds it. */
 function came(done){if(done)plan();if(app.now()==='picks'){if(done||!menu?.leagues.length)ask('menu').then(m=>{menu=m;if(app.now()==='picks'&&!typed)fillPicks();}).catch(()=>{});return;}if(app.now()!=='sports'||!menu?.mine.picked)return;clearTimeout(soon);soon=setTimeout(async()=>{try{if(done)menu=await ask('menu');await load();if(app.now()==='sports'&&!document.querySelector('.back'))draw();}catch{}},done?0:400);}
@@ -127,45 +127,45 @@ function goal(n){
 
 /* ---- one match ---- */
 function openMatch(m){
- sheet(called(m.league)||'الماتش',box=>{
+ sheet(called(m.league)||'المباراة',box=>{
   box.classList.add('match');box.append(duel(m,true),pieces(el('p','soft facts'),[`${dayName(m.start)} ${fmt(m.start,{day:'numeric',month:'long'})}`,m.state!=='soon'?hour(m.start):'',m.ground]));
   if(['soon','live'].includes(m.state)){
    const list=shows[m.id]||[];for(const c of list){
-    const p=el('div','tv-pick'),h=el('div','tv-name');h.append(Object.assign(el('strong','',c.group&&(c.fixed||!c.sure)?c.group.name:c.name),{dir:'auto'}),el('small','',c.fixed?'اختيارك':c.sure?c.group?'':c.choices.length?'اختار رقم القناة':'مش في اشتراكك':'القناة المتوقعة'));p.append(h);
-    const chips=(g,named)=>g.options.map(o=>{const b=button('chip',named&&g.options.length===1?g.name:[named?g.name:'',o.q||o.row.t].filter(Boolean).join(' '),'',()=>play(g,o));b.dir='auto';return b;}),line=el('div','qualities');if(c.group){p.append(button('main','شغّل','',()=>play(c.group)));if(c.group.options.length>1)line.append(...chips(c.group));}else for(const g of c.choices){const b=button('chip',g.name,'',()=>play(g));b.dir='auto';line.append(b);}if(line.firstChild)p.append(line);box.append(p);}
-   if(lib.sizes.live)box.append(button('row',list.length?'مش هي؟ اختار القناة بنفسك':'اختار القناة بنفسك','',()=>pickChannel(m,list[0]?.fix||'m:'+m.id)));
-   const g=list.find(c=>c.group)?.group;if(g&&lib.sizes.live)box.append(button('row','اتفرج عليه مع صحابك','',()=>{closeSheet();app.evening({...first(g).row,t:m.home&&m.away?`${who(m.home)} – ${who(m.away)}`:m.title},0);}));
+    const p=el('div','tv-pick'),h=el('div','tv-name');h.append(Object.assign(el('strong','',c.group&&(c.fixed||!c.sure)?c.group.name:c.name),{dir:'auto'}),el('small','',c.fixed?'اختيارك':c.sure?c.group?'':c.choices.length?'اختر رقم القناة':'غير متاحة في اشتراكك':'القناة المتوقعة'));p.append(h);
+    const chips=(g,named)=>g.options.map(o=>{const b=button('chip',named&&g.options.length===1?g.name:[named?g.name:'',o.q||o.row.t].filter(Boolean).join(' '),'',()=>play(g,o));b.dir='auto';return b;}),line=el('div','qualities');if(c.group){p.append(button('main','تشغيل','',()=>play(c.group)));if(c.group.options.length>1)line.append(...chips(c.group));}else for(const g of c.choices){const b=button('chip',g.name,'',()=>play(g));b.dir='auto';line.append(b);}if(line.firstChild)p.append(line);box.append(p);}
+   if(lib.sizes.live)box.append(button('row',list.length?'ليست هي؟ اختر القناة بنفسك':'اختر القناة بنفسك','',()=>pickChannel(m,list[0]?.fix||'m:'+m.id)));
+   const g=list.find(c=>c.group)?.group;if(g&&lib.sizes.live)box.append(button('row','شاهدها مع أصدقائك','',()=>{closeSheet();app.evening({...first(g).row,t:m.home&&m.away?`${who(m.home)} – ${who(m.away)}`:m.title},0);}));
   }
   if(menu?.leagues.find(l=>l.id===m.league)?.table){const p=el('div','places');box.append(p);const tell=()=>{if(!p.isConnected)return void(sheeted=null);const x=tables.about(m),rows=x.rows.map((r,n)=>r&&x.group.rows.some(q=>q.played)?[n?m.away:m.home,r]:null).filter(Boolean);p.replaceChildren(...rows.map(([t,r])=>{const w=el('button','place-of');w.type='button';w.append(crest(t),el('strong','',who(t)),el('span','',`${say('المركز')} ${r.place}`),el('b','',`${r.points} ${say('نقطة')}`));w.onclick=()=>toTable(()=>tables.goto(m,{n:t===m.away?1:0,to:'table'}));return w;}));
-    if(x.waiting)p.append(el('p','soft','بنجيب الترتيب'));if(x.group)p.append(button('row','افتح جدول الترتيب','',()=>toTable(()=>tables.goto(m,{to:'table'}))));if(x.tie)p.append(button('row',`${say('مكانه في المخطط')}: ${x.round}`,'',()=>toTable(()=>tables.goto(m,{to:'tree'}))));};sheeted=tell;queueMicrotask(tell);}
-  if(m.state==='soon'){const b=button('row',m.bell?'متفكّرنيش بالماتش':'فكّرني قبل الماتش','',()=>ring(m,!m.bell).then(()=>{closeSheet();draw(true);}));box.append(b);}
+    if(x.waiting)p.append(el('p','soft','جار تحميل الترتيب'));if(x.group)p.append(button('row','فتح جدول الترتيب','',()=>toTable(()=>tables.goto(m,{to:'table'}))));if(x.tie)p.append(button('row',`${say('الموقع في المخطط')}: ${x.round}`,'',()=>toTable(()=>tables.goto(m,{to:'tree'}))));};sheeted=tell;queueMicrotask(tell);}
+  if(m.state==='soon'){const b=button('row',m.bell?'إلغاء تذكير المباراة':'تذكير قبل المباراة','',()=>ring(m,!m.bell).then(()=>{closeSheet();draw(true);}));box.append(b);}
  });tick();
 }
 function pickChannel(m,key){
- sheet('القناة اللي بتجيبه',box=>{const i=el('input','seek'),out=el('div','subs');i.type='search';i.placeholder='اسم القناة أو رقمها';i.setAttribute('aria-label','دوّر على القناة');let t;const go=async()=>{const q=i.value.trim();if(q.length<2)return out.replaceChildren();const r=await lib.list('live',{text:q,n:40});out.replaceChildren(...r.rows.map(row=>{const b=button('row',row.t,'',async()=>{await ask('fix',{key,channel:{profile:lib.now.id,id:row.i,name:row.t}}).catch(()=>{});closeSheet();note('هنفتكرها المرة الجاية');await load();draw();});b.dir='auto';return b;}));};i.oninput=()=>{clearTimeout(t);t=setTimeout(go,160);};box.append(i,out);i.focus();});
+ sheet('القناة الناقلة',box=>{const i=el('input','seek'),out=el('div','subs');i.type='search';i.placeholder='اسم القناة أو رقمها';i.setAttribute('aria-label','ابحث عن القناة');let t;const go=async()=>{const q=i.value.trim();if(q.length<2)return out.replaceChildren();const r=await lib.list('live',{text:q,n:40});out.replaceChildren(...r.rows.map(row=>{const b=button('row',row.t,'',async()=>{await ask('fix',{key,channel:{profile:lib.now.id,id:row.i,name:row.t}}).catch(()=>{});closeSheet();note('سنتذكرها في المرة القادمة');await load();draw();});b.dir='auto';return b;}));};i.oninput=()=>{clearTimeout(t);t=setTimeout(go,160);};box.append(i,out);i.focus();});
 }
 /* ---- what is told ---- */
 function bells(){
  const r=data?.remind||menu?.remind||{auto:'teams',before:15,goals:true},set=change=>ask('bell',{change}).then(v=>{if(data)data.remind=v;plan();load().then(draw);}).catch(()=>{});
- sheet('تنبيهات الماتشات',box=>box.append(choice('فكّرني بـ',[['teams','فرقي'],['all','كل بطولاتي'],['none','اللي أختاره']],r.auto,auto=>set({auto})),choice('قبل الماتش بـ',[5,15,30,60].map(n=>[n,n===60?'ساعة':minutesAr(num(n)+' دقيقة').replace(' دقيقة',' د').replace(' دقايق',' د')]),r.before,before=>set({before})),choice('الأجوان وأنا فاتح التطبيق',[[true,'قولي عليها'],[false,'لأ']],r.goals,goals=>set({goals})),el('p','soft','التنبيه بييجي حتى والتطبيق مقفول. الأجوان لحظة بلحظة محتاجة التطبيق يكون مفتوح')));
+ sheet('تنبيهات المباريات',box=>box.append(choice('التذكير بـ',[['teams','فرقي'],['all','كل بطولاتي'],['none','ما أختاره']],r.auto,auto=>set({auto})),choice('قبل المباراة بـ',[5,15,30,60].map(n=>[n,n===60?'ساعة':minutesAr(num(n)+' دقيقة').replace(' دقيقة',' د').replace(' دقائق',' د')]),r.before,before=>set({before})),choice('الأهداف أثناء استخدام التطبيق',[[true,'تنبيه صوتي بها'],[false,'لا']],r.goals,goals=>set({goals})),el('p','soft','تصل التنبيهات حتى عند إغلاق التطبيق. أما الأهداف المباشرة فتتطلب بقاءه مفتوحا')));
 }
 
 /* ---- what is followed ---- */
-const GROUPS=[['arab','عربية'],['europe','أوروبية'],['continent','قارية'],['other','رياضات تانية'],['teams','الفرق'],['nations','المنتخبات']];
+const GROUPS=[['arab','عربية'],['europe','أوروبية'],['continent','قارية'],['other','رياضات أخرى'],['teams','الفرق'],['nations','المنتخبات']];
 export async function paintPicks(){
- const s=S.picks;typed='';s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','بتتابع إيه؟'),el('span','round')),wait('بنجيب البطولات'));try{menu=await ask('menu');}catch{return;}if(app.now()!=='picks')return;
+ const s=S.picks;typed='';s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','ماذا تتابع؟'),el('span','round')),wait('جار تحميل البطولات'));try{menu=await ask('menu');}catch{return;}if(app.now()!=='picks')return;
  mine={leagues:new Set(menu.mine.leagues),teams:new Set(menu.mine.teams)};dirty=false;
- const i=el('input','seek'),tabs=el('div','chips'),list=el('div','scroll');i.type='search';i.placeholder='بطولة أو فريق';i.setAttribute('aria-label','دوّر على بطولة أو فريق');let t;i.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{typed=i.value;fillPicks();list.scrollTop=0;},140);};
+ const i=el('input','seek'),tabs=el('div','chips'),list=el('div','scroll');i.type='search';i.placeholder='بطولة أو فريق';i.setAttribute('aria-label','ابحث عن بطولة أو فريق');let t;i.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{typed=i.value;fillPicks();list.scrollTop=0;},140);};
  tabs.setAttribute('role','radiogroup');tabs.setAttribute('aria-label','النوع');for(const [k,n] of GROUPS){const b=button('chip',n,'',()=>{kind=k;typed=i.value='';for(const x of tabs.children)x.setAttribute('aria-checked',String(x===b));fillPicks();list.scrollTop=0;});b.setAttribute('role','radio');b.setAttribute('aria-checked',String(k===kind));tabs.append(b);}
- const h=el('div','head-glass'),low=el('div','picks-low');h.append(app.bar(round('home','رجوع',()=>app.back()),el('h2','','بتتابع إيه؟'),el('span','round')),i,tabs);low.append(button('main','تمام','',()=>app.back()));s.replaceChildren(list,h,low);fillPicks();
+ const h=el('div','head-glass'),low=el('div','picks-low');h.append(app.bar(round('home','رجوع',()=>app.back()),el('h2','','ماذا تتابع؟'),el('span','round')),i,tabs);low.append(button('main','تم','',()=>app.back()));s.replaceChildren(list,h,low);fillPicks();
 }
 function fillPicks(){
  const list=S.picks.querySelector('.scroll');if(!list||!mine)return;const q=plainWords(typed),fits=x=>!q||[x.name,x.en,x.country,x.land].some(n=>n&&plainWords(n).includes(q)),toggle=(box,id,b)=>{const on=!box.has(id);on?box.add(id):box.delete(id);b.setAttribute('aria-pressed',String(on));dirty=true;clearTimeout(toggle.t);save();};
- const league=l=>{const b=el('button','pick-of'),t=el('span'),n=el('strong','',l.name);b.type='button';t.append(n,el('small','',[l.live?'شغالة دلوقتي':'',l.count?games(l.count):l.next?`بتبدأ ${fmt(l.next,{day:'numeric',month:'long'})}`:'مفيش ماتشات الشهر ده'].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', ')));const c=el('i');c.innerHTML=icon('check');b.append(t,c);b.setAttribute('aria-pressed',String(mine.leagues.has(l.id)));b.onclick=()=>toggle(mine.leagues,l.id,b);return b;};
+ const league=l=>{const b=el('button','pick-of'),t=el('span'),n=el('strong','',l.name);b.type='button';t.append(n,el('small','',[l.live?'جارية الآن':'',l.count?games(l.count):l.next?`تبدأ ${fmt(l.next,{day:'numeric',month:'long'})}`:'لا توجد مباريات هذا الشهر'].filter(Boolean).map(x=>say(x)).join(tongue.now==='ar'?'، ':', ')));const c=el('i');c.innerHTML=icon('check');b.append(t,c);b.setAttribute('aria-pressed',String(mine.leagues.has(l.id)));b.onclick=()=>toggle(mine.leagues,l.id,b);return b;};
  const teamTile=t=>{const b=el('button','team-of'),n=el('strong','',who(t));b.type='button';n.dir='auto';const c=el('i');c.innerHTML=icon('check');b.append(crest(t),n,el('small','',t.land&&t.land!=='منتخب'?t.land:' '),c);b.setAttribute('aria-pressed',String(mine.teams.has(t.id)));b.onclick=()=>toggle(mine.teams,t.id,b);return b;};
  const nation=t=>t.land==='منتخب',chosen=x=>mine.teams.has(x.id)?0:1,at=new Map(order().map((id,k)=>[id,k])),near=x=>mine.leagues.has(x.league)?-1:at.get(x.league)??1e4,out=[];let leagues=menu.leagues.filter(l=>(q||l.group===kind)&&fits(l)),teams=menu.teams.filter(t=>(q||kind==='teams'&&!nation(t)||kind==='nations'&&nation(t))&&fits(t)).sort((a,b)=>chosen(a)-chosen(b)||near(a)-near(b));
  if(!q&&['teams','nations'].includes(kind))leagues=[];if(leagues.length){const g=el('div','pick-grid');g.append(...leagues.map(league));out.push(g);}if(teams.length){const g=el('div','team-grid');g.append(...teams.slice(0,240).map(teamTile));out.push(g);}
- if(!out.length)out.push(el('p','soft hint',menu.busy?'لسه بنجيب البطولات والفرق':'مفيش حاجة بالاسم ده'));if(menu.busy)out.push(el('p','soft hint small',`بنجيب مواعيد الشهر: ${num(menu.progress)}٪`));const top=list.scrollTop;list.replaceChildren(...out,el('div','dock-gap'));list.scrollTop=top;
+ if(!out.length)out.push(el('p','soft hint',menu.busy?'جار تحميل البطولات والفرق':'لا نتائج بهذا الاسم'));if(menu.busy)out.push(el('p','soft hint small',`جار تحميل مواعيد الشهر: ${num(menu.progress)}٪`));const top=list.scrollTop;list.replaceChildren(...out,el('div','dock-gap'));list.scrollTop=top;
 }
 let saving=0;const save=()=>{clearTimeout(saving);saving=setTimeout(keep,700);};
 /** What was chosen is kept when the page is left, and a moment after each touch. */
@@ -173,7 +173,7 @@ let saving=0;const save=()=>{clearTimeout(saving);saving=setTimeout(keep,700);};
 export async function sportsPicks(){try{const {mine:m}=await ask('menu');return m?{leagues:[...m.leagues||[]],teams:[...m.teams||[]]}:null;}catch{return null;}}
 export async function takePicks(x){if(Array.isArray(x?.leagues)&&Array.isArray(x?.teams)&&x.leagues.length+x.teams.length)await ask('choose',{leagues:x.leagues.map(String).slice(0,200),teams:x.teams.map(String).slice(0,300)}).catch(()=>{});}
 /** The nearest match in a few words, for the remote and for the first screen of a television. */
-export function nextOf(){const now=Date.now(),m=(data?.matches||[]).filter(m=>m.home&&m.away&&(m.state==='live'||m.state==='soon'&&m.start>now&&m.start-now<864e5)&&m.mine).sort((a,b)=>a.start-b.start)[0];if(!m)return '';const left=Math.round((m.start-now)/6e4);return joined([`${who(m.home)} - ${who(m.away)}`,m.state==='live'?'شغال دلوقتي':left<60?`بعد ${num(left)} دقيقة`:`${dayName(m.start)} ${hour(m.start)}`]);}
+export function nextOf(){const now=Date.now(),m=(data?.matches||[]).filter(m=>m.home&&m.away&&(m.state==='live'||m.state==='soon'&&m.start>now&&m.start-now<864e5)&&m.mine).sort((a,b)=>a.start-b.start)[0];if(!m)return '';const left=Math.round((m.start-now)/6e4);return joined([`${who(m.home)} - ${who(m.away)}`,m.state==='live'?'يعرض الآن':left<60?`بعد ${num(left)} دقيقة`:`${dayName(m.start)} ${hour(m.start)}`]);}
 export async function keep(){clearTimeout(saving);if(!dirty||!mine)return;dirty=false;const m={leagues:[...mine.leagues],teams:[...mine.teams]};await ask('choose',m).catch(()=>{});if(menu)menu.mine={...menu.mine,...m,picked:true};plan();}
 
 /* ---- for the first page and for the assistant ---- */

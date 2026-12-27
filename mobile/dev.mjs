@@ -30,7 +30,7 @@ export async function serveMobile(port=0){
   play(m){const a=accounts.find(a=>a.id===m.account);return {address:m.u||`${a.url}/${m.type}/${a.user}/${a.pass}/${m.i}.${m.type==='live'?'mp4':m.e}`};}
  };
  // A television and a phone that are two pages of this server, as Hub.java and Far.java join them.
- const line={open:false,code:'',name:'تليفزيون الصالة',phones:[],box:{tv:[],phone:[]}},put=(to,event,o)=>line.box[to].push({event,text:typeof o==='string'?o:JSON.stringify(o)}),hub=()=>({name:line.name,code:line.open?line.code:'',at:'192.168.1.20:47111',hand:false,launcher:true,phones:line.phones});
+ const line={open:false,code:'',name:'تلفاز غرفة المعيشة',phones:[],box:{tv:[],phone:[]}},put=(to,event,o)=>line.box[to].push({event,text:typeof o==='string'?o:JSON.stringify(o)}),hub=()=>({name:line.name,code:line.open?line.code:'',at:'192.168.1.20:47111',hand:false,launcher:true,phones:line.phones});
  const home=on=>({id:'aa11',name:line.name,known:line.phones.length>0,here:true,on});
  Object.assign(shell,{
   hub(m){if('pairing' in m){line.open=m.pairing;line.code=m.pairing?String(1000+Math.floor(Math.random()*9000)):'';}return {hub:hub()};},'hub-say':m=>(put('phone','home-said',m.text),{}),'hub-part':()=>(line.phones=[],put('tv','hub',hub()),put('phone','home',{home:'aa11',on:false,why:'gone'}),{}),'hub-name':m=>(line.name=m.name,{}),

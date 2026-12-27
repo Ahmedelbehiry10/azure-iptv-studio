@@ -37,13 +37,13 @@ export function mountArtPlayer(video, actions, language) {
         control('captions','الصوت والترجمة','captions',actions.captions),
         control('quality','جودة الصورة','',actions.quality,'الجودة'),
         control('party',language==='en'?'Watch Party':'مشاهدة جماعية','user',()=>document.getElementById('partyEntry')?.click()),
-        control('share','انسخ لينك للمشاركة','share',actions.share),
+        control('share','نسخ رابط المشاركة','share',actions.share),
         control('cast','عرض على التلفزيون','cast',actions.cast),
         control('pip','صورة مصغرة','expand',actions.pip),
         control('fullscreen','ملء الشاشة','expand4',actions.fullscreen)
       ]
     });
-    if (art.template.$video !== video) throw new Error('تعذر ربط المشغّل بسجل المشاهدة.');
+    if (art.template.$video !== video) throw new Error('تعذر ربط المشغل بسجل المشاهدة.');
   } catch(error) {
     art?.destroy();
     container.replaceChildren(video);

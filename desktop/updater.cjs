@@ -85,8 +85,8 @@ class Updater {
     const file = path.join(this.dir, 'result.json');
     let result; try { result = JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, '')); } catch { return; }
     await fsp.rm(file, { force: true });
-    if (result.ok && compareVersions(app.getVersion(), result.from) > 0) this.state.notice = `تم التحديث لنسخة ${app.getVersion()}`;
-    else if (!result.ok) this.state.error = 'التحديث ما اكتملش ورجّعنا النسخة القديمة: ' + String(result.error || '').slice(0, 200);
+    if (result.ok && compareVersions(app.getVersion(), result.from) > 0) this.state.notice = `تم التحديث إلى الإصدار ${app.getVersion()}`;
+    else if (!result.ok) this.state.error = 'لم يكتمل التحديث، وعدنا إلى الإصدار السابق: ' + String(result.error || '').slice(0, 200);
     for (const name of await fsp.readdir(this.dir).catch(() => [])) if (/^staged-|\.zip(\.part)?$/.test(name)) await fsp.rm(path.join(this.dir, name), { recursive: true, force: true }).catch(() => {});
   }
 
@@ -95,9 +95,9 @@ class Updater {
     if (!HOSTS.has(u.hostname) || (u.protocol !== 'https:' && !TEST_BASE)) throw Error('عنوان تحديث غير مسموح');
     const res = await net.fetch(url, { headers: { 'User-Agent': 'Infinity-Studio-Updater', Accept: url.includes('/repos/') ? 'application/vnd.github+json' : 'application/octet-stream' }, signal: AbortSignal.timeout(limit > 1e6 ? 30 * 60_000 : 20_000) });
     const final = new URL(res.url || url);
-    if (!HOSTS.has(final.hostname)) throw Error('تحويل لعنوان غير مسموح');
-    if (res.status === 403 || res.status === 429) throw Error('GitHub رفض الطلب مؤقتًا (حد الطلبات). جرّب كمان شوية');
-    if (!res.ok) throw Error(`GitHub رد بـ HTTP ${res.status}`);
+    if (!HOSTS.has(final.hostname)) throw Error('تحويل إلى عنوان غير مسموح');
+    if (res.status === 403 || res.status === 429) throw Error('رفض GitHub الطلب مؤقتا (حد الطلبات). أعد المحاولة بعد قليل');
+    if (!res.ok) throw Error(`استجاب GitHub بـ HTTP ${res.status}`);
     return res;
   }
   async text(url, limit) {
@@ -110,7 +110,7 @@ class Updater {
   check() {
     if (this.busy) return this.busy;
     this.busy = (async () => {
-      if (!this.state.configured) throw Error('التحديث التلقائي مش متظبط في النسخة دي');
+      if (!this.state.configured) throw Error('التحديث التلقائي غير مهيأ في هذا الإصدار');
       if (['downloading', 'ready'].includes(this.state.status)) return this.view();
       this.set({ status: 'checking', error: '' });
       try {
@@ -152,8 +152,8 @@ class Updater {
     const latest = this.state.latest;
     if (this.state.status !== 'available' || !latest) return Promise.resolve(this.view());
     this.busy = (async () => {
-      if (!app.isPackaged && !TEST_BASE) throw Error('التحديث بيشتغل في النسخة المبنية بس');
-      if (!(await this.canWrite())) { this.set({ status: 'error', error: 'مش قادر أكتب في فولدر التطبيق. انقل التطبيق لفولدر تاني (مثلًا المستندات) أو نزّل النسخة من صفحة الإصدار.' }); return this.view(); }
+      if (!app.isPackaged && !TEST_BASE) throw Error('يعمل التحديث في النسخة المبنية فقط');
+      if (!(await this.canWrite())) { this.set({ status: 'error', error: 'تعذرت الكتابة في مجلد التطبيق. انقل التطبيق إلى مجلد آخر، مثل المستندات، أو نزل النسخة من صفحة الإصدار.' }); return this.view(); }
       this.set({ status: 'downloading', progress: 0, error: '' });
       const zip = path.join(this.dir, `${latest.version}.zip`), part = zip + '.part', staged = path.join(this.dir, 'staged-' + latest.version);
       try {
@@ -163,19 +163,19 @@ class Updater {
         let got = 0, lastSent = 0;
         for await (const chunk of res.body) {
           got += chunk.length;
-          if (got > latest.size) throw Error('حجم الملف أكبر من المكتوب في الإصدار');
+          if (got > latest.size) throw Error('حجم الملف أكبر من المذكور في الإصدار');
           hash.update(chunk);
           if (!out.write(chunk)) await new Promise(r => out.once('drain', r));
           if (Date.now() - lastSent > 250) { lastSent = Date.now(); this.set({ progress: got / latest.size }); }
         }
         await new Promise((resolve, reject) => out.end(err => err ? reject(err) : resolve()));
-        if (got !== latest.size || hash.digest('hex') !== latest.sha256) throw Error('الملف اللي نزل مش مطابق للتوقيع. اتلغى التحديث');
+        if (got !== latest.size || hash.digest('hex') !== latest.sha256) throw Error('الملف المنزل لا يطابق التوقيع. ألغي التحديث');
         await fsp.rename(part, zip);
         this.set({ progress: 1, status: 'extracting' });
         await fsp.mkdir(staged, { recursive: true });
         // bsdtar refuses absolute paths and "..", so nothing lands outside the staging folder.
         const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
-        await new Promise((resolve, reject) => execFile(tar, ['-xf', zip, '-C', staged], { windowsHide: true, timeout: 10 * 60_000 }, err => err ? reject(Error('فك ضغط التحديث فشل')) : resolve()));
+        await new Promise((resolve, reject) => execFile(tar, ['-xf', zip, '-C', staged], { windowsHide: true, timeout: 10 * 60_000 }, err => err ? reject(Error('فشل فك ضغط التحديث')) : resolve()));
         await fsp.rm(zip, { force: true });
         if (!this.nextExe(staged) || !fs.existsSync(path.join(staged, 'resources', 'app.asar'))) throw Error('ملف التحديث ناقص');
         this.staged = staged;
@@ -191,7 +191,7 @@ class Updater {
   }
 
   async install() {
-    if (this.state.status !== 'ready' || !this.staged) throw Error('التحديث مش جاهز');
+    if (this.state.status !== 'ready' || !this.staged) throw Error('التحديث غير جاهز');
     const script = path.join(this.dir, 'apply-update.ps1');
     await fsp.writeFile(script, '\uFEFF' + APPLY_SCRIPT, 'utf8');
     await fsp.rm(path.join(this.dir, 'result.json'), { force: true });
@@ -213,7 +213,7 @@ class Updater {
       await new Promise(r => setTimeout(r, 250));
       started = (await fsp.readFile(log, 'utf8').catch(() => '')).includes(mark);
     }
-    if (!started) throw Error('أداة التثبيت ما اشتغلتش. جرّب تاني، أو نزّل النسخة من صفحة الإصدار.');
+    if (!started) throw Error('لم تعمل أداة التثبيت. أعد المحاولة، أو نزل النسخة من صفحة الإصدار.');
     this.set({ status: 'installing' });
     setTimeout(() => this.quit(), 200);
     return this.view();
@@ -238,15 +238,15 @@ try {
     if (-not $busy) { break }
     Start-Sleep -Milliseconds 500
   }
-  if ($busy) { throw 'التطبيق لسه مفتوح' }
+  if ($busy) { throw 'التطبيق ما زال مفتوحا' }
   if (Test-Path -LiteralPath $Backup) { Remove-Item -LiteralPath $Backup -Recurse -Force }
   Write-Log 'backup'
-  if ((Copy-Tree $Target $Backup) -ge 8) { throw 'النسخة الاحتياطية فشلت' }
+  if ((Copy-Tree $Target $Backup) -ge 8) { throw 'فشل إنشاء النسخة الاحتياطية' }
   Write-Log 'copy'
   if ((Copy-Tree $Source $Target) -ge 8) {
     Write-Log 'copy failed, restoring backup'
     Copy-Tree $Backup $Target | Out-Null
-    throw 'نسخ الملفات الجديدة فشل'
+    throw 'فشل نسخ الملفات الجديدة'
   }
   # The program has a new name: the file under the earlier one goes, unless the update brings it too.
   if ($Old -ne $Exe -and -not (Test-Path -LiteralPath (Join-Path $Source $Old))) { Remove-Item -LiteralPath (Join-Path $Target $Old) -Force -ErrorAction SilentlyContinue }

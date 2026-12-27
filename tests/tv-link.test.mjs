@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import {call,answer} from '../desktop/tv-link.mjs';
-const PHONE='0123456789ab',TV={id:'ba9876543210',name:'تليفزيون الصالة'};
+const PHONE='0123456789ab',TV={id:'ba9876543210',name:'تلفاز غرفة المعيشة'};
 async function home(house){const lines=[],s=net.createServer(c=>{lines.push(answer(c,TV,house).catch(e=>e));});await new Promise(ok=>s.listen(0,'127.0.0.1',ok));return {lines,port:s.address().port,close:()=>s.close()};}
 test('the right number makes one long key on both sides, and later lines need no number',async()=>{
  const keys=new Map();let code='0731';const h=await home({code:()=>{const c=code;code=null;return c;},key:p=>keys.get(p)||null});

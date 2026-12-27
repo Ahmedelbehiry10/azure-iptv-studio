@@ -11,12 +11,12 @@ import {compareView} from './compare-view.js';
 const GENRES={comedy:['كوميدي','Comedy'],action:['أكشن','Action'],drama:['دراما','Drama'],crime:['جريمة','Crime'],horror:['رعب','Horror'],romance:['رومانسي','Romance'],thriller:['إثارة','Thriller'],scifi:['خيال علمي','Sci-fi'],fantasy:['فانتازيا','Fantasy'],adventure:['مغامرات','Adventure'],
   animation:['رسوم متحركة','Animation'],family:['عائلي','Family'],documentary:['وثائقي','Documentary'],war:['حرب','War'],history:['تاريخي','History'],mystery:['غموض','Mystery'],music:['موسيقى','Music'],western:['ويسترن','Western'],sport:['رياضة','Sport'],religious:['ديني','Religious']};
 const KIND={movie:['فيلم','Film'],series:['مسلسل','Series'],live:['قناة','Channel']};
-export const REASONS={signin:['سجّل دخولك بحساب ChatGPT عشان أقدر أرد عليك.','Sign in with ChatGPT so that I can answer you.'],'plan-off':['الدخول تم، بس من غير السماح باستخدام باقتك. ادخل تاني ووافق عليه.','You are signed in, but without permission to use your plan. Sign in again and allow it.'],
-  'not-eligible':['OpenAI مش سامحة للحساب ده باستخدام الباقة من التطبيق.','OpenAI does not let this account use its plan from this app.'],limit:['وصلت لحد الاستخدام دلوقتي. جرّب بعد شوية.','You reached the usage limit for now. Try again later.'],'none-listed':['المفتاح مش متاح له موديل مناسب.','This key has no suitable model.'],credit:['رصيد المفتاح خلص.','The key has no credit left.'],cap:['وصلت لحد الإنفاق الشهري اللي حددته.','You reached the monthly limit that you set.'],
-  'no-key':['مفيش مفتاح محفوظ للخدمة اللي اخترتها.','No key is saved for the service that you chose.'],denied:['الخدمة رفضت الدخول. راجع المفتاح أو سجّل دخولك تاني.','The service refused. Check the key, or sign in again.'],off:['الاتصال الخارجي مقفول من الإعدادات.','Outside connections are switched off in settings.'],none:['مفيش موديل شغال على الجهاز.','No model is running on this computer.'],
-  offline:['مفيش اتصال بالخدمة.','The service cannot be reached.'],unclear:['ما فهمتش. قولها بطريقة تانية.','I did not get that. Try other words.'],service:['الخدمة ما ردتش بشكل سليم.','The service did not answer properly.'],timeout:['وقت الدخول خلص. جرّب تاني.','Signing in took too long. Try again.'],
-  declined:['الدخول اتلغى من صفحة OpenAI.','Signing in was declined on the OpenAI page.'],cancelled:['الدخول اتلغى.','Signing in was cancelled.'],account:['ده حساب ChatGPT مختلف. اختار «حساب تاني».','That is a different ChatGPT account. Choose "Another account".'],identity:['ما قدرناش نتأكد من هوية الحساب.','The account could not be verified.'],
-  permission:['اسمح للتطبيق باستخدام الميكروفون من إعدادات ويندوز.','Allow this app to use the microphone in Windows settings.'],microphone:['الميكروفون مش شغال أو اتفصل.','The microphone is not working or was unplugged.'],desktop:['الكلام متاح من تطبيق ويندوز.','Talking is available in the Windows app.'],quiet:['سكتنا شوية فقفلت المايك. دوس على زرار الكلام ونكمّل.','It was quiet, so I closed the microphone. Press the talk button to go on.']};
+export const REASONS={signin:['سجل الدخول بحساب ChatGPT لأتمكن من إجابتك.','Sign in with ChatGPT so that I can answer you.'],'plan-off':['تم تسجيل الدخول بدون السماح باستخدام باقتك. سجل الدخول مجددا ووافق عليه.','You are signed in, but without permission to use your plan. Sign in again and allow it.'],
+  'not-eligible':['لا تسمح OpenAI لهذا الحساب باستخدام الباقة من التطبيق.','OpenAI does not let this account use its plan from this app.'],limit:['بلغت حد الاستخدام الآن. أعد المحاولة بعد قليل.','You reached the usage limit for now. Try again later.'],'none-listed':['لا يتوفر نموذج مناسب لهذا المفتاح.','This key has no suitable model.'],credit:['نفد رصيد المفتاح.','The key has no credit left.'],cap:['بلغت حد الإنفاق الشهري الذي حددته.','You reached the monthly limit that you set.'],
+  'no-key':['لا يوجد مفتاح محفوظ للخدمة المختارة.','No key is saved for the service that you chose.'],denied:['رفضت الخدمة الدخول. راجع المفتاح أو سجل الدخول مجددا.','The service refused. Check the key, or sign in again.'],off:['الاتصال الخارجي متوقف من الإعدادات.','Outside connections are switched off in settings.'],none:['لا يوجد نموذج يعمل على الجهاز.','No model is running on this computer.'],
+  offline:['تعذر الاتصال بالخدمة.','The service cannot be reached.'],unclear:['لم أفهم. قلها بطريقة أخرى.','I did not get that. Try other words.'],service:['لم تستجب الخدمة بشكل صحيح.','The service did not answer properly.'],timeout:['انتهت مهلة الدخول. أعد المحاولة.','Signing in took too long. Try again.'],
+  declined:['ألغي الدخول من صفحة OpenAI.','Signing in was declined on the OpenAI page.'],cancelled:['ألغي الدخول.','Signing in was cancelled.'],account:['هذا حساب ChatGPT مختلف. اختر «حساب آخر».','That is a different ChatGPT account. Choose "Another account".'],identity:['تعذر التأكد من هوية الحساب.','The account could not be verified.'],
+  permission:['اسمح للتطبيق باستخدام الميكروفون من إعدادات ويندوز.','Allow this app to use the microphone in Windows settings.'],microphone:['الميكروفون لا يعمل أو انفصل.','The microphone is not working or was unplugged.'],desktop:['التحدث متاح من تطبيق ويندوز.','Talking is available in the Windows app.'],quiet:['توقف الميكروفون بعد فترة صمت. اضغط زر التحدث لنتابع.','It was quiet, so I closed the microphone. Press the talk button to go on.']};
 export const KEYNAMES={key:'OpenAI',gemini:'Gemini',claude:'Claude'};
 export const reasonText=(reason,text)=>text(...(REASONS[reason]||REASONS.service));
 
@@ -64,16 +64,16 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   const $=s=>page.querySelector(s),over=()=>{const f=document.querySelector('#playerModal');return Boolean(f)&&!f.classList.contains('hidden');},inside=()=>!over()&&Boolean(opened());
 
   // --- what is on screen
-  const STATES=()=>({asleep:sleepWhy?reasonText(sleepWhy,text):waiting?text('ناديني «'+called.name+'» وأنا أرد','Call me '+called.name):used?text('اكتب في خانة البحث، أو دوس على الضوء واتكلم','Type in the search box, or press the light and talk'):'',opening:text('ثانية واحدة…','One second…'),listening:text('سامعك، اتكلم براحتك','I am listening'),thinking:text('بفكر…','Thinking…'),speaking:text('تقدر تقاطعني في أي وقت','You can interrupt me at any time'),muted:text('المايك مقفول، اكتب براحتك','Microphone off. Type instead')});
+  const STATES=()=>({asleep:sleepWhy?reasonText(sleepWhy,text):waiting?text('نادني «'+called.name+'» لأجيبك','Call me '+called.name):used?text('اكتب في خانة البحث، أو اضغط الضوء وتحدث','Type in the search box, or press the light and talk'):'',opening:text('لحظة واحدة…','One second…'),listening:text('أستمع إليك، تفضل','I am listening'),thinking:text('أفكر…','Thinking…'),speaking:text('يمكنك مقاطعتي في أي وقت','You can interrupt me at any time'),muted:text('الميكروفون متوقف، تفضل بالكتابة','Microphone off. Type instead')});
   let hint='';
   function paint(){
     page.setAttribute('aria-label',text('مساعد Infinity','Infinity assistant'));scene.mood(now,hint&&now!=='asleep'?hint:STATES()[now]);mini.dataset.talk=now;if(launch){launch.dataset.talk=now;launch.classList.toggle('is-waiting',waiting);}
     const m=$('[data-talk=mute]'),v=$('[data-talk=aloud]'),c=$('[data-talk=settings]');m.hidden=!talk.on;
-    for(const [b,off,yes,no] of [[m,talk.muted,text('اقفل المايك','Mute the microphone'),text('افتح المايك','Unmute the microphone')],[v,!aloud,text('خليه يرد كتابة بس','Answer in writing only'),text('خليه يرد بصوت','Answer aloud')],[c,false,text('إعدادات المساعد','Assistant settings')]]){b.classList.toggle('is-off',off);b.setAttribute('aria-label',off?no:yes);b.title=off?no:yes;}
+    for(const [b,off,yes,no] of [[m,talk.muted,text('إيقاف الميكروفون','Mute the microphone'),text('تشغيل الميكروفون','Unmute the microphone')],[v,!aloud,text('الإجابة كتابة فقط','Answer in writing only'),text('الإجابة بالصوت','Answer aloud')],[c,false,text('إعدادات المساعد','Assistant settings')]]){b.classList.toggle('is-off',off);b.setAttribute('aria-label',off?no:yes);b.title=off?no:yes;}
     $('[data-talk=finish]').textContent=text('إنهاء','Finish');const x=mini.querySelector('.talk-end');x.setAttribute('aria-label',text('إنهاء المحادثة','Finish the conversation'));x.title=text('إنهاء المحادثة','Finish the conversation');
-    const act=!talk.on?text('ابدأ الكلام','Start talking'):now==='muted'?text('افتح المايك','Unmute the microphone'):now==='speaking'?text('اسكت','Stop speaking'):text('اقفل المايك','Close the microphone');
+    const act=!talk.on?text('بدء التحدث','Start talking'):now==='muted'?text('تشغيل الميكروفون','Unmute the microphone'):now==='speaking'?text('إيقاف الكلام','Stop speaking'):text('إيقاف الميكروفون','Close the microphone');
     for(const b of [orb,mini.querySelector('.talk-orb')]){b.setAttribute('aria-label',act);b.title=act;}
-    if(launch){const n=waiting?text('مستني تناديني: '+called.name,'Waiting to be called: '+called.name):text('كلّم المساعد','Talk to the assistant');launch.setAttribute('aria-label',n);launch.title=n+' (Ctrl + Space)';}place();
+    if(launch){const n=waiting?text('بانتظار أن تناديني: '+called.name,'Waiting to be called: '+called.name):text('التحدث إلى المساعد','Talk to the assistant');launch.setAttribute('aria-label',n);launch.title=n+' (Ctrl + Space)';}place();
   }
   /** Where the scene is not shown the assistant is a small circle; over a film it sits inside the player, so that full screen shows it too. */
   function place(){
@@ -83,14 +83,14 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     if(!film&&returning==='playing'){returning='';if(used&&shelf)setTimeout(()=>{if(!over()&&!scene.isOpen&&used){if(origin!==null)scrollTo({top:origin,behavior:'instant'});open();show(shelf.rows,shelf.tag,shelf.found);}},260);}
   }
   function caption(words,me=false,rest=''){scene.say(words,me,rest);const p=mini.querySelector('p');p.textContent=me?'':words.slice(-220);clearTimeout(captionTimer);captionTimer=setTimeout(()=>{p.textContent='';},7000);}
-  const IDEAS=()=>sports.isOn()?[text('ماتشات النهارده إيه؟','What matches are on today?'),text('إيه الماتشات الشغالة دلوقتي؟','Which matches are on now?'),sports.tableName()?text('وريني ترتيب '+sports.tableName(),'Show me the table of '+sports.tableName()):text('ماتشات بكرة','Matches tomorrow')]:[text('كمّل اللي كنت بتفرج عليه','Go on with what I was watching'),text('عاوز فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('حاجة زي Inception بس أخف','Something like Inception but lighter')];
+  const IDEAS=()=>sports.isOn()?[text('ما مباريات اليوم؟','What matches are on today?'),text('ما المباريات الجارية الآن؟','Which matches are on now?'),sports.tableName()?text('أرني ترتيب '+sports.tableName(),'Show me the table of '+sports.tableName()):text('مباريات الغد','Matches tomorrow')]:[text('تابع ما كنت أشاهده','Go on with what I was watching'),text('فيلم كوميدي مصري قديم','I want an old Egyptian comedy'),text('شيء مثل Inception لكن أخف','Something like Inception but lighter')];
   const ideas=()=>IDEAS().map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('');
   const about=row=>{if(row.type==='match')return row.about;const f=row.facts||{};return [row.type==='movie'?'':text(...(KIND[row.type]||KIND.movie)),f.year||row.year,f.rating?'★ '+f.rating:'',f.minutes?number(f.minutes)+text(' د',' min'):''].filter(Boolean).join(' ');};
   const nameOf=row=>row.name||row.sources[0].name;
   /** The buttons beside the cards. */
   function handles(){
     const n=shelf?.rows.length||0,works=shelf?.rows.filter(r=>['movie','series'].includes(r.row.type)).length||0,left=everything.rows.length-(everything.at||0);steps.hidden=!n||n<2;if(steps.hidden){steps.textContent='';return;}
-    steps.innerHTML=`<button type="button" data-talk-step="previous" aria-label="${e(text('اللي قبله','Previous'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-talk-step="next" aria-label="${e(text('اللي بعده','Next'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${works>1?`<button type="button" class="is-word" data-talk-step="compare">${e(text('قارن','Compare'))}</button>`:''}${shelf.found&&left>0?`<button type="button" class="is-word" data-talk-step="more">${e(text('كمان','More'))} ${number(left)}</button>`:''}`;
+    steps.innerHTML=`<button type="button" data-talk-step="previous" aria-label="${e(text('ما قبله','Previous'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button type="button" data-talk-step="next" aria-label="${e(text('ما بعده','Next'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>${works>1?`<button type="button" class="is-word" data-talk-step="compare">${e(text('مقارنة','Compare'))}</button>`:''}${shelf.found&&left>0?`<button type="button" class="is-word" data-talk-step="more">${e(text('أخرى','More'))} ${number(left)}</button>`:''}`;
   }
   /** Works the cards, for the person's hand and for the assistant alike. */
   function turnCards(move,refs=[]){
@@ -173,8 +173,8 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   /** The match that the sports section shows large. */
   function front(){const m=sports.front();return m&&{type:'match',match:m,name:sports.nameOf(m),also:[],sources:[{}],facts:{}};}
   function planWords(p){
-    const y=p.year_from&&p.year_to?(p.year_from===p.year_to?String(p.year_from):p.year_from+' – '+p.year_to):p.year_from?text('من ','From ')+p.year_from:p.year_to?text('لحد ','Up to ')+p.year_to:'';
-    return [p.type!=='all'?text(...KIND[p.type]):'',...p.titles.slice(0,1),...p.like.slice(0,1).map(n=>text('زي ','Like ')+n),...p.genres.map(g=>GENRES[g]&&text(...GENRES[g])),...p.people.slice(0,1),...p.countries.map(country),y,p.minutes_max?text('أقل من ','Under ')+number(p.minutes_max)+text(' دقيقة',' min'):'',p.rating_min?'★ '+p.rating_min+'+':''].filter(Boolean).slice(0,7).join(' ');
+    const y=p.year_from&&p.year_to?(p.year_from===p.year_to?String(p.year_from):p.year_from+' – '+p.year_to):p.year_from?text('من ','From ')+p.year_from:p.year_to?text('حتى ','Up to ')+p.year_to:'';
+    return [p.type!=='all'?text(...KIND[p.type]):'',...p.titles.slice(0,1),...p.like.slice(0,1).map(n=>text('مثل ','Like ')+n),...p.genres.map(g=>GENRES[g]&&text(...GENRES[g])),...p.people.slice(0,1),...p.countries.map(country),y,p.minutes_max?text('أقل من ','Under ')+number(p.minutes_max)+text(' دقيقة',' min'):'',p.rating_min?'★ '+p.rating_min+'+':''].filter(Boolean).slice(0,7).join(' ');
   }
   async function playRow(row,season,episode,words=''){
     if(row.type==='match'){const r=await sports.ready(row.match,words);if(!r.ok)return r;await leavePage(row);const {go,...said}=r;await go();return {...said,playing:row.name};}
@@ -295,16 +295,16 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
     }catch(error){if(!signal?.aborted&&busy===current)setup('offline');}
     finally{if(busy===current){busy=null;state('asleep');}}
   }
-  const DAYS={live:['شغالة دلوقتي','On now'],today:['النهارده','Today'],tomorrow:['بكرة','Tomorrow'],week:['الأسبوع','Week'],month:['الشهر','Month'],yesterday:['امبارح','Yesterday']};
+  const DAYS={live:['جارية الآن','On now'],today:['اليوم','Today'],tomorrow:['غدا','Tomorrow'],week:['الأسبوع','Week'],month:['الشهر','Month'],yesterday:['أمس','Yesterday']};
   function sportsTag(when,words){return [words,text(...(DAYS[when]||DAYS.today))].filter(Boolean).join(' ');}
   async function openMatch(row){await scene.dive(found.indexOf(row)+1);await leavePage();finish();await sports.present(row.match);}
   /** A plain request about matches is answered here, without any model. False when the words are not one. */
   async function matchesOnly(q,signal){
     const board=tableRequest(q);
     if(board){
-      const tell=words=>{caption(words);messages.push({role:'assistant',content:words});};caption(text('ثواني وأفتحهولك.','One moment.'));let r=await sports.standings(board).catch(error=>({ok:false,error:error.message}));if(signal?.aborted)return true;
+      const tell=words=>{caption(words);messages.push({role:'assistant',content:words});};caption(text('لحظات وأفتحه لك.','One moment.'));let r=await sports.standings(board).catch(error=>({ok:false,error:error.message}));if(signal?.aborted)return true;
       if(!r.ok&&board.view==='tree')r=await sports.standings({...board,view:'table'}).catch(()=>r);if(signal?.aborted)return true;
-      if(r.ok){origin=null;finish();return true;}if(r.choices?.length)tell(text('أي بطولة؟','Which competition?')+' '+r.choices.slice(0,5).join(' '));else tell(text('مالقيتش جدول معلن بالاسم ده دلوقتي.','I found no table with that name now.'));return true;
+      if(r.ok){origin=null;finish();return true;}if(r.choices?.length)tell(text('أي بطولة؟','Which competition?')+' '+r.choices.slice(0,5).join(' '));else tell(text('لم أجد جدولا معلنا بهذا الاسم الآن.','I found no table with that name now.'));return true;
     }
     const want=sportsRequest(q);if(!want)return false;const whens=want.when?[want.when]:want.remind?['month']:want.play&&want.text?['month']:want.result?['live','today','yesterday']:want.text?['month']:['today'];let r=null,when=whens[0];
     const here=(want.play||want.remind)&&!want.text&&!want.when&&(at(0)?.type==='match'?at(0):front());if(here&&want.remind&&here.match.state==='soon'){caption(sports.nameOf(here.match)+': '+await sports.remind(here.match,true));return true;}if(here&&want.play){const done=await playRow(here).catch(error=>({ok:false,error:error.message}));if(done.ok)return true;if(done.ask){finish();sports.choose(here.match);return true;}caption(sports.whyNot(here.match));return true;}
@@ -313,8 +313,8 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       if(want.result&&!want.when)r.rows=r.rows.filter(x=>['live','over'].includes(x.match.state));if(r.rows.length)break;}
       if(want.result&&r.ok&&!r.rows.length)r=await sports.look({when:when='month',text:want.text});}catch(error){if(!signal?.aborted)caption(error.message);return true;}
     const said=words=>{caption(words);point(words,true);messages.push({role:'assistant',content:words});};
-    if(!r.ok){said(text('لسه ماختارتش بطولات تتابعها. افتح الرياضة واختار اهتماماتك.','You have not chosen competitions yet. Open Sports and choose your interests.'));return true;}
-    if(!r.rows.length){said(text('مالقيتش مباريات للطلب ده.','I found no matches for that.')+(r.near?' '+text('أقرب مباراة','Next match')+': '+sports.tell(r.near):''));if(want.text&&!r.near)await plainSearch(q,signal);return true;}
+    if(!r.ok){said(text('لم تختر بطولات تتابعها بعد. افتح الرياضة واختر اهتماماتك.','You have not chosen competitions yet. Open Sports and choose your interests.'));return true;}
+    if(!r.rows.length){said(text('لم أجد مباريات لهذا الطلب.','I found no matches for that.')+(r.near?' '+text('أقرب مباراة','Next match')+': '+sports.tell(r.near):''));if(want.text&&!r.near)await plainSearch(q,signal);return true;}
     if(want.remind){const first=[...r.rows].filter(x=>x.match.state==='soon').sort((a,b)=>a.match.start-b.match.start)[0];if(first){show(keep([first]),sportsTag(when,want.text));said(first.name+': '+await sports.remind(first.match,true));return true;}}
     if(want.play){
       const first=r.rows.find(x=>['live','soon'].includes(x.match.state))||r.rows[0],kept=keep([first]);show(kept,sportsTag(when,want.text));const done=await playRow(first).catch(error=>({ok:false,error:error.message}));if(done.ok||signal?.aborted)return true;
@@ -325,7 +325,7 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   /** Without a model the words still find titles in the ordinary way, and they are shown alike. */
   async function plainSearch(q,signal){
     let rows=[];await ordinary(q,r=>{rows=r;},signal).catch(()=>{});rows=rows.filter(r=>r.kind==='media'&&r.data?.type).slice(0,10);if(!rows.length||signal?.aborted)return;
-    const kept=$('.orbit-actions').innerHTML;show(keep(rows.map(r=>({type:r.data.type,name:r.name,sources:[r.data],facts:{year:r.data.year}}))),text('نتايج البحث العادي','Ordinary search results'));scene.actions(kept);
+    const kept=$('.orbit-actions').innerHTML;show(keep(rows.map(r=>({type:r.data.type,name:r.name,sources:[r.data],facts:{year:r.data.year}}))),text('نتائج البحث العادي','Ordinary search results'));scene.actions(kept);
   }
   let typing=null;
   /** `plain`: a request of the app's own buttons, which needs no model when it is about matches. */
@@ -351,10 +351,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
       cut(words){typing?.abort();if(words)answer=words;saidDone();},turn(){heardDone();saidDone();},failed(){setup('service','voice');},
       state(name,{reason='',detail='',mode=''}={}){
         now=name;sleepWhy=name==='asleep'?reason:'';if(name==='asleep')hint='';
-        else if(name==='listening'&&mode==='local'&&reason)hint=reason==='no-key'?text('سامعك بصوت ويندوز. للصوت الطبيعي حط مفتاح Gemini من الإعدادات','Listening, with a Windows voice. For a natural voice add a Gemini key in settings'):reason==='limit'?text('حد Gemini خلص دلوقتي، فبكمّل بصوت ويندوز','The Gemini limit is used up for now, so I go on with a Windows voice'):reasonText(reason,text)+' '+text('بكمّل بصوت ويندوز.','I go on with a Windows voice.')+(detail?' ('+detail+')':'');
-        else if(mode==='gemini')hint=reason==='cap-near'?text('قربت على حد الإنفاق الشهري. لو مفتاحك مجاني، علّم عليه في الإعدادات','You are close to the monthly limit. If your key is free, say so in settings'):'';
+        else if(name==='listening'&&mode==='local'&&reason)hint=reason==='no-key'?text('أستمع إليك بصوت ويندوز. للصوت الطبيعي أضف مفتاح Gemini من الإعدادات','Listening, with a Windows voice. For a natural voice add a Gemini key in settings'):reason==='limit'?text('انتهى حد Gemini الآن، لذا أتابع بصوت ويندوز','The Gemini limit is used up for now, so I go on with a Windows voice'):reasonText(reason,text)+' '+text('أتابع بصوت ويندوز.','I go on with a Windows voice.')+(detail?' ('+detail+')':'');
+        else if(mode==='gemini')hint=reason==='cap-near'?text('اقتربت من حد الإنفاق الشهري. إذا كان مفتاحك مجانيا فحدد ذلك في الإعدادات','You are close to the monthly limit. If your key is free, say so in settings'):'';
         // The voice does not change without a word about it, and the way to change it back is beside it.
-        if(name==='listening'&&reason.startsWith('cap')){toast(reason==='cap'?text('المساعد وصل لحد الإنفاق الشهري، فالصوت بقى صوت ويندوز. غيّره من إعدادات المساعد','The assistant reached the monthly limit, so it now uses a Windows voice. Change this in its settings'):hint);scene.actions(`<button type="button" data-talk="settings">${e(text('إعدادات الحد','Limit settings'))}</button>`);}
+        if(name==='listening'&&reason.startsWith('cap')){toast(reason==='cap'?text('بلغ المساعد حد الإنفاق الشهري، فأصبح الصوت صوت ويندوز. يمكنك تغييره من إعدادات المساعد','The assistant reached the monthly limit, so it now uses a Windows voice. Change this in its settings'):hint);scene.actions(`<button type="button" data-talk="settings">${e(text('إعدادات الحد','Limit settings'))}</button>`);}
         if(name==='asleep'&&reason==='quiet'){finish();if(!called.wake)toast(reasonText('quiet',text));return;}
         paint();if(['asleep','opening'].includes(name))wakeup.refresh();}}});
 
@@ -374,13 +374,13 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   async function byName(rest,lead){
     if(isGoodbye(rest)){lead();return wakeup.refresh();}
     void api.talk('front').catch(()=>{});if(rest)chime();else if(!await hello())chime();
-    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();if(messages.at(-1)?.role==='assistant'&&!rest)caption(messages.at(-1).content);else caption(text('أيوه، سامعك','Yes, I am listening'));if(!rest){scene.actions(ideas());void matchesFirst();}}await talk.start(lead);}else lead();
+    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();if(messages.at(-1)?.role==='assistant'&&!rest)caption(messages.at(-1).content);else caption(text('نعم، أستمع إليك','Yes, I am listening'));if(!rest){scene.actions(ideas());void matchesFirst();}}await talk.start(lead);}else lead();
   }
   function setCalled(v){called={name:v.name||'',wake:Boolean(v.wake),heard:v.heard||[]};wakeup.refresh();if(!called.wake)waiting=false;paint();}
   if(api?.talk)setTimeout(()=>request('/api/ai/wake').then(setCalled).catch(()=>{}),2500);
 
   function wake(){
-    if(!talk.on){alive();sleepWhy='';const fresh=!scene.isOpen;if(!over()&&!inside()){open();if(fresh){caption(sports.isOn()?text('اسألني عن أي ماتش','Ask me about any match'):text('قولّي نفسك تتفرج على إيه','Tell me what you feel like watching'));void matchesFirst();scene.actions(ideas());}}void talk.start();}
+    if(!talk.on){alive();sleepWhy='';const fresh=!scene.isOpen;if(!over()&&!inside()){open();if(fresh){caption(sports.isOn()?text('اسألني عن أي مباراة','Ask me about any match'):text('أخبرني بما تود أن تشاهد','Tell me what you feel like watching'));void matchesFirst();scene.actions(ideas());}}void talk.start();}
     else if(talk.muted)talk.mute(false);else if(now==='speaking')talk.hush();else{talk.end();if(!scene.isOpen&&!over()&&!shelf)finish();}
   }
   /** Called in the sports section: its matches are the first thing in its hands. */
@@ -412,6 +412,6 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   window.addEventListener('pagehide',()=>{wakeup.stop();talk.end();});
   paint();
   /** The report of the day, told aloud and shown. */
-  async function tellNews(){if(aloud&&api?.talk&&!talk.on){alive();if(!over()&&!inside())open();await talk.start();}await ask(text('احكيلي إيه الجديد النهارده وإيه اللي ناقص','Tell me what is new today and what is missing'));}
+  async function tellNews(){if(aloud&&api?.talk&&!talk.on){alive();if(!over()&&!inside())open();await talk.start();}await ask(text('أخبرني بالجديد اليوم وبما ينقصني','Tell me what is new today and what is missing'));}
   return {tellNews,setCalled,learnName:(name,on)=>wakeup.learn(name,on),stopLearning:()=>wakeup.cancel(),ask,close,finish,forget,wake,isOpen:()=>scene.isOpen,setLanguage:v=>localStorage.setItem(langKey,v),language,settings:openSettings,state:()=>now};
 }

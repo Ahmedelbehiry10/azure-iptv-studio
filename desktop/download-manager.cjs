@@ -84,7 +84,7 @@ class DownloadManager {
       task.status = status;
       task.received = Number.isFinite(row.received) && row.received > 0 ? row.received : 0;
       task.total = Number.isFinite(row.total) && row.total >= task.received ? row.total : null;
-      task.error = gone ? 'الملف اتنقل أو اتمسح من مكانه' : status === 'error' ? REDACT(row.error) : '';
+      task.error = gone ? 'نقل الملف أو حذف من مكانه' : status === 'error' ? REDACT(row.error) : '';
       if (status === 'paused') task.error = 'اضغط استكمال لاستئناف المهمة بعد إعادة تشغيل NOVA';
       this.tasks.set(task.id,task);
     }
@@ -124,7 +124,7 @@ class DownloadManager {
     if (!MODES.has(format)) throw new Error('Unknown download format');
     if (source && (!this.validSource(source) || source.format !== format)) throw new Error('مصدر تنزيل غير صالح');
     if (this.stopping) throw new Error('NOVA is closing');
-    if (this.tasks.size >= 3000) throw new Error('وصلت للحد الأقصى لطابور التحميلات؛ امسح المهام القديمة');
+    if (this.tasks.size >= 3000) throw new Error('بلغت الحد الأقصى لقائمة التنزيل؛ احذف المهام القديمة');
     if ([...this.tasks.values()].some(t=>t.filePath.toLowerCase()===filePath.toLowerCase() && !['cancelled','completed'].includes(t.status))) throw new Error('يوجد تنزيل نشط بنفس اسم الملف');
     const t=this.makeTask({url,filePath,name,format,ffmpeg,source,meta});
     this.tasks.set(t.id,t);this.emit(t);this.pump();return this.public(t);
@@ -275,13 +275,13 @@ class DownloadManager {
     if (res.status===416 && previous>0) {
       const m=(res.headers.get('content-range')||'').match(/^bytes \*\/(\d+)$/);
       if (m&&Number(m[1])===previous) {t.total=previous;return;}
-      throw new Error('الخادم رفض الاستكمال؛ ألغِ المهمة وحمّلها من البداية');
+      throw new Error('الخادم رفض الاستكمال؛ ألغ المهمة وحملها من البداية');
     }
     if (![200,206].includes(res.status)) throw new Error(res.status===410?'انتهت صلاحية رابط التحميل':`HTTP ${res.status}`);
-    if (!res.body) throw new Error('الخادم لم يُرسل بيانات الفيديو');
+    if (!res.body) throw new Error('الخادم لم يرسل بيانات الفيديو');
     const range=res.headers.get('content-range')||'';
     const start=/^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(range);
-    if(res.status===206&&(!start||Number(start[1])!==previous))throw new Error('الخادم أعاد نطاقًا غير متوقع للملف');
+    if(res.status===206&&(!start||Number(start[1])!==previous))throw new Error('الخادم أعاد نطاقا غير متوقع للملف');
     const append=previous>0&&res.status===206;
     if(!append){previous=0;t.received=0;}
     const length=Number(res.headers.get('content-length'));

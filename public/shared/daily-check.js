@@ -5,10 +5,10 @@ export const isDue=(at,now)=>!(at>0)||at>now||now-at>=20*36e5;
 /** The report in one or two sentences, or nothing when there is nothing to tell. */
 export function dayWords(r,{text,number}){
   if(!r)return '';const n=v=>number(v),said=[];const {movies=0,series=0}=r.fresh?.count||{};
-  if(movies||series)said.push(text('نزل جديد: ','New: ')+[movies?text(movies===1?'فيلم واحد':n(movies)+(movies<11?' أفلام':' فيلم'),n(movies)+(movies===1?' film':' films')):'',series?text(series===1?'مسلسل واحد':n(series)+(series<11?' مسلسلات':' مسلسل'),n(series)+' series'):''].filter(Boolean).join(text(' و',' and ')));
+  if(movies||series)said.push(text('جديد اليوم: ','New: ')+[movies?text(movies===1?'فيلم واحد':n(movies)+(movies<11?' أفلام':' فيلم'),n(movies)+(movies===1?' film':' films')):'',series?text(series===1?'مسلسل واحد':n(series)+(series<11?' مسلسلات':' مسلسل'),n(series)+' series'):''].filter(Boolean).join(text(' و',' and ')));
   if(r.episodes?.length)said.push(text('حلقات جديدة من ','New episodes of ')+r.episodes.slice(0,2).join(text(' و',' and ')));
-  if(r.ending?.length)said.push(text(`اشتراك ${r.ending[0].name} باقي له ${n(r.ending[0].days)} يوم`,`${r.ending[0].name} ends in ${r.ending[0].days} days`));
-  if(r.down?.length)said.push(text(`اشتراك ${r.down[0]} مش بيرد`,`${r.down[0]} does not answer`));
+  if(r.ending?.length)said.push(text(`اشتراك ${r.ending[0].name} متبقي له ${n(r.ending[0].days)} يوم`,`${r.ending[0].name} ends in ${r.ending[0].days} days`));
+  if(r.down?.length)said.push(text(`اشتراك ${r.down[0]} لا يستجيب`,`${r.down[0]} does not answer`));
   return said.join('. ');
 }
 export function dailyCheck({request,store=localStorage,extra=()=>({}),onNews,clock=Date.now}){

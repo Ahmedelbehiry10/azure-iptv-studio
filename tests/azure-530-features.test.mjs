@@ -43,7 +43,7 @@ test('5.3: two themes, dark brand, side playlist, resume season, and five langua
  assert.match(html,/id="azureQueueSearch"/);
  assert.match(app,/azure\.seriesProgress\.v1/);
  assert.match(app,/resume-series/);
- assert.match(app,/مواسم منفصلة من نفس الاشتراك/);
+ assert.match(app,/مواسم منفصلة من الاشتراك نفسه/);
  assert.match(css,/nova-sidebar-collapsed \.nova-player-layout/);
  assert.match(css,/grid-template-columns:minmax\(0,1fr\) 0px/);
  assert.match(css,/infinity-mark\.svg/);

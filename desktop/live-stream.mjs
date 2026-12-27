@@ -27,12 +27,12 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
           if(size>=8&&Buffer.concat(parts,size).subarray(0,128).toString().trimStart().startsWith('#EXTM3U'))break;}
         const first=Buffer.concat(parts,size),mime=response.headers.get('content-type')||'';
         const hls=first.subarray(0,256).toString().replace(/^\uFEFF/,'').trimStart().startsWith('#EXTM3U');
-        if(!hls&&!(first.length&&(/video\/(mp2t|mpegts)/i.test(mime)||first[0]===0x47||first[4]===0x47||first.toString('ascii',4,8)==='ftyp')))throw problem('لم يرسل المزود قائمة HLS أو بث فيديو صالحًا',415);
+        if(!hls&&!(first.length&&(/video\/(mp2t|mpegts)/i.test(mime)||first[0]===0x47||first[4]===0x47||first.toString('ascii',4,8)==='ftyp')))throw problem('لم يرسل المزود قائمة HLS أو بث فيديو صالحا',415);
         if(!url)throw problem('رابط استجابة المزود غير صالح',502);
         openingSignal?.throwIfAborted();
         const key=randomBytes(18).toString('hex'),s={key,provider,id,cancel,entry:remote,url,headers,reader,first,format:hls?'hls':'video'};
         if(hls){
-          while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>4000000)throw problem('قائمة القناة كبيرة جدًا',413);parts.push(Buffer.from(part.value));}
+          while(true){const part=await reader.read();if(part.done)break;size+=part.value.length;if(size>4000000)throw problem('قائمة القناة كبيرة جدا',413);parts.push(Buffer.from(part.value));}
           openingSignal?.throwIfAborted();
           const raw=Buffer.concat(parts,size).toString();s.manifest=rewrite(raw,url,provider);s.reader=null;s.first=null;
           if(createDecoderInput){s.decoder=createDecoderInput(provider,id,url,raw);if(compatible||/CODECS="[^"]*(?:hev1|hvc1|dvhe|dvh1)/i.test(raw))s.format='converted';}
@@ -52,7 +52,7 @@ export function createLivePlayer({fetchSource,rewrite,resolveSource,createDecode
       touch(s,10*60000);let manifest=s.manifest;s.manifest=null;
       if(!manifest){const {response,url}=await fetchSource(s.provider,s.entry,{headers:s.headers,signal:AbortSignal.any([s.cancel.signal,AbortSignal.timeout(20000)])});
         if(!response.ok){await response.body?.cancel();res.writeHead(response.status);res.end();return;}
-        const chunks=[];let total=0;for await(const c of Readable.fromWeb(response.body)){total+=c.length;if(total>4000000)throw problem('قائمة القناة كبيرة جدًا',413);chunks.push(c);}
+        const chunks=[];let total=0;for await(const c of Readable.fromWeb(response.body)){total+=c.length;if(total>4000000)throw problem('قائمة القناة كبيرة جدا',413);chunks.push(c);}
         manifest=rewrite(Buffer.concat(chunks).toString(),url,s.provider);}
       res.writeHead(200,{'Content-Type':'application/vnd.apple.mpegurl','Cache-Control':'no-store'});res.end(manifest);return;
     }

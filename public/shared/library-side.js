@@ -34,17 +34,17 @@ export function sideFilters({type,filters:f,facets={},open={},escape:e,text,numb
   const heights=QUALITIES.filter(([k])=>facets.quality?.[k]||f.quality.includes(k));
   return group('type',text('النوع','Type'),['all','movie','series','live'].map(k=>row('type',k,k==='all'?text('الكل','All'):typeLabel(k),facets.type?.[k],type===k)).join(''))+
     group('rating',text('أقل تقييم','Lowest rating'),`<label class="lib-range"><input type="range" id="libRating" min="0" max="9.5" step="0.5" value="${f.rating}" aria-label="${e(text('أقل تقييم','Lowest rating'))}"><output for="libRating">${f.rating?'★ '+f.rating:e(text('أي تقييم','Any'))}</output></label>`)+
-    (heights.length?group('quality',text('الجودة','Quality'),`<div class="lib-chips">${heights.map(([k,n])=>row('quality',k,n||text('مش مكتوبة','Not stated'),facets.quality?.[k],f.quality.includes(k))).join('')}</div>`):'')+
+    (heights.length?group('quality',text('الجودة','Quality'),`<div class="lib-chips">${heights.map(([k,n])=>row('quality',k,n||text('غير مذكورة','Not stated'),facets.quality?.[k],f.quality.includes(k))).join('')}</div>`):'')+
     group('year',text('السنة','Year'),`<div class="lib-years"><input type="number" id="libFrom" min="1900" max="2100" inputmode="numeric" placeholder="${e(text('من','From'))}" aria-label="${e(text('من سنة','From year'))}" value="${e(f.from)}"><input type="number" id="libTo" min="1900" max="2100" inputmode="numeric" placeholder="${e(text('إلى','To'))}" aria-label="${e(text('إلى سنة','To year'))}" value="${e(f.to)}"></div>`)+
     list('lang','language',text('اللغة','Language'))+list('country','region',text('البلد','Country'))+
     group('missing',text('ناقص بيانات','Missing details'),row('missing','story',text('بلا نبذة','No story'),facets.missing?.story,f.missing.includes('story'))+row('missing','rating',text('بلا تقييم','No rating'),facets.missing?.rating,f.missing.includes('rating')))+
-    group('sources',text('الاشتراكات','Subscriptions'),sources)+group('collections',text('مجموعات بتتحدّث لوحدها','Collections that update themselves'),collections);
+    group('sources',text('الاشتراكات','Subscriptions'),sources)+group('collections',text('مجموعات تتحدث تلقائيا','Collections that update themselves'),collections);
 }
 export function healthStrip(h,{escape:e,text,number}){
   if(!h?.works)return '';
-  const part=n=>Math.floor(100*Math.min(1,n)),items=[['story',text('نبذة','Story'),part(h.story/h.works)],['rating',text('تقييم','Rating'),part(h.rating/h.works)],['poster',text('بوستر','Poster'),part(h.poster/h.works)],['indexed',text('الفهرسة','Indexing'),part(h.indexed||0)]];
+  const part=n=>Math.floor(100*Math.min(1,n)),items=[['story',text('نبذة','Story'),part(h.story/h.works)],['rating',text('تقييم','Rating'),part(h.rating/h.works)],['poster',text('ملصق','Poster'),part(h.poster/h.works)],['indexed',text('الفهرسة','Indexing'),part(h.indexed||0)]];
   return `<h2>${e(text('صحة المكتبة','Library health'))}</h2>`+items.map(([k,name,p])=>{
     const body=`<small>${e(name)}</small><strong>${number(p)}%</strong><i data-part="${p/100}"></i>`,find=k==='story'||k==='rating';
-    return find?`<button type="button" class="lib-meter" data-action="lib-filter" data-facet="missing" data-value="${k}" title="${e(k==='story'?text('اعرض اللي بلا نبذة','Show titles without a story'):text('اعرض اللي بلا تقييم','Show titles without a rating'))}">${body}</button>`:`<div class="lib-meter">${body}</div>`;
+    return find?`<button type="button" class="lib-meter" data-action="lib-filter" data-facet="missing" data-value="${k}" title="${e(k==='story'?text('عرض ما هو بلا نبذة','Show titles without a story'):text('عرض ما هو بلا تقييم','Show titles without a rating'))}">${body}</button>`:`<div class="lib-meter">${body}</div>`;
   }).join('');
 }

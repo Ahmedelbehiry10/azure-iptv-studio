@@ -10,6 +10,7 @@ test('without a name only what is followed, with one everything that is known',(
 });
 test('a plain request is understood, and other talk is left alone',()=>{
   const r=q=>{const x=sportsRequest(q);return x&&[x.when,x.text,x.play];};
+  assert.deepEqual(r('ما مباريات اليوم؟'),['','',false]);assert.deepEqual(r('مباريات الغد'),['tomorrow','',false]);assert.deepEqual(r('ما المباريات الجارية الآن؟'),['live','',false]);assert.deepEqual(r('مباراة الأهلي غدا'),['tomorrow','اهلي',false]);
   assert.deepEqual(r('ماتشات النهارده إيه؟'),['','',false]);assert.deepEqual(r('شغّل ماتش الأهلي'),['','اهلي',true]);assert.deepEqual(r('ماتشات بكرة'),['tomorrow','',false]);assert.deepEqual(r('إيه الماتشات الشغالة دلوقتي؟'),['live','',false]);
   assert.deepEqual(r('Which matches are on now?'),['live','',false]);assert.deepEqual(r('Matches tomorrow'),['tomorrow','',false]);assert.deepEqual(r('Quels matchs en ce moment ?'),['live','',false]);assert.deepEqual(r('¿Qué partidos hay ahora?'),['live','',false]);assert.deepEqual(r('Partite domani'),['tomorrow','',false]);assert.deepEqual(r('Play match Real Madrid'),['','real madrid',true]);
   for(const q of ['عاوز فيلم كوميدي','شغّل Match Point','play Inception','رشحلي مسلسل'])if(q!=='شغّل Match Point')assert.equal(sportsRequest(q),null,q);assert.equal(sportsRequest('نتيجة ماتش الزمالك').result,true);assert.deepEqual(wantedWords('الأهلي والزمالك'),['اهلي','زمالك']);

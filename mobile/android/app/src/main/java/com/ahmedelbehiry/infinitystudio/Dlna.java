@@ -99,7 +99,7 @@ final class Dlna implements Tv.Screen {
         if (d.control == null) return null;
         d.service = tag(play, "serviceType");
         String name = tag(xml, "friendlyName");
-        d.name = name.isEmpty() ? "تليفزيون" : name.substring(0, Math.min(90, name.length()));
+        d.name = name.isEmpty() ? "تلفاز" : name.substring(0, Math.min(90, name.length()));
         d.port = new URL(d.control).getPort();
         String sound = service(xml, "RenderingControl"), kinds = service(xml, "ConnectionManager");
         if (!sound.isEmpty()) {

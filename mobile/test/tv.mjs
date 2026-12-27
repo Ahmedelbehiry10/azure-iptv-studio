@@ -34,7 +34,7 @@ try{
  await until('the first page',()=>page.run(()=>document.body.dataset.s==='home'&&!!document.querySelector('.s-home .way')));report.start=Date.now()-born;await sleep(3500);shot('first');
  report.size=await page.run(()=>[innerWidth,innerHeight,document.documentElement.scrollWidth]);await press(DOWN);report.first=await lit();
  // The number on the screen, a wrong one first.
- await page.run(()=>[...document.querySelectorAll('.way,.link-phone')].find(b=>/موبايلك/.test(b.textContent)).click());
+ await page.run(()=>[...document.querySelectorAll('.way,.link-phone')].find(b=>/ربط الهاتف/.test(b.textContent)).click());
  const number=()=>until('the number',()=>page.run(()=>{const t=document.querySelector('.pair-code')?.textContent;return /^\d{4}$/.test(t)&&t;})),one=await number();await sleep(1200);shot('number');
  report.wrong=await join({code:String((+one+1)%10000).padStart(4,'0')}).then(()=>'let in',e=>e.message);await sleep(700);const two=await number();line=await join({code:two});const key=line.kept;say({op:'hello'});await told('its state',s=>s.page);
  {const t=Date.now();await until('the light after the number',async()=>(await lit()).seen,15000);report.lightBack=Date.now()-t;}await sleep(1500);shot('joined');say({op:'give',accounts:[{id:'aaaaaaaaaaaa',kind:'xtream',name:'تجربة',url:seller.url,user:'test',pass:'test'}]});report.gave=Object.keys((await answer('gave')).ids||{}).length;
@@ -58,7 +58,7 @@ try{
  for(let n=1;n<4;n++){await press(DOWN,900);shot('launcher-row'+n);}await press(BACK,900);await press(DOWN,700);const rest=set.apps.length;if(rest){await press(tongueWay,700);sh('input','keyevent','--longpress','23');await sleep(1200);shot('launcher-app');await press(BACK,900);}await press(BACK,700);
  // A mouse in the air, as the remotes of many boxes are: it pulls the page down and up again.
  sh('input','swipe','960','800','960','300','200');await sleep(900);shot('launcher-pulled');sh('input','swipe','960','300','960','800','200');await sleep(900);await press(BACK,700);
- say({op:'do',cmd:'panel'});await sleep(2200);shot('launcher-panel');sh('uiautomator','dump','/sdcard/w.xml');report.panel=/لوحة التليفزيون/.test(sh('cat','/sdcard/w.xml'));for(let n=0;n<9;n++)await press(DOWN,250);shot('launcher-panel-end');await press(BACK,900);
+ say({op:'do',cmd:'panel'});await sleep(2200);shot('launcher-panel');sh('uiautomator','dump','/sdcard/w.xml');report.panel=/لوحة التحكم/.test(sh('cat','/sdcard/w.xml'));for(let n=0;n<9;n++)await press(DOWN,250);shot('launcher-panel-end');await press(BACK,900);
  // The person makes it the first screen in its settings, and allows the hand on the page that opens. From then on the home key leads to it.
  await press(82,1500);shot('launcher-settings');await press(OK,900);shot('launcher-says');await until('the page of the television',()=>front()!==HOME&&front()!=='',15000);await sleep(2500);report.page=front();shot('allow');
  sh('settings','put','secure','enabled_accessibility_services',APP+'/.Hand');sh('settings','put','secure','accessibility_enabled','1');

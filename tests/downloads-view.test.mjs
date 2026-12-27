@@ -26,8 +26,8 @@ test('progress and time left work with and without a known size',()=>{
   assert.match(leftText(90,'ar'),/دقيقة و30 ثانية/);
 });
 test('failures are explained, and unknown ones keep their text',()=>{
-  assert.match(problemText('ERROR: HTTP Error 458: '),/رفض الاتصال/);assert.match(problemText('HTTP 403'),/رفض الاتصال/);
-  assert.match(problemText('HTTP 503'),/مش بيرد/);assert.match(problemText('ENOSPC: no space left'),/مساحة/);
+  assert.match(problemText('ERROR: HTTP Error 458: '),/رفض الاشتراك الاتصال/);assert.match(problemText('HTTP 403'),/رفض الاشتراك الاتصال/);
+  assert.match(problemText('HTTP 503'),/لا يستجيب/);assert.match(problemText('ENOSPC: no space left'),/مساحة/);
   assert.equal(problemText('شيء آخر'),'شيء آخر');
 });
 test('names and addresses are escaped, and filters choose the rows',()=>{

@@ -42,7 +42,7 @@ export function matchReminders({dir,board,clock=Date.now}){
   return {set,due,times,async view(){await load();return view();},/** The bell of each match, for the page. */async mark(matches){await load();return matches.map(m=>wants(m)?{...m,bell:true}:m);}};
 }
 const TEXTS={
-  ar:{before:'{a} و{b} كمان {n} دقيقة',now:'{a} و{b} بدأوا',goal:'جووول! {t}',over:'انتهت: {a} و{b}',on:'على {c}',at:'الساعة {h}',minute:'الدقيقة {n}'},
+  ar:{before:'{a} و{b} بعد {n} دقيقة',now:'بدأت مباراة {a} و{b}',goal:'هدف! {t}',over:'انتهت: {a} و{b}',on:'على {c}',at:'الساعة {h}',minute:'الدقيقة {n}'},
   en:{before:'{a} v {b} in {n} minutes',now:'{a} v {b} has begun',goal:'Goal! {t}',over:'Full time: {a} v {b}',on:'on {c}',at:'at {h}',minute:'minute {n}'},
   fr:{before:'{a} - {b} dans {n} minutes',now:'{a} - {b} a commencé',goal:'But ! {t}',over:'Terminé : {a} - {b}',on:'sur {c}',at:'à {h}',minute:'{n}e minute'},
   it:{before:'{a} - {b} tra {n} minuti',now:'{a} - {b} è iniziata',goal:'Gol! {t}',over:'Finita: {a} - {b}',on:'su {c}',at:'alle {h}',minute:'minuto {n}'},

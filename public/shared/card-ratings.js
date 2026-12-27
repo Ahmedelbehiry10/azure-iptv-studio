@@ -5,7 +5,7 @@ export function providerScore(obj={}){
 export function cardRatings({request,makeUrl,escape:e,label,lang,profile:account=()=>''}){
   const cache=new Map(),jobs=new Map(),waiting=new Set();let busy=0;
   function set(node,n,source){
-    node.textContent=n?'★ '+n.toFixed(1):'☆ —';node.classList.toggle('is-blank',!n);node.title=label(n?'التقييم':'غير مُقيّم')+(n?' '+source+' '+n.toFixed(1)+'/10':'');
+    node.textContent=n?'★ '+n.toFixed(1):'☆ —';node.classList.toggle('is-blank',!n);node.title=label(n?'التقييم':'غير مقيم')+(n?' '+source+' '+n.toFixed(1)+'/10':'');
     node.setAttribute('aria-label',node.title);
   }
   function pump(){while(busy<3&&waiting.size){
@@ -28,7 +28,7 @@ export function cardRatings({request,makeUrl,escape:e,label,lang,profile:account
   new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes){if(n.nodeType!==1)continue;if(n.matches(selector))watch(n);n.querySelectorAll(selector).forEach(watch);}}).observe(document.body,{childList:true,subtree:true});
   function badge(item,type){
     if(!['movie','series'].includes(type))return '';
-    const n=providerScore(item),title=String(item.name||'').slice(0,150),who=item.profile||account(),owner=who&&item.id&&!item.corrected?` data-profile="${e(who)}" data-work="${e(item.id)}"`:'',a=n?(item.ratingCredit||label('تقييم المزود'))+' '+n.toFixed(1)+'/10':label('غير مُقيّم');
+    const n=providerScore(item),title=String(item.name||'').slice(0,150),who=item.profile||account(),owner=who&&item.id&&!item.corrected?` data-profile="${e(who)}" data-work="${e(item.id)}"`:'',a=n?(item.ratingCredit||label('تقييم المزود'))+' '+n.toFixed(1)+'/10':label('غير مقيم');
     return `<span class="score59${n?'':' is-blank'}" dir="ltr" aria-label="${e(a)}" title="${e(a)}" ${!n&&title.length>=2?`data-title="${e(title)}" data-type="${type}" data-imdb="${e(item.imdb||item.imdb_id||'')}" data-tmdb="${e(item.tmdb||item.tmdb_id||'')}" data-year="${e(item.year||'')}"${owner}`:''}>${n?'★ '+n.toFixed(1):'☆ —'}</span>${title.length>=2?'<span class="rt-score" dir="ltr" data-title="'+e(title)+'" data-year="'+e(item.year||'')+'" data-type="'+type+'"'+owner+'></span>':''}`;
   }
   /** Drops what was shown for one title, after its work was changed. */

@@ -22,7 +22,7 @@ if (nav) {
   const edit = Object.assign(document.createElement('button'), { type: 'button', id: 'navEdit' });
   const paint = () => {
     for (const key of layout.order) { const b = buttons.get(key); b.hidden = layout.hidden.includes(key); nav.append(b); }
-    edit.innerHTML = icon('i-grip') + '<span></span>'; $('span', edit).textContent = label('رتّب الشريط'); edit.setAttribute('aria-label', label('رتّب الشريط'));
+    edit.innerHTML = icon('i-grip') + '<span></span>'; $('span', edit).textContent = label('ترتيب الشريط'); edit.setAttribute('aria-label', label('ترتيب الشريط'));
     nav.append(edit); nav.style.setProperty('--nav-count', layout.order.length - layout.hidden.length);
   };
   const save = next => { layout = navLayout(next, all); try { localStorage.setItem(KEY, JSON.stringify(layout)); } catch {} paint(); };
@@ -30,7 +30,7 @@ if (nav) {
   edit.addEventListener('click', () => {
     const dialog = document.createElement('dialog'); dialog.className = 'nav-editor'; dialog.setAttribute('aria-labelledby', 'navEditorTitle');
     dialog.innerHTML = `<header><h2 id="navEditorTitle"></h2><button type="button" class="icon-btn" data-nav="close">×</button></header><p></p><ul></ul><footer><button type="button" class="btn btn-primary" data-nav="close"></button><button type="button" class="btn btn-secondary" data-nav="reset"></button></footer>`;
-    $('h2', dialog).textContent = label('رتّب الشريط'); $('p', dialog).textContent = label('اسحب القسم لمكانه، أو استخدم الأسهم. والمفتاح بيخفيه أو يظهره.');
+    $('h2', dialog).textContent = label('ترتيب الشريط'); $('p', dialog).textContent = label('اسحب القسم إلى مكانه أو استخدم الأسهم. ويخفيه المفتاح أو يظهره.');
     $('header .icon-btn', dialog).setAttribute('aria-label', label('إغلاق')); $('footer .btn-primary', dialog).textContent = label('تم'); $('[data-nav=reset]', dialog).textContent = label('الترتيب الأصلي');
     const list = $('ul', dialog); let dragged = '';
     const draw = focus => {

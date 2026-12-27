@@ -69,7 +69,7 @@ function film(k){
 }
 /* A number that is typed is a channel. */
 const typed=el('div','typed');typed.hidden=true;let digits='',dialling;
-function digit(d){if(!['live','watch'].includes(app.now())||app.now()==='watch'&&!watch.live)return;digits=(digits+d).slice(-5);typed.textContent=digits;typed.hidden=false;clearTimeout(dialling);dialling=setTimeout(()=>{const n=+digits;digits='';typed.hidden=true;if(!number(n))note(`مفيش قناة رقم ${n} هنا`);},1300);}
+function digit(d){if(!['live','watch'].includes(app.now())||app.now()==='watch'&&!watch.live)return;digits=(digits+d).slice(-5);typed.textContent=digits;typed.hidden=false;clearTimeout(dialling);dialling=setTimeout(()=>{const n=+digits;digits='';typed.hidden=true;if(!number(n))note(`لا توجد قناة برقم ${n} هنا`);},1300);}
 
 /** One key, wherever it was pressed. */
 export function press(k){
@@ -99,7 +99,7 @@ export function television(x){
  const label=(k,i,t,go)=>{const b=button('',t,'',go);b.dataset.k=k;b.innerHTML=icon(i)+`<b>${t}</b>`;return b;};
  // The light goes into the page that was chosen on the rail.
  dock.addEventListener('click',()=>{wish=true;setTimeout(()=>wish&&start(),90);});
- dock.children[1].before(label('find','find','دوّر',()=>app.go('find')));dock.append(label('mine','heart','قوايمي',()=>app.go('lists')),label('mind','spark','المساعد',()=>app.ask()),label('me','gear','الإعدادات',()=>app.go('me')));
+ dock.children[1].before(label('find','find','بحث',()=>app.go('find')));dock.append(label('mine','heart','قوائمي',()=>app.go('lists')),label('mind','spark','المساعد',()=>app.ask()),label('me','gear','الإعدادات',()=>app.go('me')));
  // The light never goes out: when a page is drawn anew, it comes back to where it was.
  let due=0;const back=(tries=20)=>{clearTimeout(due);due=setTimeout(()=>{const e=lit(),r=scope();if(!e||!(r.contains(e)||r===page()&&dock.contains(e))||wish&&dock.contains(e))start();/* A page that is still fading in has nothing to light yet. */if(wish&&tries&&dock.contains(document.activeElement))back(tries-1);},tries===20?60:180);};new MutationObserver(()=>back()).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-s','class','hidden']});
  let up=false;new MutationObserver(()=>{const on=app.now()==='watch'&&!app.S.watch.classList.contains('is-idle');if(on!==up){up=on;shell.film('lift',{on});}}).observe(app.S.watch,{attributes:true,attributeFilter:['class','hidden']});

@@ -19,20 +19,20 @@
     form.addEventListener('reset', () => { result.hidden = true; });
     button.addEventListener('click', async () => {
       const payload = { kind: $('#profileKind')?.value, url: $('#profileUrl')?.value.trim(), username: $('#profileUser')?.value, password: $('#profilePassword')?.value, profile: form.dataset.editId || '' };
-      if (!payload.url && !payload.profile) { show('error', 'اكتب رابط السيرفر الأول'); $('#profileUrl')?.focus(); return; }
-      button.disabled = true; show('pending', 'جارٍ الاتصال بالسيرفر…');
+      if (!payload.url && !payload.profile) { show('error', 'اكتب رابط الخادم أولا'); $('#profileUrl')?.focus(); return; }
+      button.disabled = true; show('pending', 'جار الاتصال بالخادم…');
       try {
         const res = await fetch('/api/profiles/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(25000) });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'تعذّر الاتصال');
-        if (!data.ok) return show('error', data.message || 'الاتصال فشل');
-        if (data.kind === 'm3u') return show('ok', `✓ القائمة شغالة ${data.entries}${data.partial ? '+' : ''} عنصر ${data.ms} ms`);
+        if (!res.ok) throw new Error(data.error || 'تعذر الاتصال');
+        if (!data.ok) return show('error', data.message || 'فشل الاتصال');
+        if (data.kind === 'm3u') return show('ok', `✓ القائمة تعمل ${data.entries}${data.partial ? '+' : ''} عنصر ${data.ms} ms`);
         const parts = ['✓ الاتصال ناجح', data.status && `الحالة: ${data.status}`, data.unlimited ? 'بدون تاريخ انتهاء' : data.expires && `ينتهي: ${data.expires}`, data.max != null && `الاتصالات: ${data.active ?? 0} من ${data.max}`, `${data.ms} ms`].filter(Boolean);
         show(data.status === 'Disabled' ? 'error' : 'ok', parts.join(' '));
         const expiry = $('#profileExpiry');
         if (expiry && !expiry.value && data.expires) expiry.value = data.expires;
       } catch (error) {
-        show('error', error.name === 'TimeoutError' ? 'السيرفر ما ردش في الوقت المحدد' : error.message);
+        show('error', error.name === 'TimeoutError' ? 'لم يستجب الخادم في الوقت المحدد' : error.message);
       } finally { button.disabled = false; }
     });
   }
@@ -42,9 +42,9 @@
     const view = $('#mainView'), jump = $('.settings-jump', view);
     if (!jump || $('#settingsSearch', view)) return;
     const wrap = make('div', { className: 'settings-search' });
-    const input = make('input', { type: 'search', id: 'settingsSearch', placeholder: 'ابحث في الإعدادات… (مثلًا: ترجمة، صوت، بوستر)', autocomplete: 'off' });
+    const input = make('input', { type: 'search', id: 'settingsSearch', placeholder: 'ابحث في الإعدادات… (مثل: ترجمة، صوت، ملصق)', autocomplete: 'off' });
     input.setAttribute('aria-label', 'بحث في الإعدادات');
-    const empty = make('p', { className: 'settings-search-empty', hidden: true }, 'مفيش إعداد بالاسم ده');
+    const empty = make('p', { className: 'settings-search-empty', hidden: true }, 'لا يوجد إعداد بهذا الاسم');
     wrap.append(input, empty);
     jump.before(wrap);
     const normalize = s => s.toLowerCase().replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[\u064B-\u065F]/g, '');

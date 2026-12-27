@@ -37,7 +37,7 @@ const DO={
  async volume({v}){const now=await shell.level('sound',0);if(now!==null)sound=await shell.level('sound',Math.max(0,Math.min(1,+v))-now);soon();},
  track:({kind,k})=>{if(['audio','text','video'].includes(kind)&&typeof k==='string')shell.film('track',{kind,k});},tracks:()=>say({op:'tracks',...(watch.seen?.tracks||{}),eps:(watch.eps||[]).slice(0,400).map(part),ep:watch.seen?.ep?.i||'',line:(l=>{const from=Math.max(0,l.at-60);return {from,at:l.at,rows:l.rows.slice(from,from+200).map(x=>x.t)};})(watch.line)}),
  episode:({i})=>watch.episode(i),tune:({i})=>{if(app.now()!=='live'&&app.now()!=='watch')app.go('live');tuneTo(String(i));},last:()=>{const l=before;if(l)tuneTo(l);},love:()=>{const r=watch.row;if(r){lib.love(r);soon();}},
- pick:({k})=>watch.pick(+k),fit:()=>app.S.watch.querySelector('.fit')?.click(),sleepy:()=>note('التليفزيون هيقفل بعد دقيقة. دوس أي زرار عشان يفضل شغال'),
+ pick:({k})=>watch.pick(+k),fit:()=>app.S.watch.querySelector('.fit')?.click(),sleepy:()=>note('سيتوقف التلفاز بعد دقيقة. اضغط أي زر ليبقى يعمل'),
  evening:()=>app.S.watch.querySelector('.of-seat')?.click(),close:()=>{if(app.now()==='watch')watch.leave();else watch.stop();},
  /** The film goes on in the hand: the phone is told what and where, and only then does it stop here. */
  take:()=>{const w=watch.seen;if(!w)return;say({op:'taken',row:slim(w.row),ep:part(w.ep),eps:(watch.eps||[]).slice(0,600).map(part),at:w.t,live:w.live,whose:here()});setTimeout(()=>{if(app.now()==='watch')watch.leave();else watch.stop();},300);},
@@ -47,7 +47,7 @@ const DO={
  power:()=>shell.power(),hand:()=>shell.hand(),launch:({id})=>shell.launch(String(id)),apps:()=>shell.appsPage()
 };
 /** The subscription that the phone speaks of, known by its mark, since its number may differ here. */
-async function mine(whose){if(!whose||!lib.now)return !!lib.now;const a=lib.accounts.find(a=>whose.mark?a.mark===whose.mark:a.id===whose.id);if(!a){note('الاشتراك ده مش على التليفزيون. انقله من الموبايل');return false;}if(a!==lib.now){watch.stop();await lib.use(a);}return true;}
+async function mine(whose){if(!whose||!lib.now)return !!lib.now;const a=lib.accounts.find(a=>whose.mark?a.mark===whose.mark:a.id===whose.id);if(!a){note('هذا الاشتراك غير موجود على التلفاز. انقله من الهاتف');return false;}if(a!==lib.now){watch.stop();await lib.use(a);}return true;}
 const SET={
  look:v=>{if(looks.some(l=>l[0]===v))app.dress(v);},tongue:v=>{if(['ar','en','fr','es','it'].includes(v)&&v!==tongue.now){tongue.set(v);location.reload();}},
  lock:async v=>{if(v===false)lock.free();else if(!await lock.shut(String(v)))return;await lib.child(lock.on);app.home();},
@@ -73,21 +73,21 @@ async function hear(m){
 function paint(){
  const s=app.S.pair,open=hub.code,box=el('div','pair-now'),list=el('div','pair-list'),code=el('div','pair-code');code.dir='ltr';code.setAttribute('aria-label',open?[...open].join(' '):'');
  for(const d of open||'····')code.append(el('b','',d));
- box.append(el('h1','','وصّل موبايلك'),el('p','soft','افتح Infinity Studio على الموبايل، واختار «ريموت التليفزيون»، واكتب الرقم ده'),code,el('p','soft pair-name',hub.name||''));if(hub.at){const p=el('p','soft','لو التليفزيون مش ظاهر عنده، اكتب العنوان ده: '),b=el('bdi','',hub.at);p.append(b);box.append(p);}
- for(const p of hub.phones){const b=button('row','','phone',()=>{shell.hubPart(p.id);});b.setAttribute('aria-label','افصل '+p.name);const t=el('span'),n=el('strong','',p.name);n.dir='auto';t.append(n,el('small','',p.on?'متوصل دلوقتي':'دوس عشان تفصله'));b.append(t);list.append(b);}
- if(hub.phones.length)box.append(el('h2','','الموبايلات المتوصلة'),list);
+ box.append(el('h1','','ربط الهاتف'),el('p','soft','افتح Infinity Studio على الهاتف، واختر «التحكم بالتلفاز»، ثم اكتب هذا الرقم'),code,el('p','soft pair-name',hub.name||''));if(hub.at){const p=el('p','soft','إذا لم يظهر التلفاز على الهاتف، فاكتب هذا العنوان: '),b=el('bdi','',hub.at);p.append(b);box.append(p);}
+ for(const p of hub.phones){const b=button('row','','phone',()=>{shell.hubPart(p.id);});b.setAttribute('aria-label','فصل '+p.name);const t=el('span'),n=el('strong','',p.name);n.dir='auto';t.append(n,el('small','',p.on?'متصل الآن':'اضغط لفصله'));b.append(t);list.append(b);}
+ if(hub.phones.length)box.append(el('h2','','الهواتف المتصلة'),list);
  s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('span','ends')),box);
 }
 export function television(x){
  ({app,press,write,around,mind,looks}=x);shell.farSoon=soon;
- shell.on('hub',m=>{const was=hub;hub=JSON.parse(m.text);if(app.now()==='pair'){paint();const fresh=hub.phones.find(p=>p.on&&!was.phones?.some(q=>q.id===p.id));if(fresh){note(`«${fresh.name}» اتوصل`);app.back();}}if(hub.phones.some(p=>p.on))soon();});
+ shell.on('hub',m=>{const was=hub;hub=JSON.parse(m.text);if(app.now()==='pair'){paint();const fresh=hub.phones.find(p=>p.on&&!was.phones?.some(q=>q.id===p.id));if(fresh){note(`«${fresh.name}» متصل`);app.back();}}if(hub.phones.some(p=>p.on))soon();});
  shell.on('far',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}void hear(x).catch(()=>{});});
  setInterval(()=>tell(),1000);let channel='';const watchChannel=()=>{const i=watch.live?watch.row?.i:'';if(i&&i!==channel){if(channel)before=channel;channel=i;}};setInterval(watchChannel,800);
- void shell.hub().then(h=>{hub=h;},()=>{});if(sessionStorage.getItem('infinity.moved')){sessionStorage.removeItem('infinity.moved');setTimeout(()=>note('كل حاجة اتنقلت من الموبايل'),900);}
+ void shell.hub().then(h=>{hub=h;},()=>{});if(sessionStorage.getItem('infinity.moved')){sessionStorage.removeItem('infinity.moved');setTimeout(()=>note('نقل كل شيء من الهاتف'),900);}
  // The launcher wears the same look, and knows where a film was left, at once.
  let shelfDue=0;const shelfSoon=()=>{clearTimeout(shelfDue);shelfDue=setTimeout(shelf,120);};const seen=new MutationObserver(shelfSoon);seen.observe(document.documentElement,{attributes:true,attributeFilter:['data-look','lang']});seen.observe(document.body,{attributes:true,attributeFilter:['data-s']});document.addEventListener('visibilitychange',()=>{if(document.hidden)shelf();});
  shelf();setInterval(shelf,60000);shell.on('begin',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}begin(x);});
- return {open(){hub={...hub,code:''};paint();void shell.hub(true).then(h=>{hub=h;if(app.now()==='pair')paint();},()=>note('وصّل التليفزيون على الواي فاي الأول'));},close(){void shell.hub(false).then(h=>{hub=h;},()=>{});},get phones(){return hub.phones;}};
+ return {open(){hub={...hub,code:''};paint();void shell.hub(true).then(h=>{hub=h;if(app.now()==='pair')paint();},()=>note('اربط التلفاز بشبكة Wi-Fi أولا'));},close(){void shell.hub(false).then(h=>{hub=h;},()=>{});},get phones(){return hub.phones;}};
 }
 /** The first screen sent the person here with a film that was begun, or to look for one. The library may still be opening. */
 function begin(x,tries=40){

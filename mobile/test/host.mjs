@@ -29,15 +29,15 @@ try{
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);phone=await pageOf(9334);await at('home');await until('the first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));await sleep(2000);
  await phone.run(watchSteps);await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
- await tab('empty');await at('empty');await sleep(2500);shot('evening');await click('.s-empty [aria-label="سيرفر السهرة"]');await at('server');
- await fill('.s-server input[type=url]',cloud.url);await fill('.s-server input[type=password]','a'.repeat(64));await click('.s-server .main');report.refused=await until('the answer to a wrong key',()=>phone.run(()=>/مظبوط/.test(document.querySelector('#note').textContent)&&document.querySelector('#note').textContent));
+ await tab('empty');await at('empty');await sleep(2500);shot('evening');await click('.s-empty [aria-label="خادم السهرة"]');await at('server');
+ await fill('.s-server input[type=url]',cloud.url);await fill('.s-server input[type=password]','a'.repeat(64));await click('.s-server .main');report.refused=await until('the answer to a wrong key',()=>phone.run(()=>/غير صحيح/.test(document.querySelector('#note').textContent)&&document.querySelector('#note').textContent));
  await fill('.s-server input[type=password]',cloud.key);await click('.s-server .main');report.server=await until('the server',()=>phone.run(()=>document.querySelector('.s-server .state.is-good')?.textContent));await sleep(2500);shot('server');
  // The key stays with the shell: the page has it nowhere.
  report.kept=await phone.run(k=>document.body.innerHTML.includes(k)||JSON.stringify(localStorage).includes(k)||[...document.querySelectorAll('input')].some(i=>i.value===k),cloud.key);
  await click('.s-server .bar .round');await at('empty');await tab('movies');await until('the films',()=>phone.run(()=>document.querySelectorAll('.s-movies .poster').length>5));await phone.run(()=>document.querySelectorAll('.s-movies .poster')[1].click());await at('title');await sleep(1500);
- await click('.s-title [aria-label="اتفرج مع صحابك"]');await at('host');await fill('.s-host input','كريم');await sleep(2500);shot('setup');await click('.s-host form .main');await at('room');
+ await click('.s-title [aria-label="المشاهدة مع الأصدقاء"]');await at('host');await fill('.s-host input','كريم');await sleep(2500);shot('setup');await click('.s-host form .main');await at('room');
  report.film=await until('the film on the phone',async()=>{const f=await own();report.last=f;return !f.paused&&f.t>2&&f;},45000);await sleep(1500);shot('room');
- await click('.s-room [aria-label="ادعي حد"]');await sleep(1500);shot('invite');
+ await click('.s-room [aria-label="دعوة صديق"]');await sleep(1500);shot('invite');
  report.code=await phone.run(()=>document.querySelector('.sheet .code')?.width>200);
  const url=cloud.invitation();await phone.run(()=>document.querySelector('.sheet header .round').click());
  pages.push(chrome(9335,url));guest=await pageOf(9335,p=>p.url.startsWith(cloud.url));await until('the page of the guest',()=>guest.run(()=>!!document.querySelector('input')&&document.readyState==='complete'));await sleep(1500);

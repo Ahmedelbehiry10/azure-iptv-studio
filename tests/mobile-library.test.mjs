@@ -7,7 +7,7 @@ const c=await import(data(file('mobile/www/catalog.js').replace("'./shared/nova-
 const java=n=>file(`mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/${n}.java`);
 
 test('the name of a film is freed from what sellers write round it',()=>{
- for(const [raw,title,year,height] of [['EN - The Last Harbor (2024) [4K]','The Last Harbor','2024',2160],['AR | ليل المدينة (2025) FHD','ليل المدينة','2025',1080],['Glass Mountain - 2018','Glass Mountain','2018',0],['1917 (2019)','1917','2019',0],['It','It','',0],['','من غير اسم','',0]]){
+ for(const [raw,title,year,height] of [['EN - The Last Harbor (2024) [4K]','The Last Harbor','2024',2160],['AR | ليل المدينة (2025) FHD','ليل المدينة','2025',1080],['Glass Mountain - 2018','Glass Mountain','2018',0],['1917 (2019)','1917','2019',0],['It','It','',0],['','بدون اسم','',0]]){
   const n=c.neat(raw);assert.equal(n.title,title,raw);assert.equal(n.year,year,raw);assert.equal(n.height,height,raw);}
  assert.equal(c.neat('Paper Boats مدبلج').dub,'مدبلج');
 });
@@ -59,7 +59,7 @@ test('a question to the reader beside the page never covers the number that its 
 });
 test('the film fills the screen without losing a part of the picture, and only lying down',()=>{
  const p=java('Player'),w=file('mobile/www/watch.js');assert.match(p,/RESIZE_MODE_FILL/);assert.doesNotMatch(p,/RESIZE_MODE_ZOOM/);assert.match(w,/\{fill:fill&&wide\(\)\}/);
- assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/القناة اللي قبلها/);
+ assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/القناة السابقة/);
 });
 test('every reason that a television gives has words on the phone, and the page never tells it the subscription',()=>{
  const w=file('mobile/www/watch.js'),far=w.slice(w.indexOf('FAR={'),w.indexOf('};',w.indexOf('FAR={'))),t=java('Tv');

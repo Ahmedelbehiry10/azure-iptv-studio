@@ -8,7 +8,7 @@ export function safeTitle(value){
 export function drawCode(ctx,url,left,top,size){
  const rows=matrix(url);
  const unit=Math.floor(size/(rows.length+8));
- if(unit<2)throw Error('رمز الدعوة كبير جدًا');
+ if(unit<2)throw Error('رمز الدعوة كبير جدا');
  const pad=Math.floor((size-rows.length*unit)/2);
  ctx.fillStyle='#fff';ctx.fillRect(left,top,size,size);
  ctx.fillStyle='#071326';
@@ -19,11 +19,11 @@ export function drawCode(ctx,url,left,top,size){
 export function ticket(root,url,title,source,online){
  const section=document.createElement('details');
  section.className='partyTicket';
- section.innerHTML=`<summary>بطاقة دعوة تتبعت صورة</summary>
+ section.innerHTML=`<summary>بطاقة دعوة ترسل كصورة</summary>
  <canvas width="1200" height="630" aria-label="دعوة مشاهدة خاصة"></canvas>
  <input type="text" maxlength="55" aria-label="عنوان السهرة">
  <input type="file" hidden accept="image/jpeg,image/webp,image/png">
- <button type="button">اختيار بوستر</button><button type="button">حفظ البطاقة PNG</button>
+ <button type="button">اختيار ملصق</button><button type="button">حفظ البطاقة PNG</button>
  <small></small>`;
  root.prepend(section);
  const canvas=section.querySelector('canvas'),ctx=canvas.getContext('2d'),field=section.querySelector('[type=text]'),file=section.querySelector('[type=file]');
@@ -47,9 +47,9 @@ export function ticket(root,url,title,source,online){
   ctx.fillText('INFINITY   /   WATCH PARTY',52,76);
   ctx.direction='rtl';ctx.textAlign='right';ctx.fillStyle='white';ctx.font='bold 52px sans-serif';
   ctx.fillText(safeTitle(field.value),725,176,665);
-  ctx.font='bold 36px sans-serif';ctx.fillText('مستنيينك في السهرة',725,337,335);
+  ctx.font='bold 36px sans-serif';ctx.fillText('ننتظرك في السهرة',725,337,335);
   ctx.fillStyle='#f0d39a';ctx.font='28px sans-serif';ctx.fillText('امسح الرمز للانضمام',725,406,320);
-  ctx.fillStyle='#d8cdb9';ctx.font='24px sans-serif';ctx.fillText(online?'دعوة خاصة عبر الإنترنت':'على نفس الشبكة المحلية',725,507,325);
+  ctx.fillStyle='#d8cdb9';ctx.font='24px sans-serif';ctx.fillText(online?'دعوة خاصة عبر الإنترنت':'على الشبكة المحلية نفسها',725,507,325);
   drawCode(ctx,url,52,250,330);
  }
  async function poster(input){
@@ -66,7 +66,7 @@ export function ticket(root,url,title,source,online){
    }
    if(seq!==revision){next.close?.();return}
    image?.close?.();image=next;note.textContent='';paint();
-  }catch{if(seq===revision)note.textContent='تعذّر استخدام البوستر. اختر صورة محلية حتى ٨ ميجابايت.'}
+  }catch{if(seq===revision)note.textContent='تعذر استخدام الملصق. اختر صورة محلية حتى ٨ ميغابايت.'}
  }
  field.oninput=paint;choose.onclick=()=>file.click();
  file.onchange=()=>{if(file.files[0])poster(file.files[0])};

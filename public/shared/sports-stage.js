@@ -14,13 +14,13 @@ export function sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league
   function line(m){
     // Names in another script than the sentence keep their own direction, and do not pull the score with them.
     const own=s=>'\u2068'+s+'\u2069',a=own(who(m.home)),b=own(who(m.away)),[x,y]=m.score,values={a,b,x,y,t:clock(m.start),when:dayName(m.start),n:m.minute};let words;
-    if(m.state==='live'&&x!=null&&y!=null)words=fill(L(x===y?'{a} و{b} متعادلين {x} - {y}.':'{a} متقدم {x} - {y} على {b}.'),x<y?{...values,a:b,b:a,x:y,y:x}:values)+(m.minute?' '+fill(L('الدقيقة {n}.'),values):'');
-    else if(m.state==='over'&&x!=null&&y!=null)words=fill(L('{a} و{b} خلصوا {x} - {y}.'),values);
-    else words=fill(L(m.state==='live'?'{a} و{b} بيلعبوا دلوقتي.':'{a} و{b}، {when} الساعة {t}.'),values);
-    const tv=tvOf(m)[0];if(tv)words+=' '+fill(L(!tv.sure&&!tv.fixed?'المتوقع يكون على {c}، ولسه ماتأكدش.':tv.group||tv.choices.length?'هتلاقيه على {c}.':'على {c}، بس القناة دي مش ظاهرة في اشتراكك.'),{c:own(tv.group&&tv.fixed?tv.group.name:tv.name)});
+    if(m.state==='live'&&x!=null&&y!=null)words=fill(L(x===y?'{a} و{b} متعادلان {x} - {y}.':'{a} متقدم {x} - {y} على {b}.'),x<y?{...values,a:b,b:a,x:y,y:x}:values)+(m.minute?' '+fill(L('الدقيقة {n}.'),values):'');
+    else if(m.state==='over'&&x!=null&&y!=null)words=fill(L('{a} و{b} انتهت {x} - {y}.'),values);
+    else words=fill(L(m.state==='live'?'{a} و{b} يلعبان الآن.':'{a} و{b}، {when} الساعة {t}.'),values);
+    const tv=tvOf(m)[0];if(tv)words+=' '+fill(L(!tv.sure&&!tv.fixed?'المتوقع أن تنقلها {c}، ولم يتأكد ذلك بعد.':tv.group||tv.choices.length?'تجدها على {c}.':'على {c}، لكن هذه القناة غير ظاهرة في اشتراكك.'),{c:own(tv.group&&tv.fixed?tv.group.name:tv.name)});
     return words;
   }
-  function greeting(){const h=new Date().getHours(),live=facts.live||0,soon=facts.soon||0;return L(h>=5&&h<12?'صباح الخير.':'مساء الخير.')+' '+fill(L(live?'شغال دلوقتي: {n}، ولسه جاي النهارده: {m}.':soon?'لسه جاي النهارده: {m}.':'دي أقرب المباريات.'),{n:live,m:soon})+' ';}
+  function greeting(){const h=new Date().getHours(),live=facts.live||0,soon=facts.soon||0;return L(h>=5&&h<12?'صباح الخير.':'مساء الخير.')+' '+fill(L(live?'يعرض الآن: {n}، وبقي اليوم: {m}.':soon?'بقي اليوم: {m}.':'هذه أقرب المباريات.'),{n:live,m:soon})+' ';}
   /** Words come one after the other, as they are said. */
   function say(words,strong=false){
     words=words.replace(/(\d) - (\d)/g,'$1\u00a0-\u00a0$2');    if(words===spoken)return;spoken=words;const p=$('.sp-line');p.classList.toggle('is-strong',strong);if(still()){p.textContent=words;return;}
@@ -30,7 +30,7 @@ export function sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league
   function count(){
     const m=now(),box=$('.sp-clock');if(!m||el.hidden)return;let html;
     if(m.state==='live')html=`<b class="sp-score" dir="ltr"><i>${m.score[rtl()?1:0]??0}</i><em>-</em><i>${m.score[rtl()?0:1]??0}</i></b><small class="sp-now">${m.minute?`<bdi>${m.minute}′</bdi>`:e(/استراحة/.test(m.said)?L('استراحة'):L('مباشر'))}</small>`;
-    else{const u=untilStart(m.start-Date.now());html=u.over?`<b>${e(L('بتبدأ دلوقتي'))}</b>`:`<small>${e(L('فاضل على البداية'))}</small><b class="sp-left" dir="ltr">${u.days?`<i>${u.days}</i><em>${e(L('يوم'))}</em>`:''}<i>${u.clock}</i></b>`;}
+    else{const u=untilStart(m.start-Date.now());html=u.over?`<b>${e(L('تبدأ الآن'))}</b>`:`<small>${e(L('متبقي على البداية'))}</small><b class="sp-left" dir="ltr">${u.days?`<i>${u.days}</i><em>${e(L('يوم'))}</em>`:''}<i>${u.clock}</i></b>`;}
     if(box.dataset.was!==html){box.dataset.was=html;box.innerHTML=html;}
   }
   async function picture(m){
@@ -44,8 +44,8 @@ export function sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league
   function draw(fresh=false){
     const m=now();el.hidden=!m;if(!m){run();return;}at=m.id;const day=`${dayName(m.start)} ${clock(m.start)}`,html=[`<bdi>${e(who(m.home))}</bdi><i>–</i><bdi>${e(who(m.away))}</bdi>`,[league(m.league),day,m.ground].filter(Boolean).map(x=>`<span dir="auto">${e(x)}</span>`).join(''),channel(m),
       list.length>1?list.map(x=>`<button type="button" data-sp="front" data-id="${e(x.id)}" aria-pressed="${x.id===at}" aria-label="${e(who(x.home)+' - '+who(x.away))}">${badge(x.home)}<b>${x.state==='live'?`<u></u>${x.score.every(n=>n!=null)?`<bdi dir="ltr">${rtl()?x.score[1]+'-'+x.score[0]:x.score[0]+'-'+x.score[1]}</bdi>`:''}`:e(clock(x.start))}</b>${badge(x.away)}</button>`).join(''):'',
-      [L('إيه الماتشات الشغالة دلوقتي؟'),L('ماتشات بكرة'),fill(L('شغّل ماتش {a}'),{a:who(m.home)})].map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('')],key=html.join('\n');
-    if(key!==drawn){drawn=key;['.sp-pair','.sp-meta','.sp-foot','.sp-line-up','.sp-says'].forEach((s,i)=>{const n=$(s);if(n.dataset.was===html[i])return;n.dataset.was=html[i];const f=n.contains(document.activeElement)?document.activeElement.dataset.id:'';n.innerHTML=html[i];if(f)n.querySelector(`[data-id="${CSS.escape(f)}"]`)?.focus({preventScroll:true});});$('.sp-line-up').setAttribute('aria-label',L('المباريات'));const v=$('.sp-voice');v.lastChild.textContent=L('كلّم المساعد');}
+      [L('ما المباريات الجارية الآن؟'),L('مباريات الغد'),fill(L('تشغيل المباراة {a}'),{a:who(m.home)})].map(q=>`<button type="button" data-talk-say="${e(q)}">${e(q)}</button>`).join('')],key=html.join('\n');
+    if(key!==drawn){drawn=key;['.sp-pair','.sp-meta','.sp-foot','.sp-line-up','.sp-says'].forEach((s,i)=>{const n=$(s);if(n.dataset.was===html[i])return;n.dataset.was=html[i];const f=n.contains(document.activeElement)?document.activeElement.dataset.id:'';n.innerHTML=html[i];if(f)n.querySelector(`[data-id="${CSS.escape(f)}"]`)?.focus({preventScroll:true});});$('.sp-line-up').setAttribute('aria-label',L('المباريات'));const v=$('.sp-voice');v.lastChild.textContent=L('التحدث إلى المساعد');}
     say((greeted?'':greeting())+line(m));if(fresh&&!still())for(const s of ['.sp-pair','.sp-meta','.sp-clock'])$(s).animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],{duration:520,easing:'cubic-bezier(.16,.8,.3,1)'});
     count();void picture(m);run();
   }
@@ -62,5 +62,5 @@ export function sportsStage({escape:e,icon,label:L,lang,clock,dayName,who,league
     update(matches,{order,teams}={}){const t=Date.now(),end=new Date().setHours(24,0,0,0);facts={live:matches.filter(m=>m.state==='live').length,soon:matches.filter(m=>m.state==='soon'&&m.start>t&&m.start<end).length};const was=now();list=inFront(matches,{order,teams,now:t});if(was&&!list.some(m=>m.id===was.id)&&matches.some(m=>m.id===was.id&&m.pinned))list=[was,...list];draw();},
     show(m){greeted=true;if(!list.some(x=>x.id===m.id))list=[m,...list].slice(0,7);at=m.id;draw(true);},
     /** A goal: that match comes to the front at once. */
-    goal(m){this.show(m);const words=fill(L('جووول! {a} {x} - {y} {b}.'),{a:'\u2068'+who(m.home)+'\u2069',b:'\u2068'+who(m.away)+'\u2069',x:m.score[0],y:m.score[1]});say(words,true);core.burst();if(!still())$('.sp-clock').animate([{transform:'scale(1)'},{transform:'scale(1.22)',offset:.25},{transform:'scale(1)'}],{duration:900,easing:'cubic-bezier(.2,.9,.3,1)'});turn();}};
+    goal(m){this.show(m);const words=fill(L('هدف! {a} {x} - {y} {b}.'),{a:'\u2068'+who(m.home)+'\u2069',b:'\u2068'+who(m.away)+'\u2069',x:m.score[0],y:m.score[1]});say(words,true);core.burst();if(!still())$('.sp-clock').animate([{transform:'scale(1)'},{transform:'scale(1.22)',offset:.25},{transform:'scale(1)'}],{duration:900,easing:'cubic-bezier(.2,.9,.3,1)'});turn();}};
 }

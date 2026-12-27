@@ -41,7 +41,7 @@ public class WireTest {
             try {
                 Wire w = new Wire(door.accept());
                 try {
-                    return w.answer(TV, "الصالة", new Wire.House() {
+                    return w.answer(TV, "غرفة المعيشة", new Wire.House() {
                         @Override
                         public String code() {
                             return code;
@@ -85,7 +85,7 @@ public class WireTest {
         assertArrayEquals(a.kept, b.kept);
         assertTrue(b.fresh);
         assertEquals("Pixel", b.name);
-        assertEquals("الصالة", a.name);
+        assertEquals("غرفة المعيشة", a.name);
         String big = "ف".repeat(700000);
         CompletableFuture<Void> sent = CompletableFuture.runAsync(() -> {
             try {

@@ -30,14 +30,14 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
   async function openDrive(){
     const state=await request('/api/drive/status');
     if(state.connected){trail=[{id:'root',name:'Google Drive'}];return browse();}
-    showPicker('Google Drive',`<p>${txt('سجّل الدخول بحساب Google لتصفح الفيديوهات وحفظ نسخة للمشاهدة دون إنترنت.')}</p>${btn('connect','تسجيل الدخول بحساب Google')}`);
+    showPicker('Google Drive',`<p>${txt('سجل الدخول بحساب Google لتصفح الفيديوهات وحفظ نسخة للمشاهدة دون إنترنت.')}</p>${btn('connect','تسجيل الدخول بحساب Google')}`);
   }
   function cloudView(){
-    const list=cloudRows.map((f,i)=>`<li><span>${icon(f.folder?'list':'film')}</span><strong dir="auto">${e(f.name)}</strong>${f.folder?btn('cloud-folder','فتح',`data-row="${i}"`):btn('cloud-save',importing.has(f.id)?'جارٍ الحفظ':'حفظ على الجهاز',`data-row="${i}" ${importing.has(f.id)?'disabled':''}`)}</li>`).join('');
+    const list=cloudRows.map((f,i)=>`<li><span>${icon(f.folder?'list':'film')}</span><strong dir="auto">${e(f.name)}</strong>${f.folder?btn('cloud-folder','فتح',`data-row="${i}"`):btn('cloud-save',importing.has(f.id)?'جار الحفظ':'حفظ على الجهاز',`data-row="${i}" ${importing.has(f.id)?'disabled':''}`)}</li>`).join('');
     showPicker('Google Drive',`<div class="cloud-path">${trail.map((t,i)=>`<button type="button" data-offline="crumb" data-row="${i}">${e(t.name)}</button>`).join(' / ')}</div><ul class="cloud-files">${list||`<li>${txt('هذا المجلد فارغ')}</li>`}</ul>${next?btn('cloud-more','عرض المزيد'):''}<footer>${btn('disconnect','فصل الحساب')}</footer>`);
   }
   async function browse(more=false){
-    const rev=++revision,where=trail.at(-1);showPicker('Google Drive',`<p role="status">${txt('جاري التحميل…')}</p>`);
+    const rev=++revision,where=trail.at(-1);showPicker('Google Drive',`<p role="status">${txt('جار التحميل…')}</p>`);
     const data=await request('/api/drive/files?'+new URLSearchParams({parent:where.id,page:more?next:''}));if(rev!==revision||!document.querySelector('#libraryPicker').open)return;
     cloudRows=more?[...cloudRows,...data.rows]:data.rows;next=data.next;cloudView();
   }
@@ -49,7 +49,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
     if(action==='bulk-save'||action==='bulk-confirm'){node.disabled=true;try{await post('/api/offline/manage',{action:action==='bulk-save'?'move-many':'remove-many',ids:[...selected],folder:document.querySelector('#bulkFolder')?.value||''});selected.clear();closePicker();await reload();}finally{node.disabled=false;}return;}
     if(action==='open-folder'){selected.clear();folder=node.dataset.folder||'';return reload();}
     if(action==='drive')return openDrive();
-    if(action==='upload'&&r){const state=await request('/api/drive/status');return showPicker('رفع إلى Google Drive',`<h3 dir="auto">${e(r.name)}</h3><p>${txt('سيُحفظ الفيديو في مجلد Infinity Studio داخل حسابك.')}</p>${state.upload?`<p>${txt('حساب الرفع')} <bdi>${e(state.uploadAccount||label('الحساب الذي اخترته للرفع'))}</bdi></p>`:''}${btn(state.upload?'upload-start':'upload-authorize',state.upload?'بدء الرفع':'اختيار حساب Google للرفع',`data-id="${e(id)}"`)} ${state.upload?btn('upload-authorize','تغيير حساب الرفع',`data-id="${e(id)}"`):''}`);}
+    if(action==='upload'&&r){const state=await request('/api/drive/status');return showPicker('رفع إلى Google Drive',`<h3 dir="auto">${e(r.name)}</h3><p>${txt('سيحفظ الفيديو في مجلد Infinity Studio داخل حسابك.')}</p>${state.upload?`<p>${txt('حساب الرفع')} <bdi>${e(state.uploadAccount||label('الحساب الذي اخترته للرفع'))}</bdi></p>`:''}${btn(state.upload?'upload-start':'upload-authorize',state.upload?'بدء الرفع':'اختيار حساب Google للرفع',`data-id="${e(id)}"`)} ${state.upload?btn('upload-authorize','تغيير حساب الرفع',`data-id="${e(id)}"`):''}`);}
     if(action==='upload-cancel'){await request('/api/drive/upload/'+node.dataset.job,{method:'DELETE'});return;}
     if(action==='upload-authorize'&&r){
       if(!window.novaDesktop?.driveConnect)throw Error(label('افتح نسخة ويندوز لإدارة الملفات'));
@@ -64,7 +64,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
       if(transfers.has(job.id))return;transfers.set(job.id,true);
       try{while(true){const st=await request('/api/drive/upload/'+job.id),el=document.querySelector('#driveTransfer');const active=el?.dataset.job===job.id&&document.querySelector('#libraryPicker').open;
        if(active){const value=st.total?Math.floor(100*st.bytes/st.total):0;el.value=value;document.querySelector('#drivePercent').textContent=value+'%';}
-       if(st.state!=='uploading'){const message=st.state==='done'?label(st.existing?'النسخة موجودة في Google Drive':'اكتمل الرفع إلى Google Drive'):st.message||label('أُلغي الرفع');if(active)showPicker('Google Drive',`<p role="status">${e(message)}</p>`);else notify(message+' '+r.name);break;}await new Promise(done=>setTimeout(done,500));}
+       if(st.state!=='uploading'){const message=st.state==='done'?label(st.existing?'النسخة موجودة في Google Drive':'اكتمل الرفع إلى Google Drive'):st.message||label('ألغي الرفع');if(active)showPicker('Google Drive',`<p role="status">${e(message)}</p>`);else notify(message+' '+r.name);break;}await new Promise(done=>setTimeout(done,500));}
       }finally{transfers.delete(job.id);}
       }finally{node.disabled=false;}return;
     }
@@ -76,7 +76,7 @@ export function offlineBrowser({request,escape:e,label,icon,showPicker,closePick
     if(action==='remove-confirm'){await post('/api/offline/manage',{action:'remove',id});await reload();closePicker();return;}
     if(action==='connect'){
       if(!window.novaDesktop?.driveConnect)throw Error(label('افتح نسخة ويندوز لإدارة الملفات'));pendingAuth=true;
-      showPicker('Google Drive',`<p role="status">${txt('أكمل تسجيل الدخول في المتصفح ثم ارجع للتطبيق.')}</p>`);
+      showPicker('Google Drive',`<p role="status">${txt('أكمل تسجيل الدخول في المتصفح ثم ارجع إلى التطبيق.')}</p>`);
       try{await window.novaDesktop.driveConnect();if(document.querySelector('#libraryPicker').open)return await openDrive();}finally{pendingAuth=false;}
     }
     if(action==='cloud-folder'){const f=cloudRows[Number(node.dataset.row)];trail.push({id:f.id,name:f.name});return browse();}

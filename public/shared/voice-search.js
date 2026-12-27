@@ -46,12 +46,12 @@ export function installVoiceSearch({input,button,selector,status,label,language,
    }s.turn=nextTurn(s);
  }
  async function stop(s){if(s.done)return;s.done=true;release(s);state('busy');completeTurn(s);await s.chain;
-   if(session===s){finish(s,s.lastQuery?'':s.failure||'لم أسمع كلامًا واضحًا. حاول مرة أخرى.');input.focus();}
+   if(session===s){finish(s,s.lastQuery?'':s.failure||'لم أسمع كلاما واضحا. حاول مرة أخرى.');input.focus();}
  }
  button.addEventListener('click',async()=>{
    if(session){if(session.capturing&&!session.done)stop(session);else cancel();return;}
    if(!api?.voiceArm||!navigator.mediaDevices?.getUserMedia||!window.AudioContext){note('البحث الصوتي متاح في تطبيق ويندوز');return;}
-   const s={captureAbort:new AbortController(),lang:selector.value,sequence:0,clock:0,displayed:0,lastQuery:'',chain:Promise.resolve(),pending:0,noise:.003};s.turn=nextTurn(s);session=s;state('opening');note('جاري فتح الميكروفون…');
+   const s={captureAbort:new AbortController(),lang:selector.value,sequence:0,clock:0,displayed:0,lastQuery:'',chain:Promise.resolve(),pending:0,noise:.003};s.turn=nextTurn(s);session=s;state('opening');note('جار فتح الميكروفون…');
    try{
      // Start a silent context during the click so a slow permission prompt does not consume the user gesture.
      try{s.ctx=new AudioContext({sinkId:{type:'none'},latencyHint:'interactive'});}
@@ -61,7 +61,7 @@ export function installVoiceSearch({input,button,selector,status,label,language,
      const stream=await openMicrophone();
      if(session!==s){stream.getTracks().forEach(t=>t.stop());return;}
      s.stream=stream;
-     if(armed?.mode==='realtime'){state('listen');note('جاري الاتصال بالمحادثة الصوتية المباشرة…');s.chat=conversation(stream,{offer:sdp=>api.voiceOffer(sdp,s.lang),search,note,end:msg=>finish(s,msg)});
+     if(armed?.mode==='realtime'){state('listen');note('جار الاتصال بالمحادثة الصوتية المباشرة…');s.chat=conversation(stream,{offer:sdp=>api.voiceOffer(sdp,s.lang),search,note,end:msg=>finish(s,msg)});
        try{await s.chat.start();return;}catch(err){if(session!==s)return;s.chat.close();s.chat=null;s.fallback=String(err.message||'تعذر الاتصال').split('Error: ').at(-1);}
      }
      let silent=0;
@@ -73,7 +73,7 @@ export function installVoiceSearch({input,button,selector,status,label,language,
        if(!s.pending&&turn.last>=7&&turn.last-turn.sent>=7&&(n-turn.last>=3||turn.last-turn.sent>=18)){turn.sent=turn.last;decode(s,turn,Math.min(n,turn.last+3),true);}
      },()=>{if(session===s)finish(s,'انقطع اتصال الميكروفون');});
      if(session!==s)return;
-     s.capturing=true;state('listen');note(s.fallback?s.fallback+' التعرّف المحلي شغّال':'اتكلم، وتقدر تكمل طلبك لحد ما تضغط الميكروفون تاني');
+     s.capturing=true;state('listen');note(s.fallback?s.fallback+' يعمل التعرف المحلي الآن.':'تحدث، وتابع طلبك حتى تضغط الميكروفون مرة أخرى');
      s.timer=setTimeout(()=>stop(s),120000);
    }catch(e){finish(s,s.chat?String(e.message||'تعذر الاتصال بخدمة المحادثة الصوتية').split('Error: ').at(-1):e.name==='NotAllowedError'?'اسمح للتطبيق باستخدام الميكروفون من إعدادات ويندوز':'تعذر تشغيل الميكروفون');}
  });

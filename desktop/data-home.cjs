@@ -32,18 +32,18 @@ const touched = from => Math.max(0, ...USER.map(n => path.join(from.user, n)).co
 /** Gives the folder to use. The first time, what earlier versions kept is copied into it; the originals stay as they are. */
 function dataHome({ home, appData, exe = '', room = dir => { const s = fs.statfsSync(dir); return s.bavail * s.bsize; }, busy = running, clock = Date.now }) {
   const root = path.join(home, NAME), at = dir => ({ root: dir, user: path.join(dir, 'App'), data: path.join(dir, 'Library') });
-  const here = note(root), old = 'فيه نسخة قديمة من التطبيق شغالة (ممكن تكون جنب الساعة). اقفلها وافتح النسخة دي تاني علشان ننقل بياناتك.';
+  const here = note(root), old = 'توجد نسخة قديمة من التطبيق قيد التشغيل، ربما بجوار الساعة. أغلقها ثم أعد فتح هذه النسخة لننقل بياناتك.';
   // Copied but not opened yet, and the earlier app was used since: the copy is made anew, so that nothing is left behind.
   const waiting = here?.checked === false && here.from && fs.existsSync(here.from.data);
   if (waiting && busy(here.from.user)) throw problem('running', old);
   if (here?.again || waiting && touched(here.from) > here.at && !busy(at(root).user)) fs.rmSync(root, { recursive: true, force: true }); else if (here) return at(root);
-  if (fs.existsSync(root) && fs.readdirSync(root).length) throw problem('taken', 'الفولدر ' + root + ' فيه ملفات مش بتاعة Infinity Studio. انقلها وافتح التطبيق تاني.');
+  if (fs.existsSync(root) && fs.readdirSync(root).length) throw problem('taken', 'المجلد ' + root + ' يحتوي على ملفات لا تخص Infinity Studio. انقلها ثم أعد فتح التطبيق.');
   const from = earlier({ home, appData });
   if (from && busy(from.user)) throw problem('running', old);
   const temp = root + '.new', next = at(temp);
   try { fs.mkdirSync(temp); } catch (error) {
     if (error.code !== 'EEXIST') throw error;
-    if (clock() - fs.statSync(temp).mtimeMs < 2 * MINUTE) throw problem('moving', 'بننقل بياناتك دلوقتي. افتح التطبيق تاني بعد دقيقة.');
+    if (clock() - fs.statSync(temp).mtimeMs < 2 * MINUTE) throw problem('moving', 'جار نقل بياناتك. أعد فتح التطبيق بعد دقيقة.');
     fs.rmSync(temp, { recursive: true, force: true }); fs.mkdirSync(temp);
   }
   try {
@@ -56,12 +56,12 @@ function dataHome({ home, appData, exe = '', room = dir => { const s = fs.statfs
       const places = from.user.startsWith(path.join(home, BEFORE) + path.sep) ? [from.data] : [from.data, beside, exe && path.join(path.dirname(exe), FOLDER)].filter(p => p && fs.existsSync(p));
       for (const n of INDEX) { const best = places.map(p => path.join(p, n)).filter(f => fs.existsSync(f)).sort((a, b) => age(b) - age(a))[0]; if (best) bases.push([best, path.join(next.data, n)]); }
       const need = jobs.reduce((n, [f]) => n + weight(f), 0) + bases.reduce((n, [f]) => n + weight(f) + weight(f + '-wal'), 0);
-      if (room(home) < need + 200 * 1024 * 1024) throw problem('space', 'محتاجين ' + Math.ceil(need / 1e6 + 200) + ' ميجا فاضية على ' + path.parse(home).root + ' علشان ننقل بياناتك.');
+      if (room(home) < need + 200 * 1024 * 1024) throw problem('space', 'يلزم توفير ' + Math.ceil(need / 1e6 + 200) + ' م.ب على ' + path.parse(home).root + ' لنقل بياناتك.');
       for (const [a, b] of jobs) fs.cpSync(a, b, { recursive: true, filter: src => path.basename(src) !== 'LOCK' });
       for (const [a, b] of bases) copyDatabase(a, b);
     }
     // `checked` turns true once the keys were opened from here.
-    fs.writeFileSync(path.join(temp, NOTE), JSON.stringify({ about: 'Infinity Studio: كل بياناتك. متمسحش الفولدر ده.', at: clock(), checked: !from, ...(from ? { from } : {}) }));
+    fs.writeFileSync(path.join(temp, NOTE), JSON.stringify({ about: 'Infinity Studio: كل بياناتك. لا تحذف هذا المجلد.', at: clock(), checked: !from, ...(from ? { from } : {}) }));
     if (fs.existsSync(root)) fs.rmdirSync(root);
     fs.renameSync(temp, root);
   } catch (error) { fs.rmSync(temp, { recursive: true, force: true }); throw error; }

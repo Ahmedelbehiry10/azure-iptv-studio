@@ -18,14 +18,14 @@ export function normalizeProjects(input) {
 export function upsertProject(projects, input) {
   const entries=normalizeProjects(projects);
   const rows=normalizeSelection(input?.rows);
-  if (!rows.length) throw new Error('اختار عناصر للقائمة قبل الحفظ');
+  if (!rows.length) throw new Error('اختر عناصر للقائمة قبل الحفظ');
   const name=String(input?.name || '').trim().slice(0,90);
   if (!name) throw new Error('اكتب اسم القائمة');
   const id=String(input?.id || '').slice(0,100);
-  if (!id) throw new Error('القائمة تحتاج معرّفًا');
+  if (!id) throw new Error('القائمة تحتاج معرفا');
   const updatedAt=Date.now();
   const next=[{id,name,updatedAt,rows},...entries.filter(p=>p.id!==id)];
-  if (next.length > MAX_PROJECTS) throw new Error(`أقصى عدد ${MAX_PROJECTS} قائمة؛ احذف قائمة قديمة أولًا`);
+  if (next.length > MAX_PROJECTS) throw new Error(`أقصى عدد ${MAX_PROJECTS} قائمة؛ احذف قائمة قديمة أولا`);
   return next;
 }
 /** A new playlist, which may still be empty. */
@@ -33,7 +33,7 @@ export function addProject(projects,{id,name,rows=[]}) {
   const clean=String(name||'').trim().slice(0,90);
   if (!clean) throw new Error('اكتب اسم القائمة');
   const kept=normalizeProjects(projects).filter(p=>p.id!==id);
-  if (kept.length >= MAX_PROJECTS) throw new Error(`أقصى عدد ${MAX_PROJECTS} قائمة؛ احذف قائمة قديمة أولًا`);
+  if (kept.length >= MAX_PROJECTS) throw new Error(`أقصى عدد ${MAX_PROJECTS} قائمة؛ احذف قائمة قديمة أولا`);
   return [{id:String(id).slice(0,100),name:clean,updatedAt:Date.now(),rows:normalizeSelection(rows)},...kept];
 }
 /** The titles of one playlist, which keeps its place among the others. */
@@ -51,8 +51,8 @@ export function exportProject(project) {
 }
 export function importProject(json,id) {
   const raw=typeof json==='string'?JSON.parse(json):json;
-  if (raw?.application!=='NOVA Playlist Studio'||raw.version!==1) throw new Error('الملف ده مش نسخة احتياطية لقائمة تشغيل');
+  if (raw?.application!=='NOVA Playlist Studio'||raw.version!==1) throw new Error('هذا الملف ليس نسخة احتياطية لقائمة تشغيل');
   const project=normalizeProjects([raw.project])[0];
-  if (!project || !project.rows.length) throw new Error('الملف فاضي أو مش سليم');
+  if (!project || !project.rows.length) throw new Error('الملف فارغ أو غير صالح');
   return { ...project, id:String(id||project.id).slice(0,100), updatedAt:Date.now() };
 }

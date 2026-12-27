@@ -21,27 +21,27 @@ const logo=()=>{const i=new Image();i.className='logo';i.alt='Infinity Studio';i
 /** The picture of the evening comes with the invitation as plain letters. */
 function poster(art){if(!art)return;try{const u=URL.createObjectURL(new Blob([Uint8Array.from(atob(art),c=>c.charCodeAt(0))],{type:'image/jpeg'}));html.style.setProperty('--art',`url("${u}")`);body.classList.add('has-art');delete film.querySelector('i').dataset.hall;}catch{}}
 /** The end, or a room that is not there. */
-function stop(title,text,again='ارجع للسهرة'){
+function stop(title,text,again='العودة إلى السهرة'){
  if(over)return;over=true;live?.close();live=null;line?.close();line=null;video.srcObject=null;video.hidden=true;shell.awake(false);body.classList.remove('is-bare');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
  const low=el('div','low');low.append(el('h1','',title),el('p','soft',text),button('main',again,'',()=>location.reload()));S.invite.replaceChildren(top(),low);go('invite');
 }
-const lost=()=>stop('السهرة قفلت','صاحبها أنهاها، أو النت قطع عندك');
+const lost=()=>stop('انتهت السهرة','أنهاها صاحبها، أو انقطع اتصالك');
 function paintSeat(){
  const a=about,f=el('form','tick g'),facts=el('div','facts'),name=el('div','name'),h=el('h1','',a.title||a.place||'سهرة خاصة'),had=S.seat.querySelector('input')?.value;h.dir='auto';name.append(h);
- for(const [k,v] of [['صاحب السهرة',a.host||'اللي دعاك'],['الغرفة',a.place||'سهرة خاصة'],['موجودين',a.count||'']])if(v!==''){const x=el('span','',k),b=el('b','',v);b.dir='auto';x.append(b);facts.append(x);}
+ for(const [k,v] of [['صاحب السهرة',a.host||'صاحب الدعوة'],['الغرفة',a.place||'سهرة خاصة'],['حاضرون',a.count||'']])if(v!==''){const x=el('span','',k),b=el('b','',v);b.dir='auto';x.append(b);facts.append(x);}
  const label=el('label','','اسمك في الغرفة'),input=el('input');Object.assign(input,{value:had??me.name,maxLength:32,placeholder:'اكتب اسمك',autocomplete:'nickname',enterKeyHint:'go'});label.append(input);
- const pick=el('div','pick'),b=button('main','ادخل السهرة','',()=>{});pick.append(el('p','soft','اختار كرسيك'),seats(me.avatar,k=>{me.avatar=k;save('me',me);}));b.type='submit';f.noValidate=true;f.append(facts,el('div','cut'),label,pick,b);appDoor(f,token);
+ const pick=el('div','pick'),b=button('main','دخول السهرة','',()=>{});pick.append(el('p','soft','اختر مقعدك'),seats(me.avatar,k=>{me.avatar=k;save('me',me);}));b.type='submit';f.noValidate=true;f.append(facts,el('div','cut'),label,pick,b);appDoor(f,token);
  f.onsubmit=async e=>{
-  e.preventDefault();me.name=input.value.trim();if(!me.name){input.focus();return note('اكتب اسمك الأول');}save('me',me);b.disabled=true;input.blur();video.muted=false;
-  try{await line.join({name:me.name,avatar:me.avatar});}catch(err){b.disabled=false;return note(err.status===429||err.status===409?'طلبك مستني الموافقة. جرّب كمان شوية':'الدعوة مش متاحة، أو السهرة خلصت');}sit();
+  e.preventDefault();me.name=input.value.trim();if(!me.name){input.focus();return note('اكتب اسمك أولا');}save('me',me);b.disabled=true;input.blur();video.muted=false;
+  try{await line.join({name:me.name,avatar:me.avatar});}catch(err){b.disabled=false;return note(err.status===429||err.status===409?'طلبك بانتظار الموافقة. أعد المحاولة بعد قليل':'الدعوة غير متاحة، أو انتهت السهرة');}sit();
  };
  S.seat.replaceChildren(top(),name,f);
 }
 
 /* ---- the room ---- */
 function sit(){
- live=room({root:S.room,video,line,pref,left:()=>stop('خرجت من السهرة','الدعوة لسه معاك لو حبيت ترجع'),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
-  if(what==='full')full();if(what==='chat')chat();if(what==='tall'){const on=now!=='fill'||bare();if(bare())chat(true);go(on?'fill':'room');}if(what==='vote')vote();if(what==='small'){closeSheet();video.requestPictureInPicture?.().catch(()=>note('المتصفح ده مش بيسمح بالنافذة الصغيرة'));}
+ live=room({root:S.room,video,line,pref,left:()=>stop('غادرت السهرة','دعوتك ما زالت صالحة إن أردت العودة'),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
+  if(what==='full')full();if(what==='chat')chat();if(what==='tall'){const on=now!=='fill'||bare();if(bare())chat(true);go(on?'fill':'room');}if(what==='vote')vote();if(what==='small'){closeSheet();video.requestPictureInPicture?.().catch(()=>note('هذا المتصفح لا يدعم النافذة الصغيرة'));}
   if(what==='state'){if(v.look)wear(v.look);if(v.title||v.place)document.title=v.title||v.place;video.hidden=!(v.film&&video.srcObject&&video.videoWidth);}
  }});shell.awake(true);fit();go('room');
 }
@@ -50,7 +50,7 @@ function show(s){
  // A browser may refuse sound before a touch: the picture starts at once, and the first touch brings the sound.
  video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});const loud=()=>{for(const k of ['pointerdown','keydown'])removeEventListener(k,loud,true);video.muted=false;video.play().catch(()=>{});hear.hidden=true;};hear.hidden=false;for(const k of ['pointerdown','keydown'])addEventListener(k,loud,true);});
 }
-const hear=button('hear g','المس الشاشة عشان الصوت يشتغل','',()=>{});hear.hidden=true;$('#tops').append(hear);
+const hear=button('hear g','المس الشاشة لتشغيل الصوت','',()=>{});hear.hidden=true;$('#tops').append(hear);
 video.addEventListener('loadedmetadata',()=>{if(live?.state?.film)video.hidden=false;live?.middle();});
 function chat(on=bare()){body.classList.toggle('is-bare',!on);if(!on)document.activeElement?.blur?.();live?.chatMoved();live?.wake();}
 /* Full screen. The whole page goes, so the room stays round the film. An iPhone lets only the film itself go. */
@@ -60,13 +60,13 @@ async function full(){
  if(!html.requestFullscreen){
   if(html.webkitRequestFullscreen){if(document.webkitFullscreenElement)document.webkitExitFullscreen();else html.webkitRequestFullscreen();return;}
   // Held upright the film goes alone, by the player of the phone. On its side the room already has the whole screen.
-  if(innerWidth>innerHeight)return chat();try{video.webkitEnterFullscreen();}catch{chat(false);}return void note('لو عايز الشات معاك، لف الموبايل بالعرض من غير ما تدوس هنا');
+  if(innerWidth>innerHeight)return chat();try{video.webkitEnterFullscreen();}catch{chat(false);}return void note('لإبقاء المحادثة ظاهرة، أدر الهاتف أفقيا دون الضغط هنا');
  }
- try{await html.requestFullscreen({navigationUI:'hide'});}catch{return note('المتصفح رفض ملء الشاشة');}
+ try{await html.requestFullscreen({navigationUI:'hide'});}catch{return note('رفض المتصفح ملء الشاشة');}
  if(phone()){if(now==='fill')go('room');if(!bare()){hid=true;chat(false);}await screen.orientation?.lock?.('landscape').catch(()=>{});}
 }
 for(const k of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(k,()=>{
- const on=!!(document.fullscreenElement||document.webkitFullscreenElement),b=S.room.querySelector('.line .full');if(b){b.innerHTML=icon(on?'less':'full');b.setAttribute('aria-label',on?'اخرج من ملء الشاشة':'شاشة كاملة');}
+ const on=!!(document.fullscreenElement||document.webkitFullscreenElement),b=S.room.querySelector('.line .full');if(b){b.innerHTML=icon(on?'less':'full');b.setAttribute('aria-label',on?'إنهاء ملء الشاشة':'ملء الشاشة');}
  if(!on){screen.orientation?.unlock?.();if(hid){hid=false;if(bare())chat(true);}}live?.wake();
 });
 // The player of an iPhone stops the film when it is shut.
@@ -74,8 +74,8 @@ video.addEventListener('webkitendfullscreen',()=>setTimeout(()=>{if(live?.state?
 addEventListener('resize',()=>{if(now==='fill'&&wide())go('room');});
 /** A moderator writes the names that the room votes on. */
 function vote(){
- sheet('نتفرج على إيه بعده؟',box=>{const f=el('form','ask-link'),b=button('main','ابدأ التصويت','',()=>{}),all=Array.from({length:5},(_,k)=>{const i=el('input');i.maxLength=80;i.dir='auto';i.placeholder=k<2?'اسم فيلم أو مسلسل':'واحد كمان لو تحب';i.setAttribute('aria-label',`الاختيار ${k+1}`);return i;}),names=()=>[...new Set(all.map(i=>i.value.trim()).filter(Boolean))];
-  b.type='submit';b.disabled=true;f.noValidate=true;f.oninput=()=>{b.disabled=names().length<2;};f.append(...all,b);f.onsubmit=e=>{e.preventDefault();line.social({op:'openVote',options:names()}).then(()=>note('التصويت بدأ'),()=>note('ما اتبعتتش. جرّب تاني'));closeSheet();};box.append(el('p','soft','اكتب من ٢ لـ ٥'),f);});
+ sheet('ماذا نشاهد بعده؟',box=>{const f=el('form','ask-link'),b=button('main','بدء التصويت','',()=>{}),all=Array.from({length:5},(_,k)=>{const i=el('input');i.maxLength=80;i.dir='auto';i.placeholder=k<2?'اسم فيلم أو مسلسل':'خيار آخر إن أردت';i.setAttribute('aria-label',`الاختيار ${k+1}`);return i;}),names=()=>[...new Set(all.map(i=>i.value.trim()).filter(Boolean))];
+  b.type='submit';b.disabled=true;f.noValidate=true;f.oninput=()=>{b.disabled=names().length<2;};f.append(...all,b);f.onsubmit=e=>{e.preventDefault();line.social({op:'openVote',options:names()}).then(()=>note('بدأ التصويت'),()=>note('تعذر الإرسال. أعد المحاولة'));closeSheet();};box.append(el('p','soft','اكتب من ٢ إلى ٥'),f);});
 }
 
 /* ---- the mouse and the keys of a computer ---- */
@@ -96,6 +96,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hi
 addEventListener('pagehide',()=>{if(!moving&&live){line?.close();over=true;}});addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 if(token)line=enter(invite,{film:show,lost,move:()=>{moving=true;}});
 fit();paintSeat();
-if(!line)stop('الرابط ده ناقص','اطلب من صاحبك يبعته تاني','جرّب تاني');
-else if(seat)line.resume().then(()=>{sit();note('الرابط مؤمّن. افتح المايك من الغرفة');},()=>stop('السهرة مش مستنياك هنا','ارجع للرابط اللي وصلك وادخل منه','جرّب تاني'));
-else line.peek().then(a=>{if(live)return;about=a;wear(a.look);poster(a.art);if(a.away)return stop('مش واصلين للسهرة','راجع الإنترنت، أو اتأكد إن السهرة لسه مفتوحة','جرّب تاني');if(!S.seat.contains(document.activeElement))paintSeat();});
+if(!line)stop('هذا الرابط ناقص','اطلب من صديقك إرساله مجددا','أعد المحاولة');
+else if(seat)line.resume().then(()=>{sit();note('الرابط آمن. شغل الميكروفون من الغرفة');},()=>stop('لا توجد سهرة هنا','افتح الرابط الذي وصلك وادخل منه','أعد المحاولة'));
+else line.peek().then(a=>{if(live)return;about=a;wear(a.look);poster(a.art);if(a.away)return stop('تعذر الوصول إلى السهرة','تحقق من الإنترنت، ومن أن السهرة ما زالت مفتوحة','أعد المحاولة');if(!S.seat.contains(document.activeElement))paintSeat();});

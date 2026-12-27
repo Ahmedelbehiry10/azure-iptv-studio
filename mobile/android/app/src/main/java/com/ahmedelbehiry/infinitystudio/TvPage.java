@@ -72,19 +72,19 @@ final class TvPage implements Tv.Screen, Relay.Page {
         if (!Relay.near(InetAddress.getByName(ask.peer), d.local, d.bits)) return false;
         boolean post = "POST".equals(ask.method), get = "GET".equals(ask.method);
         if (get && "/".equals(ask.path)) {
-            html(out, 200, "<h1>Infinity Studio</h1><form method=post action=/pair><label>Code &middot; الكود <input name=code maxlength=6 inputmode=numeric autofocus style=\"font-size:32px;width:6em\"></label> <button style=\"font-size:28px\">OK</button></form>");
+            html(out, 200, "<h1>Infinity Studio</h1><form method=post action=/pair><label>Code &middot; الرمز <input name=code maxlength=6 inputmode=numeric autofocus style=\"font-size:32px;width:6em\"></label> <button style=\"font-size:28px\">OK</button></form>");
             return true;
         }
         if (post && "/pair".equals(ask.path)) {
             synchronized (this) {
                 int n = tries.merge(ask.peer, 1, Integer::sum);
                 if (!h.guest.isEmpty() && !h.guest.equals(ask.peer) || n > 8 || wrong > 40) {
-                    html(out, 429, "<h1>Closed &middot; مقفول</h1>");
+                    html(out, 429, "<h1>Closed &middot; مغلق</h1>");
                     return true;
                 }
                 if (!new String(ask.body, StandardCharsets.UTF_8).replaceAll("\\D", "").equals(code)) {
                     wrong++;
-                    html(out, 403, "<h1>Wrong code &middot; الكود غلط</h1><a style=\"color:#fff\" href=\"/\">Back &middot; رجوع</a>");
+                    html(out, 403, "<h1>Wrong code &middot; رمز غير صحيح</h1><a style=\"color:#fff\" href=\"/\">Back &middot; رجوع</a>");
                     return true;
                 }
                 h.guest = ask.peer;

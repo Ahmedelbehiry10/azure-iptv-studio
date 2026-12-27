@@ -11,19 +11,19 @@ export function tvRemote({art=()=>'',host,request,icon,text,escape:e,toast,onCha
   const can=a=>info?.can?.includes(a),call=(action,value)=>request('/api/tv/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,value})});
   const button=(act,name,ic,cls='')=>`<button type="button" class="tv-key ${cls}" data-tv-key="${act}" aria-label="${e(name)}" title="${e(name)}">${icon(ic)}</button>`;
   function build(){
-    el=document.createElement('section');el.id='tvRemote';el.setAttribute('aria-label',text('ريموت التلفزيون','TV remote'));
+    el=document.createElement('section');el.id='tvRemote';el.setAttribute('aria-label',text('التحكم بالتلفاز','TV remote'));
     el.innerHTML=`<img class="tv-back" alt="" hidden><div class="tv-show"><span class="hub-set is-on" aria-hidden="true"><span class="hub-screen"><img alt="" referrerpolicy="no-referrer"><i></i></span></span><span class="tv-waves" aria-hidden="true"><i></i><i></i><i></i></span></div><div class="tv-card"><p class="tv-where">${icon(typeInfo(info.type).icon)}<span></span></p><h2 dir="auto"></h2><p class="tv-phase" role="status"></p>
-      <div class="tv-line" dir="ltr"><span data-tv-now>0:00</span><input type="range" min="0" max="1000" value="0" step="1" aria-label="${e(text('مكان المشاهدة','Position'))}"><span data-tv-all></span></div>
-      <div class="tv-keys" dir="ltr">${button('previous',text('السابق','Previous'),'prev')}${button('back',text('10 ثواني لورا','Back 10 seconds'),'back10')}${button('toggle',text('تشغيل أو إيقاف مؤقت','Play or pause'),'pause','is-main')}${button('forward',text('10 ثواني لقدام','Forward 10 seconds'),'fwd10')}${button('next',text('التالي','Next'),'next')}</div>
+      <div class="tv-line" dir="ltr"><span data-tv-now>0:00</span><input type="range" min="0" max="1000" value="0" step="1" aria-label="${e(text('موضع المشاهدة','Position'))}"><span data-tv-all></span></div>
+      <div class="tv-keys" dir="ltr">${button('previous',text('السابق','Previous'),'prev')}${button('back',text('10 ثوان للخلف','Back 10 seconds'),'back10')}${button('toggle',text('تشغيل أو إيقاف مؤقت','Play or pause'),'pause','is-main')}${button('forward',text('10 ثوان للأمام','Forward 10 seconds'),'fwd10')}${button('next',text('التالي','Next'),'next')}</div>
       <div class="tv-sound" dir="ltr">${button('mute',text('كتم الصوت','Mute'),'volume')}<input type="range" min="0" max="100" value="50" aria-label="${e(text('صوت التلفزيون','TV volume'))}">${button('captions',text('الترجمة','Subtitles'),'captions')}</div>
-      <div class="tv-end"><button type="button" class="btn btn-primary" data-tv-key="here">${e(text('كمّل على الكمبيوتر','Continue on the computer'))}</button><button type="button" class="btn btn-ghost" data-tv-key="devices">${e(text('تلفزيون تاني','Another TV'))}</button></div></div>`;
+      <div class="tv-end"><button type="button" class="btn btn-primary" data-tv-key="here">${e(text('المتابعة على الحاسوب','Continue on the computer'))}</button><button type="button" class="btn btn-ghost" data-tv-key="devices">${e(text('تلفاز آخر','Another TV'))}</button></div></div>`;
     const src=art(),pictures=el.querySelectorAll('img');for(const i of pictures){if(!src){i.remove();continue;}i.onerror=()=>i.remove();i.src=src;i.hidden=false;}
     const [line,sound]=el.querySelectorAll('input');
     line.addEventListener('input',()=>{dragging=true;el.querySelector('[data-tv-now]').textContent=clock(line.value/1000*(now?.duration||0));});
     line.addEventListener('change',()=>{dragging=false;void act('seek',line.value/1000*(now?.duration||0));});
     sound.addEventListener('change',()=>void act('volume',Number(sound.value)));
     el.addEventListener('click',ev=>{const k=ev.target.closest('[data-tv-key]')?.dataset.tvKey;if(!k)return;
-      if(k==='here')void end();else if(k==='devices')onDevices();else if(k==='next'||k==='previous'){if(!onStep(k==='next'?1:-1))toast(text('مفيش حاجة تانية في الاتجاه ده','There is nothing in that direction'));}
+      if(k==='here')void end();else if(k==='devices')onDevices();else if(k==='next'||k==='previous'){if(!onStep(k==='next'?1:-1))toast(text('لا يوجد شيء آخر في هذا الاتجاه','There is nothing in that direction'));}
       else if(k==='captions'){captions=!captions;void act('captions',captions);}else if(k==='mute')void act('mute',!now?.muted);else if(k==='toggle')void act(now?.phase==='paused'?'play':'pause');else void act('seek',place()+(k==='back'?-10:10));});
     host.append(el);
   }
@@ -31,8 +31,8 @@ export function tvRemote({art=()=>'',host,request,icon,text,escape:e,toast,onCha
   function draw(){
     if(!el||!info)return;const q=s=>el.querySelector(s),[line,sound]=el.querySelectorAll('input'),live=!now?.duration,set=(n,v)=>{if(n.textContent!==v)n.textContent=v;};
     const phase=now?.phase||'loading';if(el.dataset.phase!==phase)el.dataset.phase=phase;line.style.setProperty('--at',(now?.duration?place()/now.duration*100:0).toFixed(1)+'%');
-    set(q('.tv-where span'),text('شغال على ','Playing on ')+info.device);set(q('h2'),info.title||'');
-    set(q('.tv-phase'),!now?text('التلفزيون ده مش بيقول هو فين، والتحكم فيه من الريموت بتاعه.','This television does not tell where it is. Use its own remote.'):now.phase==='paused'?text('متوقف مؤقتًا','Paused'):now.phase==='playing'?(info.converted?text('بيتحوّل لصيغة التلفزيون وهو شغال','Converted for the TV while it plays'):''):text('لحظة…','One moment…'));
+    set(q('.tv-where span'),text('يعرض على ','Playing on ')+info.device);set(q('h2'),info.title||'');
+    set(q('.tv-phase'),!now?text('لا يعلن هذا التلفاز موضع التشغيل، ويتم التحكم به من جهازه.','This television does not tell where it is. Use its own remote.'):now.phase==='paused'?text('متوقف مؤقتا','Paused'):now.phase==='playing'?(info.converted?text('يحول إلى صيغة التلفاز أثناء العرض','Converted for the TV while it plays'):''):text('لحظة…','One moment…'));
     q('.tv-line').hidden=live||!now;if(!dragging&&now?.duration){line.value=String(Math.round(place()/now.duration*1000));set(q('[data-tv-now]'),clock(place()));set(q('[data-tv-all]'),clock(now.duration));}line.disabled=!can('seek');
     for(const [k,a] of [['back','seek'],['forward','seek'],['toggle','pause'],['mute','mute'],['captions','captions']])q(`[data-tv-key=${k}]`).hidden=!can(a)||a==='seek'&&live;
     sound.hidden=!can('volume');if(document.activeElement!==sound&&Number.isFinite(now?.volume))sound.value=String(now.volume);
@@ -52,7 +52,7 @@ export function tvRemote({art=()=>'',host,request,icon,text,escape:e,toast,onCha
   function over(phase,why){const last=now;close();if(phase==='ended')onEnded(last);else{onStopped(last,phase);if(phase==='lost')toast(why||text('انقطع الاتصال بالتلفزيون','The TV is no longer connected'),true);}}
   /** Orders are shown at once, and corrected by what the television says. */
   async function act(action,value){
-    if(!info)return false;if(!can(action)){toast(text('التلفزيون ده مش بيدعم الأمر ده','This TV does not support that'),true);return false;}
+    if(!info)return false;if(!can(action)){toast(text('لا يدعم هذا التلفاز هذا الأمر','This TV does not support that'),true);return false;}
     const mine=serial,n=++asking;if(action==='seek')value=Math.max(0,Math.min((now?.duration||value+2)-2,value));
     if(now){now={...now,position:action==='seek'?value:place(),...(action==='play'?{phase:'playing'}:action==='pause'?{phase:'paused'}:action==='volume'?{volume:value,muted:false}:action==='mute'?{muted:value}:{})};at=Date.now();onChange(now);draw();}
     try{const r=await call(action,value);if(mine===serial&&n===asking&&['seek','captions'].includes(action))take({...r,now:r.now&&action==='seek'?{...r.now,position:value}:r.now});return true;}

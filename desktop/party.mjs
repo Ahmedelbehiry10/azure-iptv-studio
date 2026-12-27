@@ -29,7 +29,7 @@ export async function partyNetworks(){return lanIPs(await routeIP())}
 export function lanIP(){return lanIPs()[0]?.address}
 export async function createParty(ip,certificate){
  if(ip===undefined)ip=(await partyNetworks())[0]?.address;
- if(!ip)throw Error('اتصل بشبكة محلية خاصة أولاً');
+ if(!ip)throw Error('اتصل بشبكة محلية خاصة أولا');
  const files=new Map(await Promise.all(GUEST.map(async p=>[p,await readFile(new URL('../'+guestFile(p),import.meta.url))])));
  const guests=new Map(),invite=key(),owner=key(),expires=Date.now()+4*3600000;
  const social=socialRoom(guests);
@@ -60,7 +60,7 @@ export async function createParty(ip,certificate){
     // Any number of guests may come. One device may only have two requests waiting for the host.
     if([...guests.values()].filter(g=>g.ip===ip&&!g.admitted).length>=2)return reply(429);
     const id=key();
-    guests.set(id,{epoch:0,avatar,name:String(name||'ضيف').slice(0,32),last:Date.now(),joined:Date.now(),ip});
+    guests.set(id,{epoch:0,avatar,name:String(name||'إضافة').slice(0,32),last:Date.now(),joined:Date.now(),ip});
     return reply(200,{id,secure});
    }
    if(action==='peek'&&token===invite)return reply(200,social.peek());

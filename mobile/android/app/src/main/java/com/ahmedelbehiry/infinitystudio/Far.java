@@ -189,7 +189,7 @@ final class Far {
                 byte[] id = it.getAttributes().get("id"), name = it.getAttributes().get("name");
                 String who = id == null ? "" : new String(id, StandardCharsets.UTF_8);
                 if (who.matches("[0-9a-f]{12}") && it.getHost() != null) try {
-                    found.put(who, new JSONObject().put("id", who).put("name", name == null ? "التليفزيون" : new String(name, StandardCharsets.UTF_8)).put("host", it.getHost().getHostAddress()).put("port", it.getPort()));
+                    found.put(who, new JSONObject().put("id", who).put("name", name == null ? "التلفاز" : new String(name, StandardCharsets.UTF_8)).put("host", it.getHost().getHostAddress()).put("port", it.getPort()));
                 } catch (JSONException impossible) {
                     throw new IllegalStateException(impossible);
                 }

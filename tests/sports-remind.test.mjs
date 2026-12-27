@@ -8,7 +8,7 @@ async function made(list,teams=['الأهلي']){
 }
 test('a favourite team is told of once, at the chosen time, also by the next run of the app',async()=>{
   const m=match('fg1','الأهلي','زد',NOW+40*MIN),{s,make,r,end}=await made([m,match('fg2','المقاولون','إنبي',NOW+5*MIN)]);
-  assert.deepEqual(await r.due(),[]);s.now+=25*MIN;const [n,...rest]=await r.due();assert.equal(rest.length,0);assert.deepEqual([n.kind,n.id,n.left],['before','fg1',15]);assert.match(n.heading,/الأهلي وزد كمان 15 دقيقة/);assert.match(n.body,/On Sport/);
+  assert.deepEqual(await r.due(),[]);s.now+=25*MIN;const [n,...rest]=await r.due();assert.equal(rest.length,0);assert.deepEqual([n.kind,n.id,n.left],['before','fg1',15]);assert.match(n.heading,/الأهلي وزد بعد 15 دقيقة/);assert.match(n.body,/On Sport/);
   assert.deepEqual(await r.due(),[]);assert.deepEqual(await make().due(),[]);
   s.list=[{...m,start:m.start+60*MIN}];s.now+=61*MIN;assert.equal((await r.due()).length,1,'a match that was moved is told of again');await end();
 });
@@ -22,7 +22,7 @@ test('nothing is said of a match that is off, unsure, over or long begun',async(
 });
 test('goals and the end are told while somebody keeps asking; a goal taken back is not',async()=>{
   const m=match('1','الأهلي','زد',NOW-40*MIN,{state:'live',score:[0,0]}),{s,r,end}=await made([m]);assert.deepEqual(await r.due(),[]);assert.equal(s.asked,1);
-  s.list=[{...m,score:[0,1],minute:41}];let [n]=await r.due();assert.deepEqual([n.kind,n.side],['goal',1]);assert.equal(n.heading,'جووول! زد');assert.equal(n.body,'الأهلي 0 - 1 زد · الدقيقة 41');
+  s.list=[{...m,score:[0,1],minute:41}];let [n]=await r.due();assert.deepEqual([n.kind,n.side],['goal',1]);assert.equal(n.heading,'هدف! زد');assert.equal(n.body,'الأهلي 0 - 1 زد · الدقيقة 41');
   s.list=[{...m,score:[0,0]}];assert.deepEqual(await r.due(),[]);s.list=[{...m,state:'over',score:[1,0]}];assert.deepEqual((await r.due()).map(n=>n.kind),['goal','over']);assert.deepEqual(await r.due(),[]);
   await r.set({goals:false});s.list=[m];await r.due();s.list=[{...m,score:[3,0]}];assert.deepEqual(await r.due(),[]);await end();
 });
@@ -36,6 +36,6 @@ test('the task is written only when something changed, and taken away at the end
   assert.equal(task.wanted(['x','--open-match=fg1']),'fg1');await rm(dir,{recursive:true,force:true});
 });
 test('the same match has one sign, and a request for a reminder is understood',()=>{
-  assert.equal(signOf(match('a','الأهلي','زد',NOW)),signOf(match('b','الاهلي','زد',NOW+30*MIN)));for(const q of ['فكّرني بماتش الأهلي','نبهني قبل ماتش الأهلي','remind me of the Ahly match'])assert.equal(sportsRequest(q)?.remind,true,q);assert.equal(sportsRequest('فكّرني بماتش الأهلي').text,'اهلي');assert.equal(sportsRequest('ماتشات النهارده').remind,false);
+  assert.equal(signOf(match('a','الأهلي','زد',NOW)),signOf(match('b','الاهلي','زد',NOW+30*MIN)));for(const q of ['فكّرني بماتش الأهلي','نبهني قبل ماتش الأهلي','remind me of the Ahly match'])assert.equal(sportsRequest(q)?.remind,true,q);assert.equal(sportsRequest('فكّرني بماتش الأهلي').text,'اهلي');assert.equal(sportsRequest('مباريات اليوم').remind,false);
   assert.match(wordsOf({...match('1','Ahly','Zed',NOW+5*MIN),kind:'before'},'en',NOW).heading,/Ahly v Zed in 5 minutes/);
 });

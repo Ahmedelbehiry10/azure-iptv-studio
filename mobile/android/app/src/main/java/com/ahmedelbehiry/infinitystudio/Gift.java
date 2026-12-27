@@ -179,8 +179,8 @@ final class Gift implements Relay.Page {
         boolean tv = tv() != null;
         String key = "display:inline-block;margin:.6em 0;padding:.7em 1.4em;border-radius:2em;background:#f0cf94;color:#1c1208;text-decoration:none;font-weight:bold", small = "color:#f0cf94";
         String page = "<!doctype html><html dir=rtl lang=ar><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Infinity Studio</title><body style=\"background:#0b0806;color:#fff;font:26px/1.7 sans-serif;margin:5%\"><h1>Infinity Studio</h1>"
-                + "<a autofocus style=\"" + key + "\" href=\"" + (tv ? TV : OWN) + "\">نزّل التطبيق &middot; Download</a><p>لما ينزل، افتح الملف ووافق على التثبيت. لتليفزيونات وبوكسات أندرويد بس.</p>"
-                + (tv ? "<p>لو التليفزيون رفض يثبّته: <a style=\"" + small + "\" href=\"" + OWN + "\">نزّل النسخة التانية</a>. الريموت فيها مش بيحرّك التطبيقات التانية.</p>" : "") + "</body></html>";
+                + "<a autofocus style=\"" + key + "\" href=\"" + (tv ? TV : OWN) + "\">تنزيل التطبيق &middot; Download</a><p>بعد التنزيل، افتح الملف ووافق على التثبيت. لأجهزة أندرويد فقط.</p>"
+                + (tv ? "<p>إذا رفض التلفاز تثبيته: <a style=\"" + small + "\" href=\"" + OWN + "\">نزل النسخة الأخرى</a>. لا يتحكم الهاتف فيها بالتطبيقات الأخرى.</p>" : "") + "</body></html>";
         Relay.say(out, 200, "text/html; charset=utf-8", page.getBytes(StandardCharsets.UTF_8), Map.of("X-Content-Type-Options", "nosniff"), head);
         return true;
     }

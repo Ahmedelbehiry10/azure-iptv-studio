@@ -31,7 +31,7 @@ test('lobby readiness, host-only countdown, cancellation and server clock',()=>{
 
 test('chat limit, throttling, reactions and no history before admission',()=>{
  let time=10;
- const a={name:'مضيف مزيف'},b={name:'ضيف'};
+ const a={name:'مضيف مزيف'},b={name:'إضافة'};
  const room=socialRoom(new Map([['a',a],['b',b]]),()=>time);
  room.admit(a);
  room.act({op:'chat',text:'early'});

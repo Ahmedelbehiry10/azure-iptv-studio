@@ -129,6 +129,6 @@ public final class Follow extends JobService {
         NotificationManager say = getSystemService(NotificationManager.class);
         say.createNotificationChannel(new NotificationChannel(ROOM, "حلقات جديدة", NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent open = PendingIntent.getActivity(this, 9, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        say.notify(number, new Notification.Builder(this, ROOM).setSmallIcon(R.drawable.play).setContentTitle(name).setContentText(n == 1 ? "نزلت حلقة جديدة" : n == 2 ? "نزلت حلقتين جداد" : "نزل " + n + (n < 11 ? " حلقات جديدة" : " حلقة جديدة")).setContentIntent(open).setAutoCancel(true).build());
+        say.notify(number, new Notification.Builder(this, ROOM).setSmallIcon(R.drawable.play).setContentTitle(name).setContentText(n == 1 ? "صدرت حلقة جديدة" : n == 2 ? "صدرت حلقتان جديدتان" : "صدر " + n + (n < 11 ? " حلقات جديدة" : " حلقة جديدة")).setContentIntent(open).setAutoCancel(true).build());
     }
 }

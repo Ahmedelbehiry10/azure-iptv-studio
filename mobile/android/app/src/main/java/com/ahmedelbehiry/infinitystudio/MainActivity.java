@@ -180,7 +180,7 @@ public final class MainActivity extends Activity {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) open();
         else {
             TextView old = new TextView(this);
-            old.setText("حدّث «Android System WebView» من متجر بلاي، وافتح التطبيق تاني");
+            old.setText("حدث «Android System WebView» من متجر Google Play، ثم أعد فتح التطبيق");
             old.setTextColor(Color.WHITE);
             old.setTextSize(18);
             old.setPadding(60, 200, 60, 60);
@@ -883,7 +883,7 @@ public final class MainActivity extends Activity {
         boolean playing = film.optBoolean("playing");
         all.add(key("play", 1, playing ? R.drawable.pause : R.drawable.play, playing ? "إيقاف" : "تشغيل"));
         String mic = film.optString("mic");
-        if (!mic.isEmpty()) all.add(key("mic", 2, "on".equals(mic) ? R.drawable.mic : R.drawable.mic_off, "on".equals(mic) ? "اقفل المايك" : "افتح المايك"));
+        if (!mic.isEmpty()) all.add(key("mic", 2, "on".equals(mic) ? R.drawable.mic : R.drawable.mic_off, "on".equals(mic) ? "إيقاف الميكروفون" : "تشغيل الميكروفون"));
         made.setActions(all);
         // A window of the phone that asks something is no reason to shrink.
         if (Build.VERSION.SDK_INT >= 31) made.setAutoEnterEnabled(leaves()).setSeamlessResizeEnabled(true);

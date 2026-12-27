@@ -132,7 +132,7 @@ function runHelper(binary,args,{signal,onLink,timeout=30000}={}){
     const child=spawn(binary,args,{stdio:['ignore','pipe','pipe'],windowsHide:true});
     let tail='',opened=false,settled=false;
     const timer=setTimeout(()=>{child.kill();done(Error('انتهت مهلة Google Drive'));},timeout);timer.unref?.();
-    const abort=()=>{child.kill();done(Error('أُلغي ربط Google Drive'));};
+    const abort=()=>{child.kill();done(Error('ألغي ربط Google Drive'));};
     function done(error){if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);error?reject(error):resolve();}
     signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
     child.on('error',()=>done(Error('تعذر تشغيل أداة تسجيل الدخول إلى Google Drive')));

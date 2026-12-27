@@ -15,7 +15,7 @@ function tvScreens({screen,window:win,tell=()=>{},settle=350}){
     }finally{moving=false;}
   }
   async function move(id){
-    const w=alive(),to=screen.getAllDisplays().find(d=>d.id===Number(id));if(!w||!to)throw Error('الشاشة دي مش موصلة دلوقتي');
+    const w=alive(),to=screen.getAllDisplays().find(d=>d.id===Number(id));if(!w||!to)throw Error('هذه الشاشة غير متصلة الآن');
     stop();if(!home)home={display:mine(),bounds:w.getNormalBounds(),full:w.isFullScreen(),max:w.isMaximized()};
     on=to.id;await place(w,to.bounds,true,false);say();return view();
   }

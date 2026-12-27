@@ -105,7 +105,7 @@ export async function playDLNA(device,media,{retryDelay=700}={}){
      else if(action==='seek'){await seek(value);last={...last,position:value};moved=true;}
      else if(action==='volume'&&render){await sound('SetVolume',{DesiredVolume:Math.round(value)});volume=Math.round(value);}
      else if(action==='mute'&&render){await sound('SetMute',{DesiredMute:value?1:0});muted=Boolean(value);}
-     else throw Error('التلفزيون ده مش بيدعم الأمر ده');
+     else throw Error('لا يدعم هذا التلفاز هذا الأمر');
    },
    async state(){
      const now=tag(await soap(device,'GetTransportInfo',{}),'CurrentTransportState');
@@ -155,7 +155,7 @@ export function playCast(device,media,{connect=tls.connect}={}){
          async control(action,value){
            if(action==='play'||action==='pause')ask({type:action==='play'?'PLAY':'PAUSE'});else if(action==='seek'){ask({type:'SEEK',currentTime:value});if(now)now={...now,at:Date.now(),position:value};}
            else if(action==='volume'||action==='mute'){if(closed)throw Error('انقطع الاتصال بالتلفزيون');send(dest,'receiver',{type:'SET_VOLUME',volume:action==='volume'?{level:value/100}:{muted:Boolean(value)},requestId:++request});}
-           else if(action==='captions'&&canMark)ask({type:'EDIT_TRACKS_INFO',activeTrackIds:value?[media.tracks[0].trackId]:[]});else throw Error('التلفزيون ده مش بيدعم الأمر ده');
+           else if(action==='captions'&&canMark)ask({type:'EDIT_TRACKS_INFO',activeTrackIds:value?[media.tracks[0].trackId]:[]});else throw Error('لا يدعم هذا التلفاز هذا الأمر');
          },
          async state(){
            if(over)return {phase:over,position:now?.position,duration:now?.duration,volume,muted};if(closed)throw Error('انقطع الاتصال بالتلفزيون');

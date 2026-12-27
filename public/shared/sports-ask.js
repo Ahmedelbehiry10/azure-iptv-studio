@@ -3,7 +3,7 @@
 const DAY=864e5,two=n=>String(n).padStart(2,'0');
 export const plainWords=s=>String(s||'').normalize('NFKD').replace(/[\u064b-\u065f\u0670\u0640\u0300-\u036f]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const bare=w=>w.replace(/^(?:وال|بال|لل|ال)(?=.{3})/,'');
-const EMPTY=new Set('ده دا دي this that فكرني فكريني ذكرني نبهني قبل بماتش بماتشات بمباراه بمباريات بمباره remind about before ماتش ماتشات مباراه مباريات مباره لقاء فريق نادي ضد مع و في على اللي الي بتاع بتاعه بكره بكرا النهارده النهاردا انهارده اليوم امبارح دلوقتي الان الاسبوع اسبوع الشهر شهر شغل شغلي شغللي افتح هات هاتلي وريني عاوز عايز اتفرج تفرج ايه ايه مين امتي الساعه نتيجه نتايج نتائج كام قناه قنوات جدول مواعيد ميعاد موعد مباشر شغاله شغال بيلعب بيلعبوا هيلعب يلعب كوره الكوره كره القدم لو سمحت من فضلك يا match matches game games vs v versus and the of on in is are at today tonight tomorrow now live week month play show watch open me my what which who when time score result results channel fixtures football please against yesterday matchs quels quel en ce moment aujourd hui demain partita partite quali oggi ora adesso domani partido partidos que hay ahora hoy manana'.split(' ').flatMap(w=>[w,bare(w)]));
+const EMPTY=new Set('ما هي هذه هذا الغد امس ارني اخبرني غد غدا الان جاريه قادمه تاليه موعد موعدها ده دا دي this that فكرني فكريني ذكرني نبهني قبل بماتش بماتشات بمباراه بمباريات بمباره remind about before ماتش ماتشات مباراه مباريات مباره لقاء فريق نادي ضد مع و في على اللي الي بتاع بتاعه بكره بكرا النهارده النهاردا انهارده اليوم امبارح دلوقتي الان الاسبوع اسبوع الشهر شهر شغل شغلي شغللي افتح هات هاتلي وريني عاوز عايز اتفرج تفرج ايه ايه مين امتي الساعه نتيجه نتايج نتائج كام قناه قنوات جدول مواعيد ميعاد موعد مباشر شغاله شغال بيلعب بيلعبوا هيلعب يلعب كوره الكوره كره القدم لو سمحت من فضلك يا match matches game games vs v versus and the of on in is are at today tonight tomorrow now live week month play show watch open me my what which who when time score result results channel fixtures football please against yesterday matchs quels quel en ce moment aujourd hui demain partita partite quali oggi ora adesso domani partido partidos que hay ahora hoy manana'.split(' ').flatMap(w=>[w,bare(w)]));
 /** The words of a request that name a team or a competition. */
 export const wantedWords=text=>plainWords(text).split(' ').filter(w=>w&&!EMPTY.has(w)&&!EMPTY.has(bare(w))&&!/^\d{1,2}$/.test(w)).map(bare);
 export const dayOf=(ms,add=0)=>{const d=new Date(ms);return new Date(d.getFullYear(),d.getMonth(),d.getDate()+add).getTime();};
@@ -42,11 +42,11 @@ const SPORT=/(?:^|\s)(?:ب|بال|ال)?(?:ماتش|ماتشات|مباراه|م
 /** A plain request about matches, understood without any model. null when it is not one. */
 export function sportsRequest(q){
   const t=plainWords(q);if(!SPORT.test(t))return null;
-  const when=/بكره|بكرا|tomorrow|demain|domani|manana/.test(t)?'tomorrow':/امبارح|yesterday/.test(t)?'yesterday':/اسبوع|week/.test(t)?'week':/شهر|month/.test(t)?'month':/دلوقتي|الان|شغال|(?:^| )(?:now|live|moment|ora|adesso|ahora)(?= |$)/.test(t)?'live':'';
+  const when=/بكره|بكرا|(?:^| )(?:ال)?غدا?(?= |$)|tomorrow|demain|domani|manana/.test(t)?'tomorrow':/امبارح|(?:^| )(?:ال)?امس(?= |$)|yesterday/.test(t)?'yesterday':/اسبوع|week/.test(t)?'week':/شهر|month/.test(t)?'month':/دلوقتي|الان|شغال|جاريه|(?:^| )(?:now|live|moment|ora|adesso|ahora)(?= |$)/.test(t)?'live':'';
   return {remind:/^(?:فكرني|فكريني|ذكرني|نبهني|remind|rappelle|ricordami|recuerdame)(?=\s|$)/.test(t),when,text:wantedWords(q).join(' '),result:/نتيجه|نتايج|نتائج|score|result/.test(t),play:/^(?:شغل\S*|افتح|عاوز اتفرج|عايز اتفرج|play|watch|open)(?=\s|$)/.test(t)};
 }
 /** Minutes counted as Arabic says them. */
-export const minutesAr=s=>s.replace(/(^|\D)(\d+) دقيقة/g,(_,p,n)=>p+(n==='1'?'دقيقة':n==='2'?'دقيقتين':n>=3&&n<=10?n+' دقايق':n+' دقيقة'));
+export const minutesAr=s=>s.replace(/(^|\D)(\d+) دقيقة/g,(_,p,n)=>p+(n==='1'?'دقيقة':n==='2'?'دقيقتين':n>=3&&n<=10?n+' دقائق':n+' دقيقة'));
 export const fill=(line,values)=>minutesAr(line.replace(/\{(\w+)\}/g,(_,k)=>values[k]??''));
 
 // --- the tables and the trees of the cups
@@ -81,6 +81,6 @@ export function treeText(rounds,{who,team='',roundName=x=>x}){
 }
 /** A plain request about a table or a tree, understood without any model. null when it is not one. */
 export function tableRequest(q){
-  const t=' '+plainWords(q)+' ';if(!/ (?:ال)?(?:ترتيب\S*|مخطط\S*|مركز|جدول (?:ال)?(?:دوري|كاس|بطوله|ترتيب)|standings?|bracket|classement|classifica|clasificacion) /.test(t)||/ (?:رتب\S*|playlist|قايمه) /.test(t))return null;
+  const t=' '+plainWords(q)+' ';if(!/ (?:ال)?(?:ترتيب\S*|مخطط\S*|مركز|جدول (?:ال)?(?:دوري|كاس|بطوله|ترتيب)|standings?|bracket|classement|classifica|clasificacion) /.test(t)||/ (?:رتب\S*|playlist|قايمه|قائمه) /.test(t))return null;
   return {view:/ (?:ال)?(?:مخطط\S*|bracket) /.test(t)?'tree':'table',text:String(q).trim()};
 }

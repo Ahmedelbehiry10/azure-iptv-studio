@@ -23,7 +23,7 @@ export function createPlaylists(h){
   const current=()=>lists.find(p=>p.id===open),rows=()=>open==='draft'?draft:current()?.rows||[];
   const source=id=>h.profiles().find(p=>p.id===id);
 
-  function write(next){const old=lists;lists=next;try{localStorage.setItem(PLAYLIST_PROJECTS_KEY,JSON.stringify(lists));}catch{lists=old;throw new Error(t('مساحة الحفظ ممتلئة. احذف قائمة قديمة أو خد منها نسخة احتياطية.'));}}
+  function write(next){const old=lists;lists=next;try{localStorage.setItem(PLAYLIST_PROJECTS_KEY,JSON.stringify(lists));}catch{lists=old;throw new Error(t('مساحة الحفظ ممتلئة. احذف قائمة قديمة أو أنشئ نسخة احتياطية منها.'));}}
   function save(next,{back=''}={}){
     const before=rows();if(next===before)return;
     if(open==='draft'){draft=next;h.save(DRAFT_KEY,draft);}else write(replaceRows(lists,open,next));
@@ -44,21 +44,21 @@ export function createPlaylists(h){
   }
   function paintBack(){const box=part('.pl-back');if(!box)return;const src=faces(rows()).map(r=>art.get(r.key)?.src).find(Boolean);if(src&&box.dataset.src!==src){box.dataset.src=src;box.innerHTML=picture(src);}}
 
-  const tally=list=>Object.entries(KINDS).map(([k,[one,many]])=>{const n=list.filter(r=>r.type===k).length;return n?`<span><b>${h.number(n)}</b> <i>${n>2&&n<11?many:one}</i></span>`:'';}).join('')||'<span><i>فاضية لسه</i></span>';
+  const tally=list=>Object.entries(KINDS).map(([k,[one,many]])=>{const n=list.filter(r=>r.type===k).length;return n?`<span><b>${h.number(n)}</b> <i>${n>2&&n<11?many:one}</i></span>`:'';}).join('')||'<span><i>فارغة</i></span>';
   const fan=list=>`<span class="pl-fan" data-n="${faces(list).length}">${faces(list).map(r=>slot(r)).join('')||slot(null)}</span>`;
   const card=(id,name,list,note='')=>`<article class="pl-card${note?' is-draft':''}"><button type="button" class="pl-open" data-pl="open" data-id="${e(id)}" aria-label="${e(name)}">${fan(list)}<strong dir="auto">${e(name)}</strong><small>${note?`<em>${note}</em>`:tally(list)}</small></button>${list.length?`<button type="button" class="pl-play" data-pl="play" data-id="${e(id)}" aria-label="تشغيل القائمة" title="تشغيل القائمة">${icon('play')}</button>`:''}</article>`;
   const nameForm=()=>`<form class="pl-card pl-new is-naming" data-pl-form="new"><label for="plNew">اسم القائمة</label><input id="plNew" maxlength="90" autocomplete="off" placeholder="مثال: سهرة الجمعة"><div><button class="btn btn-primary">إنشاء</button><button type="button" class="btn btn-ghost" data-pl="unname">إلغاء</button></div></form>`;
   function shelf(){
     const kept=isKept(draft,lists),none=!lists.length&&kept;
-    return `<header class="pl-top"><div><h1>قوائم التشغيل</h1><p>جمّع أفلامك ومسلسلاتك وقنواتك بالترتيب اللي يعجبك، وشغّلها ورا بعض.</p></div><div class="pl-tools"><button type="button" class="btn btn-ghost" data-pl="import">${icon('folder')}<span>استرجاع نسخة احتياطية</span></button><button type="button" class="btn btn-ghost" data-action="studio-import-open">${icon('download')}<span>تنزيل قائمة من ملف أو رابط</span></button></div></header>
-    <div class="pl-shelf${none?' is-first':''}">${naming?nameForm():`<button type="button" class="pl-card pl-new" data-pl="name"><i>${icon('plus')}</i><strong>قائمة جديدة</strong>${none?'<small>اكتب لها اسم، وبعدها اختار اللي يعجبك بالصور.</small>':''}</button>`}${kept?'':card('draft',t('قائمة من غير اسم'),draft,'لسه ما اتحفظتش باسم')}${lists.map(p=>card(p.id,p.name,p.rows)).join('')}</div>`;
+    return `<header class="pl-top"><div><h1>قوائم التشغيل</h1><p>اجمع أفلامك ومسلسلاتك وقنواتك بالترتيب الذي يعجبك، وشغلها تباعا.</p></div><div class="pl-tools"><button type="button" class="btn btn-ghost" data-pl="import">${icon('folder')}<span>استعادة نسخة احتياطية</span></button><button type="button" class="btn btn-ghost" data-action="studio-import-open">${icon('download')}<span>تنزيل قائمة من ملف أو رابط</span></button></div></header>
+    <div class="pl-shelf${none?' is-first':''}">${naming?nameForm():`<button type="button" class="pl-card pl-new" data-pl="name"><i>${icon('plus')}</i><strong>قائمة جديدة</strong>${none?'<small>اكتب لها اسما، ثم اختر ما يعجبك بالصور.</small>':''}</button>`}${kept?'':card('draft',t('قائمة بلا اسم'),draft,'لم تحفظ باسم بعد')}${lists.map(p=>card(p.id,p.name,p.rows)).join('')}</div>`;
   }
   const menu=()=>{const item=(act,ic,text,cls='')=>`<button type="button" role="menuitem" data-pl="${act}" class="${cls}${armed===act?' is-armed':''}">${icon(ic)}<span>${text}</span></button>`;
-    return `<details class="pl-more"><summary class="btn btn-ghost" aria-label="خيارات القائمة" title="خيارات القائمة">${icon('sliders')}</summary><div role="menu">${item('sort:picked','clock','ترتيب حسب وقت الإضافة')}${item('sort:name','list','ترتيب حسب الاسم')}${item('sort:type','film','ترتيب حسب النوع')}${item('dedupe','filelist','شيل المكرر')}<hr>${item('videos','download','تنزيل الفيديوهات')}${item('m3u','folder',armed==='m3u'?'الملف فيه بيانات اشتراكك. اضغط تاني للحفظ':'حفظ ملف M3U')}${item('txt','filelist',armed==='txt'?'الملف فيه بيانات اشتراكك. اضغط تاني للحفظ':'حفظ الروابط في ملف نصي')}${open==='draft'?'':item('backup','shield','نسخة احتياطية')}<hr>${open==='draft'?item('empty','trash','فضّي القائمة','is-bad'):item('delete','trash',armed==='delete'?'اضغط تاني للحذف':'حذف القائمة','is-bad')}</div></details>`;};
+    return `<details class="pl-more"><summary class="btn btn-ghost" aria-label="خيارات القائمة" title="خيارات القائمة">${icon('sliders')}</summary><div role="menu">${item('sort:picked','clock','ترتيب حسب وقت الإضافة')}${item('sort:name','list','ترتيب حسب الاسم')}${item('sort:type','film','ترتيب حسب النوع')}${item('dedupe','filelist','إزالة المكرر')}<hr>${item('videos','download','تنزيل الفيديوهات')}${item('m3u','folder',armed==='m3u'?'يحتوي الملف على بيانات اشتراكك. اضغط مجددا للحفظ':'حفظ ملف M3U')}${item('txt','filelist',armed==='txt'?'يحتوي الملف على بيانات اشتراكك. اضغط مجددا للحفظ':'حفظ الروابط في ملف نصي')}${open==='draft'?'':item('backup','shield','نسخة احتياطية')}<hr>${open==='draft'?item('empty','trash','إفراغ القائمة','is-bad'):item('delete','trash',armed==='delete'?'اضغط مجددا للحذف':'حذف القائمة','is-bad')}</div></details>`;};
   function inside(){
     const p=current(),name=open==='draft'?'':p.name;
     return `<header class="pl-head"><div class="pl-back" aria-hidden="true"></div><button type="button" class="pl-return" data-pl="back" aria-label="كل القوائم" title="كل القوائم">${icon('arrow')}</button><div class="pl-cover"></div><div class="pl-about"><form data-pl-form="rename"><input id="plName" maxlength="90" autocomplete="off" dir="auto" aria-label="اسم القائمة" value="${e(name)}" placeholder="${e(t('اكتب اسم للقائمة'))}">${open==='draft'?'<button class="btn btn-secondary">حفظ</button>':icon('edit')}</form><p class="pl-tally"></p><div class="pl-acts"><button type="button" class="btn btn-primary" data-pl="play">${icon('play')}<span>تشغيل</span></button><button type="button" class="btn btn-secondary" data-pl="mix">${icon('refresh')}<span>تشغيل عشوائي</span></button><button type="button" class="btn btn-secondary" data-pl="add" aria-expanded="${adding}">${icon('plus')}<span>إضافة</span></button><span class="pl-menu">${menu()}</span></div></div></header>
-    <p class="pl-status" role="status"></p><div class="pl-body"><ol class="pl-rows"></ol><aside class="pl-find" aria-label="إضافة للقائمة"></aside></div><dialog class="pl-eps" aria-label="حلقات المسلسل"></dialog>`;
+    <p class="pl-status" role="status"></p><div class="pl-body"><ol class="pl-rows"></ol><aside class="pl-find" aria-label="إضافة إلى القائمة"></aside></div><dialog class="pl-eps" aria-label="حلقات المسلسل"></dialog>`;
   }
   function render(){
     if(open&&open!=='draft'&&!current())open='';if(open==='draft'&&!draft.length)open='';
@@ -75,13 +75,13 @@ export function createPlaylists(h){
   const small=(act,ic,text,key,off)=>`<button type="button" class="pl-small${act==='up'||act==='ep-up'?' is-up':''}" data-pl="${act}" data-key="${e(key)}" aria-label="${text}" title="${text}"${off?' disabled':''}>${icon(ic)}</button>`;
   function row(r,i,n){
     const owner=source(r.profile);
-    return `<li class="pl-row${owner?'':' is-lost'}" draggable="${edit!==r.key}" data-key="${e(r.key)}"><span class="pl-grip" aria-hidden="true">${icon('grip')}</span><span class="pl-no">${h.number(i+1)}</span><button type="button" class="pl-go" data-pl="from" data-key="${e(r.key)}"${owner?'':' disabled'} aria-label="${e(t('تشغيل')+' '+(r.alias||r.name))}">${slot(r)}<i>${icon('play')}</i></button><span class="pl-text"><strong dir="auto">${e(r.alias||r.name)}</strong><small><i>${KINDS[r.type][0]}</i><i data-pl-year>${art.get(r.key)?.year?' '+e(art.get(r.key).year):''}</i>${owner?h.profiles().length>1?` <span dir="auto">${e(owner.name)}</span>`:'':' <i>اشتراكه اتحذف</i>'}</small></span>
-    ${r.type==='series'?`<button type="button" class="pl-episodes" data-pl="episodes" data-key="${e(r.key)}">${r.episodeMode==='custom'?`<b>${h.number(r.episodeOrder.length)}</b> <i>حلقة مختارة</i>`:'<i>كل الحلقات</i>'}</button>`:''}<span class="pl-keys">${small('up','chevrondown','حرّك لفوق',r.key,!i)}${small('down','chevrondown','حرّك لتحت',r.key,i===n-1)}${small('edit','edit','تعديل الاسم',r.key)}${small('remove','close','شيل من القائمة',r.key)}</span>
+    return `<li class="pl-row${owner?'':' is-lost'}" draggable="${edit!==r.key}" data-key="${e(r.key)}"><span class="pl-grip" aria-hidden="true">${icon('grip')}</span><span class="pl-no">${h.number(i+1)}</span><button type="button" class="pl-go" data-pl="from" data-key="${e(r.key)}"${owner?'':' disabled'} aria-label="${e(t('تشغيل')+' '+(r.alias||r.name))}">${slot(r)}<i>${icon('play')}</i></button><span class="pl-text"><strong dir="auto">${e(r.alias||r.name)}</strong><small><i>${KINDS[r.type][0]}</i><i data-pl-year>${art.get(r.key)?.year?' '+e(art.get(r.key).year):''}</i>${owner?h.profiles().length>1?` <span dir="auto">${e(owner.name)}</span>`:'':' <i>حذف اشتراكه</i>'}</small></span>
+    ${r.type==='series'?`<button type="button" class="pl-episodes" data-pl="episodes" data-key="${e(r.key)}">${r.episodeMode==='custom'?`<b>${h.number(r.episodeOrder.length)}</b> <i>حلقة مختارة</i>`:'<i>كل الحلقات</i>'}</button>`:''}<span class="pl-keys">${small('up','chevrondown','تحريك لأعلى',r.key,!i)}${small('down','chevrondown','تحريك لأسفل',r.key,i===n-1)}${small('edit','edit','تعديل الاسم',r.key)}${small('remove','close','إزالة من القائمة',r.key)}</span>
     ${edit===r.key?`<form class="pl-edit" data-pl-form="row" data-key="${e(r.key)}"><label><span>الاسم</span><input name="alias" maxlength="200" dir="auto" value="${e(r.alias||'')}" placeholder="${e(r.name)}"></label><label><span>المجموعة في ملف M3U</span><input name="group" maxlength="150" dir="auto" value="${e(r.group||'')}"></label><button class="btn btn-primary">حفظ</button><button type="button" class="btn btn-ghost" data-pl="edit" data-key="${e(r.key)}">إلغاء</button></form>`:''}</li>`;
   }
   function paintRows(){
     const box=part('.pl-rows');if(!box)return;const list=rows(),first=list.slice(0,shown);
-    box.innerHTML=list.length?first.map((r,i)=>row(r,i,list.length)).join('')+(list.length>shown?'<li class="pl-rest"><button type="button" class="btn btn-ghost" data-pl="rest">عرض الباقي</button></li>':''):`<li class="pl-none">${fan([])}<strong>القائمة فاضية</strong><span>اختار أفلام أو مسلسلات أو قنوات، وهتتحفظ هنا على طول.</span>${adding?'':`<button type="button" class="btn btn-primary" data-pl="add">${icon('plus')}<span>إضافة</span></button>`}</li>`;
+    box.innerHTML=list.length?first.map((r,i)=>row(r,i,list.length)).join('')+(list.length>shown?'<li class="pl-rest"><button type="button" class="btn btn-ghost" data-pl="rest">عرض الباقي</button></li>':''):`<li class="pl-none">${fan([])}<strong>القائمة فارغة</strong><span>اختر أفلاما أو مسلسلات أو قنوات، وستحفظ هنا مباشرة.</span>${adding?'':`<button type="button" class="btn btn-primary" data-pl="add">${icon('plus')}<span>إضافة</span></button>`}</li>`;
     void illustrate(first);
   }
 
@@ -106,39 +106,39 @@ export function createPlaylists(h){
   }
   function paintFound(){
     const box=part('.pl-found');if(!box)return;
-    if(find.state==='wait'){box.innerHTML='<p class="pl-wait"><span class="pl-spin"></span><span>بدوّر…</span></p>';return;}
-    if(find.state==='lost'||!find.rows.length){box.innerHTML=`<p class="pl-wait"><span>${find.state==='lost'?'الاشتراك مش بيرد دلوقتي. جرّب بعد شوية.':'مفيش نتيجة بالاسم ده.'}</span></p>`;return;}
+    if(find.state==='wait'){box.innerHTML='<p class="pl-wait"><span class="pl-spin"></span><span>جار البحث…</span></p>';return;}
+    if(find.state==='lost'||!find.rows.length){box.innerHTML=`<p class="pl-wait"><span>${find.state==='lost'?'الاشتراك لا يستجيب الآن. أعد المحاولة بعد قليل.':'لا نتائج بهذا الاسم.'}</span></p>`;return;}
     const have=new Set(rows().map(r=>r.key)),narrow=find.query.trim()||find.category;
-    box.innerHTML=`<div class="pl-count"><span><b>${h.number(find.rows.length)}</b> <i>نتيجة</i></span>${narrow&&find.rows.length>1?'<button type="button" class="pl-undo" data-pl="all">أضف كل النتائج</button>':''}</div><div class="pl-tiles" data-kind="${find.type}">${find.rows.slice(0,find.count).map(({key,item})=>{const src=h.picture(item);return `<button type="button" class="pl-tile" data-pl="pick" data-key="${e(key)}" aria-pressed="${have.has(key)}"><span class="pl-pic" data-kind="${find.type}">${icon(KINDS[find.type][2])}${src?picture(src):''}<em>${icon('plus')}${icon('check')}</em></span><strong dir="auto">${e(item.name)}</strong></button>`;}).join('')}</div>${find.rows.length>find.count?'<button type="button" class="btn btn-ghost" data-pl="further">نتائج أكتر</button>':''}`;
+    box.innerHTML=`<div class="pl-count"><span><b>${h.number(find.rows.length)}</b> <i>نتيجة</i></span>${narrow&&find.rows.length>1?'<button type="button" class="pl-undo" data-pl="all">إضافة كل النتائج</button>':''}</div><div class="pl-tiles" data-kind="${find.type}">${find.rows.slice(0,find.count).map(({key,item})=>{const src=h.picture(item);return `<button type="button" class="pl-tile" data-pl="pick" data-key="${e(key)}" aria-pressed="${have.has(key)}"><span class="pl-pic" data-kind="${find.type}">${icon(KINDS[find.type][2])}${src?picture(src):''}<em>${icon('plus')}${icon('check')}</em></span><strong dir="auto">${e(item.name)}</strong></button>`;}).join('')}</div>${find.rows.length>find.count?'<button type="button" class="btn btn-ghost" data-pl="further">نتائج أكثر</button>':''}`;
   }
   const markPicked=()=>{const have=new Set(rows().map(r=>r.key));for(const b of root()?.querySelectorAll('.pl-tile')||[])b.setAttribute('aria-pressed',String(have.has(b.dataset.key)));};
   const candidate=({item,profile})=>({profile,type:find.type,id:String(item.id),name:String(item.name||item.id),sourceName:source(profile)?.name||''});
 
   /* The episodes of one series. */
   async function openEpisodes(key){
-    const r=rows().find(x=>x.key===key),box=part('.pl-eps');if(!r||!box)return;ep=null;box.innerHTML='<p class="pl-wait"><span class="pl-spin"></span><span>بجيب الحلقات…</span></p>';box.showModal();
+    const r=rows().find(x=>x.key===key),box=part('.pl-eps');if(!r||!box)return;ep=null;box.innerHTML='<p class="pl-wait"><span class="pl-spin"></span><span>جار تحميل الحلقات…</span></p>';box.showModal();
     try{
       const all=(await h.episodes(r)).map(x=>({id:String(x.id??''),season:String(x.season??''),number:String(x.episode_num||x.episode||''),title:String(x.title||'')})).filter(x=>x.id);if(!box.open)return;
-      if(!all.length)throw new Error(t('الاشتراك ما بعتش حلقات للمسلسل ده.'));if(all.length>LIMIT)throw new Error(t('الحلقات أكتر من 3000.'));
+      if(!all.length)throw new Error(t('لم يرسل الاشتراك حلقات هذا المسلسل.'));if(all.length>LIMIT)throw new Error(t('الحلقات أكثر من 3000.'));
       const known=new Set(all.map(x=>x.id));ep={key,name:r.alias||r.name,all,season:all[0].season,order:r.episodeMode==='custom'?r.episodeOrder.map(x=>x.id).filter(id=>known.has(id)):all.map(x=>x.id)};paintEpisodes();
     }catch(error){box.innerHTML=`<p class="pl-wait"><span>${e(error.message)}</span></p><button type="button" class="btn btn-secondary" data-pl="ep-close">إغلاق</button>`;}
   }
   function paintEpisodes(){
     const box=part('.pl-eps');if(!box||!ep)return;const at=[box.querySelector('.pl-ep-all')?.scrollTop||0,box.querySelector('.pl-ep-order')?.scrollTop||0],on=new Set(ep.order),map=new Map(ep.all.map(x=>[x.id,x])),seasons=[...new Set(ep.all.map(x=>x.season))],now=ep.all.filter(x=>x.season===ep.season),full=now.every(x=>on.has(x.id)),name=x=>`<span dir="auto">${e(x.title||t('حلقة')+' '+x.number)}</span>`;
     box.innerHTML=`<header><h2 dir="auto">${e(ep.name)}</h2><button type="button" class="pl-small" data-pl="ep-close" aria-label="إغلاق" title="إغلاق">${icon('close')}</button></header><nav class="pl-seasons">${seasons.map(s=>`<button type="button" data-pl="ep-season" data-id="${e(s)}" aria-pressed="${s===ep.season}"><i>موسم</i> <b>${e(s||'1')}</b></button>`).join('')}</nav>
-    <div class="pl-ep-cols"><section><h3><span>الحلقات</span><button type="button" class="pl-undo" data-pl="ep-all">${full?'شيل الموسم':'اختار الموسم كله'}</button></h3><div class="pl-ep-all">${now.map(x=>`<button type="button" data-pl="ep-pick" data-id="${e(x.id)}" aria-pressed="${on.has(x.id)}"><b>${e(x.number)}</b>${name(x)}${icon('check')}</button>`).join('')}</div></section>
-    <section><h3><span>ترتيب التشغيل</span><i>${h.number(ep.order.length)}</i></h3><div class="pl-ep-order">${ep.order.map((id,i)=>{const x=map.get(id);return `<div><b>${h.number(i+1)}</b>${name(x)}<small dir="ltr">S${e(x.season)} E${e(x.number)}</small>${small('ep-up','chevrondown','حرّك لفوق',id,!i)}${small('ep-down','chevrondown','حرّك لتحت',id,i===ep.order.length-1)}</div>`;}).join('')||'<p>اختار حلقة واحدة على الأقل.</p>'}</div></section></div>
+    <div class="pl-ep-cols"><section><h3><span>الحلقات</span><button type="button" class="pl-undo" data-pl="ep-all">${full?'إزالة الموسم':'اختيار الموسم كاملا'}</button></h3><div class="pl-ep-all">${now.map(x=>`<button type="button" data-pl="ep-pick" data-id="${e(x.id)}" aria-pressed="${on.has(x.id)}"><b>${e(x.number)}</b>${name(x)}${icon('check')}</button>`).join('')}</div></section>
+    <section><h3><span>ترتيب التشغيل</span><i>${h.number(ep.order.length)}</i></h3><div class="pl-ep-order">${ep.order.map((id,i)=>{const x=map.get(id);return `<div><b>${h.number(i+1)}</b>${name(x)}<small dir="ltr">S${e(x.season)} E${e(x.number)}</small>${small('ep-up','chevrondown','تحريك لأعلى',id,!i)}${small('ep-down','chevrondown','تحريك لأسفل',id,i===ep.order.length-1)}</div>`;}).join('')||'<p>اختر حلقة واحدة على الأقل.</p>'}</div></section></div>
     <footer><button type="button" class="btn btn-ghost" data-pl="ep-reset">كل الحلقات بترتيبها</button><button type="button" class="btn btn-primary" data-pl="ep-save"${ep.order.length?'':' disabled'}>حفظ</button></footer>`;
     [box.querySelector('.pl-ep-all').scrollTop,box.querySelector('.pl-ep-order').scrollTop]=at;
   }
 
   /* Files. */
   async function links(){
-    const list=rows();if(!list.length)throw new Error(t('القائمة فاضية'));if(list.some(r=>!source(r.profile)))throw new Error(t('في عناصر اشتراكها اتحذف. شيلها من القائمة الأول.'));
+    const list=rows();if(!list.length)throw new Error(t('القائمة فارغة'));if(list.some(r=>!source(r.profile)))throw new Error(t('توجد عناصر حذف اشتراكها. أزلها من القائمة أولا.'));
     const groups=groupedSelections(list),got=[];
-    for(const g of groups){const r=await h.request('/api/playlist-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:g.profile,type:g.type,format:'m3u',category:'',query:'',limit:LIMIT,ids:g.ids,maxShows:g.ids.length,season:'',includeEntries:true})});if(r.truncated)throw new Error(t('الروابط أكتر من 3000. قسّم القائمة على اتنين.'));got.push({profile:g.profile,type:g.type,entries:r.entries||[]});}
+    for(const g of groups){const r=await h.request('/api/playlist-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:g.profile,type:g.type,format:'m3u',category:'',query:'',limit:LIMIT,ids:g.ids,maxShows:g.ids.length,season:'',includeEntries:true})});if(r.truncated)throw new Error(t('الروابط أكثر من 3000. قسم القائمة إلى قائمتين.'));got.push({profile:g.profile,type:g.type,entries:r.entries||[]});}
     const found=new Set(got.flatMap(g=>g.entries.map(x=>selectionKey(g.profile,g.type,x.parentId)))),missing=list.filter(r=>!found.has(r.key));
-    if(missing.length)throw new Error(t('مش موجود في الاشتراك دلوقتي:')+' '+missing.slice(0,3).map(r=>r.name).join('، '));return customizeOrderedEntries(list,got);
+    if(missing.length)throw new Error(t('غير موجود في الاشتراك الآن:')+' '+missing.slice(0,3).map(r=>r.name).join('، '));return customizeOrderedEntries(list,got);
   }
   const fileName=()=>'Infinity-'+(current()?.name||'Playlist').replace(/[\\/:*?"<>|\r\n]/g,'_');
   const sealed=()=>new Set(rows().map(r=>source(r.profile)?.kind)).has('xtream');
@@ -151,25 +151,25 @@ export function createPlaylists(h){
       case 'name':naming=true;return render();case 'unname':naming=false;return render();
       case 'open':open=id;adding=false;find.query=find.category='';edit='';undo=null;shown=200;render();document.querySelector('#mainView')?.scrollIntoView({block:'start'});window.scrollTo(0,0);return;
       case 'back':open='';edit='';undo=null;return render();
-      case 'play':case 'mix':case 'from':{let list=id?id==='draft'?draft:lists.find(p=>p.id===id)?.rows||[]:rows();list=list.filter(r=>source(r.profile));if(name==='mix'){list=list.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}}say('بجهّز القائمة…');try{return await h.play(list,key);}finally{say('');}}
+      case 'play':case 'mix':case 'from':{let list=id?id==='draft'?draft:lists.find(p=>p.id===id)?.rows||[]:rows();list=list.filter(r=>source(r.profile));if(name==='mix'){list=list.slice();for(let i=list.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}}say('جار تجهيز القائمة…');try{return await h.play(list,key);}finally{say('');}}
       case 'add':adding=!adding;root().classList.toggle('is-adding',adding);part('.pl-acts [data-pl=add]').setAttribute('aria-expanded',adding);if(adding){paintFind();part('#plQuery').focus();}else{seq++;find.rows=[];part('.pl-find').innerHTML='';}if(!rows().length)paintRows();return;
       case 'kind':find.type=b.dataset.kind;find.category='';return paintFind();
       case 'source':{const on=new Set(chosen());on.has(id)?on.delete(id):on.add(id);if(on.size){find.sources=[...on];find.category='';paintFind();}return;}
-      case 'pick':{const hit=find.rows.find(r=>r.key===key),list=rows();if(!hit)return;art.set(key,{src:h.picture(hit.item),year:hit.item.year||''});if(list.some(r=>r.key===key))return save(removeSelection(list,key));const next=addSelection(list,candidate(hit));if(next===list)throw new Error(t('القائمة وصلت لأقصى عدد: 3000.'));return save(next);}
-      case 'all':{const list=rows(),top=list.reduce((m,r)=>Math.max(m,r.pickedOrder),-1)+1,next=normalizeSelection([...list,...find.rows.slice(0,LIMIT).map((r,i)=>({...candidate(r),pickedOrder:top+i}))]);return save(next,{back:'اتضافت كل النتائج.'});}
+      case 'pick':{const hit=find.rows.find(r=>r.key===key),list=rows();if(!hit)return;art.set(key,{src:h.picture(hit.item),year:hit.item.year||''});if(list.some(r=>r.key===key))return save(removeSelection(list,key));const next=addSelection(list,candidate(hit));if(next===list)throw new Error(t('بلغت القائمة الحد الأقصى: 3000.'));return save(next);}
+      case 'all':{const list=rows(),top=list.reduce((m,r)=>Math.max(m,r.pickedOrder),-1)+1,next=normalizeSelection([...list,...find.rows.slice(0,LIMIT).map((r,i)=>({...candidate(r),pickedOrder:top+i}))]);return save(next,{back:'أضيفت كل النتائج.'});}
       case 'further':find.count+=96;return paintFound();case 'rest':shown+=300;return paintRows();
       case 'up':case 'down':save(shiftSelection(rows(),key,name==='up'?-1:1));for(const x of root().querySelectorAll(`[data-pl="${name}"]`))if(x.dataset.key===key){x.focus();break;}return;
-      case 'remove':return save(removeSelection(rows(),key),{back:'اتشال من القائمة.'});
+      case 'remove':return save(removeSelection(rows(),key),{back:'أزيل من القائمة.'});
       case 'edit':edit=edit===key?'':key;paintRows();part('.pl-edit input')?.focus();return;
       case 'undo':{const back=undo?.rows;if(back)save(back);return;}
-      case 'sort':part('.pl-more').open=false;return save(sortSelection(rows(),arg),{back:'الترتيب اتغيّر.'});
-      case 'dedupe':{part('.pl-more').open=false;const next=removeDuplicateNames(rows());return next.length===rows().length?toast(t('مفيش مكرر')):save(next,{back:'المكرر اتشال.'});}
+      case 'sort':part('.pl-more').open=false;return save(sortSelection(rows(),arg),{back:'تغير الترتيب.'});
+      case 'dedupe':{part('.pl-more').open=false;const next=removeDuplicateNames(rows());return next.length===rows().length?toast(t('لا يوجد مكرر')):save(next,{back:'أزيل المكرر.'});}
       case 'empty':draft=[];h.save(DRAFT_KEY,draft);open='';return render();
       case 'delete':if(armed!=='delete'){armed='delete';return refreshMenu();}armed='';write(removeProject(lists,open));open='';return render();
       case 'backup':part('.pl-more').open=false;return h.saveFile(exportProject(current()),fileName()+'.json','application/json');
       case 'm3u':case 'txt':case 'videos':{
-        if(name!=='videos'&&sealed()&&armed!==name){armed=name;return refreshMenu();}armed='';refreshMenu();part('.pl-more').open=false;say('بجهّز الروابط…');
-        try{const got=await links();if(name==='videos'){const films=got.filter(x=>x.type!=='live');if(!films.length)throw new Error(t('مفيش أفلام أو حلقات في القائمة للتنزيل.'));const msg=await h.download(playlistText(films,'m3u'));if(msg)toast(msg);}else{h.saveFile(playlistText(got,name),fileName()+'.'+name,name==='m3u'?'audio/x-mpegurl':'text/plain');toast(t('الملف اتحفظ'));}}finally{say('');}return;}
+        if(name!=='videos'&&sealed()&&armed!==name){armed=name;return refreshMenu();}armed='';refreshMenu();part('.pl-more').open=false;say('جار تجهيز الروابط…');
+        try{const got=await links();if(name==='videos'){const films=got.filter(x=>x.type!=='live');if(!films.length)throw new Error(t('لا توجد في القائمة أفلام أو حلقات للتنزيل.'));const msg=await h.download(playlistText(films,'m3u'));if(msg)toast(msg);}else{h.saveFile(playlistText(got,name),fileName()+'.'+name,name==='m3u'?'audio/x-mpegurl':'text/plain');toast(t('حفظ الملف بنجاح'));}}finally{say('');}return;}
       case 'import':return part('#plFile').click();
       case 'episodes':return openEpisodes(key);case 'ep-close':return part('.pl-eps').close();
       case 'ep-season':ep.season=id;return paintEpisodes();
@@ -193,14 +193,14 @@ export function createPlaylists(h){
       if(f.dataset.plForm==='new')return make(f.querySelector('input').value);
       if(f.dataset.plForm==='row'){const data=new FormData(f);edit='';return save(updateSelectionMetadata(rows(),f.dataset.key,{alias:data.get('alias'),group:data.get('group')}));}
       const name=f.querySelector('input').value.trim();if(!name)return f.querySelector('input').focus();
-      if(open==='draft'){const id=newListId();write(addProject(lists,{id,name,rows:draft}));draft=[];h.save(DRAFT_KEY,draft);open=id;render();return toast(t('القائمة اتحفظت'));}
+      if(open==='draft'){const id=newListId();write(addProject(lists,{id,name,rows:draft}));draft=[];h.save(DRAFT_KEY,draft);open=id;render();return toast(t('حفظت القائمة'));}
       f.querySelector('input').blur();
     });
   });
   document.addEventListener('change',ev=>{
     if(ev.target.id==='plName'&&open!=='draft'){const box=ev.target,name=box.value.trim();if(!name){box.value=current()?.name||'';return;}void guard(async()=>write(renameProject(lists,open,name)));}
     if(ev.target.id==='plCategory'){find.category=ev.target.value;void search();}
-    if(ev.target.id==='plFile'){const file=ev.target.files?.[0];ev.target.value='';if(file)void guard(async()=>{if(file.size>2e6)throw new Error(t('الملف أكبر من 2 ميجا.'));const got=importProject(await file.text(),newListId());write(addProject(lists,got));open=got.id;adding=false;render();});}
+    if(ev.target.id==='plFile'){const file=ev.target.files?.[0];ev.target.value='';if(file)void guard(async()=>{if(file.size>2e6)throw new Error(t('الملف أكبر من 2 ميغابايت.'));const got=importProject(await file.text(),newListId());write(addProject(lists,got));open=got.id;adding=false;render();});}
   });
   document.addEventListener('input',ev=>{if(ev.target.id!=='plQuery')return;find.query=ev.target.value;clearTimeout(timer);timer=setTimeout(()=>{if(root())void search();},260);});
   document.addEventListener('keydown',ev=>{if(ev.key!=='Escape')return;const more=part('.pl-more[open]');if(more){more.open=false;more.querySelector('summary').focus();ev.stopPropagation();}else if(ev.target.id==='plNew'){naming=false;render();ev.stopPropagation();}},true);

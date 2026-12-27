@@ -12,7 +12,7 @@ function validatePlaybackUrl(value, origin) {
   return u.href;
 }
 function mpvArgs(url, wid = null) {
-  if(wid!==null && (!Number.isSafeInteger(wid)||wid<1||wid>0xffffffff))throw new Error('معرّف نافذة MPV غير صالح');
+  if(wid!==null && (!Number.isSafeInteger(wid)||wid<1||wid>0xffffffff))throw new Error('معرف نافذة MPV غير صالح');
   return [
     '--no-config', '--terminal=no', '--force-window=immediate', '--keep-open=no',
     '--title=NOVA IPTV', '--cache=yes', '--cache-secs=20', '--hwdec=auto-safe', ...(wid===null?[]:[`--wid=${wid}`]), '--', url

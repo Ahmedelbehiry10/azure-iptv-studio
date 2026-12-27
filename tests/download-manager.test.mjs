@@ -46,7 +46,7 @@ test('download manager rejects server range mismatch without corrupting final fi
     const mgr=new DownloadManager(); const filePath=path.join(folder,'broken.mp4');
     const task=mgr.add({url:`http://127.0.0.1:${httpServer.address().port}/movie`,filePath,name:'broken.mp4'});
     const result=await waitFor(mgr,task.id,'error');
-    assert.match(result.error,/نطاقًا غير متوقع/);
+    assert.match(result.error,/نطاقا غير متوقع/);
     await assert.rejects(stat(filePath));
   } finally {await new Promise(done=>httpServer.close(done));await rm(folder,{recursive:true,force:true});}
 });

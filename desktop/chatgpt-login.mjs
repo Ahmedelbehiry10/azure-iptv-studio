@@ -49,9 +49,9 @@ export function chatgptLogin({store,fetchImpl=fetch,issuer='https://auth.openai.
       const u=new URL(req.url,'http://127.0.0.1'),say=(status,title,text)=>{res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer',Connection:'close'});res.end(page(title,text));};
       if(req.method!=='GET'||u.pathname!==PATH)return say(404,'404','');
       const got=u.searchParams.get('state')||'';
-      if(got.length!==state.length||!crypto.timingSafeEqual(Buffer.from(got),Buffer.from(state)))return say(400,'الرابط ده مش صالح','ارجع للتطبيق وابدأ الدخول من جديد.');
+      if(got.length!==state.length||!crypto.timingSafeEqual(Buffer.from(got),Buffer.from(state)))return say(400,'هذا الرابط غير صالح','عد إلى التطبيق وابدأ تسجيل الدخول من جديد.');
       const refused=u.searchParams.get('error');
-      if(refused)say(200,'الدخول ما اكتملش','ممكن تقفل الصفحة دي وترجع للتطبيق.');else say(200,'رجّعناك للتطبيق','ممكن تقفل الصفحة دي. التطبيق بيكمّل الدخول.');
+      if(refused)say(200,'لم يكتمل تسجيل الدخول','يمكنك إغلاق هذه الصفحة والعودة إلى التطبيق.');else say(200,'عدت إلى التطبيق','يمكنك إغلاق هذه الصفحة. يكمل التطبيق تسجيل الدخول.');
       refused?fail(new LoginError(refused==='access_denied'?'declined':'service')):settle({code:u.searchParams.get('code')||'',clientId:u.searchParams.get('client_id')||''});
     });
     return new Promise((ok,bad)=>{server.once('error',bad);server.listen(0,'127.0.0.1',()=>ok({server,arrived,fail,uri:'http://127.0.0.1:'+server.address().port+PATH}));});

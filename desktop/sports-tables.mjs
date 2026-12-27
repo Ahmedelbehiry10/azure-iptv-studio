@@ -166,7 +166,7 @@ export function sportsTables({dir,board,fetchImpl=fetch,clock=Date.now}){
     if(!old||clock()-old.at>(live?2*MIN:30*MIN)){
       if(!busy.has(l.id))busy.set(l.id,fetchOne(l,old,live).then(x=>{data.tables[l.id]=x;keep();}).finally(()=>busy.delete(l.id)));
       // While a match is on the goals are added to what is already here, and the source is read beside it.
-      const run=busy.get(l.id);if(live&&old&&clock()-old.at<10*MIN)run.catch(()=>{});else try{await run;}catch(e){trouble=true;if(!old)throw Error('الجدول مش متاح دلوقتي. جرّب بعد شوية.',{cause:e});}
+      const run=busy.get(l.id);if(live&&old&&clock()-old.at<10*MIN)run.catch(()=>{});else try{await run;}catch(e){trouble=true;if(!old)throw Error('الجدول غير متاح الآن. أعد المحاولة بعد قليل.',{cause:e});}
     }
     if(['ucl','uel','uecl','cwc'].includes(l.id)&&HOMES.some(x=>clock()-(data.learned[x]||0)>30*24*HOUR))await Promise.race([taught(),new Promise(ok=>setTimeout(ok,7000).unref?.())]);
     // The crest of a team that the page did not give is the one of its matches.

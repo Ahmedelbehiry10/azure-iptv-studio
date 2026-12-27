@@ -84,17 +84,17 @@ const own=d=>`<svg class="of" viewBox="0 0 24 24" aria-hidden="true"><path d="${
 /** Joins and leaves the call. Once inside, the microphone stays open until the person closes it. `move` opens the secure page, and `ask` brings these controls in sight when the person has to choose. */
 export function voiceControls(root,transport,video,{stage,move,ask}={}){
  const el=document.createElement('div');el.className='voiceBar';
- el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>ادخل المكالمة</span></button><button type="button" class="callHear">اسمع بس</button></div>
- <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button></div>
- <div class="callSound"><label>${TALKING}<span>صوت الشات</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label>${FILM}<span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
- <label class="callDuck">${DUCK}<span>وطّي صوت الفيلم وقت الكلام</span><input type="checkbox" role="switch"></label>
- <label class="callGate">${GATE}<span>شغّل حساسية المايك</span><input type="checkbox" role="switch"></label><label class="callSense" hidden>${own('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4')}<span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
- <div class="callMove" hidden><p>المتصفح بيفتح المايك على رابط مؤمّن بس. هيظهرلك تحذير إن الاتصال مش خاص، عشان الرابط طالع من كمبيوتر صاحب الغرفة مش من موقع. لو واثق فيه، دوس «خيارات متقدمة» وبعدها «متابعة».</p><button type="button" class="callGo">افتح الرابط المؤمّن</button></div><output></output>`;
+ el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>الانضمام إلى المكالمة</span></button><button type="button" class="callHear">الاستماع فقط</button></div>
+ <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>مغادرة المكالمة</span></button></div>
+ <div class="callSound"><label>${TALKING}<span>صوت المحادثة</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label>${FILM}<span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
+ <label class="callDuck">${DUCK}<span>خفض صوت الفيلم أثناء الحديث</span><input type="checkbox" role="switch"></label>
+ <label class="callGate">${GATE}<span>تفعيل حساسية الميكروفون</span><input type="checkbox" role="switch"></label><label class="callSense" hidden>${own('M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4')}<span>حساسية الميكروفون</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: ما تحته، كصوت التنفس، لا يصل إلى أحد. اخفض الحساسية إذا ظل يصل، وارفعها إذا تقطع كلامك.</small></div>
+ <div class="callMove" hidden><p>يعمل الميكروفون في المتصفح على رابط آمن فقط. سيظهر تحذير بأن الاتصال ليس خاصا، لأن الرابط صادر من حاسوب صاحب الغرفة لا من موقع. إذا كنت تثق به، فاضغط «خيارات متقدمة» ثم «متابعة».</p><button type="button" class="callGo">فتح الرابط الآمن</button></div><output></output>`;
  root.append(el);
  const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callDuck input'),duck=ducking(video),film=loudness(video);
  let kept={};try{kept=JSON.parse(localStorage.getItem('infinity.party.sound')||'{}')||{}}catch{}
  const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,gate:kept.gate===true,lower:kept.lower===true,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
- const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
+ const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="مغادرة المكالمة" title="مغادرة المكالمة">${END}</button>`;stage.append(pill);}
  // The limit of the microphone works only for who turned it on. Without it everything is heard.
  const guard=find('.callGate input'),floor=()=>sound.gate?floorOf(sound.mic):0;guard.checked=sound.gate;
  // Nobody's voice touches the film of another person, unless that person asked for it here.
@@ -123,21 +123,21 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
  function draw(){
   find('.callSense').hidden=!sound.gate;for(const s of ['.callMeter','.callSound small'])find(s).hidden=!stream||!sound.gate;
   find('.callIdle').hidden=inside;find('.callLive').hidden=!inside;if(pill)pill.querySelector('.callEnd').hidden=!inside;
-  for(const b of [mic,pill?.querySelector('.callMic')]){if(!b)continue;b.setAttribute('aria-pressed',String(open));b.disabled=blocked;b.querySelector('span').textContent=blocked?'المشرف كتمك':!stream?'افتح المايك':open?'المايك مفتوح':'المايك مقفول';b.title=b.textContent;b.setAttribute('aria-label',b.title);if(!open)b.classList.remove('is-heard');}
+  for(const b of [mic,pill?.querySelector('.callMic')]){if(!b)continue;b.setAttribute('aria-pressed',String(open));b.disabled=blocked;b.querySelector('span').textContent=blocked?'كتم المشرف صوتك':!stream?'تشغيل الميكروفون':open?'الميكروفون يعمل':'الميكروفون متوقف';b.title=b.textContent;b.setAttribute('aria-label',b.title);if(!open)b.classList.remove('is-heard');}
  }
  function toggle(on){open=!!(on&&stream&&!blocked);for(const t of [...stream?.getAudioTracks()||[],...device?.getAudioTracks()||[]])t.enabled=open;draw();}
  function leave(text=''){serial++;transport.stop();gate?.close();gate=null;for(const s of [stream,device])s?.getTracks().forEach(t=>t.stop());stream=device=null;inside=open=false;duck.restore();note.textContent=text;draw();}
  async function join(speak){
   if(disposed)return;const asked=speak&&!blocked;
-  if(asked&&!navigator.mediaDevices?.getUserMedia){if(move){find('.callMove').hidden=false;ask?.();}else note.textContent='المتصفح ده ما بيفتحش المايك. تقدر تسمع بس';return;}
-  leave('بيدخل المكالمة…');const mine=serial;let got=null,through=null,text='';
+  if(asked&&!navigator.mediaDevices?.getUserMedia){if(move){find('.callMove').hidden=false;ask?.();}else note.textContent='لا يدعم هذا المتصفح الميكروفون. يمكنك الاستماع فقط';return;}
+  leave('جار الانضمام إلى المكالمة…');const mine=serial;let got=null,through=null,text='';
   if(asked)try{await window.novaDesktop?.partyMic?.(true);got=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});through=await gated(got,floor(),level);}
-   catch{got?.getTracks().forEach(t=>t.stop());got=null;text='المايك مش متاح، راجع الإذن. إنت سامع المجموعة دلوقتي';}finally{await window.novaDesktop?.partyMic?.(false);}
+   catch{got?.getTracks().forEach(t=>t.stop());got=null;text='الميكروفون غير متاح، راجع الإذن. يمكنك سماع المجموعة الآن';}finally{await window.novaDesktop?.partyMic?.(false);}
   if(mine!==serial){through?.close();got?.getTracks().forEach(t=>t.stop());return;}
-  gate=through;device=got;stream=through?.stream||null;if(device)device.getAudioTracks()[0].onended=()=>{if(mine===serial){stream=null;toggle(false);note.textContent='المايك اتفصل';}};
+  gate=through;device=got;stream=through?.stream||null;if(device)device.getAudioTracks()[0].onended=()=>{if(mine===serial){stream=null;toggle(false);note.textContent='انفصل الميكروفون';}};
   inside=true;toggle(true);
-  try{await transport.start({stream,heard:()=>{if(auto.checked)duck.lower(900);},failed:()=>leave('المكالمة اتقطعت. ادخل تاني')});if(mine===serial)note.textContent=text;}
-  catch{if(mine===serial)leave('ما قدرناش ندخل المكالمة. جرّب تاني');}
+  try{await transport.start({stream,heard:()=>{if(auto.checked)duck.lower(900);},failed:()=>leave('انقطعت المكالمة. انضم مجددا')});if(mine===serial)note.textContent=text;}
+  catch{if(mine===serial)leave('تعذر الانضمام إلى المكالمة. أعد المحاولة');}
  }
  const press=()=>stream?toggle(!open):join(true);
  find('.callJoin').onclick=()=>join(true);find('.callHear').onclick=()=>join(false);find('.callGo').onclick=()=>move?.();

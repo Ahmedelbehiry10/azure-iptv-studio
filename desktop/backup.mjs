@@ -18,7 +18,7 @@ const derive=(password,salt)=>new Promise((ok,fail)=>crypto.scrypt(String(passwo
 
 /** `parts`: [{name, data} | {name, path}]. The file appears under its name only when it is complete. */
 export async function writeBackup({file,password,summary,parts,onProgress=()=>{},signal}){
-  if(String(password||'').length<MIN_PASSWORD)throw said('كلمة السر قصيرة','short');
+  if(String(password||'').length<MIN_PASSWORD)throw said('كلمة المرور قصيرة','short');
   const salt=crypto.randomBytes(16),iv=crypto.randomBytes(12),siv=crypto.randomBytes(12),keys=await derive(password,salt);
   const lock=crypto.createCipheriv('aes-256-gcm',keys.summary,siv),sealed=Buffer.concat([lock.update(JSON.stringify(summary),'utf8'),lock.final()]);
   const b=x=>x.toString('base64'),head=Buffer.from(JSON.stringify({v:1,salt:b(salt),iv:b(iv),summary:{iv:b(siv),tag:b(lock.getAuthTag()),data:b(sealed)}})),size=Buffer.alloc(4);size.writeUInt32BE(head.length);
@@ -28,7 +28,7 @@ export async function writeBackup({file,password,summary,parts,onProgress=()=>{}
     for(const [i,p] of parts.entries()){
       const name=Buffer.from(JSON.stringify({name:p.name,size:sizes[i]})),n=Buffer.alloc(4);n.writeUInt32BE(name.length);yield n;yield name;let sent=0;
       for await(const chunk of p.path?createReadStream(p.path,{highWaterMark:1<<20}):[p.data]){sent+=chunk.length;done+=chunk.length;yield chunk;onProgress(Math.min(1,done/total));}
-      if(sent!==sizes[i])throw Error('ملف اتغير وقت الحفظ');
+      if(sent!==sizes[i])throw Error('تغير ملف أثناء الحفظ');
     }
   }
   const temp=file+'.part',out=createWriteStream(temp,{mode:0o600});
@@ -41,17 +41,17 @@ export async function writeBackup({file,password,summary,parts,onProgress=()=>{}
 }
 /** Opens a file: its summary at once, and `extract` for what is inside. */
 export async function openBackup({file,password}){
-  const h=await open(file,'r').catch(()=>{throw said('الملف مش موجود','missing');});let head,start,end;
+  const h=await open(file,'r').catch(()=>{throw said('الملف غير موجود','missing');});let head,start,end;
   try{
     const first=Buffer.alloc(12);await h.read(first,0,12,0);const n=first.readUInt32BE(8);end=(await h.stat()).size-SEAL;start=12+n;
-    if(!first.subarray(0,8).equals(MAGIC)||n>200000||start>=end)throw said('ده مش ملف نسخة احتياطية من Infinity','format');
+    if(!first.subarray(0,8).equals(MAGIC)||n>200000||start>=end)throw said('هذا ليس ملف نسخة احتياطية من Infinity','format');
     head=Buffer.alloc(n);await h.read(head,0,n,12);
   }finally{await h.close();}
   let info;try{info=JSON.parse(head);}catch{throw said('الملف تالف','damaged');}
-  if(info.v!==1)throw said('الملف من نسخة أحدث. حدّث التطبيق الأول','newer');
+  if(info.v!==1)throw said('أنشئ الملف بإصدار أحدث. حدث التطبيق أولا','newer');
   const b=x=>Buffer.from(String(x),'base64'),keys=await derive(password,b(info.salt));let summary;
   try{const d=crypto.createDecipheriv('aes-256-gcm',keys.summary,b(info.summary.iv));d.setAuthTag(b(info.summary.tag));summary=JSON.parse(Buffer.concat([d.update(b(info.summary.data)),d.final()]).toString('utf8'));}
-  catch{throw said('كلمة السر غلط','password');}
+  catch{throw said('كلمة المرور غير صحيحة','password');}
   /** `target(name,size)` gives a path to write to, 'memory', or nothing to skip. Whoever calls must use none of it unless this ends well. */
   async function extract(target,{onProgress=()=>{},signal,max=MAX}={}){
     const tag=Buffer.alloc(SEAL),t=await open(file,'r');try{await t.read(tag,0,SEAL,end);}finally{await t.close();}

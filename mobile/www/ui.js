@@ -24,8 +24,8 @@ export const round=(name,label,go,cls='g')=>button('round '+cls,label,name,go);
 export function face(who,cls=''){const f=el('span','face '+cls,letter(who.name??who.letter));f.style.setProperty('--c',tint(who.avatar));return f;}
 export function chair(k){const c=TINT[k];return `<svg viewBox="0 0 48 52" aria-hidden="true"><defs><linearGradient id="b${k}" x2="0" y2="1"><stop stop-color="${c}"/><stop offset="1" stop-color="color-mix(in srgb,${c} 38%,#140a06)"/></linearGradient><linearGradient id="a${k}" x2="0" y2="1"><stop stop-color="color-mix(in srgb,${c} 80%,#fff)"/><stop offset="1" stop-color="color-mix(in srgb,${c} 45%,#140a06)"/></linearGradient></defs><path d="M10 34V13C10 6 14 3 24 3s14 3 14 10v21z" fill="url(#b${k})"/><path d="M14 31V14c0-5 3-7 10-7s10 2 10 7v17z" fill="#fff" opacity=".1"/><path d="M8 31h32v9c0 3-2 4-5 4H13c-3 0-5-1-5-4z" fill="url(#a${k})"/><rect x="3" y="23" width="8" height="21" rx="4" fill="url(#b${k})"/><rect x="37" y="23" width="8" height="21" rx="4" fill="url(#b${k})"/><path d="M12 44h4v6h-4zM32 44h4v6h-4z" fill="#0c0806"/></svg>`;}
 export function seats(picked,go){
- const box=el('div','seats');box.setAttribute('role','radiogroup');box.setAttribute('aria-label','كرسيك');
- TINT.forEach((c,k)=>{const b=el('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-label',`كرسي ${k+1}`);b.setAttribute('aria-checked',String(k===picked));b.style.setProperty('--c',c);b.innerHTML=chair(k);b.onclick=()=>{for(const x of box.children)x.setAttribute('aria-checked',String(x===b));go(k);};box.append(b);});return box;
+ const box=el('div','seats');box.setAttribute('role','radiogroup');box.setAttribute('aria-label','مقعدك');
+ TINT.forEach((c,k)=>{const b=el('button');b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-label',`مقعد ${k+1}`);b.setAttribute('aria-checked',String(k===picked));b.style.setProperty('--c',c);b.innerHTML=chair(k);b.onclick=()=>{for(const x of box.children)x.setAttribute('aria-checked',String(x===b));go(k);};box.append(b);});return box;
 }
 /** A few choices beside each other, one of them chosen. */
 export function choice(title,rows,now,go){

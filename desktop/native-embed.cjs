@@ -7,7 +7,7 @@ function hwndFromBuffer(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 4) throw new Error('تعذر قراءة نافذة Windows');
   // mpv --wid on win32 expects a non-negative uint32 HWND.
   const value = buffer.readUInt32LE(0);
-  if (!value) throw new Error('معرّف نافذة غير صالح');
+  if (!value) throw new Error('معرف نافذة غير صالح');
   return value;
 }
 function viewportRect(rect, content) {
@@ -18,7 +18,7 @@ function viewportRect(rect, content) {
   const y=Math.min(ry,Math.max(0,content.height-1));
   const width=Math.max(0,Math.min(Math.round(rect.width),content.width-x));
   const height=Math.max(0,Math.min(Math.round(rect.height),content.height-y));
-  if(width<150||height<100)throw new Error('مساحة عرض MPV صغيرة جدًا');
+  if(width<150||height<100)throw new Error('مساحة عرض MPV صغيرة جدا');
   return {x:content.x+x,y:content.y+y,width,height};
 }
 function createEmbeddedHost({BrowserWindow,parent,rect}) {

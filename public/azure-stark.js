@@ -100,7 +100,7 @@ function title(){
   if(head.firstChild.textContent!==name)head.firstChild.textContent=name;if(head.lastChild.textContent!==said)head.lastChild.textContent=said;
 }
 const HELLO={
-  ar:[h=>h<5||h>=17?'مساء الخير يا فندم':h<12?'صباح الخير يا فندم':'أهلاً يا فندم','تحب تتفرج على إيه؟'],en:[h=>h<5||h>=17?'Good evening, boss':h<12?'Good morning, boss':'Welcome back, boss','What shall we watch?'],
+  ar:[h=>h<5||h>=17?'مساء الخير سيدي':h<12?'صباح الخير سيدي':'أهلا سيدي','ماذا تود أن تشاهد؟'],en:[h=>h<5||h>=17?'Good evening, boss':h<12?'Good morning, boss':'Welcome back, boss','What shall we watch?'],
   fr:[h=>h>=17||h<5?'Bonsoir, patron':'Bonjour, patron','Que regardons-nous ?'],es:[h=>h>=20||h<5?'Buenas noches, jefe':'Hola, jefe','¿Qué vemos?'],it:[h=>h>=17||h<5?'Buonasera, capo':'Buongiorno, capo','Cosa guardiamo?']
 };
 /** On the home page he greets the person, and pressing him calls him. */

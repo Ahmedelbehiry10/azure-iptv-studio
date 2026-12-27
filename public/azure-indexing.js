@@ -10,15 +10,15 @@ const put = (el, text) => { if (el && el.textContent !== text) el.textContent = 
 let timer = null, busy = false, past = [], again = 0;
 
 function retryButton() {
-  const button = make('button', { type: 'button', className: 'btn btn-secondary azure-index-retry' }, label('جرّب الناقصين تاني'));
+  const button = make('button', { type: 'button', className: 'btn btn-secondary azure-index-retry' }, label('إعادة محاولة الناقص'));
   button.addEventListener('click', async () => { button.disabled = true; past = []; try { await fetch('/api/library/rescan', { method: 'POST' }); } catch {} again = Date.now(); void refresh(); });
   return button;
 }
 function parts() {
   const head = make('p', { className: 'azure-index-stage', role: 'status' }), now = make('p', { className: 'azure-index-now' });
-  const bar = make('progress', { max: 1, value: 0 }); bar.setAttribute('aria-label', label('تقدّم الفهرسة'));
+  const bar = make('progress', { max: 1, value: 0 }); bar.setAttribute('aria-label', label('تقدم الفهرسة'));
   const facts = make('dl', { className: 'azure-index-facts' });
-  for (const [key, text] of [['checked', 'تم فحصه'], ['story', 'بقصة'], ['cast', 'بأسماء الممثلين'], ['unknown', 'ما اتعرفش عليه']]) {
+  for (const [key, text] of [['checked', 'تم فحصه'], ['story', 'بقصة'], ['cast', 'بأسماء الممثلين'], ['unknown', 'لم يتم التعرف عليه']]) {
     const d = make('div'); d.dataset.fact = key; d.append(make('dt', {}, label(text)), make('dd', {}, '—')); facts.append(d);
   }
   return { head, now, bar, facts };
@@ -31,7 +31,7 @@ function build(box) {
   if (keep) {
     const row = make('label', { className: 'setting-row azure-index-keep' }), text = make('span', { className: 'setting-copy' });
     const input = make('input', { type: 'checkbox', disabled: true }); input.setAttribute('role', 'switch');
-    text.append(make('strong', {}, label('كمّل بعد ما أقفل التطبيق')), make('small', {}, label('بيشتغل في الخلفية من غير شاشة، ويقف على البطارية، ويقفل لوحده لما يخلص.')));
+    text.append(make('strong', {}, label('المتابعة بعد إغلاق التطبيق')), make('small', {}, label('يعمل في الخلفية بدون نافذة، ويتوقف على البطارية، ويغلق تلقائيا عند الانتهاء.')));
     row.append(text, input); body.append(row);
     keep().then(on => { input.checked = on; input.disabled = false; }).catch(() => row.remove());
     input.addEventListener('change', async () => { const want = input.checked; input.disabled = true; try { input.checked = await keep(want); } catch { input.checked = !want; } finally { input.disabled = false; } });

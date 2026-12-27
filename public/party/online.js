@@ -30,7 +30,7 @@ export function onlineParty({open,film,video,level='high',failed,notice}){
  function drop(){const old=pc;pc=null;lines=[];counted=0;old?.close();}
  async function start(){
   busy=true;const mine=pc=new RTCPeerConnection({iceServers:STUN,bundlePolicy:'max-bundle'});let slow;
-  const lost=()=>{clearTimeout(slow);if(pc!==mine)return;drop();if(++tries===3)notice('الفيلم مش قادر يطلع من عندك. جرّب شبكة تانية أو اقفل برامج الـVPN');};
+  const lost=()=>{clearTimeout(slow);if(pc!==mine)return;drop();if(++tries===3)notice('تعذر إرسال الفيلم من جهازك. جرب شبكة أخرى أو أغلق برامج الـ VPN');};
   try{
    lines=[mine.addTransceiver(picture,{direction:'sendonly'}),mine.addTransceiver(out.stream.getAudioTracks()[0],{direction:'sendonly'})];preferCard(mine);sync();
    const sdp=await description(mine),{gen,sdp:answer}=await line.ask('publish',{sdp,lines:[{mid:lines[0].mid,kind:'video'},{mid:lines[1].mid,kind:'audio'}]});
@@ -64,4 +64,4 @@ export function onlineParty({open,film,video,level='high',failed,notice}){
    if(r.full)failed(FULL);return r;
   }};
 }
-export const FULL='وصلنا لحد الاستهلاك المجاني على الإنترنت الشهر ده، فالغرفة وقفت عشان ما يتحسبش عليك فلوس. المشاهدة على نفس الشبكة شغالة عادي';
+export const FULL='بلغنا الحد المجاني لهذا الشهر، فتوقفت الغرفة حتى لا تتحمل أي رسوم. المشاهدة على الشبكة نفسها متاحة';

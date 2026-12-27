@@ -226,7 +226,7 @@ export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,numb
     });
     dialog.classList.toggle('has-cast',on.length>0);castStage.lay();
     // Everyone else is written once, under the buttons.
-    const line=content.querySelector('.film-names');if(line){let left=0;for(const b of line.querySelectorAll('[data-name]')){b.hidden=on.includes(b.dataset.name);left+=!b.hidden;}line.hidden=!left;line.firstElementChild.textContent=on.length?text('وكمان','Also'):text('بطولة','Cast');}
+    const line=content.querySelector('.film-names');if(line){let left=0;for(const b of line.querySelectorAll('[data-name]')){b.hidden=on.includes(b.dataset.name);left+=!b.hidden;}line.hidden=!left;line.firstElementChild.textContent=on.length?text('وأيضا','Also'):text('بطولة','Cast');}
   }
 
   // --- one person
@@ -251,7 +251,7 @@ export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,numb
   async function pick(name){
     const small=ready.get(name),card=stars.get(name)?.getBoundingClientRect();if(!small||!card)return;
     closePerson();active=name;const turn=looking;dialog.scrollTo({top:0,behavior:'instant'});dialog.classList.add('has-person');content.inert=true;box.inert=true;person.hidden=false;back.hidden=false;
-    person.querySelector('h2').textContent=name;say(text('بدوّر على أعماله عندك…','Looking for their titles…'));
+    person.querySelector('h2').textContent=name;say(text('جار البحث عن أعماله لديك…','Looking for their titles…'));
     // A small photo stays a small, sharp picture; a large one fills the side of the screen.
     const large=small.naturalHeight>=520,img=image(small.src,'');face.append(img);face.classList.toggle('is-small',!large);face.style.height=large?'':Math.round(Math.min(small.naturalHeight*1.25,innerHeight*.66,innerWidth*.45))+'px';
     if(large&&better(small.src)!==small.src){const hi=image(better(small.src),'');hi.decode().then(()=>{if(active===name&&turn===looking)img.src=hi.src;},()=>{});}
@@ -263,7 +263,7 @@ export function filmScene({dialog,content,still,rtl,escape:e,safe,icon,text,numb
     back.focus({preventScroll:true});
     let found;try{found=await find(name);}catch{if(turn===looking)say(text('تعذر البحث في مكتبتك','Your library could not be searched'));return;}
     if(turn!==looking)return;
-    works=found.rows;if(!works.length)return say(text('مفيش أعمال تانية ليه في مكتبتك','No other titles with them in your library'));
+    works=found.rows;if(!works.length)return say(text('لا توجد أعمال أخرى له في مكتبتك','No other titles with them in your library'));
     say(number(found.total)+' '+text('من أعماله في مكتبتك','of their titles in your library'),found.total>works.length?name:'');
     if(works.length>6){wall();if(!still())shelf.animate([{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{duration:600,easing:'cubic-bezier(.2,.85,.2,1)'});return;}
     works.forEach((w,i)=>{

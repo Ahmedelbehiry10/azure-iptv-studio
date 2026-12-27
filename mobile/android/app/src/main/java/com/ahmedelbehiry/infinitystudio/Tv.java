@@ -131,7 +131,7 @@ final class Tv {
         for (InterfaceAddress a : homes.keySet()) {
             Device d = new Device();
             d.kind = "browser";
-            d.name = "متصفح التليفزيون";
+            d.name = "متصفح التلفاز";
             d.ip = "";
             d.local = a.getAddress();
             d.bits = a.getNetworkPrefixLength();

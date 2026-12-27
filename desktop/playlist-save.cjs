@@ -24,6 +24,6 @@ async function saveM3uPlaylist(downloadsDirectory, payload) {
       if(err.code!=='EEXIST') throw err;
     }
   }
-  throw new Error('عدد كبير جدًا من ملفات القوائم بالاسم نفسه');
+  throw new Error('عدد كبير جدا من ملفات القوائم بالاسم نفسه');
 }
 module.exports = {saveM3uPlaylist};

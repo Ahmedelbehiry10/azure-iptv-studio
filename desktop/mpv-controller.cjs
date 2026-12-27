@@ -46,7 +46,7 @@ class MpvController extends EventEmitter {
    try{this.socket=await new Promise((resolve,reject)=>{const socket=this.connect(this.pipe);const timer=setTimeout(()=>{socket.destroy();reject(Object.assign(new Error('Timeout'),{code:'ETIMEDOUT'}));},550);socket.once('connect',()=>{clearTimeout(timer);resolve(socket);});socket.once('error',e=>{clearTimeout(timer);socket.destroy();reject(e);});});return;}
    catch(e){if(!['ENOENT','ECONNREFUSED','EPIPE','ETIMEDOUT'].includes(e.code))throw e;await new Promise(r=>setTimeout(r,100));}
   }
-  throw new Error('قناة تحكم MPV لم تستجب خلال 5 ثوانٍ');
+  throw new Error('قناة تحكم MPV لم تستجب خلال 5 ثوان');
  }
  handleData(bytes){
   this.buffer+=bytes.toString('utf8');if(this.buffer.length>512000){this.stop('oversized');return;}
@@ -79,13 +79,13 @@ class MpvController extends EventEmitter {
     return this.state();
   }
   const num=(low,high)=>{if(typeof value!=='number'||!Number.isFinite(value))throw new Error('قيمة غير صالحة');return Math.min(high,Math.max(low,value));};
-  const track=()=>{if(value===null)return null;if(!Number.isSafeInteger(value)||value<=0)throw new Error('معرّف مسار غير صالح');return value;};
+  const track=()=>{if(value===null)return null;if(!Number.isSafeInteger(value)||value<=0)throw new Error('معرف مسار غير صالح');return value;};
   const commands={subtitleScale:()=>['set_property','sub-scale',num(.75,2)],toggle:()=>['cycle','pause'],pause:()=>['set_property','pause',true],resume:()=>['set_property','pause',false],seek:()=>['seek',num(-300,300),'relative','exact'],seekAbsolute:()=>['seek',num(0,86400),'absolute','exact'],volume:()=>['set_property','volume',num(0,100)],speed:()=>['set_property','speed',num(.5,2)],audio:()=>['set_property','aid',track()??'auto'],subtitle:()=>['set_property','sid',track()??'no']};
   if(!Object.hasOwn(commands,action))throw new Error('أمر غير معتمد');await this.request(commands[action]());return this.state();
  }
  async stop(reason='closed'){
   if(this.closed)return;this.closed=true;this.ready=false;
-  for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new Error('أُغلق MPV'));}this.pending.clear();
+  for(const p of this.pending.values()){clearTimeout(p.timer);p.reject(new Error('أغلق MPV'));}this.pending.clear();
   this.socket?.destroy();this.socket=null;if(this.child&&!this.child.killed){try{this.child.kill();}catch{}}
   this.emit('exit',reason);
  }

@@ -24,24 +24,24 @@ export function createPartyPage(h){
   const when=(at,o={weekday:'long',day:'numeric',month:'long',hour:'numeric',minute:'2-digit'})=>new Intl.DateTimeFormat(lang()==='ar'?'ar-EG-u-nu-latn':lang(),o).format(at);
   const poster=(i,cls='')=>`<span class="pl-pic ${cls}" data-kind="${i.type}">${icon(KINDS[i.type][1])}${picture(i)?`<img src="${e(picture(i))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`:''}</span>`;
 
-  const top=()=>`<header class="pp-top"><div><h1>المشاهدة الجماعية</h1><p>افتح الغرفة، ابعت الدعوة، واتفرجوا كلكم على نفس اللحظة وانتم بتتكلموا مع بعض.</p></div></header>`;
+  const top=()=>`<header class="pp-top"><div><h1>المشاهدة الجماعية</h1><p>افتح الغرفة وأرسل الدعوة، ثم شاهدوا اللحظة نفسها وأنتم تتحدثون معا.</p></div></header>`;
 
   /* ---- the finder ---- */
   const tile=i=>{const k=keyOf(i),on=chosen&&keyOf(chosen)===k,v=voting.has(k);
     return `<li class="pp-tile${on?' is-on':''}${v?' is-vote':''}"><button type="button" class="pp-pick" data-pp="${balloting?'ballot':'pick'}" data-key="${e(k)}" aria-pressed="${balloting?v:!!on}">${poster(i)}<strong dir="auto">${e(i.name)}</strong></button>${party.state.open?plus(i,k,balloting?v:line.some(x=>keyOf(x)===k)):''}</li>`;};
   /** Beside a poster: into the vote while one is made, otherwise behind the film that plays. */
-  const plus=(i,k,on)=>{const [act,name]=balloting?['ballot','ضيفه للتصويت']:['line','ضيفه للي جاي'];return `<button type="button" class="pp-ballot" data-pp="${act}" data-key="${e(k)}" aria-pressed="${on}" aria-label="${name}" title="${name}">${icon(on?'check':'plus')}</button>`;};
-  function finder(){return `<section class="pp-find" id="ppFind"><div class="pp-bar"><h2>${t(balloting?'تصويت على الفيلم الجاي':'فيلم السهرة')}</h2><div class="pp-kinds" role="tablist">${Object.entries(KINDS).map(([k,[name]])=>`<button type="button" role="tab" data-pp="kind:${k}" aria-selected="${find.type===k}">${name}</button>`).join('')}</div><label class="pp-search">${icon('search')}<input type="search" id="ppQuery" autocomplete="off" placeholder="دوّر على فيلم أو مسلسل أو قناة" value="${e(find.query)}"></label></div><p class="pp-hint"></p><ol class="pp-tiles"></ol><div class="pp-more"></div><div class="pp-tray" hidden></div></section>`;}
+  const plus=(i,k,on)=>{const [act,name]=balloting?['ballot','ضيفه للتصويت']:['line','إضافة إلى التالي'];return `<button type="button" class="pp-ballot" data-pp="${act}" data-key="${e(k)}" aria-pressed="${on}" aria-label="${name}" title="${name}">${icon(on?'check':'plus')}</button>`;};
+  function finder(){return `<section class="pp-find" id="ppFind"><div class="pp-bar"><h2>${t(balloting?'تصويت على الفيلم التالي':'فيلم السهرة')}</h2><div class="pp-kinds" role="tablist">${Object.entries(KINDS).map(([k,[name]])=>`<button type="button" role="tab" data-pp="kind:${k}" aria-selected="${find.type===k}">${name}</button>`).join('')}</div><label class="pp-search">${icon('search')}<input type="search" id="ppQuery" autocomplete="off" placeholder="ابحث عن فيلم أو مسلسل أو قناة" value="${e(find.query)}"></label></div><p class="pp-hint"></p><ol class="pp-tiles"></ol><div class="pp-more"></div><div class="pp-tray" hidden></div></section>`;}
   function paintTiles(){
     const box=part('.pp-tiles');if(!box)return;
     box.innerHTML=find.state==='load'?Array.from({length:12},()=>'<li class="pp-tile is-ghost"><span class="pl-pic"></span></li>').join(''):find.rows.slice(0,find.count).map(tile).join('');
-    part('.pp-hint').textContent=t(find.state==='none'?'لا توجد نتائج':find.state==='nosource'?'ضيف اشتراك الأول عشان تختار منه':find.query?'':'');
-    part('.pp-more').innerHTML=find.rows.length>find.count?`<button type="button" class="btn btn-ghost" data-pp="more">ورّيني أكتر</button>`:'';paintTray();
+    part('.pp-hint').textContent=t(find.state==='none'?'لا توجد نتائج':find.state==='nosource'?'أضف اشتراكا أولا لتختار منه':find.query?'':'');
+    part('.pp-more').innerHTML=find.rows.length>find.count?`<button type="button" class="btn btn-ghost" data-pp="more">عرض المزيد</button>`:'';paintTray();
   }
   function paintTray(){
     const box=part('.pp-tray');if(!box)return;const s=party.state,n=voting.size;box.hidden=!(s.open&&(n||balloting)||!s.open&&chosen);if(box.hidden)return;
-    box.innerHTML=s.open?`<span class="pp-tray-pics">${[...voting.values()].map(i=>poster(i)).join('')}</span><span class="pp-tray-text"><strong>خلّي الضيوف يختاروا</strong><small>${n<2?'اختار فيلمين على الأقل':'كل واحد هيصوّت من جهازه'}</small></span><button type="button" class="btn btn-ghost" data-pp="ballot-clear">إلغاء</button>${s.rounds?`<button type="button" class="btn btn-ghost" data-pp="vote:1"${n<2?' disabled':''}>مرحلة واحدة</button><button type="button" class="btn btn-primary" data-pp="vote:2"${n<2?' disabled':''}>تصويت على مرحلتين</button>`:`<button type="button" class="btn btn-primary" data-pp="vote:0"${n<2?' disabled':''}>افتح التصويت</button>`}`
-      :`<span class="pp-tray-pics">${poster(chosen)}</span><span class="pp-tray-text"><strong dir="auto">${e(chosen.name)}</strong><small>هيشتغل أول ما تفتح الغرفة</small></span><button type="button" class="btn btn-ghost" data-pp="unpick">إلغاء</button><button type="button" class="btn btn-primary" data-pp="to-room">كمّل وافتح الغرفة</button>`;
+    box.innerHTML=s.open?`<span class="pp-tray-pics">${[...voting.values()].map(i=>poster(i)).join('')}</span><span class="pp-tray-text"><strong>ترك الاختيار للضيوف</strong><small>${n<2?'اختر فيلمين على الأقل':'سيصوت كل ضيف من جهازه'}</small></span><button type="button" class="btn btn-ghost" data-pp="ballot-clear">إلغاء</button>${s.rounds?`<button type="button" class="btn btn-ghost" data-pp="vote:1"${n<2?' disabled':''}>مرحلة واحدة</button><button type="button" class="btn btn-primary" data-pp="vote:2"${n<2?' disabled':''}>تصويت على مرحلتين</button>`:`<button type="button" class="btn btn-primary" data-pp="vote:0"${n<2?' disabled':''}>فتح التصويت</button>`}`
+      :`<span class="pp-tray-pics">${poster(chosen)}</span><span class="pp-tray-text"><strong dir="auto">${e(chosen.name)}</strong><small>سيبدأ عند فتح الغرفة</small></span><button type="button" class="btn btn-ghost" data-pp="unpick">إلغاء</button><button type="button" class="btn btn-primary" data-pp="to-room">متابعة وفتح الغرفة</button>`;
   }
   async function search(){
     const mine=++seq;find.count=24;find.state='load';paintTiles();
@@ -59,16 +59,16 @@ export function createPartyPage(h){
   const day=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return d;};
   function planner(){
     const p=planning;return `<form class="pp-plan-form" data-pp-form="plan"><label><span>اسم السهرة</span><input name="name" maxlength="80" autocomplete="off" placeholder="مثال: سهرة الخميس" value="${e(p.name)}"></label>
-      <div class="pp-days" role="radiogroup" aria-label="اليوم">${Array.from({length:7},(_,n)=>`<button type="button" role="radio" aria-checked="${p.day===n}" data-pp="day:${n}"><small>${n===0?'النهارده':n===1?'بكرة':e(when(day(n),{weekday:'long'}))}</small><b>${h.number(day(n).getDate())}</b></button>`).join('')}</div>
-      <div class="pp-hours" role="radiogroup" aria-label="الساعة">${[17,18,19,20,21,22,23].map(x=>`<button type="button" role="radio" aria-checked="${p.time===x*60}" data-pp="hour:${x}">${e(when(new Date(2026,0,1,x),{hour:'numeric'}))}</button>`).join('')}<input type="time" name="time" aria-label="ساعة تانية" value="${String(Math.floor(p.time/60)).padStart(2,'0')}:${String(p.time%60).padStart(2,'0')}"></div>
-      <p class="pp-plan-film">${icon('film')}<span dir="auto">${chosen?e(chosen.name):t('من غير فيلم. اختار واحد من فوق لو تحب')}</span></p><div class="pp-acts"><button class="btn btn-primary">احفظ الموعد</button><button type="button" class="btn btn-ghost" data-pp="plan-close">إلغاء</button></div></form>`;
+      <div class="pp-days" role="radiogroup" aria-label="يوم المشاهدة">${Array.from({length:7},(_,n)=>`<button type="button" role="radio" aria-checked="${p.day===n}" data-pp="day:${n}"><small>${n===0?'اليوم':n===1?'غدا':e(when(day(n),{weekday:'long'}))}</small><b>${h.number(day(n).getDate())}</b></button>`).join('')}</div>
+      <div class="pp-hours" role="radiogroup" aria-label="الساعة">${[17,18,19,20,21,22,23].map(x=>`<button type="button" role="radio" aria-checked="${p.time===x*60}" data-pp="hour:${x}">${e(when(new Date(2026,0,1,x),{hour:'numeric'}))}</button>`).join('')}<input type="time" name="time" aria-label="وقت آخر" value="${String(Math.floor(p.time/60)).padStart(2,'0')}:${String(p.time%60).padStart(2,'0')}"></div>
+      <p class="pp-plan-film">${icon('film')}<span dir="auto">${chosen?e(chosen.name):t('بدون فيلم. اختر واحدا من الأعلى إن أردت')}</span></p><div class="pp-acts"><button class="btn btn-primary">حفظ الموعد</button><button type="button" class="btn btn-ghost" data-pp="plan-close">إلغاء</button></div></form>`;
   }
-  const left=at=>{const m=Math.round((at-Date.now())/60000);if(m<=0)return t('دلوقتي');const f=new Intl.RelativeTimeFormat(lang()==='ar'?'ar-EG-u-nu-latn':lang(),{numeric:'always'});return m<60?f.format(m,'minute'):m<1440?f.format(Math.round(m/60),'hour'):f.format(Math.round((new Date(at).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/86400000),'day');};
+  const left=at=>{const m=Math.round((at-Date.now())/60000);if(m<=0)return t('الآن');const f=new Intl.RelativeTimeFormat(lang()==='ar'?'ar-EG-u-nu-latn':lang(),{numeric:'always'});return m<60?f.format(m,'minute'):m<1440?f.format(Math.round(m/60),'hour'):f.format(Math.round((new Date(at).setHours(0,0,0,0)-new Date().setHours(0,0,0,0))/86400000),'day');};
   function evenings(){
     const next=plans.filter(p=>p.at>Date.now()-3*3600000);
-    return `<section class="pp-next"><div class="pp-bar"><h2>السهرات الجاية</h2>${planning?'':`<button type="button" class="btn btn-ghost" data-pp="plan">${icon('plus')}<span>حدد موعد</span></button>`}</div>${planning?planner():''}
-      ${next.length?`<ul class="pp-plans">${next.map(p=>`<li><time><b>${h.number(new Date(p.at).getDate())}</b><small>${e(when(p.at,{month:'short'}))}</small></time><div><strong dir="auto">${e(p.name||t('سهرة'))}</strong><small>${e(when(p.at,{weekday:'long',hour:'numeric',minute:'2-digit'}))} ${e(left(p.at))}</small>${p.film?`<small dir="auto">${e(p.film.name)}</small>`:''}</div><span><button type="button" class="pl-small" data-pp="tell:${e(p.id)}" aria-label="انسخ رسالة الدعوة" title="انسخ رسالة الدعوة">${icon('filelist')}</button><button type="button" class="pl-small${armed===p.id?' is-armed':''}" data-pp="drop:${e(p.id)}" aria-label="${armed===p.id?'اضغط تاني للحذف':'احذف الموعد'}" title="${armed===p.id?'اضغط تاني للحذف':'احذف الموعد'}">${icon(armed===p.id?'check':'close')}</button><button type="button" class="btn btn-secondary" data-pp="begin:${e(p.id)}">افتح الغرفة</button></span></li>`).join('')}</ul>`:planning?'':'<p class="pp-none">حدد موعد، والتطبيق هيفكرك قبلها بعشر دقايق.</p>'}</section>
-    <section class="pp-past"><div class="pp-bar"><h2>سهرات فاتت</h2>${past.length?`<button type="button" class="btn btn-ghost${armed==='past'?' is-armed':''}" data-pp="forget">${armed==='past'?'اضغط تاني للمسح':'امسح السجل'}</button>`:''}</div>${past.length?`<ul class="pp-pasts">${past.slice(0,8).map(p=>`<li><strong><bdi>${e(p.films.join('، ')||t('سهرة'))}</bdi></strong><small>${e(when(p.at,{day:'numeric',month:'long'}))} ${h.number(p.minutes)} ${t('دقيقة')}</small><span class="pp-faces">${p.guests.slice(0,6).map((g,i)=>`<i data-tint="${i%6}" title="${e(g)}">${e(Array.from(g)[0]||'')}</i>`).join('')}${p.guests.length>6?`<i>+${h.number(p.guests.length-6)}</i>`:''}</span></li>`).join('')}</ul>`:'<p class="pp-none">أول سهرة هتتسجل هنا: الفيلم، والمدة، ومين حضر.</p>'}</section>`;
+    return `<section class="pp-next"><div class="pp-bar"><h2>السهرات القادمة</h2>${planning?'':`<button type="button" class="btn btn-ghost" data-pp="plan">${icon('plus')}<span>تحديد موعد</span></button>`}</div>${planning?planner():''}
+      ${next.length?`<ul class="pp-plans">${next.map(p=>`<li><time><b>${h.number(new Date(p.at).getDate())}</b><small>${e(when(p.at,{month:'short'}))}</small></time><div><strong dir="auto">${e(p.name||t('سهرة'))}</strong><small>${e(when(p.at,{weekday:'long',hour:'numeric',minute:'2-digit'}))} ${e(left(p.at))}</small>${p.film?`<small dir="auto">${e(p.film.name)}</small>`:''}</div><span><button type="button" class="pl-small" data-pp="tell:${e(p.id)}" aria-label="نسخ رسالة الدعوة" title="نسخ رسالة الدعوة">${icon('filelist')}</button><button type="button" class="pl-small${armed===p.id?' is-armed':''}" data-pp="drop:${e(p.id)}" aria-label="${armed===p.id?'اضغط مجددا للحذف':'حذف الموعد'}" title="${armed===p.id?'اضغط مجددا للحذف':'حذف الموعد'}">${icon(armed===p.id?'check':'close')}</button><button type="button" class="btn btn-secondary" data-pp="begin:${e(p.id)}">فتح الغرفة</button></span></li>`).join('')}</ul>`:planning?'':'<p class="pp-none">حدد موعدا، وسيذكرك التطبيق قبله بعشر دقائق.</p>'}</section>
+    <section class="pp-past"><div class="pp-bar"><h2>سهرات سابقة</h2>${past.length?`<button type="button" class="btn btn-ghost${armed==='past'?' is-armed':''}" data-pp="forget">${armed==='past'?'اضغط مجددا للمسح':'مسح السجل'}</button>`:''}</div>${past.length?`<ul class="pp-pasts">${past.slice(0,8).map(p=>`<li><strong><bdi>${e(p.films.join('، ')||t('سهرة'))}</bdi></strong><small>${e(when(p.at,{day:'numeric',month:'long'}))} ${h.number(p.minutes)} ${t('دقيقة')}</small><span class="pp-faces">${p.guests.slice(0,6).map((g,i)=>`<i data-tint="${i%6}" title="${e(g)}">${e(Array.from(g)[0]||'')}</i>`).join('')}${p.guests.length>6?`<i>+${h.number(p.guests.length-6)}</i>`:''}</span></li>`).join('')}</ul>`:'<p class="pp-none">ستسجل أول سهرة هنا: الفيلم والمدة والحاضرون.</p>'}</section>`;
   }
   const paintEvenings=()=>{const box=root()?.querySelector('.pp-evenings');if(box)box.innerHTML=evenings();h.translate(box);};
 
@@ -82,7 +82,7 @@ export function createPartyPage(h){
     const same=i=>text(i.name,80),have=new Map(names.map(n=>[n,ballots.get(n)]));
     for(const type of ['movie','series'])if(h.active()&&names.some(n=>!have.get(n)&&!line.some(i=>same(i)===n))){const all=await h.getCatalog(type,'',h.active()).catch(()=>[]);for(const n of names)if(!have.get(n)){const i=all.find(i=>same(i)===n);if(i)have.set(n,{...i,type,profile:h.active()});}}
     if(!party.state.open)return;const out=lined(line,names,i=>i.name,n=>{const i=have.get(n);return i&&{...i};}),free=!party.state.film&&!starting;line=out.list.slice(0,LINE);
-    if(free&&line.length)void take(0);else told();party.room?.note(t(out.missing.length?'مش موجود في مكتبتك':'البلايليست اترتبت بالتصويت')+(out.missing.length?': '+out.missing.join('، '):''));
+    if(free&&line.length)void take(0);else told();party.room?.note(t(out.missing.length?'غير موجود في مكتبتك':'رتبت قائمة التشغيل بالتصويت')+(out.missing.length?': '+out.missing.join('، '):''));
   }
   let ballots=new Map(),offered=0,settled=0;
 
@@ -110,7 +110,7 @@ export function createPartyPage(h){
   function exit(){theatre=false;pick(false);document.documentElement.classList.remove('party-theatre');document.body.classList.remove('mini-docked');party.room?.show(false);h.focus();}
   /** `vote` opens the same films, but a press adds one to the vote instead of playing it. */
   function pick(on,vote=false){
-    if(on&&balloting!==vote){balloting=vote;if(sheet?.isConnected){sheet.querySelector('.pp-find h2').textContent=t(vote?'تصويت على الفيلم الجاي':'فيلم السهرة');paintTiles();h.translate(sheet);}}
+    if(on&&balloting!==vote){balloting=vote;if(sheet?.isConnected){sheet.querySelector('.pp-find h2').textContent=t(vote?'تصويت على الفيلم التالي':'فيلم السهرة');paintTiles();h.translate(sheet);}}
     if(!on){sheet?.classList.remove('is-up');return;}
     if(!sheet?.isConnected){
       sheet=document.createElement('div');sheet.id='partySheet';sheet.className='pp';sheet.innerHTML=`<button type="button" class="pp-shut" data-pp="shut" aria-label="إغلاق">${icon('close')}</button>${finder()}`;party.room.stage.append(sheet);h.translate(sheet);void search();
@@ -131,11 +131,11 @@ export function createPartyPage(h){
   /** Plays for everybody, inside the room. `inLine` tells that it came from the line of the evening. */
   async function start(item,inLine=false){
     running=inLine?item:null;starting=true;
-    pick(false);party.room?.note(t('بنجهّز الفيلم'));party.room?.art(picture(item));const keep=setInterval(()=>theatre&&h.small(),40);
+    pick(false);party.room?.note(t('جار تجهيز الفيلم'));party.room?.art(picture(item));const keep=setInterval(()=>theatre&&h.small(),40);
     try{await h.play([{...item}]);}catch(error){toast(error.message||t('تعذر التشغيل'),true);}finally{if(theatre)h.small();clearInterval(keep);starting=false;}
   }
   const rowOf=key=>find.rows.find(i=>keyOf(i)===key);
-  function invite(p){return [p.name||t('سهرة'),p.film?.name,when(p.at),t('هبعتلك رابط الغرفة وقتها')].filter(Boolean).join('\n');}
+  function invite(p){return [p.name||t('سهرة'),p.film?.name,when(p.at),t('سأرسل إليك رابط الغرفة وقتها')].filter(Boolean).join('\n');}
   function press(act,el){
     const [name,arg]=act.split(/:(.*)/s),s=party.state;if(name!=='drop'&&name!=='forget')armed='';
     if(name==='shut')pick(false);
@@ -144,21 +144,21 @@ export function createPartyPage(h){
     else if(name==='more'){find.count+=36;paintTiles();}
     else if(name==='pick'){const i=rowOf(el.dataset.key);if(!i)return;if(s.open)return void start(i);chosen=chosen&&keyOf(chosen)===keyOf(i)?null:i;party.dress(chosen?picture(chosen):'',chosen?.name||'');paintTiles();if(planning)paintEvenings();h.translate(part('.pp-find'));}
     else if(name==='unpick'){chosen=null;party.dress('','');paintTiles();}
-    else if(name==='ballot'){const i=rowOf(el.dataset.key),k=el.dataset.key;if(!i)return;if(voting.has(k))voting.delete(k);else if(voting.size<most())voting.set(k,i);else return toast(t(most()>5?'التصويت لحد 12 اختيار':'التصويت لحد خمسة أفلام'));paintTiles();h.translate(part('.pp-find'));}
-    else if(name==='line'){const i=rowOf(el.dataset.key),n=line.findIndex(x=>keyOf(x)===el.dataset.key);if(!i)return;if(n>=0){line=line.filter((_,k)=>k!==n);told();}else if(put([i]))party.room?.note(t('بقى في اللي جاي')+': '+i.name);h.translate(part('.pp-find'));}
+    else if(name==='ballot'){const i=rowOf(el.dataset.key),k=el.dataset.key;if(!i)return;if(voting.has(k))voting.delete(k);else if(voting.size<most())voting.set(k,i);else return toast(t(most()>5?'الحد الأقصى للتصويت 12 خيارا':'الحد الأقصى للتصويت خمسة أفلام'));paintTiles();h.translate(part('.pp-find'));}
+    else if(name==='line'){const i=rowOf(el.dataset.key),n=line.findIndex(x=>keyOf(x)===el.dataset.key);if(!i)return;if(n>=0){line=line.filter((_,k)=>k!==n);told();}else if(put([i]))party.room?.note(t('أضيف إلى التالي')+': '+i.name);h.translate(part('.pp-find'));}
     else if(name==='ballot-clear'){voting.clear();paintTiles();}
     else if(name==='vote')void openVote(Number(arg));
     else if(name==='plan'){const n=new Date();planning={name:'',day:n.getHours()<21?0:1,time:21*60};paintEvenings();part('.pp-plan-form input')?.focus();}
     else if(name==='plan-close'){planning=null;paintEvenings();}
     else if(name==='day'||name==='hour'){planning.name=part('.pp-plan-form [name=name]').value;if(name==='day')planning.day=Number(arg);else planning.time=Number(arg)*60;paintEvenings();}
-    else if(name==='tell'){const p=plans.find(x=>x.id===arg);if(p)navigator.clipboard.writeText(invite(p)).then(()=>toast(t('الرسالة اتنسخت')),()=>toast(t('تعذر النسخ'),true));}
+    else if(name==='tell'){const p=plans.find(x=>x.id===arg);if(p)navigator.clipboard.writeText(invite(p)).then(()=>toast(t('نسخت الرسالة')),()=>toast(t('تعذر النسخ'),true));}
     else if(name==='drop'){if(armed!==arg){armed=arg;return paintEvenings();}armed='';plans=plans.filter(p=>p.id!==arg);keep();paintEvenings();}
     else if(name==='forget'){if(armed!=='past'){armed='past';return paintEvenings();}armed='';past=[];keep();paintEvenings();}
     else if(name==='begin')begin(arg);
   }
   const most=()=>party.state.rounds?12:5;
   async function openVote(steps=2){
-    const s=party.state,list=[...voting.values()];if(s.busy){toast(t('في تصويت مفتوح. اقفله الأول'));return {ok:false,error:'A vote is already open. It has to be closed first.'};}
+    const s=party.state,list=[...voting.values()];if(s.busy){toast(t('يوجد تصويت مفتوح. أغلقه أولا'));return {ok:false,error:'A vote is already open. It has to be closed first.'};}
     ballots=new Map([...ballots,...list.filter(i=>i.id!=null).map(i=>[text(i.name,80),i])]);const options=[...new Set(list.map(i=>text(i.name,80)))];
     try{const r=await party.say(s.rounds?{op:'openRounds',options,steps}:{op:'openVote',options});if(r?.error)return {ok:false,error:r.error};voting.clear();paintTiles();pick(false);return {ok:true,started:options};}catch{toast(t('تعذر تحديث الغرفة'),true);return {ok:false,error:'The room did not answer.'};}
   }
@@ -183,8 +183,8 @@ export function createPartyPage(h){
   let wait;document.addEventListener('input',ev=>{if(ev.target.id!=='ppQuery')return;find.query=ev.target.value;clearTimeout(wait);wait=setTimeout(search,220);});
   document.addEventListener('change',ev=>{if(planning&&ev.target.matches?.('.pp-plan-form [name=time]')){const [a,b]=ev.target.value.split(':').map(Number);if(Number.isFinite(a+b)){planning.time=a*60+b;for(const x of root().querySelectorAll('.pp-hours button'))x.setAttribute('aria-checked',String(x.dataset.pp==='hour:'+a&&!b));}}});
   document.addEventListener('submit',ev=>{const f=ev.target.closest?.('[data-pp-form=plan]');if(!f)return;ev.preventDefault();
-    const at=day(planning.day);at.setMinutes(planning.time);if(at<Date.now())return toast(t('الموعد ده فات. اختار ساعة جاية'),true);
-    plans=cleanPlans([...plans.filter(p=>p.at>Date.now()-86400000),{id:globalThis.crypto?.randomUUID?.()||'p'+Date.now(),at:at.getTime(),name:f.elements.name.value,film:chosen&&{...chosen}}]);planning=null;keep();paintEvenings();toast(t('الموعد اتحفظ'));});
+    const at=day(planning.day);at.setMinutes(planning.time);if(at<Date.now())return toast(t('مضى هذا الموعد. اختر وقتا لاحقا'),true);
+    plans=cleanPlans([...plans.filter(p=>p.at>Date.now()-86400000),{id:globalThis.crypto?.randomUUID?.()||'p'+Date.now(),at:at.getTime(),name:f.elements.name.value,film:chosen&&{...chosen}}]);planning=null;keep();paintEvenings();toast(t('حفظ الموعد بنجاح'));});
   document.addEventListener('error',ev=>{if(ev.target.tagName==='IMG'&&ev.target.closest?.(':is(#partyPage,#partySheet)'))ev.target.remove();},true);
   party.connect({now:h.now,toggle:h.toggle,seek:h.seek,home:h.home,player:h.full,tracks:h.tracks&&(()=>{const all=h.tracks();return {...all,groups:all.groups.map(g=>({...g,set(id){
     // Another source may open the large player for a moment: the film stays in the room.

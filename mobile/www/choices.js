@@ -19,17 +19,17 @@ export const own={
  take(k,v){if(!CHOICES[k]?.includes(v))return false;pref[k]=v;keep();return true;},
  get all(){return {audio:pref.audio||'',subs:pref.subs||'',quality:pref.quality||'',resume:resumes(),words:pref.words||1,plate:!!pref.plate};}
 };
-export const ROWS=[['audio','لغة الصوت',[['','زي الفيلم'],['ar','عربي'],['en','إنجليزي']]],['subs','الترجمة',[['','زي الفيلم'],['ar','عربي'],['en','إنجليزي'],['off','من غيرها']]],['quality','جودة الصورة',[['','أعلى جودة'],['1080','1080'],['720','توفير']]],['words','حجم الترجمة',[[.8,'صغير'],[1,'عادي'],[1.35,'كبير']]],['plate','خلفية الترجمة',[[false,'من غيرها'],[true,'غامقة']]],['resume','لما ترجع لفيلم',[[true,'كمّل'],[false,'من الأول']]]];
+export const ROWS=[['audio','لغة الصوت',[['','الأصلي'],['ar','عربي'],['en','إنجليزي']]],['subs','الترجمة',[['','الأصلي'],['ar','عربي'],['en','إنجليزي'],['off','بدونها']]],['quality','جودة الصورة',[['','أعلى جودة'],['1080','1080'],['720','توفير']]],['words','حجم الترجمة',[[.8,'صغير'],[1,'عادي'],[1.35,'كبير']]],['plate','خلفية الترجمة',[[false,'بدونها'],[true,'داكنة']]],['resume','عند العودة إلى فيلم',[[true,'متابعة'],[false,'من البداية']]]];
 /** The choices as a part of a page. `now` and `go` belong to this device, or to a television that is far away. */
 export const rows=(now,go)=>ROWS.map(([k,t,all])=>choice(t,all,now[k],v=>go(k,v)));
 
 /* ---- the lock for children ---- */
 const digest=async pin=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('infinity:'+pin)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 export const lock={get on(){return !!pref.child;},async shut(pin){if(!/^\d{4}$/.test(pin))return false;pref.child=await digest(pin);keep();return true;},async open(pin){if(pref.child&&pref.child!==await digest(pin))return false;pref.child='';keep();return true;},free(){pref.child='';keep();}};
-export function askPin(title,go,hint='أربع أرقام'){
- sheet(title,box=>{const f=el('form','ask-link'),i=el('input','pin'),b=button('main','تمام','',()=>{});Object.assign(i,{type:'password',inputMode:'numeric',maxLength:4,autocomplete:'off',dir:'ltr',placeholder:'••••'});i.setAttribute('aria-label',hint);b.type='submit';f.noValidate=true;f.append(el('p','soft',hint),i,b);f.onsubmit=async e=>{e.preventDefault();const v=i.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(!/^\d{4}$/.test(v))return note('اكتب أربع أرقام');if(await go(v))closeSheet();else{i.value='';note('الرقم مش صح');}};box.append(f);i.focus();});
+export function askPin(title,go,hint='أربعة أرقام'){
+ sheet(title,box=>{const f=el('form','ask-link'),i=el('input','pin'),b=button('main','تم','',()=>{});Object.assign(i,{type:'password',inputMode:'numeric',maxLength:4,autocomplete:'off',dir:'ltr',placeholder:'••••'});i.setAttribute('aria-label',hint);b.type='submit';f.noValidate=true;f.append(el('p','soft',hint),i,b);f.onsubmit=async e=>{e.preventDefault();const v=i.value.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(!/^\d{4}$/.test(v))return note('اكتب أربعة أرقام');if(await go(v))closeSheet();else{i.value='';note('الرقم غير صحيح');}};box.append(f);i.focus();});
 }
 export function lockRow(changed){
- const b=button('row','','',()=>lock.on?askPin('افتح قفل الأطفال',async p=>{const ok=await lock.open(p);if(ok){tell();changed(false);}return ok;},'الرقم اللي قفلت بيه'):askPin('اقفل على الأطفال',async p=>{const ok=await lock.shut(p);if(ok){tell();changed(true);}return ok;},'اختار أربع أرقام. الأقسام اللي للكبار هتختفي'));
- const tell=()=>{b.textContent=lock.on?'قفل الأطفال مقفول':'قفل الأطفال مفتوح';};tell();return b;
+ const b=button('row','','',()=>lock.on?askPin('فتح قفل الأطفال',async p=>{const ok=await lock.open(p);if(ok){tell();changed(false);}return ok;},'الرقم الذي استخدمته للقفل'):askPin('تفعيل قفل الأطفال',async p=>{const ok=await lock.shut(p);if(ok){tell();changed(true);}return ok;},'اختر أربعة أرقام. ستختفي أقسام الكبار'));
+ const tell=()=>{b.textContent=lock.on?'قفل الأطفال مفعل':'قفل الأطفال متوقف';};tell();return b;
 }

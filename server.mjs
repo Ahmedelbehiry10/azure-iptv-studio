@@ -301,7 +301,7 @@ function makeId() { return crypto.randomUUID(); }
 function normalizeUrl(raw, m3u = false) {
   const url = new URL(providerAddress(raw,undefined,'عنوان الاشتراك'));
   if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
-    throw new Error('استخدم رابط HTTP أو HTTPS صالحًا بدون بيانات داخل عنوان الموقع');
+    throw new Error('استخدم رابط HTTP أو HTTPS صالحا بدون بيانات داخل عنوان الموقع');
   }
   if (!m3u) return xtreamBase(url.href);
   return url.href;
@@ -468,7 +468,7 @@ function findProfile(id) {
 function validType(type) { return ['live', 'movie', 'series'].includes(type); }
 function vId(id) {
   const text = String(id || '');
-  if (!/^\d{1,12}$/.test(text)) throw new Error('معرّف المحتوى غير صالح');
+  if (!/^\d{1,12}$/.test(text)) throw new Error('معرف المحتوى غير صالح');
   return text;
 }
 function makeXtreamUrl(p, action, extras = {}) {
@@ -614,7 +614,7 @@ function publicEpgListings(result) {
   });
 }
 function m3uItems(text,base) {
-  if (!text.includes('#EXTM3U')) throw new Error('رابط M3U لم يُرجع قائمة صالحة');
+  if (!text.includes('#EXTM3U')) throw new Error('رابط M3U لم يرجع قائمة صالحة');
   const lines = text.replace(/\r/g, '').split('\n');
   const out = [];
   let meta = null;
@@ -668,7 +668,7 @@ function guideAddress(value) {
   const text = String(value ?? '').trim();
   if (!text) return '';
   let u; try { u = new URL(text); } catch { throw new Error('رابط دليل البرامج (XMLTV) غير صالح'); }
-  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.href.length > 2000) throw new Error('رابط دليل البرامج لازم يبدأ بـ http أو https');
+  if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.href.length > 2000) throw new Error('يجب أن يبدأ رابط دليل البرامج بـ http أو https');
   return u.href;
 }
 const guideInflight = new Map();
@@ -691,7 +691,7 @@ async function guideFor(p) {
       return guide;
     } catch (error) {
       // Remember a failure briefly so every card scroll does not download the file again.
-      const message = error?.name === 'TimeoutError' ? 'تحميل دليل البرامج أخد وقت طويل' : String(error?.message || error);
+      const message = error?.name === 'TimeoutError' ? 'استغرق تحميل دليل البرامج وقتا طويلا' : String(error?.message || error);
       putProviderCache(key, { error: message }, 10 * 60_000, 100);
       throw new Error(message);
     }
@@ -907,7 +907,7 @@ async function streamToClient(req, res, p, remote, download = false, downloadNam
     const type = response.headers.get('content-type') || '';
     const isManifest = manifestHint || /(?:mpegurl|x-mpegURL)/i.test(type) || /\.m3u8(?:\?|$)/i.test(url);
     if (isManifest) {
-      if (download) { await response.body?.cancel().catch(() => {}); return fail(res, 'هذا المصدر HLS وليس ملف فيديو مباشرًا. التحميل الخارجي يدعم ملفات MP4/MKV/TS المباشرة فقط.', 415); }
+      if (download) { await response.body?.cancel().catch(() => {}); return fail(res, 'هذا المصدر HLS وليس ملف فيديو مباشرا. التحميل الخارجي يدعم ملفات MP4/MKV/TS المباشرة فقط.', 415); }
       const manifest=await boundedUtf8(response,4000000);
       if(externalToken&&getExternalGrant(externalToken)?.vodOnly && !/^#EXT-X-(?:STREAM-INF|I-FRAME-STREAM-INF|ENDLIST|PLAYLIST-TYPE:VOD)/im.test(manifest))return fail(res,'هذا بث مستمر بدون نهاية معلنة.',422);
       res.writeHead(200, { 'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': `http://${HOST}:${PORT}` });
@@ -951,7 +951,7 @@ function checkSameOrigin(req) {
 function grantExternalPlayback(p, type, id, ext) {
   if (!validType(type)) throw new Error('نوع المحتوى غير مدعوم');
   if (p.kind === 'xtream') vId(id);
-  if (p.kind === 'm3u' && !/^[a-f0-9]{20}$/.test(String(id))) throw new Error('معرّف M3U غير صالح');
+  if (p.kind === 'm3u' && !/^[a-f0-9]{20}$/.test(String(id))) throw new Error('معرف M3U غير صالح');
   const extension = String(ext || (type === 'live' ? 'm3u8' : 'mp4')).toLowerCase();
   if (!/^[a-z0-9]{2,5}$/.test(extension)) throw new Error('امتداد المصدر غير صالح');
   // A narrowly-scoped, local-only grant: never expose the general application cookie to MPV.
@@ -1001,7 +1001,7 @@ async function renewDownloadSource(source) {
   if (!/^[a-z0-9]{2,5}$/.test(ext)) throw new Error('امتداد الملف غير صالح');
   // Validate both the media identifier and the current provider before creating a grant.
   if (p.kind === 'xtream') vId(id);
-  else if (!/^[a-f0-9]{20}$/.test(id)) throw new Error('معرّف M3U غير صالح');
+  else if (!/^[a-f0-9]{20}$/.test(id)) throw new Error('معرف M3U غير صالح');
   if (p.kind === 'm3u') await resolveItemRemote(p, source.type, id, ext);
   if (source.format === 'hls') return grantExternalPlayback(p, source.type, id, ext);
   if (!isDirectDownloadExtension(ext)) throw new Error('صيغة غير مدعومة للاستكمال');
@@ -1011,7 +1011,7 @@ async function resolveItemRemote(p, type, id, ext) {
   if(p.kind==='import')return allowedExternalUrl(p,p.media.url);
   if(p.kind==='xtream'&&type==='live'&&ext==='direct'){
     const list=await providerJson(p,'get_live_streams');const match=Array.isArray(list)&&list.find(i=>String(i.stream_id)===String(id));const raw=match&&(match.direct_source||match.stream_url);
-    if(!raw)throw Object.assign(Error('المزوّد لم يحدد رابطًا مباشرًا للقناة'),{status:404});
+    if(!raw)throw Object.assign(Error('المزود لم يحدد رابطا مباشرا للقناة'),{status:404});
     return playlistAddress(raw,p.url+'/').url;
   }
   if(p.kind==='xtream'&&type==='live'&&ext==='short')return p.url+'/'+encodeURIComponent(p.username)+'/'+encodeURIComponent(p.password)+'/'+vId(id);
@@ -1081,7 +1081,7 @@ async function route(req, res) {
     // Brief, unguessable, bearer link for the local download manager or an external player which has no NOVA cookie.
     const token = path.split('/')[3];
     const g = downloadGrants.get(token);
-    if (!g || g.expires < Date.now()) { downloadGrants.delete(token); return fail(res, 'انتهت صلاحية رابط التحميل؛ أنشئ رابطًا جديدًا من NOVA', 410); }
+    if (!g || g.expires < Date.now()) { downloadGrants.delete(token); return fail(res, 'انتهت صلاحية رابط التحميل؛ أنشئ رابطا جديدا من NOVA', 410); }
     const p=await mediaProvider(downloadProvider(g.profileId,g.id),g.id);
     return streamToClient(req, res, p, await resolveItemRemote(p, g.type, g.id, g.ext), true, g.filename);
   }
@@ -1098,7 +1098,7 @@ async function route(req, res) {
       openingParty=true;
       try{
         const networks=await partyNetworks(),chosen=networks.find(n=>n.address===body.ip)||networks[0];
-        if(!chosen)return fail(res,'اتصل بشبكة Wi-Fi أو كابل محلي أولاً',409);
+        if(!chosen)return fail(res,'اتصل بشبكة Wi-Fi أو كابل محلي أولا',409);
         party=await createParty(chosen.address,await keptCertificate(join(DATA_DIR,'party-certificate.json'),chosen.address).catch(()=>undefined));
         const {url,owner,expires}=party;
         return json(res,{url,owner,expires});
@@ -1329,26 +1329,26 @@ async function route(req, res) {
     const old = body.profile ? profiles.find(x => x.id === String(body.profile)) : null;
     const kind = old?.kind || (String(body.kind || 'xtream') === 'm3u' ? 'm3u' : 'xtream');
     const url = body.url ? normalizeUrl(body.url, kind === 'm3u') : old?.url;
-    if (!url) throw new Error('اكتب رابط السيرفر أولًا');
+    if (!url) throw new Error('اكتب رابط الخادم أولا');
     const p = { id: 'connection-test', kind, url, username: String(body.username || '').trim() || old?.username || '', password: String(body.password || '') || old?.password || '' };
     const started = Date.now();
     const reach = (target, address, timeout) => safeFetch(target, address, { timeout }).catch(error => {
       const reason = String(error?.message) + ' ' + String(error?.cause?.code || '');
-      throw new Error(error?.name === 'TimeoutError' ? 'السيرفر ما ردش في الوقت المحدد'
-        : /fetch failed|ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ECONNRESET/i.test(reason) ? 'تعذّر الوصول للسيرفر؛ راجع الرابط والبورت واتصال الإنترنت' : error.message);
+      throw new Error(error?.name === 'TimeoutError' ? 'لم يستجب الخادم في الوقت المحدد'
+        : /fetch failed|ENOTFOUND|ECONNREFUSED|EAI_AGAIN|ECONNRESET/i.test(reason) ? 'تعذر الوصول إلى الخادم؛ راجع الرابط والمنفذ واتصال الإنترنت' : error.message);
     });
     if (kind === 'xtream') {
       if (!p.username || !p.password) throw new Error('أدخل اسم المستخدم وكلمة المرور');
       const address = new URL(makeXtreamUrl(p, '')); address.searchParams.delete('action');
       const { response } = await reach(p, address.href, 12000);
-      if (!response.ok) { await response.body?.cancel(); throw new Error('السيرفر رد بـ HTTP ' + response.status); }
-      let data; try { data = JSON.parse(await boundedUtf8(response, 1000000)); } catch { throw new Error('السيرفر رد بصيغة غير متوقعة؛ راجع الرابط'); }
+      if (!response.ok) { await response.body?.cancel(); throw new Error('استجاب الخادم بـ HTTP ' + response.status); }
+      let data; try { data = JSON.parse(await boundedUtf8(response, 1000000)); } catch { throw new Error('أعاد الخادم صيغة غير متوقعة؛ راجع الرابط'); }
       if (String(data?.user_info?.auth) === '0') return json(res, { ok: false, message: 'اسم المستخدم أو كلمة المرور غير صحيحة' });
       const account = readAccount(data);
       return json(res, { ok: true, kind, ms: Date.now() - started, ...account });
     }
     const { response } = await reach(p, url, 15000);
-    if (!response.ok) { await response.body?.cancel(); throw new Error('الرابط رد بـ HTTP ' + response.status); }
+    if (!response.ok) { await response.body?.cancel(); throw new Error('استجاب الرابط بـ HTTP ' + response.status); }
     const reader = response.body.getReader(); let text = '';
     try { while (text.length < 262144) { const { value, done } = await reader.read(); if (done) break; text += Buffer.from(value).toString('utf8'); } }
     finally { await reader.cancel().catch(() => {}); }
@@ -1356,12 +1356,12 @@ async function route(req, res) {
     return json(res, { ok: true, kind, ms: Date.now() - started, entries: (text.match(/#EXTINF/g) || []).length, partial: text.length >= 262144 });
   }
   if (req.method === 'POST' && path === '/api/profiles') {
-    if (profiles.length >= 20) throw new Error('الحد الأقصى 20 اشتراكًا');
+    if (profiles.length >= 20) throw new Error('الحد الأقصى 20 اشتراكا');
     const body = await readJson(req);
     const kind = String(body.kind || 'xtream');
     if (!['xtream', 'm3u'].includes(kind)) throw new Error('نوع الاشتراك غير مدعوم');
     const name = String(body.name || '').trim().slice(0, 60);
-    if (!name) throw new Error('اكتب اسمًا للاشتراك');
+    if (!name) throw new Error('اكتب اسما للاشتراك');
     const url = normalizeUrl(body.url, kind === 'm3u');
     const username = kind === 'xtream' ? String(body.username || '').trim() : '';
     const password = kind === 'xtream' ? String(body.password || '') : '';
@@ -1611,7 +1611,7 @@ async function route(req, res) {
     const all = flattenEpisodes(info.episodes || {});
     const picked = all.filter(ep => !body.season || String(body.season) === String(ep.season));
     if (!picked.length) throw new Error('لا توجد حلقات متاحة');
-    if (picked.length > 3000) throw new Error('الدفعة أكبر من 3000 حلقة. اختر موسمًا محددًا.');
+    if (picked.length > 3000) throw new Error('الدفعة أكبر من 3000 حلقة. اختر موسما محددا.');
     const name = safeFilename(body.name || 'Series');
     const links = picked.map(ep => {
       const ext = String(ep.container_extension || 'mp4').toLowerCase();

@@ -12,16 +12,16 @@ panel.id='partyPanel';
 panel.dir='rtl';
 panel.innerHTML=`<img class="party-back" alt="" hidden>
 <header class="party-head"><div><h2>مشاهدة جماعية</h2><p class="party-film" dir="auto"></p></div><form method="dialog"><button class="party-round" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form></header>
-<div class="party-setup"><div class="party-hall" aria-hidden="true"><span class="party-screen"><img alt="" hidden><i></i></span></div><button type="button" class="party-now"><small>فيلم السهرة</small><strong dir="auto"></strong><span>اختار الفيلم</span></button>
-<div class="party-form"><h3>جهّز السهرة</h3><label class="party-name"><i class="party-me" aria-hidden="true"></i><span>اسمك في الغرفة</span><input id="partyName" maxlength="32" autocomplete="off" placeholder="المضيف"></label><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
-<label><input type="radio" name="partyWay" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a12 12 0 0 1 16 0M7 13.500a7.500 7.500 0 0 1 10 0M10 17a3 3 0 0 1 4 0"/></svg><strong>على نفس الشبكة</strong><small>أعلى جودة. استعملها على شبكة بتثق فيها</small></span></label>
-<label><input type="radio" name="partyWay" id="partyInternet"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5.500 5 11.500 0 17M12 3.500c-5 5.500-5 11.500 0 17"/></svg><strong>عبر الإنترنت</strong><small>لأي حد في أي مكان، عن طريق حسابك على كلاود فلاير</small></span></label></div>
+<div class="party-setup"><div class="party-hall" aria-hidden="true"><span class="party-screen"><img alt="" hidden><i></i></span></div><button type="button" class="party-now"><small>فيلم السهرة</small><strong dir="auto"></strong><span>اختيار الفيلم</span></button>
+<div class="party-form"><h3>تجهيز السهرة</h3><label class="party-name"><i class="party-me" aria-hidden="true"></i><span>اسمك في الغرفة</span><input id="partyName" maxlength="32" autocomplete="off" placeholder="المضيف"></label><section id="partyMode"><div class="party-ways" role="radiogroup" aria-label="طريقة الدعوة">
+<label><input type="radio" name="partyWay" checked><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a12 12 0 0 1 16 0M7 13.500a7.500 7.500 0 0 1 10 0M10 17a3 3 0 0 1 4 0"/></svg><strong>على الشبكة نفسها</strong><small>أعلى جودة. استخدمها على شبكة تثق بها</small></span></label>
+<label><input type="radio" name="partyWay" id="partyInternet"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5.500 5 11.500 0 17M12 3.500c-5 5.500-5 11.500 0 17"/></svg><strong>عبر الإنترنت</strong><small>لأي شخص في أي مكان، عبر حسابك على Cloudflare</small></span></label></div>
 <label id="partyNetworkRow" hidden>الشبكة <select id="partyNetwork" aria-label="الشبكة التي يتصل منها الضيوف"></select></label>
-<p class="party-cloud party-note" aria-live="polite" hidden></p><button type="button" class="party-cloud-edit" hidden>إعدادات كلاود فلاير</button><div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://party.example.workers.dev" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
-<section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>عندي إذن بمشاركة اللي هعرضه في السهرة</span></label>
-<label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ونبدأ كلنا مع بعض بعد عدّ تنازلي</span></label><button id="partyStart" class="party-main">افتح الغرفة</button></section>
-<details class="party-more"><summary>قبل ما تفتح الغرفة</summary><p class="party-note"><span class="party-how">ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.</span> اتأكد مين اللي بيطلب الدخول قبل ما تقبله. الغرفة بتفضل مفتوحة وانت بتغيّر الأفلام، وبتقفل بعد ٤ ساعات أو لما تنهيها.</p></details></div></div>
-<div class="party-door" hidden><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالموبايل وادخل على طول</figcaption></figure>
+<p class="party-cloud party-note" aria-live="polite" hidden></p><button type="button" class="party-cloud-edit" hidden>إعدادات Cloudflare</button><div class="party-server" hidden><input type="url" dir="ltr" placeholder="https://party.example.workers.dev" aria-label="عنوان الخادم"><input type="password" dir="ltr" autocomplete="off" placeholder="مفتاح الخادم" aria-label="مفتاح الخادم"></div></section>
+<section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>يحق لي مشاركة ما سأعرضه في السهرة</span></label>
+<label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ثم نبدأ معا بعد عد تنازلي</span></label><button id="partyStart" class="party-main">فتح الغرفة</button></section>
+<details class="party-more"><summary>قبل فتح الغرفة</summary><p class="party-note"><span class="party-how">ادع أي عدد. يرسل جهازك الفيديو إلى كل ضيف، لذا يعتمد العدد المناسب على سرعة الشبكة والجهاز.</span> تأكد من هوية طالب الدخول قبل قبوله. تبقى الغرفة مفتوحة أثناء تغيير الأفلام، وتغلق بعد ٤ ساعات أو عند إنهائها.</p></details></div></div>
+<div class="party-door" hidden><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالهاتف للدخول مباشرة</figcaption></figure>
 <div class="party-link"><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy" class="party-main">نسخ الدعوة</button></div>
 <div class="party-ticket"></div></div>
 <p role="status"></p>`;
@@ -69,25 +69,25 @@ let page={now:()=>({t:0,length:0,playing:false})};
 let hall={};
 function dress(){
  const art=watching()?poster:hall.art||'';
- const name=filmName()||hall.name||'';panel.querySelector('.party-film').textContent=name;now.querySelector('strong').textContent=name||tr('لسه ما اخترتش');now.querySelector('span').textContent=tr(name?'غيّر الفيلم':'اختار الفيلم');
+ const name=filmName()||hall.name||'';panel.querySelector('.party-film').textContent=name;now.querySelector('strong').textContent=name||tr('لم تختر بعد');now.querySelector('span').textContent=tr(name?'تغيير الفيلم':'اختيار الفيلم');
  for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true;hang()};if(art&&i.src!==art)i.src=art}
  hang();
 }
 const internet=$('#partyInternet'),mode=$('#partyMode'),password=mode.querySelector('[type=password]');
-for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=true;cloudLine.hidden=cloudEdit.hidden=!internet.checked;panel.ownerDocument.querySelector('.party-how').textContent=internet.checked?'ادعي أي عدد. الفيلم بيطلع من جهازك مرة واحدة، وكلاود فلاير بتوصّله لكل الضيوف. كل ضيف بياخد لحد 2.7 جيجا في الساعة من الرصيد المجاني.':'ادعي أي عدد. الفيديو بيطلع من جهازك لكل ضيف، فالعدد المريح على حسب سرعة الشبكة والجهاز.';networkRow.hidden=internet.checked||network.options.length<2;if(internet.checked)cloud()};
+for(const way of mode.querySelectorAll('[name=partyWay]'))way.onchange=()=>{mode.querySelector('.party-server').hidden=true;cloudLine.hidden=cloudEdit.hidden=!internet.checked;panel.ownerDocument.querySelector('.party-how').textContent=internet.checked?'ادع أي عدد. يرسل جهازك الفيلم مرة واحدة، وتوصله Cloudflare إلى كل الضيوف. يستهلك كل ضيف حتى 2.7 ج.ب في الساعة من الرصيد المجاني.':'ادع أي عدد. يرسل جهازك الفيديو إلى كل ضيف، لذا يعتمد العدد المناسب على سرعة الشبكة والجهاز.';networkRow.hidden=internet.checked||network.options.length<2;if(internet.checked)cloud()};
 /** Is the room on the internet ready, and how much of the free month is used? */
 const cloudEdit=mode.querySelector('.party-cloud-edit');cloudEdit.onclick=()=>{panel.close();document.dispatchEvent(new Event('party-cloud-settings'))};
 const cloudLine=mode.querySelector('.party-cloud'),giga=b=>(b/1e9).toLocaleString('ar-EG',{maximumFractionDigits:b<1e10?1:0});let ready=false;
 async function cloud(){
- cloudLine.textContent='بنتأكد من الاتصال';
+ cloudLine.textContent='جار التحقق من الاتصال';
  let s;try{s=await api('cloud');}catch(e){s={ready:false,error:e.message};}
  ready=s.ready;mode.querySelector('.party-server').hidden=ready||!internet.checked;
- cloudLine.textContent=s.error||(ready?`متوصل. استعملت ${giga(s.used)} من ${giga(s.limit)} جيجا مجانية الشهر ده`:'اكتب عنوان الخادم ومفتاحه مرة واحدة');
+ cloudLine.textContent=s.error||(ready?`متصل. استهلكت ${giga(s.used)} من ${giga(s.limit)} ج.ب مجانية هذا الشهر`:'اكتب عنوان الخادم ومفتاحه مرة واحدة');
 }
 panel.addEventListener('close',()=>{password.value='';settle()});
 const api=async(action,token,data={})=>{
  const res=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,...data}),keepalive:action==='stop',signal:AbortSignal.timeout(data.data?.op==='send'?30000:8000)});
- if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'تعذّر الاتصال بالغرفة. تأكد من الشبكة المحلية');
+ if(!res.ok)throw Error((await res.json().catch(()=>null))?.error||'تعذر الاتصال بالغرفة. تأكد من الشبكة المحلية');
  return res.json();
 };
 const network=$('#partyNetwork'),networkRow=$('#partyNetworkRow');
@@ -125,14 +125,14 @@ $('#partyCopy').onclick=async()=>{
 function attach(){
  const r=room;if(!r?.owner||r.film||video.readyState<2||!video.videoWidth)return;
  let stream;
- if(!video.captureStream||video.mediaKeys)return status('الفيديو ده محمي ومش بيتشارك. اختار غيره');
+ if(!video.captureStream||video.mediaKeys)return status('هذا الفيديو محمي ولا يمكن مشاركته. اختر غيره');
  try{stream=video.captureStream()}catch{return status('التقاط هذا المصدر غير متاح')}
  const picture=stream.getVideoTracks()[0];if(!picture)return status('الفيديو غير قابل للمشاركة');
  clearTimeout(r.leaving);r.stream=stream;r.film=true;r.films.add(safeTitle(filmName()));
  for(const pc of r.peers.values())for(const l of pc.lines)l.sender.replaceTrack(track(r,l.kind)).catch(()=>{});
  r.tick='';r.still=performance.now()+2500;say(r,{op:'title',title:safeTitle(filmName()),sub:$('#watchContext')?.textContent.trim()||''});say(r,{op:'film',on:true});
  if(r.waiting&&Number.isFinite(video.duration)){r.held=true;video.pause()}
- status(!stream.getAudioTracks().length?'المصدر ده صورة من غير صوت':'');r.chat?.art('');dress();tell();
+ status(!stream.getAudioTracks().length?'هذا المصدر صورة بلا صوت':'');r.chat?.art('');dress();tell();
 }
 const track=(r,kind)=>r.stream?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null,say=(r,data)=>r.api('social',r.owner,{data}).catch(()=>{});
 function detach(){
@@ -218,7 +218,7 @@ async function poll(r){
  }catch{if(room===r)stop('انتهت الغرفة أو انقطع الاتصال')}
 }
 start.onclick=async()=>{
- if(!consent.checked)return status('أكد إذن المشاركة أولاً');
+ if(!consent.checked)return status('أكد إذن المشاركة أولا');
  const r=room={peers:new Map(),out:new MediaStream(),films:new Set(),guests:new Map(),since:Date.now()};start.disabled=true;tell();
  try{
   if(internet.checked){

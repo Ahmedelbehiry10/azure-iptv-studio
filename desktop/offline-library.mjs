@@ -52,7 +52,7 @@ export function createOfflineLibrary(directory){
         if(old)return old.id;const key=randomUUID();d.folders.push({id:key,name});return key;
       }
       if(['remove-many','move-many'].includes(action)){
-        if(!Array.isArray(ids)||!ids.length||ids.length>50000||ids.some(k=>typeof k!=='string'||!Object.hasOwn(d.files,k)))throw Error('تغيّرت الملفات المحددة. حدّث المكتبة.');
+        if(!Array.isArray(ids)||!ids.length||ids.length>50000||ids.some(k=>typeof k!=='string'||!Object.hasOwn(d.files,k)))throw Error('تغيرت الملفات المحددة. حدث المكتبة.');
         if(action==='move-many')validFolder(d,folder);
         for(const k of new Set(ids)){const row=d.files[k];if(action==='move-many')row.folder=folder;else{if(row.copy)discarded.push([k,row]);delete d.files[k];d.excluded[k]=true;}}return ids.length;
       }
@@ -90,8 +90,8 @@ export function createOfflineLibrary(directory){
     // Windows TEMP and profile directories may be written with DOS 8.3 aliases.
     const file=managed?join(await realpath(copies),id+'.'+row.extension):row.path;
     const actual=await realpath(file);
-    if(actual!==file&&(process.platform!=='win32'||actual.toLowerCase()!==file.toLowerCase()))throw Error('تغيّر مسار الملف');
-    if(row.root&&!managed&&!inside(row.root,actual))throw Error('تغيّر مجلد المصدر');
+    if(actual!==file&&(process.platform!=='win32'||actual.toLowerCase()!==file.toLowerCase()))throw Error('تغير مسار الملف');
+    if(row.root&&!managed&&!inside(row.root,actual))throw Error('تغير مجلد المصدر');
     return actual;
   }
   const copying=new Map();
@@ -117,7 +117,7 @@ export function createOfflineLibrary(directory){
       await pipeline(handle.createReadStream({start,end,autoClose:false}),res);
     }catch(error){if(!res.headersSent){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end(error.code||error.message);}else if(!res.destroyed)res.destroy();}finally{await handle?.close().catch(()=>{});}
   }
-  async function openForUpload(id){await ready;const row=Object.hasOwn(state.files,id)&&state.files[id];if(!row||row.source==='drive'&&!row.copy)throw Error('احفظ الفيديو على الجهاز أولًا');const handle=await open(await pathFor(id),'r');return {handle,name:row.name+'.'+row.extension,mime:types[row.extension]};}
+  async function openForUpload(id){await ready;const row=Object.hasOwn(state.files,id)&&state.files[id];if(!row||row.source==='drive'&&!row.copy)throw Error('احفظ الفيديو على الجهاز أولا');const handle=await open(await pathFor(id),'r');return {handle,name:row.name+'.'+row.extension,mime:types[row.extension]};}
   async function idFor(path){await ready;const id=fileId(await realpath(path));return Object.hasOwn(state.files,id)?id:null;}
   const poster=offlinePosters(directory,pathFor);
   return {addFolder,addFiles,refresh,list,folders,manage,importDrive,keep,stream,poster,openForUpload,idFor};
