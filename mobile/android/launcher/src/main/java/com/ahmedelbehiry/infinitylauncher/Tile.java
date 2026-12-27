@@ -45,6 +45,12 @@ final class Tile extends FrameLayout {
         setClipChildren(false);
         setClipToPadding(false);
         setFocusable(true);
+        // The remotes of many boxes are a mouse in the air. What is pointed at is lit too.
+        setFocusableInTouchMode(true);
+        setOnHoverListener((v, e) -> {
+            if (e.getAction() == android.view.MotionEvent.ACTION_HOVER_ENTER && !isFocused()) requestFocus();
+            return false;
+        });
         setDefaultFocusHighlightEnabled(false);
         setContentDescription(name);
         setOnClickListener(v -> go.run());
@@ -71,6 +77,17 @@ final class Tile extends FrameLayout {
         below.setAlpha(0);
         below.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         face.addView(words, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+    }
+
+    /** One tap is enough. Android itself would take the first one for the light alone. */
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+            requestFocus();
+            if (hold != null && e.getEventTime() - e.getDownTime() > 560) hold.run();
+            else performClick();
+        }
+        return true;
     }
 
     boolean keyed() {

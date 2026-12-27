@@ -820,6 +820,43 @@ public final class Home extends Activity {
         return true;
     }
 
+    private float downX, downY;
+
+    /** A finger or a mouse that pulls the page goes through it as the arrows do. */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (e.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+        } else if (e.getAction() == android.view.MotionEvent.ACTION_UP) {
+            float dx = e.getX() - downX, dy = e.getY() - downY, far = Math.max(Math.abs(dx), Math.abs(dy));
+            if (far > 70 * u) {
+                android.view.MotionEvent none = android.view.MotionEvent.obtain(e);
+                none.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(none);
+                none.recycle();
+                String k = Math.abs(dy) > Math.abs(dx) ? dy < 0 ? "down" : "up" : dx < 0 ? "right" : "left";
+                for (int n = Math.max(1, Math.min(4, Math.round(far / (260 * u)))); n > 0; n--) press(k);
+                return true;
+            }
+            if (moving >= 0) {
+                settle(true);
+                return true;
+            }
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(android.view.MotionEvent e) {
+        if (e.getAction() == android.view.MotionEvent.ACTION_SCROLL) {
+            float by = e.getAxisValue(android.view.MotionEvent.AXIS_VSCROLL);
+            if (by != 0) press(by < 0 ? "down" : "up");
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
     /** Nothing lies behind the first screen. Since the thirteenth Android the callback of onCreate hears this key instead. */
     @Override
     @SuppressWarnings("deprecation")

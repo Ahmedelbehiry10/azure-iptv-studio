@@ -56,6 +56,8 @@ try{
  say({op:'do',cmd:'close'});say({op:'do',cmd:'go',page:'home'});await sleep(2500);adb('shell','am','start','-n',HOME+'/.Home');await until('the launcher',()=>front()===HOME);await sleep(5500);shot('launcher-offer');await press(BACK,900);shot('launcher');
  // Down through the rows and back, an app that is held, the controls of the television, and its time to sleep.
  for(let n=1;n<4;n++){await press(DOWN,900);shot('launcher-row'+n);}await press(BACK,900);await press(DOWN,700);const rest=set.apps.length;if(rest){await press(tongueWay,700);sh('input','keyevent','--longpress','23');await sleep(1200);shot('launcher-app');await press(BACK,900);}await press(BACK,700);
+ // A mouse in the air, as the remotes of many boxes are: it pulls the page down and up again.
+ sh('input','swipe','960','800','960','300','200');await sleep(900);shot('launcher-pulled');sh('input','swipe','960','300','960','800','200');await sleep(900);await press(BACK,700);
  say({op:'do',cmd:'panel'});await sleep(2200);shot('launcher-panel');sh('uiautomator','dump','/sdcard/w.xml');report.panel=/لوحة التليفزيون/.test(sh('cat','/sdcard/w.xml'));for(let n=0;n<9;n++)await press(DOWN,250);shot('launcher-panel-end');await press(BACK,900);
  // The person makes it the first screen in its settings, and allows the hand on the page that opens. From then on the home key leads to it.
  await press(82,1500);shot('launcher-settings');await press(OK,900);shot('launcher-says');await until('the page of the television',()=>front()!==HOME&&front()!=='',15000);await sleep(2500);report.page=front();shot('allow');
