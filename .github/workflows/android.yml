@@ -50,14 +50,26 @@ jobs:
         working-directory: mobile/android
         env:
           BUILD_NUMBER: ${{ github.run_number }}
-        run: gradle --no-daemon --warning-mode=summary testDebugUnitTest assembleDebug assembleRelease lintRelease
+        run: gradle --no-daemon --warning-mode=summary :launcher:testDebugUnitTest :app:testPhoneDebugUnitTest assembleDebug assembleRelease :launcher:lintRelease :app:lintPhoneRelease :app:lintTvRelease
       - run: |
           mkdir out
-          cp mobile/android/app/build/outputs/apk/release/app-release.apk out/Infinity_Studio_Android.apk
-          cp mobile/android/app/build/outputs/apk/debug/app-debug.apk out/test.apk
+          cp mobile/android/app/build/outputs/apk/phone/release/app-phone-release.apk out/Infinity_Studio_Android.apk
+          cp mobile/android/app/build/outputs/apk/tv/release/app-tv-release.apk out/Infinity_Studio_Android_TV.apk
+          cp mobile/android/app/build/outputs/apk/phone/debug/app-phone-debug.apk out/test.apk
+          cp mobile/android/app/build/outputs/apk/tv/debug/app-tv-debug.apk out/test-tv.apk
           cp mobile/android/launcher/build/outputs/apk/release/launcher-release.apk out/Infinity_Home_Android_TV.apk
           cp mobile/android/launcher/build/outputs/apk/debug/launcher-debug.apk out/test-home.apk
           ls -l out
+      # Play Protect refuses a file from a chat or a browser when it names one of these.
+      - name: Nothing in the file for phones asks for what Play Protect refuses
+        run: |
+          aapt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2"
+          refused='BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|RECEIVE_SMS|READ_SMS'
+          "$aapt" dump xmltree --file AndroidManifest.xml out/Infinity_Studio_Android.apk > phone.txt
+          "$aapt" dump xmltree --file AndroidManifest.xml out/Infinity_Studio_Android_TV.apk > tv.txt
+          grep -q 'android.permission.INTERNET' phone.txt
+          if grep -E "$refused" phone.txt; then exit 1; fi
+          grep -q BIND_ACCESSIBILITY_SERVICE tv.txt
       # The real key never comes here. A key of this moment shows that the signer of the repository makes what Android takes.
       - name: Try the signer
         run: |
@@ -116,7 +128,7 @@ jobs:
           disable-animations: false
           cores: 4
           ram-size: 4096M
-          script: adb install test.apk && ${{ matrix.trial == 'tv' && 'adb install test-home.apk && ' || '' }}node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
+          script: adb install ${{ matrix.trial == 'tv' && 'test-tv.apk && adb install test-home.apk' || 'test.apk' }} && node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

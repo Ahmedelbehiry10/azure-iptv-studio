@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- The person allows it once in the settings of a television. Only the file for televisions has it: on a phone it has no use, and Play Protect refuses a file from a chat that asks for it. -->
+        <service
+            android:name="com.ahmedelbehiry.infinitystudio.Hand"
+            android:enabled="true"
+            android:exported="true"
+            android:label="Infinity Studio"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/hand" />
+        </service>
+    </application>
+</manifest>
