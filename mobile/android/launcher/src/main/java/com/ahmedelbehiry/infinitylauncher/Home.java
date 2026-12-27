@@ -132,6 +132,7 @@ public final class Home extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> press("back"));
         plain = letters(400);
         light = letters(300);
         bold = letters(600);
@@ -553,7 +554,7 @@ public final class Home extends Activity {
             case KeyEvent.KEYCODE_DPAD_LEFT -> "left";
             case KeyEvent.KEYCODE_DPAD_RIGHT -> "right";
             case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BUTTON_A -> "ok";
-            case KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> "back";
+            case KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> "back";
             case KeyEvent.KEYCODE_MENU -> "menu";
             default -> null;
         };
@@ -562,7 +563,7 @@ public final class Home extends Activity {
         return true;
     }
 
-    /** Nothing lies behind the first screen. */
+    /** Nothing lies behind the first screen. Since the thirteenth Android the callback of onCreate hears this key instead. */
     @Override
     @SuppressWarnings("deprecation")
     @android.annotation.SuppressLint({"GestureBackNavigation", "MissingSuperCall"})

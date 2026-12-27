@@ -62,9 +62,9 @@ async function hear(m){
   case 'settings':return settings();
   case 'set':if(Object.hasOwn(CHOICES,m.k)){own.take(m.k,m.v);if(['words','plate'].includes(m.k))shell.film('words',{v:own.all.words,plate:own.all.plate});if(watch.seen)own.tracks(watch.seen.tracks,(kind,k)=>shell.film('track',{kind,k}));}else await SET[Object.hasOwn(SET,m.k)?m.k:'']?.(m.v);return settings();
   /* The safe copy of this television lies on the phone, and comes back from there. */
-  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks()});
+  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),order:(await shell.apps().catch(()=>[])).map(a=>a.id)});
   case 'given':if(m.accounts){const list=await shell.accounts().catch(()=>null);if(list){lib.accounts=list;for(const a of list)if(!lib.now)await lib.use(a);}}if(m.mind)await mind.again();return;
-  case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
+  case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);if(m.order)SET.order(m.order);say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
  }
 }
 

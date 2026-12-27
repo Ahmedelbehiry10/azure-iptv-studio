@@ -49,6 +49,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** The television of the home as the phones of the person reach it. It goes on behind other apps, so that a phone can bring this one back. */
 final class Hub implements Wire.House {
     static final String TYPE = "_infinity-tv._tcp", LAUNCHER = "com.ahmedelbehiry.infinitylauncher", PERMIT = "com.ahmedelbehiry.infinitystudio.permission.HOME", KEY = "com.ahmedelbehiry.infinitystudio.KEY";
+    /** While the person has made no order, these stand first, here and in the launcher (Home.KNOWN). */
+    private static final List<String> FIRST = List.of("com.google.android.youtube.tv", "com.amazon.firetv.youtube", "com.netflix.ninja", "net.mbc.shahidTV", "net.mbc.shahid", "com.amazon.amazonvideo.livingroom", "com.disney.disneyplus", "com.apple.atve.androidtv.appletv", "com.spotify.tv.android");
     private static final int GUESTS = 12, TRIES = 8;
     private static Hub only;
     private static Boolean here;
@@ -554,9 +556,10 @@ final class Hub implements Wire.House {
         List<String> names = new ArrayList<>(all.keySet());
         JSONArray order = new JSONArray(store.getString("order", "[]"));
         Map<String, Integer> place = new HashMap<>();
+        for (int i = 0; i < FIRST.size(); i++) place.put(FIRST.get(i), 1000 + i);
         for (int i = 0; i < order.length(); i++) place.put(order.getString(i), i);
         names.sort((a, b) -> {
-            int d = Integer.compare(place.getOrDefault(a, 999), place.getOrDefault(b, 999));
+            int d = Integer.compare(place.getOrDefault(a, 9999), place.getOrDefault(b, 9999));
             return d != 0 ? d : all.get(a).compareToIgnoreCase(all.get(b));
         });
         JSONArray list = new JSONArray();

@@ -27,6 +27,7 @@
     <application
         android:allowBackup="false"
         android:banner="@drawable/banner"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/icon"
         android:label="Infinity Home"
         android:supportsRtl="true"
