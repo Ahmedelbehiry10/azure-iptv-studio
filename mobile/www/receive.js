@@ -50,7 +50,7 @@ const DO={
 /** The subscription that the phone speaks of, known by its mark, since its number may differ here. */
 async function mine(whose){if(!whose||!lib.now)return !!lib.now;const a=lib.accounts.find(a=>whose.mark?a.mark===whose.mark:a.id===whose.id);if(!a){note('هذا الاشتراك غير موجود على التلفاز. انقله من الهاتف');return false;}if(a!==lib.now){watch.stop();await lib.use(a);}return true;}
 const SET={
- look:v=>{if(looks.some(l=>l[0]===v))app.dress(v);},tongue:v=>{if(['ar','en','fr','es','it'].includes(v)&&v!==tongue.now){tongue.set(v);location.reload();}},
+ /* A phone has more looks than a television: the nearer of the two is worn. */look:v=>{if(/^[a-z]{3,8}$/.test(v))app.dress(v);},tongue:v=>{if(['ar','en','fr','es','it'].includes(v)&&v!==tongue.now){tongue.set(v);location.reload();}},
  lock:async v=>{if(v===false)lock.free();else if(!await lock.shut(String(v)))return;await lib.child(lock.on);app.home();},
  async account(v){const a=lib.accounts.find(a=>a.id===v);if(a&&a!==lib.now){watch.stop();await lib.use(a);app.home();if(!lib.full||lib.old)void refresh();}},
  async part(v){if(lib.accounts.some(a=>a.id===v)){if(lib.now?.id===v)watch.stop();await lib.part(v);app.home();}},

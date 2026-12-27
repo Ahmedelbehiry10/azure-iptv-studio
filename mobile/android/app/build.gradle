@@ -42,7 +42,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '1.15.0'
+        versionName = '1.15.1'
     }
     // One app in two files. Each takes the place of the other on a device, since the name and the key are the same.
     flavorDimensions = ['place']
@@ -72,7 +72,7 @@ tasks.named('preBuild') { dependsOn pages }
 
 dependencies {
     implementation 'androidx.webkit:webkit:1.18.0'
-    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.core:core:1.15.1'
     implementation 'com.google.zxing:core:3.5.3'
     implementation 'androidx.media3:media3-exoplayer:1.11.2'
     implementation 'androidx.media3:media3-exoplayer-hls:1.11.2'
