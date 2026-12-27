@@ -20,6 +20,17 @@ public final class Hand extends AccessibilityService {
         return h != null && Build.VERSION.SDK_INT >= 28 && h.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
     }
 
+    static boolean open(Intent it) {
+        Hand h = now;
+        if (h == null) return false;
+        try {
+            h.startActivity(it);
+            return true;
+        } catch (RuntimeException refused) {
+            return false;
+        }
+    }
+
     static boolean press(String k) {
         Hand h = now;
         if (h == null) return false;

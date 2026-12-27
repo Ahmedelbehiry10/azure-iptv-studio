@@ -182,10 +182,14 @@ public final class Home extends Activity {
         main.postDelayed(() -> lead(go), 400);
     }
 
+    private String led = "";
+
     private void lead(String k) {
-        if (play == null || isDestroyed()) return;
+        // It may be told twice, by the word and by the page that opens.
+        if (play == null || isDestroyed() || sheet != null && k.equals(led)) return;
         if ("inputs".equals(k)) sources();
         else if ("panel".equals(k)) settings();
+        led = k;
     }
 
     /** The letters of the app, with the ones of the television behind them. */
@@ -1300,6 +1304,7 @@ public final class Home extends Activity {
         if (sheet == null) return;
         View s = sheet;
         sheet = null;
+        led = "";
         list = new ArrayList<>();
         s.animate().cancel();
         frame.removeView(s);

@@ -457,10 +457,14 @@ final class Hub implements Wire.House {
         String cmd = x.optString("cmd");
         if ("sleep".equals(cmd)) main.post(() -> sleep(x.optInt("m")));
         else if ("inputs".equals(cmd) || "panel".equals(cmd)) main.post(() -> {
+            // The launcher hears this while it is on the screen. From below another app Android lets only the page or the hand open it.
+            app.sendBroadcast(new Intent(KEY).setPackage(LAUNCHER).putExtra("key", cmd), PERMIT);
+            Intent go = new Intent(Intent.ACTION_MAIN).setClassName(LAUNCHER, LAUNCHER + ".Home").putExtra("go", cmd).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (Hand.open(go)) return;
             try {
-                app.startActivity(new Intent(Intent.ACTION_MAIN).setClassName(LAUNCHER, LAUNCHER + ".Home").putExtra("go", cmd).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                app.startActivity(go);
             } catch (RuntimeException refused) {
-                app.sendBroadcast(new Intent(KEY).setPackage(LAUNCHER).putExtra("key", cmd), PERMIT);
+                android.util.Log.w("Hub", refused);
             }
         });
         else return false;
