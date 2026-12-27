@@ -21,8 +21,8 @@ import java.util.function.Consumer;
 
 /** The settings: the parts at the side where reading begins, what each holds beside them, and a word on it. And the pad of the secret number. */
 final class Control {
-    private static final String[] PARTS = {"look", "home", "mind", "apps", "net", "sound", "picture", "devices", "rest", "lock", "time", "about"};
-    private static final int[] SIGNS = {R.drawable.brush, R.drawable.house, R.drawable.mind, R.drawable.grid, R.drawable.net, R.drawable.sound, R.drawable.tv, R.drawable.phone, R.drawable.moon, R.drawable.lock, R.drawable.globe, R.drawable.info};
+    private static final String[] PARTS = {"look", "home", "mind", "apps", "net", "sound", "picture", "devices", "rest", "lock", "time", "renews", "about"};
+    private static final int[] SIGNS = {R.drawable.brush, R.drawable.house, R.drawable.mind, R.drawable.grid, R.drawable.net, R.drawable.sound, R.drawable.tv, R.drawable.phone, R.drawable.moon, R.drawable.lock, R.drawable.globe, R.drawable.down, R.drawable.info};
     private static final int WIDE = 850;
     private final Home home;
     private final Own own;
@@ -132,11 +132,11 @@ final class Control {
                 if (first != null) first.requestFocus();
             }).bare();
             t.setTag("cat");
-            t.lay(home.u, 430, 62);
+            t.lay(home.u, 430, 58);
             t.line(home.sign(SIGNS[i]), "", home.plain, home.u);
             t.wide(home.u);
             t.dress(home.look, home.u);
-            home.put(layer.inside, t, Home.EDGE, 184 + i * 69, 430, 62);
+            home.put(layer.inside, t, Home.EDGE, 184 + i * 65, 430, 58);
             layer.tiles.add(t);
             cats[i] = t;
         }
@@ -309,7 +309,7 @@ final class Control {
             }
             case "devices" -> {
                 row(home.say("pair"), R.drawable.phone, "", () -> home.studio("{\"pair\":true}"));
-                row(home.say("blue"), R.drawable.blue, "", () -> home.page(Settings.ACTION_BLUETOOTH_SETTINGS));
+                row(home.say("blue"), R.drawable.blue, "", () -> home.blue.open());
             }
             case "rest" -> {
                 add(home.bed(WIDE), 80);
@@ -353,18 +353,15 @@ final class Control {
                 add(one[0], 80);
                 row(home.say("date-set"), R.drawable.sliders, "", () -> home.page(Settings.ACTION_DATE_SETTINGS));
             }
+            case "renews" -> {
+                row(home.say("version"), R.drawable.star, home.fresh.now(), () -> {
+                });
+                row(home.say("renew-seek"), R.drawable.down, home.fresh.there(), () -> home.fresh.open());
+            }
             default -> {
                 row(home.say("model"), R.drawable.tv, Build.MODEL, () -> {
                 });
                 row("Android", R.drawable.info, Build.VERSION.RELEASE, () -> {
-                });
-                String mine = "";
-                try {
-                    mine = home.getPackageManager().getPackageInfo(home.getPackageName(), 0).versionName;
-                } catch (android.content.pm.PackageManager.NameNotFoundException impossible) {
-                    // It is this app.
-                }
-                row(home.say("version"), R.drawable.star, mine, () -> {
                 });
                 row(home.say("tv"), R.drawable.sliders, "", () -> home.page(Settings.ACTION_SETTINGS));
             }

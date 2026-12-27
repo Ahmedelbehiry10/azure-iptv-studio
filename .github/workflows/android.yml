@@ -60,6 +60,14 @@ jobs:
           cp mobile/android/launcher/build/outputs/apk/release/launcher-release.apk out/Infinity_Home_Android_TV.apk
           cp mobile/android/launcher/build/outputs/apk/debug/launcher-debug.apk out/test-home.apk
           ls -l out
+      # The same app once more, a number higher, for the trial of the updates.
+      - name: Build the next version for the trial
+        working-directory: mobile/android
+        run: |
+          BUILD_NUMBER=$(( ${{ github.run_number }} + 1 )) gradle --no-daemon --warning-mode=summary assembleDebug
+          cp app/build/outputs/apk/phone/debug/app-phone-debug.apk ../../out/test-next.apk
+          cp app/build/outputs/apk/tv/debug/app-tv-debug.apk ../../out/test-next-tv.apk
+          cp launcher/build/outputs/apk/debug/launcher-debug.apk ../../out/test-next-home.apk
       # Play Protect refuses a file from a chat or a browser when it names one of these.
       - name: Nothing in the file for phones asks for what Play Protect refuses
         run: |
@@ -99,6 +107,8 @@ jobs:
           - { trial: saves, device: phone, profile: pixel_6 }
           - { trial: host, device: phone, profile: pixel_6 }
           - { trial: tv, device: tv, profile: tv_1080p, target: android-tv, api: 34, arch: x86 }
+          - { trial: renew, device: phone, profile: pixel_6 }
+          - { trial: renew, device: tv, profile: tv_1080p, target: android-tv, api: 34, arch: x86 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -129,7 +139,7 @@ jobs:
           disable-animations: false
           cores: 4
           ram-size: 4096M
-          script: adb install ${{ matrix.trial == 'tv' && 'test-tv.apk && adb install test-home.apk' || 'test.apk' }} && node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
+          script: adb install ${{ matrix.device == 'tv' && 'test-tv.apk && adb install test-home.apk' || 'test.apk' }} && node mobile/test/${{ matrix.trial }}.mjs pictures ${{ matrix.device }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

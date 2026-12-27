@@ -291,7 +291,7 @@ final class Hands {
                 home.away();
             });
             case "wifi" -> later(() -> home.page(Settings.ACTION_WIFI_SETTINGS));
-            case "bluetooth" -> later(() -> home.page(Settings.ACTION_BLUETOOTH_SETTINGS));
+            case "bluetooth" -> later(() -> home.blue.open());
             case "sound" -> later(() -> home.page(Settings.ACTION_SOUND_SETTINGS));
             case "display" -> later(() -> home.page(Settings.ACTION_DISPLAY_SETTINGS));
             case "storage" -> later(() -> home.page(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));

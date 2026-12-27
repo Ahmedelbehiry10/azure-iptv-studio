@@ -10,6 +10,8 @@ const NAMES=Object.entries(JSON.parse(await readFile(new URL('./names.json',impo
 const OPEN=new Set((await readFile(new URL('./android/app/src/main/java/com/ahmedelbehiry/infinitystudio/Library.java',import.meta.url),'utf8')).match(/OPEN = Set\.of\(([^)]*)\)/)[1].match(/[a-z0-9.-]+\.[a-z]+/g));
 export async function serveMobile(port=0){
  let cloud=null,deck=null,given=false;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
+ // What the page is told of a newer version. A trial writes into it.
+ const news={now:'1.16.0',version:'',state:'none',part:0};
  const shell={
   async signal({base,seat,body}){if(!/^http:\/\/(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+:\d+$/.test(base))throw Error('address');const r=await fetch(base+'/signal',{method:'POST',headers:{Origin:base,'Content-Type':'application/json','X-Seat':seat},body});return {status:r.status,text:await r.text()};},
   accounts:m=>({list:m.tv&&!given?[]:accounts.map(shown)}),
@@ -36,6 +38,7 @@ export async function serveMobile(port=0){
   hub(m){if('pairing' in m){line.open=m.pairing;line.code=m.pairing?String(1000+Math.floor(Math.random()*9000)):'';}return {hub:hub()};},'hub-say':m=>(put('phone','home-said',m.text),{}),'hub-part':()=>(line.phones=[],put('tv','hub',hub()),put('phone','home',{home:'aa11',on:false,why:'gone'}),{}),'hub-name':m=>(line.name=m.name,{}),
   gift:m=>({gift:{tv:'',own:'1.9.5',at:m.cmd==='close'?'':'192.168.1.5:8080'}}),homes:()=>({list:[home(false)]}),'home-pair'(m){if(!line.open)return {error:'shut'};if(m.code!==line.code){line.code=String(1000+Math.floor(Math.random()*9000));put('tv','hub',hub());return {error:'code'};}line.phones=[{id:'bb22',name:'Pixel 9',on:true}];put('tv','hub',hub());return {home:home(true)};},
   'home-open'(){if(!line.phones.length)return {};line.phones[0].on=true;put('tv','hub',hub());put('phone','home',{home:'aa11',on:true,name:line.name});return {};},'home-keys':()=>({}),'home-close'(){for(const p of line.phones)p.on=false;return {};},'home-part':()=>(line.phones=[],put('tv','hub',hub()),{}),'home-tell':m=>(put('tv','far',m.text),{}),'home-give':m=>(given||=m.what.includes('accounts'),put('tv','far',{op:'given',accounts:m.what.includes('accounts'),mind:m.what.includes('mind')}),{ids:{}}),
+  renewal(m){if(m.cmd==='take'&&news.version){news.state='run';let p=0;const t=setInterval(()=>{news.part=Math.min(100,p+=10);if(p>=100){clearInterval(t);news.state=news.end||'ask';}put(m.tv?'tv':'phone','renewal',news);},300);}return {heard:true,renewal:news};},
   apps:()=>({list:[{id:'yt',name:'YouTube'},{id:'nf',name:'Netflix'},{id:'sh',name:'Shahid'}]})
  });
  const server=http.createServer(async(req,res)=>{
@@ -65,6 +68,6 @@ export async function serveMobile(port=0){
    res.writeHead(200,{'Content-Type':TYPES[name.split('.').pop()]||'application/octet-stream','Cache-Control':'no-store'});res.end(file);
   }catch{if(!res.headersSent)res.writeHead(404);res.end();}
  });
- await new Promise(ok=>server.listen(port,'127.0.0.1',ok));return {url:`http://localhost:${server.address().port}/`,close:()=>server.close()};
+ await new Promise(ok=>server.listen(port,'127.0.0.1',ok));return {url:`http://localhost:${server.address().port}/`,close:()=>server.close(),news};
 }
 if(import.meta.url===pathToFileURL(process.argv[1]||'').href)console.log((await serveMobile(Number(process.argv[2])||8099)).url);

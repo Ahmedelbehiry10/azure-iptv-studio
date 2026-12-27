@@ -21,6 +21,7 @@ import {remote,paintRemote,remoteBack,remoteLeft} from './remote.js';
 import {own,lock} from './choices.js';
 import {paintMe} from './me.js';
 import {tongue,TONGUES,say,joined} from './tongue.js';
+import {renewals} from './renewal.js';
 import {el,button,round,face,letter,tint,seats,choice,sheet,closeSheet,note,icon} from './ui.js';
 const body=document.body,html=document.documentElement,ui=document.querySelector('#ui'),film=document.querySelector('#film'),video=film.querySelector('video'),wideScreen=()=>innerWidth>innerHeight||innerWidth>=760;
 /** A television has the two looks of its first screen, one dark and one bright. What comes from a phone is worn as the nearer of them. */
@@ -325,6 +326,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hi
 body.append(tabs);
 const app={beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},dress(look){look=pref.look=worn(look);save('pref',pref);wear(look);watch.place();if(now==='me')paintMe();}};
 pages(app);watch.set(app);sports(app);mind=helper(app);Object.assign(app,{me,save,LOOKS,wear,fit,tellFloat,gap,dock:()=>dock('me'),mind});downloads(app);listsPages(app);wear(pref.look);poster('');fit();go('home');
+// A newer version is told of only on the quiet pages, with no film and no evening.
+app.free=()=>!document.hidden&&!live&&!boss&&!plan&&!watch.on&&!floats&&!document.querySelector('.back.is-on,.view,.mind.is-on')&&['home','movies','series','title','sports','empty','lists','me','downloads','nights','picks'].includes(now);app.renewal=renewals(app);
 shell.ready().then(link=>{if(link&&!open(link))note('هذا الرابط ليس دعوة سهرة');});
 own.set(pref,()=>save('pref',pref));let hub=null;if(onTv){television(app);hub=receive({app,press,write,around,mind,looks:LOOKS});}else remote(app);
 lib.start().then(async any=>{if(lock.on)await lib.child(true);if(now==='home')paintHome();if(any&&(!lib.full||lib.old))refresh();if(any)news();});

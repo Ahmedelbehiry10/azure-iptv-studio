@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
 import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
@@ -73,7 +74,7 @@ final class Gift implements Relay.Page {
     /** What a file is, when it is this app for televisions with the same key. */
     private PackageInfo look(File file) throws IOException {
         PackageManager all = app.getPackageManager();
-        PackageInfo it = all.getPackageArchiveInfo(file.getPath(), signs() | PackageManager.GET_PERMISSIONS);
+        PackageInfo it = all.getPackageArchiveInfo(file.getPath(), signs() | PackageManager.GET_SERVICES);
         if (it == null || !app.getPackageName().equals(it.packageName)) throw new IOException("other");
         try {
             Set<Signature> own = keys(all.getPackageInfo(app.getPackageName(), signs()));
@@ -81,8 +82,14 @@ final class Gift implements Relay.Page {
         } catch (PackageManager.NameNotFoundException impossible) {
             throw new IllegalStateException(impossible);
         }
-        if (it.requestedPermissions == null || !Arrays.asList(it.requestedPermissions).contains(Manifest.permission.REQUEST_INSTALL_PACKAGES)) throw new IOException("phone");
+        if (!forTv(it)) throw new IOException("phone");
         return it;
+    }
+
+    /** Only the file for televisions has the service that presses keys in other apps. */
+    private static boolean forTv(PackageInfo it) {
+        if (it.services != null) for (ServiceInfo one : it.services) if (Manifest.permission.BIND_ACCESSIBILITY_SERVICE.equals(one.permission)) return true;
+        return false;
     }
 
     synchronized void take(Uri from) throws IOException {

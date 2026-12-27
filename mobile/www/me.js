@@ -11,6 +11,9 @@ const group=(title,...rows)=>{const s=el('div','me-part');s.append(el('h2','',ti
 /** One of a few: the row says which, and a sheet lets another one be taken. */
 const one=(i,title,all,now,go)=>{const word=()=>all.find(a=>a[0]===now())?.[1]||all[0][1],r=opt(i,title,word(),()=>pick(title,all,now(),v=>{go(v);r.tell(word());}));return r;};
 
+/** When the television is to go to sleep, as far as this page set it. */
+let stillTill=0;
+
 export function paintMe(app){
  const {S,me,pref,save}=app,scroll=el('div','scroll'),page=el('div','me-page'),who=el('div','me-who'),set=el('div','me-set');
  /* who */
@@ -46,16 +49,27 @@ export function paintMe(app){
   box.append(seen,...['subs','words','plate'].map(k=>choice(row(k)[1],row(k)[2],own.all[k],v=>{own.take(k,v);look();})));
  }));
  const child=flip('lock','قفل الأطفال',()=>lock.on,()=>{const done=async ok=>{if(ok){child.tell();void lib.child(lock.on).then(()=>{if(lib.now)note('حدثت المكتبة');});}return ok;};lock.on?askPin('فتح قفل الأطفال',async p=>done(await lock.open(p)),'الرقم الذي استخدمته للقفل'):askPin('تفعيل قفل الأطفال',async p=>done(await lock.shut(p)),'اختر أربعة أرقام. ستختفي أقسام الكبار');});
+ /** What belongs to the television itself. How it stands is asked of the shell, and comes a moment later. */
+ const box=()=>{
+  let minutes=stillTill>Date.now()?Math.ceil((stillTill-Date.now())/60000):0;const times=[0,15,30,45,60,90,120].map(m=>[m,m?`${m} دقيقة`:'غير مفعل']),still=()=>minutes?`${minutes} دقيقة`:'غير مفعل';
+  const sleep=opt('moon','مؤقت السكون',still(),()=>pick('مؤقت السكون',times,times.some(t=>t[0]===minutes)?minutes:-1,async m=>{
+   if(!await shell.rest(m).catch(()=>false)){note('يلزم إذن من التلفاز مرة واحدة');return void setTimeout(()=>shell.hand(),1800);}minutes=m;stillTill=m?Date.now()+m*60000:0;sleep.tell(still());}));
+  const phones=opt('phone','الهواتف المتصلة','',()=>app.go('pair')),hand=opt('far','التحكم داخل التطبيقات الأخرى','',()=>shell.hand());
+  shell.hub().then(h=>{phones.tell(String((h.phones||[]).filter(p=>p.on).length));hand.tell(h.hand?'مفعل':'غير مفعل');},()=>{});
+  return group('التلفاز',sleep,phones,hand,opt('gear','إعدادات التلفاز','',()=>shell.appsPage()));
+ };
  set.append(shape,
+  ...(onTv?[box()]:[]),
   group('العرض واللغة',one('globe','لغة التطبيق',TONGUES,()=>tongue.now,k=>{if(tongue.now!==k){tongue.set(k);location.reload();}}),one('letters','حجم النص',[['normal','عادي'],['big','كبير']],()=>pref.text,kept('text',app.fit))),
   group('المساعد',...app.mind.rows()),
   group('المشاهدة',mine('sound','audio'),text,mine('hd','quality'),one('full','عرض الفيلم',[['crop','ملء الشاشة'],['whole','الصورة كاملة']],()=>pref.fit,kept('fit',app.fit)),
    flip('again','متابعة الفيلم من حيث توقف',()=>own.all.resume,()=>own.take('resume',!own.all.resume)),
    shell.small&&!onTv&&flip('small','نافذة صغيرة عند الخروج',()=>pref.small==='on',()=>kept('small',app.tellFloat)(pref.small==='on'?'off':'on'))),
+  shell.native&&group('التحديثات',...(()=>{const now=opt('info','النسخة الحالية',app.renewal.now(),()=>void app.renewal.open()),seek=opt('again','البحث عن تحديث',app.renewal.word(),()=>void app.renewal.open());app.told=()=>{now.tell(app.renewal.now());seek.tell(app.renewal.word());};return [now,seek];})()),
   group(onTv?'الحماية':'التنزيل والحماية',!onTv&&one('save','جودة التنزيل',[['ask','اسأل دائما'],['best','الأعلى'],['1080','1080p'],['720','720p'],['480','480p']],()=>pref.saves,kept('saves')),child));
  page.append(who,set,app.dock());scroll.append(page);
- const bar=app.bar(round('home','رجوع',app.back),el('h2','',onTv?'الإعدادات':'حسابي'),app.gap()),hall=el('div','me-hall');
+ const bar=app.bar(round('home','رجوع',app.back),el('h2','',onTv?'مركز التحكم':'حسابي'),app.gap()),hall=el('div','me-hall');
  // The hall goes up more slowly than the page, and the head of the page comes when the name has gone under it.
  scroll.onscroll=()=>{const y=scroll.scrollTop;hall.style.setProperty('--y',Math.min(y,400));S.me.classList.toggle('is-down',y>70);};S.me.classList.remove('is-down');
- S.me.replaceChildren(hall,scroll,bar);looks.querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest',inline:'center'});scroll.scrollTop=0;
+ S.me.replaceChildren(hall,scroll,bar);who.classList.toggle('is-held',onTv&&who.lastElementChild.getBoundingClientRect().bottom-who.getBoundingClientRect().top<scroll.clientHeight-86);looks.querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest',inline:'center'});scroll.scrollTop=0;
 }

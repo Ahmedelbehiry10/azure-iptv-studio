@@ -49,6 +49,8 @@ import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import com.ahmedelbehiry.renew.Shop;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -144,6 +146,9 @@ public final class MainActivity extends Activity {
         }));
         frame.addView(player.stage);
         setContentView(frame);
+        Shop shop = Shop.of(this);
+        shop.ear(() -> runOnUiThread(() -> tell("renewal", shop.view().toString())));
+        shop.rounds();
         if (big) {
             hub = Hub.of(this);
             hub.ear(new Hub.Ear() {
@@ -539,6 +544,25 @@ public final class MainActivity extends Activity {
                     say(to, back);
                 });
                 return;
+            case "renewal":
+                switch (ask.optString("cmd")) {
+                    case "take":
+                        Shop.of(this).take();
+                        break;
+                    case "check":
+                        Shop.of(this).check(true, heard -> runOnUiThread(() -> {
+                            try {
+                                back.put("heard", heard).put("renewal", Shop.of(this).view());
+                            } catch (JSONException impossible) {
+                                throw new IllegalStateException(impossible);
+                            }
+                            say(to, back);
+                        }));
+                        return;
+                    default:
+                }
+                back.put("renewal", Shop.of(this).view());
+                break;
             case "hub-say":
                 if (big) hub.say(ask.getString("text"));
                 break;
@@ -876,6 +900,8 @@ public final class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         shown = true;
+        Shop.of(this).shown(true);
+        Shop.of(this).check(false, null);
         // The phones see the page again, and no longer the other app.
         if (big && hub.known()) tell("far", "{\"op\":\"hello\"}");
     }
@@ -883,6 +909,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStop() {
         shown = false;
+        Shop.of(this).shown(false);
         if (big) hub.away();
         // Nobody sees the film any more: no small window took it over.
         player.pause();
@@ -1198,6 +1225,7 @@ public final class MainActivity extends Activity {
         if (big) hub.ear(null);
         else far.ear(null);
         saves.hear(null);
+        Shop.of(this).ear(null);
         voice.close();
         player.stop();
         quit();

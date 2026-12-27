@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- A phone of the person brings a newer file, and Android asks on the screen before it takes it. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application>
+        <meta-data
+            android:name="renew"
+            android:value="tv"
+            tools:replace="android:value" />
+        <!-- A phone of the person brings a newer file, and Android asks on the screen before it takes it. -->
         <receiver
             android:name="com.ahmedelbehiry.infinitystudio.Renew"
             android:exported="false" />

@@ -1,14 +1,13 @@
 package com.ahmedelbehiry.infinitystudio;
 
-import android.Manifest;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
-import android.content.pm.PackageManager;
 import android.os.Build;
+
+import com.ahmedelbehiry.renew.Shop;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -20,21 +19,15 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Puts a newer file of this app on the television, from a phone that the person joined to it. Android asks the person on the screen, and takes only a file with the same key. */
 public final class Renew extends BroadcastReceiver {
     private static final AtomicBoolean busy = new AtomicBoolean();
 
-    /** Only the file for televisions may ask Android for this. */
+    /** Only the file for televisions takes a file from a phone. */
     static boolean can(Context app) {
-        try {
-            PackageInfo me = app.getPackageManager().getPackageInfo(app.getPackageName(), PackageManager.GET_PERMISSIONS);
-            return me.requestedPermissions != null && Arrays.asList(me.requestedPermissions).contains(Manifest.permission.REQUEST_INSTALL_PACKAGES);
-        } catch (PackageManager.NameNotFoundException impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        return "tv".equals(Shop.kind(app));
     }
 
     private static void say(Context app, String state, int part) {

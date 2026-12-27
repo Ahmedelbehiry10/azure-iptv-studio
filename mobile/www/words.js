@@ -1012,4 +1012,24 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 يحفظ المفتاح مشفرا على هذا التلفاز، ولا يرسل إلا إلى Google|The key is kept encrypted on this TV and is sent only to Google|La clé est chiffrée sur cette télé et n'est envoyée qu'à Google|La chiave è cifrata su questa TV e va solo a Google|La clave se guarda cifrada en esta tele y solo se envía a Google
 التنزيل والحماية|Downloads and safety|Téléchargement et protection|Download e protezione|Descargas y protección
 الحماية|Safety|Protection|Protezione|Protección
+تحديث التطبيق|App update|Mise à jour|Aggiornamento|Actualización
+التحديث الآن|Update now|Mettre à jour|Aggiorna ora|Actualizar ahora
+المتابعة الآن|Continue for now|Continuer pour l'instant|Continua per ora|Continuar por ahora
+الأيام المتبقية قبل التحديث التلقائي|Days left before it updates by itself|Jours avant la mise à jour automatique|Giorni prima dell'aggiornamento automatico|Días antes de la actualización automática
+اختر الوقت المناسب لك|Choose when it suits you|Choisissez le moment qui vous convient|Scegli quando ti va bene|Elige cuándo te viene bien
+انتهت مهلة التأجيل، ويبدأ التحديث الآن|The time to wait is over. The update starts now|Le délai est passé. La mise à jour commence|Il rinvio è finito. L'aggiornamento inizia ora|El plazo terminó. La actualización empieza ahora
+سيغلق التطبيق لحظات لتثبيت النسخة الجديدة|The app closes for a moment to install the new version|L'appli se ferme un instant pour l'installer|L'app si chiude un momento per installarla|La app se cierra un momento para instalarla
+تعذر تنزيل التحديث. تحقق من الإنترنت ثم أعد المحاولة|The update did not come down. Check the internet and try again|Le téléchargement a échoué. Vérifiez internet et réessayez|Download non riuscito. Controlla internet e riprova|No se descargó. Revisa internet e inténtalo de nuevo
+تعذر تثبيت التحديث على هذا الجهاز|This device did not install the update|Cet appareil n'a pas installé la mise à jour|Questo dispositivo non ha installato l'aggiornamento|Este dispositivo no instaló la actualización
+لم يكتمل التثبيت. اختر «التحديث الآن» ووافق على سؤال Android|Not installed. Choose Update now and accept Android's question|Non installé. Choisissez Mettre à jour et acceptez la question d'Android|Non installato. Scegli Aggiorna ora e accetta la domanda di Android|No se instaló. Elige Actualizar ahora y acepta la pregunta de Android
+جار التثبيت|Installing|Installation|Installazione|Instalando
+جار البحث عن تحديث|Looking for an update|Recherche d'une mise à jour|Ricerca di aggiornamenti|Buscando una actualización
+البحث عن تحديث|Check for updates|Rechercher une mise à jour|Cerca aggiornamenti|Buscar actualizaciones
+لديك أحدث نسخة|You have the latest version|Vous avez la dernière version|Hai l'ultima versione|Tienes la última versión
+تعذر البحث عن تحديث. تحقق من الإنترنت|Could not look for an update. Check the internet|Recherche impossible. Vérifiez internet|Ricerca non riuscita. Controlla internet|No se pudo buscar. Revisa internet
+النسخة {} متاحة|Version {} is available|La version {} est disponible|La versione {} è disponibile|La versión {} está disponible
+مركز التحكم|Control center|Centre de contrôle|Centro di controllo|Centro de control
+التحديثات|Updates|Mises à jour|Aggiornamenti|Actualizaciones
+النسخة الحالية|Current version|Version actuelle|Versione attuale|Versión actual
+جار التنزيل|Downloading|Téléchargement|Download in corso|Descargando
 `.trim().split('\n').map(line=>line.split('|'));

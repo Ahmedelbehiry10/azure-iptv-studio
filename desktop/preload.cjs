@@ -59,7 +59,6 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
     check: () => ipcRenderer.invoke('azure:update', 'check'),
     download: () => ipcRenderer.invoke('azure:update', 'download'),
     install: () => ipcRenderer.invoke('azure:update', 'install'),
-    setAuto: on => ipcRenderer.invoke('azure:update', 'auto', on === true),
     onState: fn => { const h = (_e, s) => fn(s); ipcRenderer.on('azure:updateState', h); return () => ipcRenderer.removeListener('azure:updateState', h); },
   }),
   readWatchProgress: () => ipcRenderer.invoke('azure:watchProgressRead'),

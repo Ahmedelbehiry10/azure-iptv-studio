@@ -29,6 +29,13 @@ const MANIFEST = 'azure-update.json';
 const EXE = 'Infinity Studio.exe';
 const MAX_ZIP = 900 * 1024 * 1024;
 const CHECK_EVERY = 6 * 3600_000;
+// For three days the person chooses when. After that a new version is put in place without asking.
+const ASKED = TEST_BASE && Number(process.env.AZURE_UPDATE_TEST_WAIT) > 0 ? Number(process.env.AZURE_UPDATE_TEST_WAIT) : 3 * 86400_000;
+/** What this computer was told of, and when. A still newer version does not begin the days again. */
+function remember(told, current, version, now) {
+  const kept = told && told.at > 0 && told.at <= now && compareVersions(told.version, current) > 0 ? told : null;
+  return version ? { version, at: kept ? kept.at : now } : kept;
+}
 
 function parseVersion(v) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(v || '').trim());
@@ -52,21 +59,22 @@ function verifyManifest(bytes, signature, publicKey = PUBLIC_KEY) {
 }
 
 class Updater {
-  constructor({ send, quit }) {
-    this.send = send; this.quit = quit;
+  constructor({ send, quit, again }) {
+    this.send = send; this.quit = quit; this.again = again || '';
     this.dir = path.join(app.getPath('userData'), 'updates');
     this.settingsFile = path.join(this.dir, 'settings.json');
     this.installDir = path.dirname(process.execPath);
     this.exeName = path.basename(process.execPath);
-    this.settings = { auto: true, lastCheck: 0 };
+    this.settings = { told: null, lastCheck: 0 };
     this.state = { configured: Boolean(REPO && PUBLIC_KEY), current: app.getVersion(), channel: CHANNEL, status: 'idle', latest: null, progress: 0, error: '', notice: '' };
     this.timer = null; this.busy = null;
   }
-  view() { return { ...this.state, auto: this.settings.auto, lastCheck: this.settings.lastCheck, latest: this.state.latest && { version: this.state.latest.version, notes: this.state.latest.notes, date: this.state.latest.date, size: this.state.latest.size, page: this.state.latest.page } }; }
+  view() { return { ...this.state, until: this.state.latest && this.settings.told ? this.settings.told.at + ASKED : 0, lastCheck: this.settings.lastCheck, latest: this.state.latest && { version: this.state.latest.version, notes: this.state.latest.notes, date: this.state.latest.date, size: this.state.latest.size, page: this.state.latest.page } }; }
   set(patch) { Object.assign(this.state, patch); try { this.send(this.view()); } catch {} }
   async start() {
     await fsp.mkdir(this.dir, { recursive: true });
     try { Object.assign(this.settings, JSON.parse(await fsp.readFile(this.settingsFile, 'utf8'))); } catch {}
+    this.settings.told = remember(this.settings.told, this.state.current, '', Date.now());
     await this.readLastResult();
     if (!this.state.configured || !(app.isPackaged || TEST_BASE)) return;
     const due = Math.max(30_000, this.settings.lastCheck + CHECK_EVERY - Date.now());
@@ -74,11 +82,10 @@ class Updater {
   }
   async autoCheck() {
     clearTimeout(this.timer);
-    if (this.settings.auto) await this.check().catch(() => {});
+    await this.check().catch(() => {});
     this.timer = setTimeout(() => this.autoCheck(), CHECK_EVERY);
   }
   async saveSettings() { await fsp.writeFile(this.settingsFile, JSON.stringify(this.settings)); }
-  async setAuto(value) { this.settings.auto = value === true; await this.saveSettings(); this.set({}); }
 
   // What the helper left after the last update (shown once).
   async readLastResult() {
@@ -132,7 +139,7 @@ class Updater {
           found = { version: parseVersion(m.version).text, notes: String(m.notes || '').slice(0, 6000), date: String(m.date || release.published_at || ''), size: m.size, sha256: m.sha256, asset: m.asset, url: zip.browser_download_url, page: String(release.html_url || '') };
           break;
         }
-        this.settings.lastCheck = Date.now(); await this.saveSettings();
+        this.settings.lastCheck = Date.now(); this.settings.told = remember(this.settings.told, this.state.current, found?.version || '', Date.now()); await this.saveSettings();
         this.set({ status: found ? 'available' : 'none', latest: found });
       } catch (error) {
         this.set({ status: 'error', error: String(error.message || error) });
@@ -191,6 +198,13 @@ class Updater {
   }
 
   async install() {
+    await this.apply(true);
+    setTimeout(() => this.quit(), 200);
+    return this.view();
+  }
+  /** The app is being closed anyway: what is ready goes in, and the app stays closed. */
+  async leave() { if (this.state.status === 'ready' && this.staged) await this.apply(false); }
+  async apply(open) {
     if (this.state.status !== 'ready' || !this.staged) throw Error('التحديث غير جاهز');
     const script = path.join(this.dir, 'apply-update.ps1');
     await fsp.writeFile(script, '\uFEFF' + APPLY_SCRIPT, 'utf8');
@@ -198,7 +212,7 @@ class Updater {
     await fsp.rm(path.join(this.dir, 'update.log'), { force: true });
     const ps = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     const config = path.join(this.dir, 'apply-args.json');
-    await fsp.writeFile(config, JSON.stringify({ ProcessId: process.pid, Source: this.staged, Target: this.installDir, Exe: this.nextExe(this.staged), Old: this.exeName, Backup: path.join(this.dir, 'backup'), Log: path.join(this.dir, 'update.log'), From: this.state.current }), 'utf8');
+    await fsp.writeFile(config, JSON.stringify({ ProcessId: process.pid, Source: this.staged, Target: this.installDir, Exe: this.nextExe(this.staged), Old: this.exeName, Open: open, Again: open ? '' : this.again, Backup: path.join(this.dir, 'backup'), Log: path.join(this.dir, 'update.log'), From: this.state.current }), 'utf8');
     // PowerShell started "detached" (no console) exits at once without running anything, and an
     // attached child is killed with the app. "start" gives it its own hidden console instead.
     // Paths go through the JSON file, so only one quoted path is on this command line.
@@ -215,8 +229,6 @@ class Updater {
     }
     if (!started) throw Error('لم تعمل أداة التثبيت. أعد المحاولة، أو نزل النسخة من صفحة الإصدار.');
     this.set({ status: 'installing' });
-    setTimeout(() => this.quit(), 200);
-    return this.view();
   }
 }
 
@@ -256,7 +268,8 @@ try {
   Write-Log 'done'
 } catch { $err = [string]$_; Write-Log ('error: ' + $err) }
 @{ ok = $ok; from = $From; error = $err } | ConvertTo-Json -Compress | Set-Content -LiteralPath $result -Encoding UTF8
-Start-Process -FilePath (Join-Path $Target $Open)
+$program = Join-Path $Target $Open
+if ($c.Open) { Start-Process -FilePath $program } elseif ($c.Again) { Start-Process -FilePath $program -ArgumentList $c.Again }
 `;
 
-module.exports = { Updater, compareVersions, parseVersion, verifyManifest, APPLY_SCRIPT };
+module.exports = { Updater, remember, ASKED, compareVersions, parseVersion, verifyManifest, APPLY_SCRIPT };

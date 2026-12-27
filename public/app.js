@@ -57,7 +57,9 @@ import {linkOf,unpack} from './shared/share-link.js';
 import {backupSettings} from './shared/backup-view.js';
 import {sportsView} from './shared/sports-view.js';
 import {watchKey,resumeTarget,mayCheckpoint,progressVisual,seriesProgressVisual} from './shared/azure-watch-resume.js';
-const AZURE_UI_RELEASE = '6.5.5';
+const AZURE_UI_RELEASE = '6.6.0';
+// An update is put in place only while nothing is played.
+window.azurePlays = () => Boolean(app.currentPlayback);
 /* Previous Media Chrome control layer removed in Azure 5.5; one native HTML5 transport remains. */
 // Media Chrome uses the EXISTING <video id="video">, so HLS.js, progress,
 // subtitles and local playback remain available.

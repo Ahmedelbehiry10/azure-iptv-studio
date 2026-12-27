@@ -60,6 +60,15 @@ final class Own {
         box.edit().putString("own", all.toString()).apply();
     }
 
+    /** When the person last put a new version off. It belongs to this television alone. */
+    long late() {
+        return box.getLong("late", 0);
+    }
+
+    void late(long now) {
+        box.edit().putLong("late", now).apply();
+    }
+
     long at() {
         return all.optLong("at");
     }

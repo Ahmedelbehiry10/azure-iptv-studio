@@ -455,14 +455,13 @@ ipcMain.handle('nova:chooseSubtitle', async (event,nativeId) => {
   const text = await fs.readFile(file, 'utf8');
   return { name: path.basename(file), text };
 });
-ipcMain.handle('azure:update', async (event, action, value) => {
+ipcMain.handle('azure:update', async (event, action) => {
   assertSender(event);
   if (!updater) throw Error('التحديث غير جاهز');
   if (action === 'state') return updater.view();
   if (action === 'check') return updater.check();
   if (action === 'download') return updater.download();
   if (action === 'install') return updater.install();
-  if (action === 'auto') { await updater.setAuto(value === true); return updater.view(); }
   throw Error('أمر تحديث غير معروف');
 });
 ipcMain.handle('azure:buildInfo', (event) => { assertSender(event); return {version:app.getVersion(),packaged:app.isPackaged}; });
@@ -552,7 +551,7 @@ async function createWindow() {
 }
 app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{backendApi?.matchNews.renew().then(()=>tellMatches()).catch(()=>{});},8000)); if(indexOnly)return indexAfterClose(); if(matchOnly)return matchesWhileClosed(); if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();
   // Created before the window, so the page's first question about updates gets an answer.
-  updater = new Updater({ send: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:updateState', state); }, quit: () => app.quit() });
+  updater = new Updater({ send: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:updateState', state); }, quit: () => app.quit(), again: background.FLAG });
   await createWindow();
   updater.start().catch(console.error); setTimeout(()=>void planMatches(),90000).unref();
   if (app.isPackaged) ytdlp.start().catch(console.error); })
@@ -568,6 +567,9 @@ app.on('before-quit', event => {
     backupJob?.abort();cancelVoice();voice?.close();if(speech)(await speech).close();await downloads.shutdown();
     if (indexOnly || matchOnly && !backend) { indexRun?.stop(); tray?.destroy(); tray = null; await backendApi?.backgroundIndex.close(); if (reopen) app.relaunch(reopen); return; }
     if (backend && !sessionEnding) await Promise.race([planMatches(), new Promise(ok => setTimeout(ok, 4000))]);
+    if (backend && !restoring && !sessionEnding && updater?.view().status === 'ready') {
+      try { if (!keepIndexing || !background.hasWork(await backendApi.backgroundIndex.state())) updater.again = ''; await updater.leave(); } catch (error) { console.error('[AZURE]', error.message); }
+    }
     if (backend && keepIndexing && !restoring && !sessionEnding && updater?.view().status !== 'installing') {
       try { if (background.hasWork(await backendApi.backgroundIndex.state())) app.relaunch({ args: [...background.plainArgs(process.argv), background.FLAG] }); } catch (error) { console.error('[AZURE]', error.message); }
     }

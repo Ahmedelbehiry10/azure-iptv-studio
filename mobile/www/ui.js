@@ -49,11 +49,12 @@ export function pick(title,all,now,go){
 const tops=document.querySelector('#tops'),noteBox=document.querySelector('#note');let hush,shutting=null;
 export function note(text){clearTimeout(hush);noteBox.textContent=text||'';noteBox.hidden=!text;if(text)hush=setTimeout(()=>{noteBox.hidden=true;},4200);}
 /** A sheet of glass from the bottom. Only one is open. `kept` is an element that goes on living after the sheet is shut. */
-export function sheet(title,fill){
- closeSheet();const back=el('div','back'),box=el('div','sheet g'),before=document.activeElement;box.setAttribute('role','dialog');box.setAttribute('aria-label',title);box.tabIndex=-1;
- const h=el('header');h.append(el('h2','',title),round('close','إغلاق',()=>closeSheet(),''));box.append(h);fill(box);back.append(box);tops.append(back);back.onclick=e=>{if(e.target===back)closeSheet();};
+/** `held` says whether it has to stay for now. */
+export function sheet(title,fill,held=null){
+ closeSheet(true);const back=el('div','back'),box=el('div','sheet g'),before=document.activeElement;box.setAttribute('role','dialog');box.setAttribute('aria-label',title);box.tabIndex=-1;
+ const h=el('header');h.append(el('h2','',title));if(!held)h.append(round('close','إغلاق',()=>closeSheet(),''));box.append(h);fill(box);back.append(box);tops.append(back);back.onclick=e=>{if(e.target===back)closeSheet();};
  // A finger pulls it down.
- let from=null;h.onpointerdown=e=>{if(!e.target.closest('button')){from=e.clientY;h.setPointerCapture(e.pointerId);}};h.onpointermove=e=>{if(from!==null)box.style.translate=`0 ${Math.max(0,e.clientY-from)}px`;};h.onpointerup=h.onpointercancel=e=>{if(from!==null&&e.clientY-from>90)closeSheet();else box.style.translate='';from=null;};
- requestAnimationFrame(()=>back.classList.add('is-on'));box.focus({preventScroll:true});shutting=()=>{shutting=null;back.classList.remove('is-on');for(const k of box.querySelectorAll('[data-kept]'))k.remove();setTimeout(()=>back.remove(),320);if(before?.isConnected)before.focus({preventScroll:true});};return box;
+ let from=null;h.onpointerdown=e=>{if(!held&&!e.target.closest('button')){from=e.clientY;h.setPointerCapture(e.pointerId);}};h.onpointermove=e=>{if(from!==null)box.style.translate=`0 ${Math.max(0,e.clientY-from)}px`;};h.onpointerup=h.onpointercancel=e=>{if(from!==null&&e.clientY-from>90)closeSheet();else box.style.translate='';from=null;};
+ requestAnimationFrame(()=>back.classList.add('is-on'));box.focus({preventScroll:true});shutting=force=>{if(!force&&held?.())return;shutting=null;back.classList.remove('is-on');for(const k of box.querySelectorAll('[data-kept]'))k.remove();setTimeout(()=>back.remove(),320);if(before?.isConnected)before.focus({preventScroll:true});};return box;
 }
-export function closeSheet(){if(!shutting)return false;shutting();return true;}
+export function closeSheet(force){if(!shutting)return false;shutting(force===true);return true;}

@@ -148,6 +148,8 @@ public final class Home extends Activity {
     private Tones tones;
     private Control control;
     private Mind mind;
+    Blue blue;
+    Fresh fresh;
     private Hero.Pic room;
     private String roomed = "";
 
@@ -156,6 +158,7 @@ public final class Home extends Activity {
         public void onReceive(Context from, Intent it) {
             if (!look().name.equals(look.name)) draw();
             else tell();
+            fresh.look();
         }
     }, keysOf = new BroadcastReceiver() {
         @Override
@@ -210,6 +213,8 @@ public final class Home extends Activity {
         diary.arm();
         control = new Control(this);
         mind = new Mind(this);
+        blue = new Blue(this);
+        fresh = new Fresh(this);
         // A television that has just been turned on is greeted, and only then.
         tones = new Tones(this, own.on("greet", true) && SystemClock.elapsedRealtime() < 180000 && saved == null);
         frame = new FrameLayout(this);
@@ -292,6 +297,7 @@ public final class Home extends Activity {
         ConnectivityManager c = getSystemService(ConnectivityManager.class);
         if (c != null) c.registerDefaultNetworkCallback(line);
         seen = true;
+        fresh.seen(true);
         tell();
         run();
         read();
@@ -310,6 +316,7 @@ public final class Home extends Activity {
         ConnectivityManager c = getSystemService(ConnectivityManager.class);
         if (c != null) c.unregisterNetworkCallback(line);
         seen = false;
+        fresh.seen(false);
         if (flies != null) {
             frame.removeView(flies);
             flies = null;
@@ -337,6 +344,8 @@ public final class Home extends Activity {
         work.shutdownNow();
         tones.close();
         mind.end();
+        fresh.end();
+        blue.end();
         super.onDestroy();
     }
 
@@ -344,6 +353,14 @@ public final class Home extends Activity {
     public void onRequestPermissionsResult(int which, String[] what, int[] how) {
         super.onRequestPermissionsResult(which, what, how);
         if (which == 7 && how.length > 0 && how[0] == PackageManager.PERMISSION_GRANTED && mind.shown()) mind.listen();
+        if (which == Blue.ASK) blue.allowed();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int which, int how, Intent it) {
+        super.onActivityResult(which, how, it);
+        if (which == Blue.ASK) blue.turned(how);
     }
 
     /** The home key brings the person back to where this screen begins. */
@@ -1157,6 +1174,10 @@ public final class Home extends Activity {
     };
     private long touched;
 
+    long idle() {
+        return SystemClock.uptimeMillis() - touched;
+    }
+
     /* ---- the matches that are on ---- */
 
     /** The open page of scores of ESPN is read while a match is on and somebody looks. */
@@ -1426,6 +1447,7 @@ public final class Home extends Activity {
         Layer l = layers.peek();
         Tile t = lit instanceof Tile && l.tiles.contains(lit) ? (Tile) lit : null;
         if ("back".equals(k)) {
+            if (fresh.held()) return;
             if (mind.types()) mind.done();
             else if ("control".equals(l.kind) && t != null && !"cat".equals(t.getTag())) control.cat().requestFocus();
             else close();
@@ -2006,7 +2028,7 @@ public final class Home extends Activity {
             redraw(null);
         }));
         t.add(line(say("net"), R.drawable.net, say(way()), () -> page(Settings.ACTION_WIFI_SETTINGS)));
-        t.add(line(say("blue"), R.drawable.blue, "", () -> page(Settings.ACTION_BLUETOOTH_SETTINGS)));
+        t.add(line(say("blue"), R.drawable.blue, "", () -> blue.open()));
         t.add(line(say("pair"), R.drawable.phone, "", () -> studio("{\"pair\":true}")));
         t.add(line(say("control"), R.drawable.sliders, "", () -> control.open(0)));
         t.add(line(say("power"), R.drawable.power, "", this::off));
