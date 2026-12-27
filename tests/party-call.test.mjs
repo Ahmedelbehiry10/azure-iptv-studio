@@ -7,7 +7,7 @@ import {runInNewContext} from 'node:vm';
 import {createParty} from '../desktop/party.mjs';
 import {selfSigned} from '../desktop/self-cert.mjs';
 import {socialRoom} from '../public/party/social.js';
-import {floorOf} from '../public/party/voice.js';
+import {floorOf,loudOf} from '../public/party/voice.js';
 const call=(origin,body)=>new Promise((ok,no)=>{const q=https.request(origin+'/signal',{method:'POST',rejectUnauthorized:false,headers:{origin,'Content-Type':'application/json'}},r=>{let t='';r.on('data',d=>t+=d);r.on('end',()=>ok({status:r.statusCode,...JSON.parse(t||'{}')}))});q.on('error',no);q.end(JSON.stringify(body))});
 test('the certificate of the room names its address and signs itself',()=>{
  const x=new X509Certificate(selfSigned('192.168.1.7').cert);
@@ -38,4 +38,13 @@ test('the gate keeps breath back, lets speech through, and follows the slider',(
  const run=(sensitivity,volume)=>{const g=new Gate();g.port.onmessage({data:floorOf(sensitivity)});let sum=0;for(let i=0;i<300;i++){const input=Float32Array.from({length:128},(_,j)=>volume*Math.sin((i*128+j)*0.05)),out=new Float32Array(128);g.process([[input]],[[out]]);if(i>100)for(const x of out)sum+=x*x;}return Math.sqrt(sum/(199*128));};
  assert.equal(run(55,0.004),0);assert.ok(run(55,0.1)>0.06);assert.ok(run(100,0.004)>0.002);assert.equal(run(0,0.05),0);
  assert.ok(floorOf(0)>floorOf(50)&&floorOf(50)>floorOf(100));
+});
+test('without a limit the microphone keeps nothing back, and only a voice counts as speaking',()=>{
+ let Gate;runInNewContext(readFileSync(new URL('../public/party/gate.js',import.meta.url),'utf8'),{AudioWorkletProcessor:class{constructor(){this.port={postMessage(){}}}},registerProcessor:(_,c)=>Gate=c,sampleRate:48000});
+ const g=new Gate();g.port.onmessage({data:0});let sum=0;for(let i=0;i<300;i++){const input=Float32Array.from({length:128},(_,j)=>0.002*Math.sin((i*128+j)*0.05)),out=new Float32Array(128);g.process([[input]],[[out]]);if(i>100)for(const x of out)sum+=x*x;}
+ assert.ok(Math.sqrt(sum/(199*128))>0.0013);
+ assert.ok(loudOf(new Int16Array(3200).fill(100))<0.012&&loudOf(new Int16Array(3200).fill(1500))>0.012);
+ const a={name:'A'},b={name:'B'},s=socialRoom(new Map([['a',a],['b',b]]),()=>0),block=n=>({op:'voice',blocks:[Buffer.from(new Int16Array(3200).fill(n).buffer).toString('base64')]});s.admit(a);s.admit(b);
+ s.act(block(100),a);assert.deepEqual(s.view(b).speaking,[]);assert.equal(s.act({op:'voice'},b).frames.length,1);
+ s.act(block(1500),a);assert.deepEqual(s.view(b).speaking,[1]);
 });

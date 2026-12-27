@@ -5,6 +5,8 @@ const LOOKS=['gold','day','grid','stark','gate','cinema','gallery'],LATE=12,num=
 const ART=120000;
 import {MEDIA} from './media.js';
 export {MEDIA};
+// An open microphone sends the quiet of its room too: only a voice counts as speaking.
+const loudOf=pcm=>{let sum=0;for(const n of pcm)sum+=n*n;return Math.sqrt(sum/pcm.length)/32768;};
 // Only the host sees the membership map. Public views contain no authorization tokens.
 export function socialRoom(guests,now=Date.now){
  const host={name:'المضيف'},messages=[],media=new Map(),erased=[];let mediaSeq=0;
@@ -20,7 +22,7 @@ export function socialRoom(guests,now=Date.now){
     person.credit=Math.min(3,(person.credit??3)+(time-(person.lastAudio??time))/200);
     person.lastAudio=time;
     if(person.credit<1)break;
-    person.credit--;person.spoke=time;
+    person.credit--;if(loudOf(new Int16Array(Uint8Array.from(atob(pcm),c=>c.charCodeAt(0)).buffer))>.012)person.spoke=time;
     person.frames.push({at:time,seq:++audioSeq,pcm,number:person.number||0});
    }
   }

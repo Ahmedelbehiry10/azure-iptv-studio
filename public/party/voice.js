@@ -21,7 +21,11 @@ export function ducking(video){
 }
 /** The slider of the microphone: at 0 only a loud voice passes, at 100 nearly everything. */
 export const floorOf=sensitivity=>10**((-20-0.45*Math.min(100,Math.max(0,sensitivity)))/20);
-/** What leaves the microphone: without the low rumble, and only what is louder than the floor. */
+/** What counts as speaking when nobody set a limit, so an open microphone in a quiet room does not lower the film. */
+const TALK=0.012;
+/** How loud one piece of the relayed call is, from 0 to 1. */
+export function loudOf(pcm){let sum=0;for(const n of pcm)sum+=n*n;return Math.sqrt(sum/(pcm.length||1))/32768;}
+/** What leaves the microphone: without the low rumble, and only what is louder than the floor. A floor of 0 lets everything through. */
 async function gated(device,floor,level){
  const audio=new AudioContext();
  try{
@@ -46,14 +50,14 @@ export function relayCall(request){
  let audio,master,volume=1,processor,source,timer,serial=0,after=0;const queue=[],people=new Map(),got=new Set();
  function stop(){serial++;clearInterval(timer);queue.length=0;people.clear();got.clear();after=0;if(processor){processor.port.onmessage=null;processor.disconnect();processor=null;}source?.disconnect();source=null;audio?.close();audio=null;}
  function play(frame){
-  const pcm=new Int16Array(Uint8Array.from(atob(frame.pcm),c=>c.charCodeAt(0)).buffer),buffer=audio.createBuffer(1,3200,16000);
+  const pcm=new Int16Array(Uint8Array.from(atob(frame.pcm),c=>c.charCodeAt(0)).buffer),talks=loudOf(pcm)>TALK,buffer=audio.createBuffer(1,3200,16000);
   buffer.copyToChannel(Float32Array.from(pcm,n=>n/32768),0);
   const node=audio.createBufferSource();node.buffer=buffer;node.connect(master);
   // The pieces come unevenly over the internet. Each voice waits a little before it begins, and longer when it ran dry, so no word is cut.
   let p=people.get(frame.number);if(!p)people.set(frame.number,p={next:0,wait:0.24});const now=audio.currentTime;
   if(p.next<now+0.01){if(p.next&&now-p.next<0.15)p.wait=Math.min(0.7,p.wait+0.1);p.next=now+p.wait;}
-  if(p.next-now>1.4)return;
-  node.start(p.next);p.next+=0.2;
+  if(p.next-now>1.4)return talks;
+  node.start(p.next);p.next+=0.2;return talks;
  }
  return {stop,volume(v){volume=v;if(master)master.gain.value=v},async start({stream,heard,failed}){
   stop();const mine=serial;audio=new AudioContext({sampleRate:16000});master=audio.createGain();master.gain.value=volume;master.connect(audio.destination);await audio.resume();
@@ -69,7 +73,7 @@ export function relayCall(request){
    try{
     const state=await request({op:'voice',blocks:queue.splice(0,3),after});if(mine!==serial)return;if(!Array.isArray(state.frames))throw Error();
     good=performance.now();after=Math.max(after,state.after);const fresh=state.frames.filter(f=>!got.has(f.seq));
-    for(const f of fresh){got.add(f.seq);play(f);}if(got.size>400)for(const s of got){got.delete(s);if(got.size<=200)break;}if(fresh.length)heard();
+    let talks=false;for(const f of fresh){got.add(f.seq);talks=play(f)||talks;}if(got.size>400)for(const s of got){got.delete(s);if(got.size<=200)break;}if(talks)heard();
    }catch{if(mine===serial&&performance.now()-good>12000){stop();failed();}}
    finally{open--;}
   },50);
@@ -82,19 +86,21 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
  el.innerHTML=`<div class="callIdle"><button type="button" class="callJoin">${MIC}<span>ادخل المكالمة</span></button><button type="button" class="callHear">اسمع بس</button></div>
  <div class="callLive" hidden><button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd">${END}<span>اخرج من المكالمة</span></button><label><input type="checkbox" checked> وطّي صوت الفيلم وقت الكلام</label></div>
  <div class="callSound"><label><span>صوت الشات</span><input type="range" min="0" max="100" data-sound="chat"><b></b></label><label><span>صوت الفيديو</span><input type="range" min="0" max="100" data-sound="film"><b></b></label>
- <label class="callSense"><span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
+ <label class="callGate"><input type="checkbox"><span>شغّل حساسية المايك</span></label><label class="callSense" hidden><span>حساسية المايك</span><input type="range" min="0" max="100" data-sound="mic"><b></b></label><div class="callMeter" hidden aria-hidden="true"><i></i><u></u></div><small hidden>الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.</small></div>
  <div class="callMove" hidden><p>المتصفح بيفتح المايك على رابط مؤمّن بس. هيظهرلك تحذير إن الاتصال مش خاص، عشان الرابط طالع من كمبيوتر صاحب الغرفة مش من موقع. لو واثق فيه، دوس «خيارات متقدمة» وبعدها «متابعة».</p><button type="button" class="callGo">افتح الرابط المؤمّن</button></div><output></output>`;
  root.append(el);
  const find=s=>el.querySelector(s),note=find('output'),mic=find('.callMic'),auto=find('.callLive input'),duck=ducking(video),film=loudness(video);
  let kept={};try{kept=JSON.parse(localStorage.getItem('infinity.party.sound')||'{}')||{}}catch{}
- const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
+ const sound={chat:Number.isFinite(kept.chat)?kept.chat:100,mic:Number.isFinite(kept.mic)?kept.mic:55,gate:kept.gate===true,film:Math.round(video.volume*100)},slider=k=>find(`[data-sound=${k}]`);
  const pill=stage&&document.createElement('div');if(pill){pill.className='partyCall';pill.innerHTML=`<button type="button" class="callMic">${MIC}<span></span></button><button type="button" class="callEnd" aria-label="اخرج من المكالمة" title="اخرج من المكالمة">${END}</button>`;stage.append(pill);}
+ // The limit of the microphone works only for who turned it on. Without it everything is heard.
+ const guard=find('.callGate input'),floor=()=>sound.gate?floorOf(sound.mic):0;guard.checked=sound.gate;
  let gate,device,inside=false,stream,open=false,blocked=false,serial=0,disposed=false;
  let lasting=0;
  function level({level,open:through}){
   // The film goes down while this person talks too: what the loudspeakers play is what cuts a voice in the microphone.
-  lasting=through&&open&&level>floorOf(sound.mic)*1.6?lasting+1:0;if(lasting>2&&auto.checked)duck.lower(700);
-  const m=find('.callMeter'),db=20*Math.log10(Math.max(level,1e-5));m.querySelector('i').style.width=Math.min(100,Math.max(0,(db+65)/0.45))+'%';m.classList.toggle('is-open',through&&open);pill?.querySelector('.callMic').classList.toggle('is-heard',through&&open);
+  const talks=through&&open&&level>(floor()||TALK);lasting=talks&&level>(floor()||TALK)*1.6?lasting+1:0;if(lasting>2&&auto.checked)duck.lower(700);
+  const m=find('.callMeter'),db=20*Math.log10(Math.max(level,1e-5));m.querySelector('i').style.width=Math.min(100,Math.max(0,(db+65)/0.45))+'%';m.classList.toggle('is-open',through&&open);pill?.querySelector('.callMic').classList.toggle('is-heard',talks);
  }
  function paint(){
   for(const k of ['chat','film','mic']){const i=slider(k);if(document.activeElement!==i||Number(i.value)!==sound[k])i.value=sound[k];i.nextElementSibling.textContent=sound[k]+'%';}
@@ -103,14 +109,15 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
  // Each person sets only what they hear themselves and what leaves their own microphone.
  function set(k,v){
   sound[k]=Math.round(Math.min(100,Math.max(0,v)));
-  if(k==='chat')transport.volume(sound.chat/100);else if(k==='mic')gate?.floor(floorOf(sound.mic));else{duck.restore();if(video.muted&&sound.film)video.muted=false;film.set(sound.film/100);}
-  try{localStorage.setItem('infinity.party.sound',JSON.stringify({chat:sound.chat,mic:sound.mic}))}catch{}paint();
+  if(k==='chat')transport.volume(sound.chat/100);else if(k==='mic')gate?.floor(floor());else{duck.restore();if(video.muted&&sound.film)video.muted=false;film.set(sound.film/100);}
+  keep();paint();
  }
+ function keep(){try{localStorage.setItem('infinity.party.sound',JSON.stringify({chat:sound.chat,mic:sound.mic,gate:sound.gate}))}catch{}}
  for(const i of el.querySelectorAll('[data-sound]'))i.oninput=()=>set(i.dataset.sound,Number(i.value));
  const follow=()=>{if(duck.active)return;const v=Math.round(video.volume*100);if(!video.muted&&v!==sound.film){sound.film=v;paint()}};video.addEventListener('volumechange',follow);
  transport.volume(sound.chat/100);paint();
  function draw(){
-  for(const s of ['.callMeter','.callSound small'])find(s).hidden=!stream;
+  find('.callSense').hidden=!sound.gate;for(const s of ['.callMeter','.callSound small'])find(s).hidden=!stream||!sound.gate;
   find('.callIdle').hidden=inside;find('.callLive').hidden=!inside;if(pill)pill.querySelector('.callEnd').hidden=!inside;
   for(const b of [mic,pill?.querySelector('.callMic')]){if(!b)continue;b.setAttribute('aria-pressed',String(open));b.disabled=blocked;b.querySelector('span').textContent=blocked?'المشرف كتمك':!stream?'افتح المايك':open?'المايك مفتوح':'المايك مقفول';b.title=b.textContent;b.setAttribute('aria-label',b.title);if(!open)b.classList.remove('is-heard');}
  }
@@ -120,7 +127,7 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
   if(disposed)return;const asked=speak&&!blocked;
   if(asked&&!navigator.mediaDevices?.getUserMedia){if(move){find('.callMove').hidden=false;ask?.();}else note.textContent='المتصفح ده ما بيفتحش المايك. تقدر تسمع بس';return;}
   leave('بيدخل المكالمة…');const mine=serial;let got=null,through=null,text='';
-  if(asked)try{await window.novaDesktop?.partyMic?.(true);got=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});through=await gated(got,floorOf(sound.mic),level);}
+  if(asked)try{await window.novaDesktop?.partyMic?.(true);got=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});through=await gated(got,floor(),level);}
    catch{got?.getTracks().forEach(t=>t.stop());got=null;text='المايك مش متاح، راجع الإذن. إنت سامع المجموعة دلوقتي';}finally{await window.novaDesktop?.partyMic?.(false);}
   if(mine!==serial){through?.close();got?.getTracks().forEach(t=>t.stop());return;}
   gate=through;device=got;stream=through?.stream||null;if(device)device.getAudioTracks()[0].onended=()=>{if(mine===serial){stream=null;toggle(false);note.textContent='المايك اتفصل';}};
@@ -131,6 +138,7 @@ export function voiceControls(root,transport,video,{stage,move,ask}={}){
  const press=()=>stream?toggle(!open):join(true);
  find('.callJoin').onclick=()=>join(true);find('.callHear').onclick=()=>join(false);find('.callGo').onclick=()=>move?.();
  for(const b of [el,pill])if(b){b.querySelector('.callMic').onclick=press;b.querySelector('.callEnd').onclick=()=>leave();}
+ guard.onchange=()=>{sound.gate=guard.checked;gate?.floor(floor());keep();draw();};
  auto.onchange=()=>{if(!auto.checked)duck.restore();};draw();
  return {restrict(value){value=!!value;if(blocked===value)return;blocked=value;toggle(false);},join,get inside(){return inside;},/** '' without a microphone, else whether others hear it. */get mic(){return stream&&!blocked?open?'on':'off':'';},press(){if(stream)toggle(!open);},dispose(){leave();disposed=true;video.removeEventListener('volumechange',follow);film.close();pill?.remove();el.remove();}};
 }

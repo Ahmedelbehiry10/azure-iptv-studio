@@ -1393,6 +1393,7 @@ rows.push(
  ["صوت الشات", "Voices", "Voix", "Voci", "Voces"],
  ["صوت الفيديو", "Film", "Film", "Film", "Película"],
  ["حساسية المايك", "Microphone", "Micro", "Microfono", "Micrófono"],
+ ["شغّل حساسية المايك", "Turn on microphone sensitivity", "Activer la sensibilité du micro", "Attiva la sensibilità del microfono", "Activar la sensibilidad del micrófono"],
  ["الخط هو الحد: اللي تحته زي النَفَس مش بيوصل لحد. قلّل الحساسية لو لسه بيوصل، وزوّدها لو كلامك بيتقطع.", "The line is the limit: anything under it, like breathing, reaches nobody. Lower the sensitivity if it still gets through, raise it if your voice is cut.", "Le trait est la limite : en dessous, comme la respiration, rien n’est transmis. Baissez la sensibilité si ça passe encore, montez-la si votre voix est coupée.", "La linea è il limite: ciò che sta sotto, come il respiro, non passa. Abbassa la sensibilità se passa ancora, alzala se la voce si interrompe.", "La línea es el límite: lo que queda debajo, como la respiración, no se oye. Baja la sensibilidad si aún pasa, súbela si tu voz se corta."],
  ["افتح المايك", "Turn the microphone on", "Activer le micro", "Attiva il microfono", "Activar el micrófono"],
  ["المايك مفتوح", "Microphone on", "Micro activé", "Microfono attivo", "Micrófono activado"],
