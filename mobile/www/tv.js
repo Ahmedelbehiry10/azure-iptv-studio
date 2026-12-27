@@ -14,7 +14,7 @@ let app,dock,ticking=0,wish=false;
 const shown=e=>e.checkVisibility({visibilityProperty:true,opacityProperty:true})&&!e.closest('[hidden]'),page=()=>app.S[app.now()==='fill'?'room':app.now()];
 /** What the arrows may reach now: a sheet that is open, the assistant, or the page. */
 function scope(){const s=document.querySelector('.back.is-on .sheet');if(s)return s;const v=document.querySelector('.view');if(v)return v;const m=document.querySelector('.mind.is-on:not(.is-small)');return m||page();}
-const all=root=>[...root.querySelectorAll(FIND)].filter(shown),lit=()=>{const a=document.activeElement;return a&&a!==body&&!a.matches('.sheet')&&a.isConnected&&shown(a)?a:null;};
+const all=root=>[...root.querySelectorAll(FIND)].filter(e=>shown(e)||e.type==='range'&&shown(e.parentNode)),lit=()=>{const a=document.activeElement;return a&&a!==body&&!a.matches('.sheet')&&a.isConnected&&(shown(a)||a.type==='range'&&shown(a.parentNode))?a:null;};
 const name=e=>(e.getAttribute('aria-label')||e.textContent||e.placeholder||'').trim();
 
 /* ---- the light goes from one thing to the next ---- */
@@ -47,7 +47,7 @@ function go(dir){
  const a=now.getBoundingClientRect(),W=innerWidth;let best=null,least=Infinity;
  for(const e of all(root)){
   if(e===now||e.matches('.mind-card:not(.is-lit)'))continue;const r=e.getBoundingClientRect();if(!r.width)continue;let far,off;
-  if(flat){far=on>0?r.left-a.right:a.left-r.right;if(on>0?r.left+r.right<=a.left+a.right+4:r.left+r.right>=a.left+a.right-4)continue;off=Math.max(0,r.top-a.bottom,a.top-r.bottom);const both=Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top);if(both<Math.min(r.height,a.height)*.3)off+=60;if(off>=60&&(now.closest('.reel,.chips,.grid,.keys')||e.closest('.chips,.reel')))continue;}
+  if(flat){far=on>0?r.left-a.right:a.left-r.right;if(on>0?r.left+r.right<=a.left+a.right+4:r.left+r.right>=a.left+a.right-4)continue;off=Math.max(0,r.top-a.bottom,a.top-r.bottom);const both=Math.min(r.bottom,a.bottom)-Math.max(r.top,a.top);if(both<Math.min(r.height,a.height)*.3)off+=60;if(off>=60&&(now.closest('.reel,.chips,.grid,.keys,.s-watch')||e.closest('.chips,.reel')))continue;}
   else{if(r.right<0||r.left>W)continue;far=on>0?r.top-a.bottom:a.top-r.bottom;if(on>0?r.top+r.bottom<=a.top+a.bottom+6:r.top+r.bottom>=a.top+a.bottom-6)continue;if(far<-Math.min(r.height,a.height)*.5)continue;off=Math.max(0,r.left-a.right,a.left-r.right);}
   const score=Math.max(0,far)+off*(flat?4:.6)+Math.abs((r.left+r.right-a.left-a.right)/2)*(flat?0:.08);if(score<least){least=score;best=e;}
  }
@@ -63,7 +63,9 @@ function film(k){
  const s=app.S.watch,idle=s.classList.contains('is-idle'),live=watch.live;if(s.classList.contains('has-error')||document.querySelector('.back.is-on'))return false;
  if(idle){if(k==='left'||k==='right'){if(live){wakeKeys();start();}else{watch.jump((k==='right'?1:-1)*stride());wakeKeys();}return true;}if(live&&(k==='up'||k==='down')){void watch.act(k==='up'?'next_channel':'previous_channel');return true;}
   if(k==='ok'){if(!live)watch.toggle();wakeKeys();light(s.querySelector('.keys .play'));return true;}if(k==='up'||k==='down'){wakeKeys();light(s.querySelector('.keys .play'));return true;}return false;}
- wakeKeys();const at=lit();if((k==='left'||k==='right')&&at?.type==='range'){watch.jump((k==='right'?1:-1)*stride());return true;}return false;
+ wakeKeys();const at=lit();if((k==='left'||k==='right')&&at?.type==='range'){watch.jump((k==='right'?1:-1)*stride());return true;}if(k==='ok'&&at?.type==='range'){watch.toggle();return true;}
+ // Four rows, one under the other: the icons, the keys, the line of the film and the words under it.
+ if((k==='up'||k==='down')&&at&&s.contains(at)){const rows=[['.ends','.of-words'],['.keys','.play'],['.track','input'],['.more','button']],d=k==='down'?1:-1;let i=rows.findIndex(([r])=>at.closest(r));if(i<0)return false;while(rows[i+=d]){const e=[...s.querySelectorAll(rows[i].join(' '))].find(e=>shown(e.type==='range'?e.parentNode:e));if(e)return light(e);}return true;}return false;
 }
 /* A number that is typed is a channel. */
 const typed=el('div','typed');typed.hidden=true;let digits='',dialling;
