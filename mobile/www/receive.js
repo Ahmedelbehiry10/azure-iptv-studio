@@ -18,9 +18,9 @@ function state(){
  const w=watch.seen,a=around(),room=['room','fill'].includes(app.now());
  return {op:'state',page:app.now(),look:document.documentElement.dataset.look,vol:sound,around:a,room,playing:w?{t:w.row.t,l:w.row.l||'',k:w.row.k,i:w.row.i,sub:w.ep?`${w.ep.s}×${w.ep.e}`:'',live:w.live,at:Math.round(w.t),d:Math.round(w.d),on:w.on,wait:w.wait,error:w.error,full:app.now()==='watch',loved:lib.loves(w.row),next:w.live?nextOf(w.row):''}:null};
 }
-/** Told at once when something changed, and each two seconds while a film goes on. */
+/** Told at once when something changed, and each two seconds while a film goes on. One that stands still is told when it is moved. */
 function tell(force=false){
- clearTimeout(due);due=0;if(!hub.phones.some(p=>p.on))return;const s=state(),flat=JSON.stringify({...s,playing:s.playing&&{...s.playing,at:0}});if(!force&&flat===told&&!(s.playing?.on&&Date.now()-last>1900))return;told=flat;last=Date.now();say(s);
+ clearTimeout(due);due=0;if(!hub.phones.some(p=>p.on))return;const s=state(),flat=JSON.stringify({...s,playing:s.playing&&{...s.playing,at:s.playing.on?0:s.playing.at}});if(!force&&flat===told&&!(s.playing?.on&&Date.now()-last>1900))return;told=flat;last=Date.now();say(s);
  if(s.page==='live'||s.playing?.live){const list=channels().map(({i,t})=>({i,t})),flat=JSON.stringify(list);if(force||flat!==listed){listed=flat;say({op:'channels',list});}}
 }
 export const soon=()=>{due||=setTimeout(()=>tell(),90);};
