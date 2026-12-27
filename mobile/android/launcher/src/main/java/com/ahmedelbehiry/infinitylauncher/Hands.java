@@ -85,14 +85,14 @@ final class Hands {
             fn(f, "input", "Switch to an HDMI input or another plug.", "name", "name", str("Its name in the list of inputs"));
             fn(f, "watch", "Look for something in an app and open the result there: youtube for videos, music, recipes, trailers and news; studio for films, series, channels and matches of the person's own library in Infinity Studio; store for apps to install; web for a page or a search in the browser; or the name of another installed app such as Netflix.", "what,where", "what", str("The words to look for, or an address for web"), "where", str("youtube, studio, store, web, or the name of an app"));
             fn(f, "continue_watching", "The films and series that the person has begun, numbered; with a number that one goes on where it stopped.", "", "number", num("Leave it out to only read the list"));
-            fn(f, "matches", "Today's matches of the teams and leagues that the person follows: teams, time, score.");
+            fn(f, "matches", "Today's matches of the teams and leagues that the person follows: teams, time, score.", "");
             fn(f, "weather", "The weather now and in the coming days. It also appears on the screen.", "", "city", str("Leave it out for the person's own city"));
             fn(f, "prayer_times", "The prayer times of today. They also appear on the screen.", "", "city", str("Leave it out for the person's own city"));
             fn(f, "search_web", "Search the internet for facts that are new or that you do not know surely: news, prices, results, opening hours, people.", "question", "question", str("The whole question, with names and the date when it matters"));
             fn(f, "reminder", "Reminders, alarms and timers. They ring on the television, over other apps too. list also shows them on the screen.", "do", "do", one("add", "list", "remove", "remove_all"), "minutes", num("From now, for a timer or 'in an hour'"), "at", str("Otherwise the local time as 2026-01-31T19:30"), "text", str("What to say when it rings, short; for remove, words of it"), "every", one("once", "day", "week", "workdays"), "number", num("For remove"));
             fn(f, "note", "Notes and lists, such as a shopping list. list also shows them on the screen.", "do", "do", one("add", "list", "remove", "clear"), "list", str("The name of the list; empty for plain notes"), "text", str("What to write, one thing a time; for remove, words of it"), "number", num("For remove"));
             fn(f, "remember", "Keep something that the person asks you to remember about them for later talks, or forget it.", "do,fact", "do", one("add", "forget"), "fact", str("One short sentence"));
-            fn(f, "end", "Close the assistant, when the person is done or says goodbye.");
+            fn(f, "end", "Close the assistant, when the person is done or says goodbye.", "");
             return new JSONArray().put(new JSONObject().put("functionDeclarations", f));
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
