@@ -1325,3 +1325,7 @@ html[data-theme] .orbit-compare-close{position:absolute;top:10px;left:10px;width
 @media (prefers-reduced-motion:reduce){.orbit-compare,.day-card,.smart-launch.is-called .talk-orb{animation:none}}
 /* The details of the server of the watch party. */
 .cloud-form label{display:block;margin:0 0 8px}.cloud-form input+label{margin-top:16px}html[data-theme] #mainView#mainView .cloud-form input{box-sizing:border-box;width:100%;max-width:520px;height:44px;padding:0 14px;border:1px solid var(--border);border-radius:min(14px,var(--rr,14px));background:var(--elevated);color:var(--ink);text-align:left}html[data-theme] #mainView#mainView .cloud-form p{margin-top:12px}
+/* A small window: the search keeps room for its own keys, and never goes under the subscription. */
+@media(max-width:1240px){html body #sidebar#sidebar.sidebar .search-wrap{min-width:168px!important}html body #sidebar#sidebar.sidebar .search-wrap kbd{display:none!important}html[data-theme] #sidebar#sidebar [data-theme-choice] span{display:none!important}}
+html[data-theme] #mainView#mainView .settings-mode small{font-size:12px!important}
+@media(max-width:1040px){html body #sidebar#sidebar.sidebar .search-wrap{min-width:140px!important}}

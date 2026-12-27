@@ -176,7 +176,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  const voting=()=>!!(state.votes&&!state.votes.closed||state.order&&!state.order.closed),endVote=()=>send(state.votes&&!state.votes.closed?{op:'closeVote',vote:state.votes.id}:{op:'closeOrder',order:state.order.id});
  /** One press on the key opens the playlist and the next one shuts it: the key stays in sight above it, and what is behind it shuts it. */
  function openLine(){
-  line_();const box=document.querySelector('.sheet');if(!box)return;const r=nextKey.getBoundingClientRect();box.classList.add('is-list');box.style.setProperty('--top',Math.min(r.bottom+14,innerHeight-300)+'px');nextKey.setAttribute('aria-expanded','true');
+  line_();const box=document.querySelector('.sheet');if(!box)return;const r=nextKey.getBoundingClientRect();box.classList.add('is-list');box.style.setProperty('--top',Math.round(Math.min(r.bottom+14,innerHeight*(innerHeight>innerWidth?.4:.2)))+'px');nextKey.setAttribute('aria-expanded','true');
   const watch=new MutationObserver(()=>{if(box.isConnected)return;watch.disconnect();nextKey.setAttribute('aria-expanded','false');});watch.observe(document.body,{childList:true,subtree:true});
  }
  /** The playlist of the evening: what plays, and what comes after it. The host puts it in order, the others see it, vote on it and ask for more. */

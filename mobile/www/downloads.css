@@ -7,3 +7,7 @@
 /* The keys of a title stand in a row under the large one where the phone is narrow. */
 @media(max-width:759px) and (orientation:portrait){.about .acts{flex-wrap:wrap}.about .acts .main{flex:1 0 100%}.about .acts .round{flex:1;border-radius:28px}}
 [dir=ltr] .has-guide .chan-text::after{background:linear-gradient(90deg,var(--accent) var(--at),color-mix(in srgb,var(--text) 16%,transparent) 0)}
+.about .acts:has(>button:nth-of-type(8)){column-gap:6px}.about .acts .round{min-width:38px}
+@media(max-width:350px){.about .acts:has(>button:nth-of-type(8)){column-gap:4px}.about .acts .round{min-width:35px}}
+@media(orientation:landscape) and (max-height:520px){html:not(.on-tv) .about .acts{flex-wrap:wrap}html:not(.on-tv) .about .acts .main{flex:1 0 100%}html:not(.on-tv) .about .acts .round{flex:1 1 0;height:46px;border-radius:23px}}
+@media(min-width:760px) and (min-height:560px){html:not(.on-tv) .about .acts .main{flex:1 0 190px}html:not(.on-tv) .about .acts .round{flex:0 0 52px;height:52px}}

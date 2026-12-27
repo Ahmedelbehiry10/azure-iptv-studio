@@ -9,8 +9,8 @@
 body:is([data-s=home],[data-s=title]) #film{inset:0 0 24% 0;transition:none;translate:0 calc(var(--y,0)*-.42px);opacity:calc(1 - var(--y,0)/520)}body:is([data-s=home],[data-s=title]) #film::after{background:linear-gradient(180deg,color-mix(in srgb,var(--night) var(--head,58%),transparent),transparent 20%,transparent 40%,color-mix(in srgb,var(--night) 80%,transparent) 80%,var(--night) 97%)}
 body:is([data-s=movies],[data-s=series],[data-s=live],[data-s=sports],[data-s=picks],[data-s=find],[data-s=join]) #film{inset:0;opacity:.16;filter:blur(18px)}body:is([data-s=movies],[data-s=series],[data-s=live],[data-s=sports],[data-s=picks],[data-s=find],[data-s=join]) #film i{animation:none}
 .hero{height:76dvh;min-height:480px;display:flex;align-items:flex-end;padding:0 22px 18px;touch-action:pan-y}.hero.is-empty{height:calc(var(--st) + 70px);min-height:0}.lead{width:100%}.lead>*{animation:rise .8s var(--go) backwards}.lead>:nth-child(2){animation-delay:.07s}.lead>:nth-child(3){animation-delay:.14s}.lead>:nth-child(4){animation-delay:.2s}@keyframes rise{from{opacity:0;transform:translateY(24px)}}
-.kick{margin-top:4px;font-size:15px}:is(.lead,.about) h1{font-size:42px;line-height:1.2;text-align:start;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}:is(.lead,.about) h1.is-long{font-size:29px;line-height:1.35}[dir=rtl] :is(.lead,.about) h1{text-align:var(--side)}
-.acts{display:flex;gap:10px;margin-top:16px}.acts .main{flex:1;width:auto;min-height:56px;padding:0 18px}.acts .round{width:56px;height:56px}.round[aria-pressed=true] svg,.love[aria-pressed=true] svg{fill:var(--accent);color:var(--accent)}
+.kick{margin-top:4px;font-size:15px}:is(.lead,.about) h1{font-size:42px;line-height:1.2;text-align:start;flex:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}:is(.lead,.about) h1.is-long{font-size:29px;line-height:1.35}[dir=rtl] :is(.lead,.about) h1{text-align:var(--side)}
+.acts{display:flex;gap:10px;margin-top:16px}.acts .main{flex:1;min-width:0;width:auto;min-height:56px;padding:0 18px}.acts .round{width:56px;height:56px}.round[aria-pressed=true] svg,.love[aria-pressed=true] svg{fill:var(--accent);color:var(--accent)}
 .dots{display:flex;gap:6px;justify-content:center;margin-top:16px;height:4px}.dots i{width:16px;border-radius:2px;background:color-mix(in srgb,var(--text) 26%,transparent);transition:width .4s}.dots .is-on{width:30px;background:var(--accent)}
 .rail{position:static;inset:auto;padding:0;opacity:1;visibility:visible;translate:0;transition:none;margin-top:26px}.rail header{display:flex;align-items:baseline;justify-content:space-between;padding:0 22px;margin-bottom:10px}.rail h2{font-size:20px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.more{flex:none;min-height:44px;margin-block:-8px;padding:8px 0;padding-inline-start:18px;color:var(--accent);font-size:14px}
 .reel{display:flex;gap:12px;padding:4px 22px 6px;scroll-padding:22px;scroll-snap-type:x proximity}.reel>*{scroll-snap-align:start}.reel .poster{flex:none;width:clamp(116px,31vw,164px)}
@@ -49,6 +49,11 @@ body:is([data-s=movies],[data-s=series],[data-s=live],[data-s=sports],[data-s=pi
 /* a wide screen with an upright picture only: the picture whole at the side, and its colours behind */
 .stand{display:none}@media(orientation:landscape){.s-title.is-upright .stand{display:block;position:absolute;z-index:1;inset-block-start:calc(var(--st) + 10px);inset-inline-end:max(38px,7vw);width:min(27vw,42dvh);animation:rise .8s var(--go) backwards}.s-title.is-upright .scroll{z-index:1}.s-title.is-upright .stand{pointer-events:none;}body[data-s=title]:has(.s-title.is-upright) #film{filter:blur(30px) saturate(1.2);scale:1.1}}
 /* the tails of Arabic letters go below the line */
-:is(.lead,.about) h1{padding-bottom:.28em;margin-bottom:-.2em}
+:is(.lead,.about) h1,:is(.lead,.about) h1.is-long{line-height:1.42;padding-bottom:0;margin-bottom:0}
 body[data-s=watch] .s-live{transition:none}
 :is([data-look=day],[data-look=gallery]){--head:94%}
+/* names have two lines before they are cut */
+.poster strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.45;overflow-wrap:anywhere}.on-tv .poster strong{display:none;white-space:nowrap}
+.chan :is(.love,.bell),.acts .round{flex:none}
+@media(max-width:350px){.dock button{font-size:10.500px}}
+.grid,.reel{align-items:start}.acts .main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

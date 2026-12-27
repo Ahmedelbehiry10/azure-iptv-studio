@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {createReadStream,existsSync,mkdirSync,readdirSync,statSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 const ff=(...a)=>execFileSync(process.env.FFMPEG||'ffmpeg',['-hide_banner','-loglevel','error','-y',...a],{stdio:['ignore','inherit','inherit'],timeout:110000});
-const NAMES=['ليل المدينة','The Last Harbor','رسالة من الصحراء','Glass Mountain','حكاية شارع','Northern Lights','البيت القديم','Paper Boats','ظل القمر','The Quiet Signal','آخر قطار','Salt and Honey','على باب البحر','Red Orchard','نجمة الجنوب','Wintering','سر الجزيرة','The Long Way Down','مفتاح الذاكرة','Blue Hour','عطر المطر','Second Sunrise','صوت الجبل','Falling Slowly'];
+const NAMES=['ليل المدينة','The Last Harbor','رسالة من الصحراء','Glass Mountain','حكاية شارع','Northern Lights','البيت القديم','Paper Boats','ظل القمر','The Quiet Signal','آخر قطار','Salt and Honey','على باب البحر','Red Orchard','نجمة الجنوب','Wintering','سر الجزيرة','The Long Way Down','مفتاح الذاكرة','Blue Hour','عطر المطر','Second Sunrise','صوت الجبل','Falling Slowly'].map((n,k)=>process.env.LONG&&k%2?n+(k%4===1?' وإفتتاح مهرجان البحر الأحمر السينمائي الدولي الكامل':' The Extraordinary Unabridged Directors Edition'):n);
 export function makeMedia(folder,art=''){
  mkdirSync(folder,{recursive:true});const at=n=>path.join(folder,n),own=art?readdirSync(art).filter(f=>/\.jpe?g$/i.test(f)).map(f=>path.join(art,f)):[];
  if(!own.length&&!existsSync(at('p23.jpg')))ff('-f','lavfi','-i','gradients=s=400x600:c0=0x1b1030:c1=0xe08a3c:c2=0x2a6f8f:n=3:speed=0.4:rate=1:d=24','-frames:v','24','-start_number','0',at('p%d.jpg'));
