@@ -32,7 +32,7 @@ test('one upload, and only guests that the host let in may take it',async()=>{
 });
 test('a silent host closes the room, and a host who comes back takes it again',async()=>{
  const r=await open();r.pass(9000);const again=await r.room.create(secret);assert.equal(r.room.who(r.owner),null);assert.equal(r.room.who(again.owner),'host');
- r.pass(31000);assert.equal(r.room.who(again.owner),null);
+ r.pass(91000);assert.equal(r.room.who(again.owner),null);
 });
 test('the count follows the guests who watch, stops before the free month ends, and starts again with the month',async()=>{
  const store=new Map([['used',{month:'2026-01',bytes:LIMIT-2.5e9}]]),r=await open({store}),{room,owner}=r,ids=[await r.join('A'),await r.join('B')];

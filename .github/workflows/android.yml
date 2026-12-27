@@ -70,6 +70,9 @@ jobs:
           - { trial: library, device: phone, profile: pixel_6 }
           - { trial: library, device: tablet, profile: pixel_c }
           - { trial: host, device: phone, profile: pixel_6 }
+          - { trial: host, device: phone, profile: pixel_6, again: 2 }
+          - { trial: host, device: phone, profile: pixel_6, again: 3 }
+          - { trial: host, device: phone, profile: pixel_6, again: 4 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,5 +107,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.trial }}-${{ matrix.device }}
+          name: ${{ matrix.trial }}-${{ matrix.device }}${{ matrix.again }}
           path: pictures

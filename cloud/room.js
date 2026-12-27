@@ -3,6 +3,8 @@
 import {socialRoom,MEDIA} from '../public/party/social.js';
 /** The free allowance is 1,000 GB a month. The room closes well before it, so nothing is ever charged. */
 export const LIMIT=900e9;
+/** How long a host may be silent before the room is gone: a phone that changes its network, or takes a call, keeps its evening. */
+const AWAY=90000;
 const key=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
 export const digest=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const no=status=>Object.assign(Error('refused'),{status}),sdpOf=v=>{if(typeof v!=='string'||v.length>60000||!v.startsWith('v=0'))throw no(400);return v;};
@@ -19,7 +21,7 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
  }
  function sweep(){
   if(!room)return;
-  if(now()>room.expires||now()-room.last>30000){room=null;return;}
+  if(now()>room.expires||now()-room.last>AWAY){room=null;return;}
   for(const [id,g] of room.guests)if(now()-g.last>25000)room.guests.delete(id);
  }
  const allowed=async secret=>{if(typeof secret!=='string'||await digest(secret)!==hash)throw no(403);};
