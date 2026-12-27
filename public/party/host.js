@@ -5,6 +5,8 @@ import {lanAccessNotice} from '../shared/lan-access.js';
 import {safeTitle} from './ticket.js';
 import {hostCall} from './call.js';
 import {place} from './scene.js';
+import {translateLabel} from '../shared/azure-i18n.js';
+const tr=text=>translateLabel(text,document.documentElement.lang||'ar');
 const $=s=>document.querySelector(s),video=$('#video'),panel=document.createElement('dialog');
 panel.id='partyPanel';
 panel.dir='rtl';
@@ -67,7 +69,7 @@ let page={now:()=>({t:0,length:0,playing:false})};
 let hall={};
 function dress(){
  const art=watching()?poster:hall.art||'';
- const name=filmName()||hall.name||'';panel.querySelector('.party-film').textContent=name;now.querySelector('strong').textContent=name||'لسه ما اخترتش';now.querySelector('span').textContent=name?'غيّر الفيلم':'اختار الفيلم';
+ const name=filmName()||hall.name||'';panel.querySelector('.party-film').textContent=name;now.querySelector('strong').textContent=name||tr('لسه ما اخترتش');now.querySelector('span').textContent=tr(name?'غيّر الفيلم':'اختار الفيلم');
  for(const i of [panel.querySelector('.party-back'),kept[0].querySelector('.party-screen img')]){i.hidden=!art;i.onerror=()=>{i.hidden=true;hang()};if(art&&i.src!==art)i.src=art}
  hang();
 }

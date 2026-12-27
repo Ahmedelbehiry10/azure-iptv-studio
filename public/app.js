@@ -454,7 +454,7 @@ async function qualityCenter(){
     page=Math.min(page,Math.max(0,Math.ceil(pending.length/batchSize)-1));
     const visible=pending.slice(page*batchSize,(page+1)*batchSize);
     session.innerHTML=`<div class="coverage-grid">${coverage(total,rows).map(m=>`<div><small>${m.name}</small><strong>${m.percent===null?'—':m.percent+'%'}</strong><progress aria-label="${m.name}" value="${m.count}" max="${total||1}"></progress><small>${number(m.count)} من ${number(total)}</small></div>`).join('')}</div>
-    <p>سجلات الاشتراكات المحددة ${number(pending.length)} بها نواقص ضمن الفلتر تعذّر فحص ${failed} مصادر</p>
+    <p>سجلات الاشتراكات المحددة، ${number(pending.length)} بها نواقص ضمن الفلتر، تعذّر فحص ${failed} مصادر</p>
       <div class="quality-tools"><select class="studio-select">${['','صورة','تقييم','نبذة'].map(k=>'<option value="'+k+'" '+(filter===k?'selected':'')+'>'+(k||'كل النواقص')+'</option>').join('')}</select>
       <button class="btn btn-secondary" id="selectBatch">تحديد الصفحة</button>
       <button class="btn btn-primary" id="repairBatch">استكمال المحدد (${selected.size})</button>
@@ -500,7 +500,7 @@ async function qualityCenter(){
         if(active())draw();
         if(app.view==='unified'&&libraryMode==='online')renderUnifiedLibrary();
       }
-      const message=(job.storageError?'تعذّر حفظ بيانات العمل ':job.stop?'تم الإيقاف ':'')+job.done+' / '+batch.length+' تم تحديث '+job.changed+' أخطاء '+job.errors;
+      const message=(job.storageError?'تعذّر حفظ بيانات العمل، ':job.stop?'تم الإيقاف، ':'')+job.done+' / '+batch.length+'، تم تحديث '+job.changed+'، أخطاء '+job.errors;
       if(!active()){if(!job.running)toast(message);return;}
       if(job.running){
         const bar=session.querySelector('progress');bar.max=batch.length;bar.value=job.done;
@@ -1518,7 +1518,7 @@ function renderCatalog() {
   const visible=paged?filtered:filtered.slice(0,app.limit);
   const pills=categoryPills();
   const template=document.createElement('template');
-  template.innerHTML=`<div class="catalog-shell" data-type="${e(type)}" data-owner="${e(app.activeProfile)}"><aside class="catalog-sidebar"><h3>${e(viewTitle(type))}</h3><p>${app.indexedPage?.stale?'نسخة محفوظة':''}</p><label class="catalog-search"><svg><use href="#i-search"></use></svg><input id="catalogSidebarSearch" type="search" value="${e(app.search)}" placeholder="${e(t('catalogSearch'))}" aria-label="${e(t('catalogSearch'))}"></label><div class="catalog-side-actions"><label class="inline-select">${e(t('sortBy'))} <select id="sortQuick" aria-label="ترتيب المحتوى">${sortOptions(settings.sort)}</select></label><button class="btn btn-ghost" data-action="refresh">${icon('refresh')} ${e(t('refresh'))}</button></div><label class="category-search"><span>التصنيفات</span><input type="search" id="categoryFilter" aria-label="${e(label('ابحث عن تصنيف'))}" placeholder="${e(label('ابحث عن تصنيف'))}" autocomplete="off"></label><p id="noCategoryMatch" hidden>لا توجد تصنيفات مطابقة</p><div class="catalog-rail"><button type="button" class="rail-arrow" data-action="category-slide" data-dir="-1" aria-label="${e(label('التصنيفات السابقة'))}">${icon('chevron')}</button><div class="catalog-pills">${pills.html}</div><button type="button" class="rail-arrow" data-action="category-slide" data-dir="1" aria-label="${e(label('التصنيفات التالية'))}">${icon('chevron')}</button></div></aside><section class="catalog-content"><div class="section-heading"><div><h2>${e(viewTitle(type))}</h2><p>${total.toLocaleString('en-US')} عنصر</p></div></div>${total?`<div class="media-grid">${visible.map(x=>card(x,type)).join('')}</div>${total>visible.length?`<button class="btn btn-ghost load-more" data-action="more">عرض المزيد (${(total-visible.length).toLocaleString('en-US')})</button>`:''}`:empty('لا يوجد محتوى لعرضه','غيّر التصنيف أو كلمة البحث، أو جرّب اشتراكًا آخر',TYPE_ICONS[type])}</section></div>`;
+  template.innerHTML=`<div class="catalog-shell" data-type="${e(type)}" data-owner="${e(app.activeProfile)}"><aside class="catalog-sidebar"><h3>${e(viewTitle(type))}</h3><p>${app.indexedPage?.stale?'نسخة محفوظة':''}</p><label class="catalog-search"><svg><use href="#i-search"></use></svg><input id="catalogSidebarSearch" type="search" value="${e(app.search)}" placeholder="${e(t('catalogSearch'))}" aria-label="${e(t('catalogSearch'))}"></label><div class="catalog-side-actions"><label class="inline-select">${e(t('sortBy'))} <select id="sortQuick" aria-label="ترتيب المحتوى">${sortOptions(settings.sort)}</select></label><button class="btn btn-ghost" data-action="refresh">${icon('refresh')} ${e(t('refresh'))}</button></div><label class="category-search"><span>التصنيفات</span><input type="search" id="categoryFilter" aria-label="${e(label('ابحث عن تصنيف'))}" placeholder="${e(label('ابحث عن تصنيف'))}" autocomplete="off"></label><p id="noCategoryMatch" hidden>لا توجد تصنيفات مطابقة</p><div class="catalog-rail"><button type="button" class="rail-arrow" data-action="category-slide" data-dir="-1" aria-label="${e(label('التصنيفات السابقة'))}">${icon('chevron')}</button><div class="catalog-pills">${pills.html}</div><button type="button" class="rail-arrow" data-action="category-slide" data-dir="1" aria-label="${e(label('التصنيفات التالية'))}">${icon('chevron')}</button></div></aside><section class="catalog-content"><div class="section-heading"><div><h2>${e(viewTitle(type))}</h2><p>${number(total)}${followText(' عنصر',' items')}</p></div></div>${total?`<div class="media-grid">${visible.map(x=>card(x,type)).join('')}</div>${total>visible.length?`<button class="btn btn-ghost load-more" data-action="more">${e(label('عرض المزيد'))} (${(total-visible.length).toLocaleString('en-US')})</button>`:''}`:empty('لا يوجد محتوى لعرضه','غيّر التصنيف أو كلمة البحث، أو جرّب اشتراكًا آخر',TYPE_ICONS[type])}</section></div>`;
   const fresh=template.content.firstElementChild,previous=$('.catalog-shell');
   if(previous?.dataset.type===type&&previous.dataset.owner===app.activeProfile){
     for(const selector of ['.catalog-sidebar > h3','.catalog-sidebar > p','.catalog-content']){
@@ -1596,7 +1596,7 @@ function showCollection() {
   const items = isFavorite ? Object.values(app.favorites).filter(x => x.profile === app.activeProfile) : app.recent.filter(x => x.profile === app.activeProfile);
   const plan=app.search?compileSearch(app.search):null;
   const filtered=plan?items.filter(x=>x.item&&plan.match(corrected(x.item,x.type,x.profile),x.type)):items;
-  $('#mainView').innerHTML = `<div class="section-heading"><div><h2>${isFavorite ? 'المفضلة' : 'شوهد مؤخرًا'}</h2><p>${filtered.length} عنصر</p></div></div>${filtered.length ? `<div class="media-grid">${filtered.slice(0, app.limit).map(x => card(x.item, x.type)).join('')}</div>${filtered.length > app.limit ? '<button class="btn btn-ghost load-more" data-action="more">عرض المزيد</button>' : ''}` : empty(isFavorite ? 'قائمتك المفضلة فاضية' : 'ما شاهدتش محتوى لسه', isFavorite ? 'اضغط على علامة القلب بجانب أي محتوى لإضافته هنا' : 'ابدأ تشغيل قناة أو فيلم وهيظهر هنا', isFavorite ? 'heart' : 'clock')}`;
+  $('#mainView').innerHTML = `<div class="section-heading"><div><h2>${isFavorite ? 'المفضلة' : 'شوهد مؤخرًا'}</h2><p>${number(filtered.length)}${followText(' عنصر',' items')}</p></div></div>${filtered.length ? `<div class="media-grid">${filtered.slice(0, app.limit).map(x => card(x.item, x.type)).join('')}</div>${filtered.length > app.limit ? '<button class="btn btn-ghost load-more" data-action="more">عرض المزيد</button>' : ''}` : empty(isFavorite ? 'قائمتك المفضلة فاضية' : 'ما شاهدتش محتوى لسه', isFavorite ? 'اضغط على علامة القلب بجانب أي محتوى لإضافته هنا' : 'ابدأ تشغيل قناة أو فيلم وهيظهر هنا', isFavorite ? 'heart' : 'clock')}`;
 }
 async function showDetails(item, type) {
   item=corrected(item,type);
@@ -3714,6 +3714,7 @@ function applySettings() {
   syncThemeSegments();showExpiry();
 
 }
+const coverageText=x=>followText('عناوين المكتبة '+number(x.total)+'، تم فحص '+number(x.checked)+'، بتقييم منشور '+number(x.rated),number(x.total)+' titles, '+number(x.checked)+' checked, '+number(x.rated)+' with a rating');
 const deleteConfirmation=['confirmDelete','التأكيد قبل حذف أي اشتراك','toggle',''];
 const SETTINGS_GROUPS = [
   { title: 'المظهر وتجربة التصفح', icon: 'sun', description: 'تحكم في الألوان وحجم البوسترات وطريقة العرض.', fields: [
@@ -3814,7 +3815,7 @@ function renderSettings() {
     nav.append(button);
   }
   $('#settingsImport')?.addEventListener('change', importSettings);
-  const coverage=()=>request('/api/ratings/coverage').then(x=>{const target=$('#coverageState');if(target)target.textContent=label('عناوين المكتبة')+' '+number(x.total)+' '+label('تم فحص')+' '+number(x.checked)+' '+label('بتقييم منشور')+' '+number(x.rated);});coverage().catch(()=>{});
+  const coverage=()=>request('/api/ratings/coverage').then(x=>{const target=$('#coverageState');if(target)target.textContent=coverageText(x);});coverage().catch(()=>{});
   request('/api/ratings/config').then(s=>updateRatingKeyRows(s)).catch(()=>{});readKeyFacts();
 }
 /** Opens a section of the settings and keeps it in front while the ones above it are still filling, until the person moves the page. */
@@ -4660,7 +4661,7 @@ document.addEventListener('click',async ev=>{
   }
   if(action==='activate-account'){$('#profileSelect').value=node.dataset.id;$('#profileSelect').dispatchEvent(new Event('change'));renderProfiles();return;}
   if(action==='refresh-account'){node.disabled=true;try{const p=await request('/api/subscriptions/refresh',{method:'POST',body:JSON.stringify({id:node.dataset.id})});app.profiles=app.profiles.map(x=>x.id===p.id?p:x);showExpiry();renderProfiles();window.novaDesktop?.checkRenewals?.();}finally{node.disabled=false;}return;}
-  if(action==='ratings-coverage'||action==='ratings-bulk'){const target=$('#coverageState');if(!target)return;try{if(action==='ratings-bulk'){target.textContent='جاري تنزيل جدول IMDb…';await request('/api/ratings/imdb',{method:'POST'});}else await request('/api/search/story-index',{method:'POST'});const x=await request('/api/ratings/coverage');target.textContent='عناوين المكتبة '+number(x.total)+' تم فحص '+number(x.checked)+' بتقييم منشور '+number(x.rated);}catch(err){target.textContent=err.message;}return;}
+  if(action==='ratings-coverage'||action==='ratings-bulk'){const target=$('#coverageState');if(!target)return;try{if(action==='ratings-bulk'){target.textContent='جاري تنزيل جدول IMDb…';await request('/api/ratings/imdb',{method:'POST'});}else await request('/api/search/story-index',{method:'POST'});const x=await request('/api/ratings/coverage');target.textContent=coverageText(x);}catch(err){target.textContent=err.message;}return;}
   if(action==='library-mode'){libraryMode=node.dataset.mode;return await setView('unified');}
   if(action==='offline-more'){offlineLimit+=80;return paintOffline();}
   if(action==='offline-pick'||action==='offline-refresh'||action==='offline-keep'){

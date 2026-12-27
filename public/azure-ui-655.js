@@ -88,7 +88,7 @@
     for (const b of view.querySelectorAll('.settings-mode button')) b.setAttribute('aria-pressed', String((b.dataset.mode === 'basic') === basic));
     const hiddenCount = basic ? view.querySelectorAll('.studio-groups .setting-row.azure-advanced').length + sections.filter(s => s.classList.contains('azure-advanced')).length : 0;
     const note = $('.settings-mode small', view);
-    if (note) note.textContent = basic ? `${hiddenCount} إعداد تاني في «كل الإعدادات»` : 'كل الإعدادات ظاهرة';
+    if (note) note.textContent = basic ? 'الباقي في «كل الإعدادات»' : 'كل الإعدادات ظاهرة';
   }
   function installSettingsMode(view, wrap) {
     const mode = make('div', { className: 'settings-mode' });

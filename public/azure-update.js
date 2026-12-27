@@ -4,7 +4,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const make = (tag, props = {}, text) => { const el = Object.assign(document.createElement(tag), props); if (text != null) el.textContent = text; return el; };
 let state = null, notified = '';
 const mb = n => (n / 1048576).toFixed(n > 100 * 1048576 ? 0 : 1) + ' MB';
-const when = ms => ms ? new Intl.DateTimeFormat('ar-EG', { dateStyle: 'medium', timeStyle: 'short' }).format(ms) : 'لسه';
+const when = ms => ms ? new Intl.DateTimeFormat(document.documentElement.lang === 'ar' ? 'ar-EG-u-nu-latn' : document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(ms) : 'لسه';
 
 function statusText(s) {
   if (!s.configured) return 'التحديث التلقائي مش متظبط في النسخة دي.';
