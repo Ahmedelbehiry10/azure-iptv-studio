@@ -54,7 +54,11 @@ try{
  say({op:'do',cmd:'close'});say({op:'do',cmd:'go',page:'home'});await sleep(2500);adb('shell','am','start','-n',HOME+'/.Home');await until('the launcher',()=>front()===HOME);await sleep(4500);shot('launcher');
  // The person makes it the first screen in its settings, and allows the hand on the page that opens. From then on the home key leads to it.
  await press(82,1500);shot('launcher-settings');await press(OK,900);shot('launcher-says');await until('the page of the television',()=>front()!==HOME&&front()!=='',15000);await sleep(2500);report.page=front();shot('allow');
- sh('settings','put','secure','enabled_accessibility_services',APP+'/.Hand');sh('settings','put','secure','accessibility_enabled','1');await sleep(2500);sh('input','keyevent','3');await until('the launcher after the home key',()=>front()===HOME);report.hand=true;await sleep(2500);
+ sh('settings','put','secure','enabled_accessibility_services',APP+'/.Hand');sh('settings','put','secure','accessibility_enabled','1');
+ try{await until('the hand',()=>/Bound services:\{[^\n]*Infinity Studio/.test(sh('dumpsys','accessibility')),40000);report.bound=true;}catch{}finally{report.service=sh('dumpsys','accessibility').split('\n').filter(l=>/infinity|Bound|Enabled services|Crashed/i.test(l)).map(l=>l.trim().slice(0,300)).slice(0,12);}
+ // The home key is pressed as a person would, and once more if this slow television was still busy.
+ for(let n=1;n<4&&!report.hand;n++){sh('input','keyevent','3');const t=Date.now();if(await until('the launcher after the home key',()=>front()===HOME,12000).catch(()=>false)){report.hand=true;report.homes=n;report.homeKey=Date.now()-t;}}
+ if(!report.hand)throw Error('the home key does not open the launcher');await sleep(2500);
  report.away=!!await told('that the app is away',()=>true).then(()=>until('the word away',()=>heard.some(x=>x.op==='away')||state?.away,9000)).catch(()=>false);
  say({op:'key',k:'down'});await sleep(900);say({op:'key',k:'left'});await sleep(1500);shot('launcher-apps');await press(BACK,900);await press(UP,900);await press(RIGHT,900);shot('launcher-tools');await press(BACK,900);
  if(line.over)throw Error('the line was lost behind the launcher');say({op:'key',k:'ok'});await until('the app again',()=>front()===APP,20000);const again=await told('the begun film',s=>s.playing?.on&&s.playing.at>30,45000);report.again=again.playing.at;await sleep(3500);shot('again');

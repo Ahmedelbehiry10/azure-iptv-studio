@@ -24,6 +24,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.6.0'
+          # Kept from this branch too, or every build asks for all the libraries again and is turned away at busy hours.
+          cache-read-only: false
       # Films with Dolby or DTS sound are silent on phones that have no decoder of their own. This one is made here, from its
       # source and under the LGPL alone, and kept for the next builds.
       - id: sound

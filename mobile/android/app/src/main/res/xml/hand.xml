@@ -4,4 +4,4 @@
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="false"
     android:description="@string/hand"
-    android:notificationTimeout="1000" />
+    android:notificationTimeout="0" />

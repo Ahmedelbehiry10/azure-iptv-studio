@@ -45,9 +45,10 @@ public final class Hand extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent it) {
         if (it.getPackageName() == null || !it.getPackageName().toString().matches("com\\.google\\.android\\.(?:apps\\.tv\\.launcherx|tvlauncher|leanbacklauncher)|com\\.amazon\\.(?:tv\\.launcher|firelauncher)") || !Hub.front(this)) return;
         try {
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(Hub.LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setClassName(Hub.LAUNCHER, Hub.LAUNCHER + ".Home").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException refused) {
             // The maker's own stays.
+            android.util.Log.w("Hand", refused);
         }
     }
 
