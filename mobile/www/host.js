@@ -3,7 +3,8 @@
 import {onlineParty} from './party/online.js';
 import {relayCall} from './party/voice.js';
 import {shell} from './shell.js';
-import {lib} from './library.js';
+import {lib,pic} from './library.js';
+import {drawn} from './drawn.js';
 import {note} from './ui.js';
 import {studio} from './studio.js';
 import {titleOf} from './lists.js';
@@ -15,7 +16,7 @@ let maker=null;
 const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
 
 export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
- let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,stillAt=0,kept=0,heard=0,deck=null,begun=0,queue=[];
+ let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[];
  const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
  function end(text){if(closed)return;close(false);over(text);}
@@ -55,15 +56,12 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  function attach(){
   if(closed||shown||!film||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
   if(!deck){if(!video.captureStream)return fail('locked');try{stream=video.captureStream();}catch{return fail('locked');}if(!stream.getVideoTracks().length)return;}begun=0;
-  clearTimeout(leaving);shown=true;busy=false;error='';video.hidden=false;stillAt=performance.now()+2500;heard=performance.now()+5000;
-  say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});
+  clearTimeout(leaving);shown=true;busy=false;error='';video.hidden=false;heard=performance.now()+5000;
+  say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});void hang();
   if(waiting&&!film.live){held=true;halt();}clock(true).catch(()=>{});changed();
  }
- /** A small still of the film for the invitation. A black one says nothing, so the next is tried soon. */
- function still(){
-  if(!shown||performance.now()<stillAt)return;stillAt=performance.now()+60000;const c=document.createElement('canvas'),k=Math.min(1,960/video.videoWidth);c.width=Math.round(video.videoWidth*k);c.height=Math.round(video.videoHeight*k);
-  try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0,n=0;for(let i=0;i<p.length;i+=1604){sum+=p[i]+p[i+1]+p[i+2];n+=3;}if(sum/n<18){stillAt=performance.now()+6000;return;}for(const q of [.72,.55,.4]){const file=c.toDataURL('image/jpeg',q).split(',')[1];if(file.length<=120000){say({op:'art',file});break;}}}catch{stillAt=Infinity;}
- }
+ /** The picture of the invitation is the poster. Taking one out of the film that plays can hold the whole page of a phone for half a minute. */
+ async function hang(){const own=film;if(!own||own.live||!own.row.l)return;const file=(await drawn(pic(own.row.l,720),720).catch(()=>'')).split(',')[1];if(file&&film===own&&!closed)say({op:'art',file});}
  const run=on=>{if(!shown)return;stay=0;if(on)going();else halt();},seek=t=>{if(!shown||film.live)return;const n=place();if(!n.length)return;t=Math.max(0,Math.min(n.length-1,t));if(deck)deck.seek(t);else video.currentTime=t;};
  /** The page could not take the film apart: the player of the app tries, once for each film. */
  const other=why=>{if(!film)return;if(!film.studio&&shell.native&&globalThis.VideoDecoder){const n=place();share({...film,studio:true,at:film.live?0:n.t||film.at||0});}else fail(why);};
@@ -96,7 +94,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  }
  async function beat(){
   try{
-   await clock();still();
+   await clock();
    // Nothing to see after a while: a picture that the page has no eyes for, or a server that says nothing.
    if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))deck?fail('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
    if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&(!stream.getAudioTracks().length||video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('بنجهّز صوت الفيلم');other('format');}else note('صوت النسخة دي نوع الموبايل مش بيعرفه. جرّب نسخة تانية');}}

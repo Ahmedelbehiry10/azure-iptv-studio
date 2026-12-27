@@ -4,17 +4,20 @@ const RATE={high:[6000000,1],mid:[3500000,1],low:[1200000,2]};
 export const STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 /** The host's side of a room on the internet. The film goes up once, whatever the number of guests. `open` opens the room and gives its address. */
 export function onlineParty({open,film,video,level='high',failed,notice}){
- let line,pc=null,lines=[],closed=false,busy=false,tries=0,counted=0,alone=0,heard=null,source=null,paint;
+ let line,pc=null,lines=[],closed=false,busy=false,tries=0,counted=0,alone=0,heard=null,source=null,paint,drawn='';
  // A track that is silent for half a minute is dropped on the way, so a paused film goes on as a still picture, and the sound as silence.
  const still=document.createElement('canvas');still.width=1280;still.height=720;const ink=still.getContext('2d');ink.fillRect(0,0,1280,720);const picture=still.captureStream(4).getVideoTracks()[0];
  const sound=new AudioContext(),out=sound.createMediaStreamDestination();sound.resume().catch(()=>{});
  const live=(s,kind)=>s?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null;
  function sync(){
   if(closed)return;const s=film(),track=live(s,'video'),moving=track&&!video.paused&&!video.ended,want=moving?track:picture;
-  if(moving)track.contentHint='motion';
+  if(moving){track.contentHint='motion';drawn='';}
   else{
-   if(track&&video.videoWidth){const k=Math.min(1,1280/video.videoWidth),w=Math.round(video.videoWidth*k/2)*2,h=Math.round(video.videoHeight*k/2)*2;if(still.width!==w||still.height!==h){still.width=w;still.height=h;}try{ink.drawImage(video,0,0,w,h);}catch{}}
-   else ink.fillRect(0,0,still.width,still.height);
+   const at=track&&video.videoWidth&&video.readyState>1?video.currentTime+' '+video.videoWidth:'';
+   // The picture is taken from the film once. Taking it can hold a phone up for long, and the track only needs to go on.
+   if(at&&at===drawn)ink.drawImage(still,0,0,1,1,0,0,1,1);
+   else if(at){drawn=at;const k=Math.min(1,1280/video.videoWidth),w=Math.round(video.videoWidth*k/2)*2,h=Math.round(video.videoHeight*k/2)*2;if(still.width!==w||still.height!==h){still.width=w;still.height=h;}try{ink.drawImage(video,0,0,w,h);}catch{}}
+   else if(!track)ink.fillRect(0,0,still.width,still.height);
   }
   const voice=live(s,'audio');
   if(voice!==heard){source?.disconnect();heard=voice;source=voice?sound.createMediaStreamSource(new MediaStream([voice])):null;source?.connect(out);}

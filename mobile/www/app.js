@@ -7,6 +7,7 @@ import {matrix} from './party/qr.js';
 import {shell} from './shell.js';
 import {pages,paintHome,paintShelf,paintLive,paintFind,paintTitle,paintJoin,accountsPart,refresh,showLead,showTitle,openTitle,playPart} from './pages.js';
 import {lib,pic} from './library.js';
+import {drawn} from './drawn.js';
 import {watch,place,wakeKeys,trackName,trackList} from './watch.js';
 import {sports,paintSports,paintPicks,keep as keepPicks} from './sports.js';
 import {helper} from './helper.js';
@@ -232,7 +233,7 @@ function remember(){
  if(!tonight||Date.now()-tonight.at<20000&&!tonight.art)return;
  if(tonight.art)nights=[tonight,...nights.filter(n=>n.link!==tonight.link)].slice(0,24);save('nights',{list:nights});
 }
-function snap(){if(!tonight||video.hidden||!video.videoWidth)return;const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
+function snap(){if(!tonight||video.hidden||!video.videoWidth)return;if(boss){const l=boss.film?.row.l,own=tonight;if(l&&own.of!==l){own.of=l;drawn(pic(l,320),320).then(a=>{own.art=a;if(tonight===own)remember();}).catch(()=>{});}return;}const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
 setInterval(snap,15000);
 function out(tell){
  if(live){snap();remember();}live?.close();live=null;tonight=null;line?.close(tell);line=null;if(boss){boss=null;invite=null;about={};dress();}stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}tellFloat();
@@ -307,7 +308,7 @@ function poster(src){
 const air=document.querySelector('#aura').getContext('2d');let breathed=0,still=null;
 (function breathe(at=0){
  requestAnimationFrame(breathe);if(at-breathed<100||document.hidden||!['seat','room','fill','invite'].includes(now))return;breathed=at;
- if(!video.hidden&&video.videoWidth){if(video.paused)return;air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;return;}
+ if(!boss&&!video.hidden&&video.videoWidth){if(video.paused)return;air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;return;}
  const key=html.style.getPropertyValue('--art')+html.dataset.look;if(still===key)return;still=key;const m=/url\(["']?(.+?)["']?\)/.exec(getComputedStyle([...film.querySelectorAll('i')].at(-1)).backgroundImage);if(!m)return;const i=new Image();i.onload=()=>{air.globalAlpha=1;air.drawImage(i,0,0,32,18);};i.src=m[1];
 })();
 const turned=()=>{place();if(floats)return;if(now==='fill'&&wideScreen())go('room');if(document.activeElement?.tagName!=='INPUT')edges();};addEventListener('resize',turned);
