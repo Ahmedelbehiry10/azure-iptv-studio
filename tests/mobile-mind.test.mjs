@@ -18,7 +18,7 @@ test('each tool of the phone has a name of its own, and a typed step knows the s
 test('what the model asks for is held within bounds',()=>{
  const s=m.stepOf('find',{type:'game',titles:['Dark (2017)',7,'<b>x','',null],genres:['comedy','nothing'],year_from:3000,rating_min:99,sort:'newest'});
  assert.deepEqual(s.find,{type:'all',titles:['Dark (2017)','7','b x'],people:[],genres:['comedy'],from:0,to:0,rating:0,sort:'new'});
- assert.equal(m.stepOf('page',{page:'settings'}).page,'home');assert.equal(m.stepOf('app',{action:'delete_all'}).action,'');assert.equal(m.stepOf('theme',{look:'x'}).look,'');assert.equal(m.stepOf('play',{ref:2}).ref,2);
+ assert.equal(m.stepOf('page',{page:'settings'}).page,'home');assert.equal(m.stepOf('app',{action:'delete_all'}).action,'');assert.equal(m.stepOf('theme',{look:'x'}).look,'');assert.deepEqual(m.stepOf('launcher',{action:'move_app',app:'YouTube',number:2}).door,{action:'move_app',app:'YouTube',name:'',value:'',number:2});assert.equal(m.stepOf('launcher',{action:'erase'}).door.action,'');assert.equal(m.stepOf('play',{ref:2}).ref,2);
  assert.equal(m.stepIn({say:'أهو',do:{tool:'page',page:'sports'}}).page,'sports');assert.equal(m.stepIn({say:'x'}).tool,'none');
 });
 test('the key goes to Google only, is locked on the phone, and is not in the page or its store',()=>{

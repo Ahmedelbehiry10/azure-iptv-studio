@@ -561,6 +561,20 @@ public final class MainActivity extends Activity {
             case "shelf":
                 if (big) hub.shelf(ask.getString("text"));
                 break;
+            case "home-own":
+                if (big && ask.has("text")) {
+                    // What comes out of a safe copy is what the person wants now, whatever was chosen since.
+                    hub.own(new JSONObject(ask.getString("text")).put("at", System.currentTimeMillis()).toString());
+                }
+                back.put("text", big ? hub.own() : "");
+                break;
+            case "door":
+                if (big) hub.door(ask.getString("cmd"));
+                break;
+            case "rest":
+                if (big && Hand.on()) hub.sleep(ask.getInt("m"));
+                else fail(back, "none");
+                break;
             case "power":
                 if (big) hub.power();
                 break;

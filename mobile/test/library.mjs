@@ -57,7 +57,7 @@ try{
  await click('.summon');report.refusal=await until('the word of Google',()=>phone.run(()=>{const t=document.querySelector('.mind .state-word').textContent;return /جوجل|إنترنت|الميكروفون|مفتاح/.test(t)&&t;}),30000);await sleep(700);shot('refused');await click('.mind [aria-label="إغلاق المساعد"]');await sleep(900);
  // The subscription is taken away, with all that was kept of it.
  await click('.s-home [aria-label="حسابي"]');await at('me');await click('.subs .row');await sleep(900);await click('.sheet .is-bad');await sleep(900);await click('.sheet .is-bad');await at('home');report.away=await until('the empty first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));
- if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.filled<60||report.small<2||!/كمّل/.test(report.again)||!report.mind||!report.dolby||!report.dolbyRuns||!/المفتاح/.test(report.refusal))throw Error('not right');
+ if(report.problems.length||!/رفض/.test(report.refused)||report.seen<30||report.whole<30||report.live.some(n=>n<60)||report.filled<60||report.small<2||!/متابعة/.test(report.again)||!report.mind||!report.dolby||!report.dolbyRuns||!/المفتاح/.test(report.refusal))throw Error('not right');
  report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');report.page=await phone.run(()=>document.body.dataset.s+' '+document.body.className+' '+document.querySelector('#note').textContent);}catch{}}
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();seller.close();setTimeout(()=>process.exit(),500);

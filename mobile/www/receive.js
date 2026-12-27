@@ -3,10 +3,10 @@
 import {shell} from './shell.js';
 import {lib} from './library.js';
 import {watch} from './watch.js';
-import {resume,openTitle,channels,tuneTo,refresh,openShelf,showLiveOf} from './pages.js';
+import {known,resume,openTitle,channels,tuneTo,refresh,openShelf,showLiveOf} from './pages.js';
 import {own,lock,CHOICES} from './choices.js';
 import {pack,unpack} from './luggage.js';
-import {sportsPicks,takePicks,nextOf} from './sports.js';
+import {sportsPicks,takePicks,nextOf,gamesOf,showMatch} from './sports.js';
 import {tongue} from './tongue.js';
 import {el,button,round,note} from './ui.js';
 let app,press,write,around,mind,looks,hub={phones:[]},told='',listed='',last=0,due=0,sound=null,before=null;
@@ -43,6 +43,7 @@ const DO={
  take:()=>{const w=watch.seen;if(!w)return;say({op:'taken',row:slim(w.row),ep:part(w.ep),eps:(watch.eps||[]).slice(0,600).map(part),at:w.t,live:w.live,whose:here()});setTimeout(()=>{if(app.now()==='watch')watch.leave();else watch.stop();},300);},
  async play({row,ep,eps,at,live,whose}){if(!row?.t||!await mine(whose))return;const r={...slim(row),acc:lib.now.id};if(live){watch.tune(r,{});watch.full();}else watch.open(r,{ep:ep?part(ep):null,eps:Array.isArray(eps)&&eps.length?eps.map(part):null,at:+at||0});if(live&&app.now()!=='watch')app.go('watch');},
  title:({row})=>{if(row?.t)openTitle({...slim(row),acc:lib.now?.id});},
+ ear:x=>mind.ear?.({v:+x.v,text:x.text}),
  async ask({text}){const said=await mind.hear(String(text||'').slice(0,600));say({op:'said',text:said||''});if(said)void shell.speak(said,tongue.voice);},
  power:()=>shell.power(),hand:()=>shell.hand(),launch:({id})=>shell.launch(String(id)),apps:()=>shell.appsPage()
 };
@@ -63,9 +64,9 @@ async function hear(m){
   case 'settings':return settings();
   case 'set':if(Object.hasOwn(CHOICES,m.k)){own.take(m.k,m.v);if(['words','plate'].includes(m.k))shell.film('words',{v:own.all.words,plate:own.all.plate});if(watch.seen)own.tracks(watch.seen.tracks,(kind,k)=>shell.film('track',{kind,k}));}else await SET[Object.hasOwn(SET,m.k)?m.k:'']?.(m.v);return settings();
   /* The safe copy of this television lies on the phone, and comes back from there. */
-  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),...(l=>({order:l.map(a=>a.id),hidden:l.filter(a=>a.hidden).map(a=>a.id)}))(await shell.apps().catch(()=>[]))});
+  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),front:await shell.homeOwn().catch(()=>''),...(l=>({order:l.map(a=>a.id),hidden:l.filter(a=>a.hidden).map(a=>a.id)}))(await shell.apps().catch(()=>[]))});
   case 'given':if(m.accounts){const list=await shell.accounts().catch(()=>null);if(list){lib.accounts=list;for(const a of list)if(!lib.now)await lib.use(a);/* When everything comes over, the page starts anew at once and this is left to it. */setTimeout(()=>{if(lib.now&&!lib.full){app.home();void refresh();}},1500);}}if(m.mind)await mind.again();return;
-  case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);if(m.order)shell.order(m.order.map(String).slice(0,60),Array.isArray(m.hidden)?m.hidden.map(String).slice(0,200):undefined);say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
+  case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);if(m.order)shell.order(m.order.map(String).slice(0,60),Array.isArray(m.hidden)?m.hidden.map(String).slice(0,200):undefined);if(m.front&&typeof m.front==='string'&&m.front.length<20000)await shell.homeOwn(m.front).catch(()=>{});say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
  }
 }
 
@@ -91,11 +92,14 @@ export function television(x){
 }
 /** The first screen sent the person here with a film that was begun, or to look for one. The library may still be opening. */
 function begin(x,tries=40){
- if(x.find)return app.go('find');if(x.mind)return app.ask();if(['movies','series','live','sports','lists'].includes(x.page))return lib.now?app.go(x.page):undefined;if(x.live)return lib.now&&lib.full?(showLiveOf('♥'),void setTimeout(()=>{tuneTo(String(x.live));setTimeout(()=>watch.live&&watch.full(),400);},600)):tries&&setTimeout(()=>begin(x,tries-1),300);const s=lib.going().find(s=>s.row.i===x.i&&s.row.k===x.k&&(!x.acc||s.row.acc===x.acc));if(s)return void resume(s.row);
+ if(x.find)return app.go('find');if(x.mind){app.ask();if(x.words)setTimeout(()=>void mind.hear(String(x.words).slice(0,300)),600);return;}if(x.pair)return app.pair();if(x.mindset){app.go('me');setTimeout(()=>document.querySelector('.mind-part .row')?.click(),500);return;}if(x.match&&lib.now)return showMatch(String(x.match));if(['movies','series','live','sports','lists'].includes(x.page))return lib.now?app.go(x.page):undefined;if(x.live)return lib.now&&lib.full?(showLiveOf('♥'),void setTimeout(()=>{tuneTo(String(x.live));setTimeout(()=>watch.live&&watch.full(),400);},600)):tries&&setTimeout(()=>begin(x,tries-1),300);const s=lib.going().find(s=>s.row.i===x.i&&s.row.k===x.k&&(!x.acc||s.row.acc===x.acc));if(s)return x.about?void openTitle({...s.row}):void resume(s.row);
  if(tries&&(!lib.now||!lib.full))setTimeout(()=>begin(x,tries-1),300);
 }
 /* ---- what the first screen of the television shows ---- */
-let hung='';
+let hung='';const facts=new Map();let asking=false;
+/** The story and the wide picture of what was begun. One film after the other, and only once for each. */
+async function tellFacts(){if(asking)return;asking=true;try{for(const s of lib.going().slice(0,8)){const k=lib.key(s.row);if(facts.has(k))continue;const a=await known(s.row);facts.set(k,a?{p:String(a.plot||'').slice(0,320),w:a.wide||'',g:(a.genre||[]).slice(0,2),y:String(s.row.y||a.year||''),r:+(s.row.r||a.rating||0)}:{});shelf();}}finally{asking=false;}}
 function shelf(){
- const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d})),x=JSON.stringify({look:app.pref.look,tongue:tongue.now,rows,next:nextOf(null),live:lib.loved('live').slice(0,14).map(r=>({t:r.t,l:r.l||'',i:String(r.i)}))});if(x!==hung){hung=x;shell.shelf(x);}
+ if(lib.now&&lib.full)void tellFacts();
+ const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d,...facts.get(lib.key(s.row))})),x=JSON.stringify({look:app.pref.look,tongue:tongue.now,rows,next:nextOf(null),games:gamesOf(),mind:mind.ready(),live:lib.loved('live').slice(0,14).map(r=>({t:r.t,l:r.l||'',i:String(r.i)}))});if(x!==hung){hung=x;shell.shelf(x);}
 }

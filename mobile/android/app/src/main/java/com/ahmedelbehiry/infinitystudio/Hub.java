@@ -1,5 +1,6 @@
 package com.ahmedelbehiry.infinitystudio;
 
+import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.Context;
 import android.content.Intent;
@@ -439,10 +440,37 @@ final class Hub implements Wire.House {
                 break;
             case "do":
                 if (own(x)) return;
+                if (!open && talk(x)) return;
                 if (!open && act(x)) return;
                 break;
             default:
         }
+        pass(x);
+    }
+
+    /** What is said to the phone goes to the launcher while that is on the screen: how loud, the words so far, and the whole wish. */
+    private boolean talk(JSONObject x) {
+        String cmd = x.optString("cmd");
+        Intent it = new Intent(KEY).setPackage(LAUNCHER).putExtra("key", cmd);
+        if ("ear".equals(cmd)) {
+            app.sendBroadcast(it.putExtra("ear", x.toString()), PERMIT);
+            return true;
+        }
+        if (!"ask".equals(cmd)) return false;
+        app.sendOrderedBroadcast(it.putExtra("words", x.optString("text")), PERMIT, new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context from, Intent sent) {
+                if (getResultCode() == Activity.RESULT_OK) return;
+                // The launcher is not in sight, so this app answers.
+                front();
+                pass(x);
+            }
+        }, main, Activity.RESULT_CANCELED, null, null);
+        return true;
+    }
+
+    private void pass(JSONObject x) {
+        Ear to = ear;
         boolean later;
         synchronized (this) {
             later = to == null || !ready;
@@ -452,21 +480,33 @@ final class Hub implements Wire.House {
         else to.tell("far", x.toString());
     }
 
+    /** Opens a part of the launcher: its controls, its settings, its apps, or an app that it keeps behind the secret number. */
+    void door(String cmd) {
+        // The launcher hears this while it is on the screen. From below another app Android lets only the page or the hand open it.
+        app.sendBroadcast(new Intent(KEY).setPackage(LAUNCHER).putExtra("key", cmd), PERMIT);
+        Intent go = new Intent(Intent.ACTION_MAIN).setClassName(LAUNCHER, LAUNCHER + ".Home").putExtra("go", cmd).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (Hand.open(go)) return;
+        try {
+            app.startActivity(go);
+        } catch (RuntimeException refused) {
+            android.util.Log.w("Hub", refused);
+        }
+    }
+
+    private boolean shut(String name) {
+        try {
+            JSONObject own = new JSONObject(own());
+            return own.optBoolean("pinned") && own.optString("locked").contains('"' + name + '"');
+        } catch (JSONException none) {
+            return false;
+        }
+    }
+
     /** What the television itself does, whatever is on its screen. */
     private boolean own(JSONObject x) {
         String cmd = x.optString("cmd");
         if ("sleep".equals(cmd)) main.post(() -> sleep(x.optInt("m")));
-        else if ("inputs".equals(cmd) || "panel".equals(cmd)) main.post(() -> {
-            // The launcher hears this while it is on the screen. From below another app Android lets only the page or the hand open it.
-            app.sendBroadcast(new Intent(KEY).setPackage(LAUNCHER).putExtra("key", cmd), PERMIT);
-            Intent go = new Intent(Intent.ACTION_MAIN).setClassName(LAUNCHER, LAUNCHER + ".Home").putExtra("go", cmd).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (Hand.open(go)) return;
-            try {
-                app.startActivity(go);
-            } catch (RuntimeException refused) {
-                android.util.Log.w("Hub", refused);
-            }
-        });
+        else if ("inputs".equals(cmd) || "panel".equals(cmd)) main.post(() -> door(cmd));
         else return false;
         return true;
     }
@@ -670,6 +710,11 @@ final class Hub implements Wire.House {
     }
 
     boolean launch(String name) {
+        if (shut(name)) {
+            // The number is asked for on the television, whoever wants the app.
+            main.post(() -> door("app:" + name));
+            return true;
+        }
         PackageManager has = app.getPackageManager();
         Intent go = has.getLeanbackLaunchIntentForPackage(name);
         if (go == null) go = has.getLaunchIntentForPackage(name);
@@ -699,8 +744,20 @@ final class Hub implements Wire.House {
         app.getContentResolver().notifyChange(Shelf.AT, null);
     }
 
+    /** What the person chose for the first screen: its look, its rows, its sounds. It travels with the safe copy. The newer of two stays. */
+    void own(String text) throws JSONException {
+        JSONObject now = new JSONObject(text);
+        if (now.optLong("at") < new JSONObject(own()).optLong("at")) return;
+        store.edit().putString("own", now.toString()).apply();
+        app.getContentResolver().notifyChange(Shelf.AT, null);
+    }
+
+    String own() {
+        return store.getString("own", "{}");
+    }
+
     String shelf() throws JSONException {
-        return new JSONObject().put("shelf", new JSONObject(store.getString("shelf", "{}"))).put("order", new JSONArray(store.getString("order", "[]"))).put("hidden", new JSONArray(store.getString("hidden", "[]"))).put("sleep", bed()).put("hand", Hand.on()).put("front", front(app)).toString();
+        return new JSONObject().put("shelf", new JSONObject(store.getString("shelf", "{}"))).put("order", new JSONArray(store.getString("order", "[]"))).put("hidden", new JSONArray(store.getString("hidden", "[]"))).put("own", new JSONObject(own())).put("sleep", bed()).put("hand", Hand.on()).put("front", front(app)).toString();
     }
 
     /** Whether the home key opens our own launcher instead of the one that came with the television. */

@@ -87,7 +87,7 @@ export async function paintHome(){
 export const showLead=()=>{if(onTv&&lib.full&&S.home.querySelector('.hero')?.of){const h=S.home.querySelector('.hero'),r=h.of;h.of=null;return headline(r);}if(lib.full&&lead[shown])app.poster(pic(lead[shown].l,720));else app.poster('');};
 
 /** What the server tells of a title, asked once while the light goes over the cards. */
-const facts_=new Map();function known(r){const k=lib.key(r);if(!facts_.has(k)){if(facts_.size>80)facts_.clear();facts_.set(k,lib.about(r).catch(()=>null));}return facts_.get(k);}
+const facts_=new Map();export function known(r){const k=lib.key(r);if(!facts_.has(k)){if(facts_.size>80)facts_.clear();facts_.set(k,lib.about(r).catch(()=>null));}return facts_.get(k);}
 /* ---- films and shows ---- */
 const asks={movie:{cat:'',sort:'new'},series:{cat:'',sort:'new'}},NAMES={movie:'الأفلام',series:'المسلسلات'};
 const SORTS=[['new','الأحدث'],['best','التقييم'],['name','الاسم']];

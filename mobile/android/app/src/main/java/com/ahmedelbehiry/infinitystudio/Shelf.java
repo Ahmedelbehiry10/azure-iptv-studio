@@ -51,6 +51,7 @@ public final class Shelf extends ContentProvider {
         try {
             if (what.getAsString("order") != null) hub.order(new org.json.JSONArray(what.getAsString("order")));
             if (what.getAsString("hidden") != null) hub.hidden(new org.json.JSONArray(what.getAsString("hidden")));
+            if (what.getAsString("own") != null) hub.own(what.getAsString("own"));
         } catch (JSONException broken) {
             return 0;
         }

@@ -8,6 +8,7 @@ import {openTitle,resume,playPart,openNow} from './pages.js';
 import {orb} from './orb.js';
 import {el,button,round,sheet,closeSheet,note,icon,facts as pieces} from './ui.js';
 import {onTv} from './set.js';
+import {frontDoor} from './frontdoor.js';
 import {talker} from './shared/talk.js';
 import {spots} from './shared/speech-script.js';
 import {appHands} from './shared/app-hands.js';
@@ -121,6 +122,7 @@ async function run(step,_,stage=go=>go()){
  if(t==='details'){openRef=step.ref;into(row);return {ok:true};}
  if(t==='favorite'){if(row.type==='match')return {ok:false,error:'For a team or a competition use app with follow_sport.'};return {ok:true,in_favorites:lib.love(row)};}
  if(t==='player')return watch.act(step.player,step.value,step.text);
+ if(t==='launcher')return frontDoor(step.door,go=>stage(()=>setTimeout(go,step.door.action==='turn_off'?2500:900)));
  if(t==='theme'){if(!step.look)return {ok:false,error:'Unknown look.'};app.dress(step.look);return {ok:true};}
  if(t==='page'){shrink();if(app.now()==='watch')watch.leave();app.go(PAGE[step.page]||step.page);return {ok:true};}
  if(['look','press','write'].includes(t)){shrink();await new Promise(ok=>setTimeout(ok,60));return t==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:t==='press'?hands.press(step.control,step.confirmed,step.text):hands.write(step.control,step.text);}
@@ -151,7 +153,7 @@ async function choices(a,step){
  const all=[...items,...names];if(!all.length)return {ok:false,error:'Give the numbers of the titles in "text", such as 1,3,4.'};const full=[];for(const x of all)if(a==='vote_remove')v.drop(x);else if(!v.add(x))full.push(typeof x==='string'?x:x.t);
  if(shelf.length)light(lit);paint();return {ok:!full.length||full.length<all.length,choices:v.list,...(full.length?{not_added:full,note:`A vote has ${v.most} choices at most.`}:{}),...(v.list.length<2?{note:'At least two choices are needed.'}:{})};
 }
-const context=()=>{const look=document.documentElement.dataset.look,manner={stark:'butler',gate:'guide'}[look],out={page:app.now()};if(tongue.now!=='ar')out.language=tongue.now;if(manner)out.manner=manner;if(watch.on)out.playing=watch.row.t;if(app.lists.all.length)out.playlists=app.lists.all.slice(0,20).map(p=>p.name);if(app.vote.can)out.party={...(app.hosting?{next:app.queued()}:{}),choices:app.vote.list,vote_open:app.vote.open,...(voting?{now_making_a_vote:true}:{})};if(on&&!small&&shelf[lit])out.pointed_at={ref:shelf[lit].ref,name:nameOf(shelf[lit].row)};else if(app.now()==='title'&&openNow())out.open_page={ref:0,name:openNow().t,type:openNow().k};return out;};
+const context=()=>{const look=document.documentElement.dataset.look,manner={stark:'butler',gate:'guide'}[look],out={page:app.now()};if(onTv)out.television=true;if(tongue.now!=='ar')out.language=tongue.now;if(manner)out.manner=manner;if(watch.on)out.playing=watch.row.t;if(app.lists.all.length)out.playlists=app.lists.all.slice(0,20).map(p=>p.name);if(app.vote.can)out.party={...(app.hosting?{next:app.queued()}:{}),choices:app.vote.list,vote_open:app.vote.open,...(voting?{now_making_a_vote:true}:{})};if(on&&!small&&shelf[lit])out.pointed_at={ref:shelf[lit].ref,name:nameOf(shelf[lit].row)};else if(app.now()==='title'&&openNow())out.open_page={ref:0,name:openNow().t,type:openNow().k};return out;};
 
 /* ---- speaking ---- */
 const talk=talker({language:()=>tongue.now,history:()=>messages,now:context,answer:async()=>{},run,
@@ -183,7 +185,7 @@ async function byPhone(reason=''){
   if(told){now='speaking';aloud=told;paint();ball.level(.5);await shell.speak(told,tongue.voice).catch(()=>{});}
  }
 }
-shell.on('heard',m=>{if(phone&&m.text){byHand=false;caption(m.text,true);}});shell.on('loudness',m=>{if(phone&&now==='listening')ball.level(+m.text||0);});
+shell.on('heard',m=>{if(m.text)shell.heed?.({text:m.text});if(phone&&m.text){byHand=false;caption(m.text,true);}});shell.on('loudness',m=>{shell.heed?.({v:+m.text||0});if(phone&&now==='listening')ball.level(+m.text||0);});
 shell.on('saying',m=>{if(phone&&aloud){const at_=+m.text||0,hit=spots(aloud,names()).filter(h=>h.at<=at_+2).at(-1);if(hit&&!byHand&&!small)bring(hit.ref);spoken(aloud,at_);ball.level(.5);}});
 function finish(){const back=voting&&on;voting=false;if(on)app.quiet?.(false);if(back)setTimeout(()=>app.vote.show(),380);if(phone)quietPhone();asked=false;clearInterval(ending);clearTimeout(bye);typing?.abort();typing=busy=null;talk.end();on=small=false;now='asleep';hint=heard=answer='';shelf=[];messages=messages.slice(-12);led={ref:0,at:0};openRef=0;said.textContent=mine.textContent='';watch.duck(false);paint();setTimeout(()=>{if(on)return;ball.off();ring.replaceChildren();acts.replaceChildren();hues.replaceChildren();hung='';},450);}
 
@@ -253,5 +255,5 @@ export function helper(x){
  // It steps aside while the page is being read, and comes back when the finger turns.
  let at=0;addEventListener('scroll',e=>{const y=e.target.scrollTop;if(y===undefined||e.target.scrollHeight-e.target.clientHeight<80)return;if(Math.abs(y-at)>12){call.classList.toggle('is-aside',y>at&&y>40);at=y;}},{capture:true,passive:true});loose(call,'infinity.summon');
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&on&&!app.floats())finish();});paint();
- return {open,/** The arrows of a television turn the ring. Gives the card that is in front now. */turn(by){byHand=true;light(lit+by);return ring.children[lit];},/** What the person said to the phone while the television is in front of them. */async hear(words){if(!on){app.quiet?.(true);on=true;small=false;app.look=document.documentElement.dataset.look;ball.look(app.look);asked=true;paint();ball.on();await armed();}else if(small){small=false;paint();}return type(words);},get on(){return on&&!small;},ready:()=>!!key,again(){ready=null;return armed();},/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
+ return {open,/** The arrows of a television turn the ring. Gives the card that is in front now. */turn(by){byHand=true;light(lit+by);return ring.children[lit];},/** What the person said to the phone while the television is in front of them. *//** While the person speaks to the phone, the ball moves here and the words come up. */ear({v,text}){if(!on||small)return;if(v>=0)ball.level(Math.min(1,v));if(text)caption(String(text).slice(0,300),true);},async hear(words){if(!on){app.quiet?.(true);on=true;small=false;app.look=document.documentElement.dataset.look;ball.look(app.look);asked=true;paint();ball.on();await armed();}else if(small){small=false;paint();}return type(words);},get on(){return on&&!small;},ready:()=>!!key,again(){ready=null;return armed();},/** Called from the vote of the room: what is found can be put among the choices. */vote(){voting=true;open();paint();},back(){if(!on)return false;if(small)finish();else if(shelf.length&&!talk.on&&!phone){shelf=[];paint();}else finish();return true;},moved(){if(on&&!small&&!busy)shrink();if(on&&['room','fill','scan','seat','invite'].includes(app.now()))finish();paint();},look(l){ball.look(l);},part};
 }

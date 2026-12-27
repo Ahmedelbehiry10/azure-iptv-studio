@@ -45,7 +45,7 @@ try{
  report.guest=await moves('the film at the guest');shot('together');
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));
  // Another film while the room is open: a channel, which comes as a list of parts.
- await click('.s-room .bar .round');await sleep(700);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/سيبها/.test(b.textContent)).click());await at('home');await sleep(1500);shot('away');
+ await click('.s-room .bar .round');await sleep(700);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/إبقاؤها/.test(b.textContent)).click());await at('home');await sleep(1500);shot('away');
  await tab('live');await until('the channels',()=>phone.run(()=>document.querySelectorAll('.chan').length>5));await phone.run(()=>document.querySelectorAll('.chan-go')[1].click());await at('room');await sleep(2500);
  report.channel=await until('the channel on the phone',async()=>{const f=await own();report.last=f;return !f.paused&&f.t>1&&/النيل/.test(await phone.run(()=>document.querySelector('.s-room .head').textContent))&&f;},45000);report.guestChannel=await moves('the channel at the guest');shot('channel');
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));await click('.s-room .bar .round');await sleep(700);await click('.sheet .is-bad');await at('empty');report.over=await until('the end at the guest',()=>guest.run(()=>/انتهت|قفل|خلصت/.test(document.body.textContent)));

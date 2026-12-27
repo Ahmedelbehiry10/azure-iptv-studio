@@ -177,7 +177,7 @@ function digitsSheet(){sheet('رقم القناة',box=>{const at=el('p','digits
 /* ---- the voice and the letters ---- */
 let hearing=false;
 async function speak(){
- const b=S.remote.querySelector('.mic-go');if(hearing){shell.deaf();return;}hearing=true;b?.classList.add('is-on');shell.buzz('done');act('volume',{v:s?.vol??.5});const box=S.remote.querySelector('.rm-off'),r=await shell.listen(tongue.voice).catch(()=>({why:'none'}));hearing=false;b?.classList.remove('is-on');
+ const b=S.remote.querySelector('.mic-go');if(hearing){shell.deaf();return;}hearing=true;b?.classList.add('is-on');shell.buzz('done');act('volume',{v:s?.vol??.5});const box=S.remote.querySelector('.rm-off'),ear=(()=>{let last=0;return x=>{const now=Date.now();if('v' in x&&now-last<90)return;if('v' in x)last=now;act('ear',x);};})();ear({s:'on'});shell.heed=ear;const r=await shell.listen(tongue.voice).catch(()=>({why:'none'}));shell.heed=null;hearing=false;if(!r.text)ear({s:'off'});b?.classList.remove('is-on');
  if(r.text){note(r.text);act('ask',{text:r.text});}else note(r.why==='permission'?'اسمح للتطبيق باستخدام الميكروفون':r.why==='line'?'لا يوجد اتصال بالإنترنت':'لم أسمعك. أعد من فضلك');if(box)box.dataset.x='';
 }
 function typing(){
@@ -195,7 +195,7 @@ function paintSettings(){
  const subs=el('div','tv-subs');for(const a of set.accounts){const b=el('button','row'),t=el('span'),n=el('strong','',a.name);b.type='button';n.dir='auto';t.append(n,el('small','',a.id===set.now?'يعرض الآن':'اضغط لتشغيله أو حذفه'));b.append(t);b.setAttribute('aria-current',String(a.id===set.now));b.onclick=()=>sheet(a.name,box=>box.append(...(a.id===set.now?[]:[button('main','تشغيل هذا الاشتراك','',()=>{closeSheet();put('account',a.id);})]),button('row is-bad','حذف من التلفاز','',()=>{closeSheet();put('part',a.id);})));subs.append(b);}
  subs.append(button('row add','إرسال اشتراكات هاتفي','',async()=>{try{await shell.homeGive(['accounts']);note('أضيفت الاشتراكات إلى التلفاز');setTimeout(()=>tell({op:'settings'}),900);}catch(e){note(why(e));}}));
  const copies=read(),mine=copies[home.id];
- const safe=el('div','two');safe.append(button('row',mine?`آخر نسخة احتياطية ${new Intl.DateTimeFormat(tongue.place,{day:'numeric',month:'long'}).format(mine.at)}`:'إنشاء نسخة احتياطية','',()=>{wantCopy=true;tell({op:'copy'});}),...(mine?[button('row','استعادة النسخة','',()=>sheet('استعادة النسخة على التلفاز؟',box=>box.append(el('p','soft','سيعود المظهر والخيارات والقوائم وما بدأته كما كانت يوم النسخة'),button('main','استعادة','',()=>{closeSheet();tell({op:'move',data:mine.data,sports:mine.sports,order:mine.order,hidden:mine.hidden});}),button('row','لا','',()=>closeSheet()))))]:[]));
+ const safe=el('div','two');safe.append(button('row',mine?`آخر نسخة احتياطية ${new Intl.DateTimeFormat(tongue.place,{day:'numeric',month:'long'}).format(mine.at)}`:'إنشاء نسخة احتياطية','',()=>{wantCopy=true;tell({op:'copy'});}),...(mine?[button('row','استعادة النسخة','',()=>sheet('استعادة النسخة على التلفاز؟',box=>box.append(el('p','soft','سيعود المظهر والخيارات والقوائم وما بدأته كما كانت يوم النسخة'),button('main','استعادة','',()=>{closeSheet();tell({op:'move',data:mine.data,sports:mine.sports,order:mine.order,hidden:mine.hidden,front:mine.front});}),button('row','لا','',()=>closeSheet()))))]:[]));
  const row=(i,t,small,go)=>{const b=button('row tv-row','',i,go),x=el('span');b.setAttribute('aria-label',t);x.append(el('strong','',t),el('small','',small));b.append(x);return b;};
  box.append(button('main','نقل كل إعدادات هاتفي إلى التلفاز','',()=>void moveAll()),el('h2','','المظهر'),looks,el('h2','','الاشتراكات'),subs,el('h2','','التشغيل'),...choiceRows(set.own,(k,v)=>put(k,v)),el('h2','','التلفاز'),
   row('apps','التطبيقات وترتيبها',set.launcher?'على الشاشة الرئيسية':'افتحها من هنا',()=>orderSheet()),row('spark','المساعد',set.mind?'جاهز':'يلزم مفتاحه من هاتفك',async()=>{if(set.mind)return note('المساعد يعمل على التلفاز');try{await shell.homeGive(['mind']);note('نقل المفتاح مشفرا إلى التلفاز');setTimeout(()=>tell({op:'settings'}),900);}catch(e){note(e?.message==='none'?'اكتب مفتاح المساعد على الهاتف أولا':why(e));}}),
@@ -207,7 +207,7 @@ function paintSettings(){
 }
 let wantCopy=false;
 const read=()=>{try{return JSON.parse(localStorage.getItem('infinity.copies'))||{};}catch{return {};}};
-function keepCopy(m){if(!wantCopy)return;wantCopy=false;const all=read();all[home.id]={at:Date.now(),data:m.data,sports:m.sports,order:m.order,hidden:m.hidden};try{localStorage.setItem('infinity.copies',JSON.stringify(all));note('حفظت النسخة على الهاتف');}catch{note('المساحة غير كافية');}paintSettings();}
+function keepCopy(m){if(!wantCopy)return;wantCopy=false;const all=read();all[home.id]={at:Date.now(),data:m.data,sports:m.sports,order:m.order,hidden:m.hidden,front:m.front};try{localStorage.setItem('infinity.copies',JSON.stringify(all));note('حفظت النسخة على الهاتف');}catch{note('المساحة غير كافية');}paintSettings();}
 function appsSheet(){
  if(!set){wantSettings=true;tell({op:'settings'});apps=appsSheet;return;}apps=null;
  sheet('فتح على التلفاز',box=>{const g=el('div','app-grid');for(const a of set.apps){const b=button('row',a.name,'',()=>{closeSheet();act('launch',{id:a.id});});b.dir='auto';g.append(b);}if(!set.apps.length)g.append(el('p','soft','لا توجد تطبيقات أخرى'));box.append(g);set=null;});
