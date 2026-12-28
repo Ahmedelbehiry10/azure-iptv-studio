@@ -17,6 +17,7 @@ export async function serveMobile(port=0){
   accounts:m=>({list:m.tv&&!given?[]:accounts.map(shown)}),
   async join(m){given||=!!m.tv;const a={id:(accounts.length+1).toString(16).padStart(12,'0'),name:m.name||'اشتراكي',kind:m.kind,url:m.url,user:m.user,pass:m.pass,until:0,lines:0};if(m.kind==='xtream'){const r=await fetch(api(a)).catch(()=>null);if(!r)return {error:'line'};const u=(await r.json().catch(()=>({}))).user_info;if(!u)return {error:'server'};if(!u.auth)return {error:'refused'};a.until=Number(u.exp_date)||0;a.lines=Number(u.max_connections)||0;}else if(!(await (await fetch(m.url)).text()).includes('#EXT'))return {error:'list'};accounts.push(a);return {account:shown(a)};},
   // The server of the evenings, as Cloud.java speaks with it.
+  card:async()=>({card:true}),
   async cloud(m){
    const call=async(c,path)=>{const r=await fetch(c.address+path,{method:'POST',headers:{Authorization:'Bearer '+c.key}}).catch(()=>{throw Error('line');});if(!r.ok)throw Error({403:'refused',409:'busy',507:'full'}[r.status]||'server');return r.json();},told=(c,u)=>({ready:true,address:c.address,used:u.used,limit:u.limit});
    try{

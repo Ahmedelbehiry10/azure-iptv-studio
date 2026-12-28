@@ -12,6 +12,7 @@ const quiet=(op,data)=>void ask(op,data).catch(()=>{});
 export const shell={
  native:!!port,/** A browser that plays the shell while the app is being made. */dev:!!port?.sent,
  on(event,go){ears.set(event,go);},
+ /** Whether the phone has a part of its own that makes H.264. One that does it with its processor stands still under it. */card:()=>ask('card').then(m=>m.card!==false,()=>true),
  /** The shell answers with what waited for the page to be ready: the invitation that opened the app. */
  ready:()=>ask('ready').then(m=>{shell.small=!!m.small;if(m.begin)ears.get('begin')?.({text:m.begin});return m.link||'';},()=>''),
  /** The first page stands: what a television showed until now may go. */

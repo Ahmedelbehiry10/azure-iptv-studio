@@ -1,7 +1,8 @@
 // The graphics card makes H.264 copies, so many guests do not tire the processor, and every phone can show them.
-export function preferCard(pc){
+// Without a card for it (`card` is false) H.264 may stand still, and VP8 goes first.
+export function preferCard(pc,card=true){
  try{
-  const all=RTCRtpSender.getCapabilities('video').codecs,first=all.filter(c=>/h264/i.test(c.mimeType));
+  const all=RTCRtpSender.getCapabilities('video').codecs,first=all.filter(c=>(card?/h264/i:/vp8/i).test(c.mimeType));
   if(first.length)for(const t of pc.getTransceivers())if((t.sender.track||t.receiver.track)?.kind==='video')t.setCodecPreferences([...first,...all.filter(c=>!first.includes(c))]);
  }catch{}
 }

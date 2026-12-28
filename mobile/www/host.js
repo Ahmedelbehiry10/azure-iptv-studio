@@ -18,7 +18,7 @@ const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('sc
 
 export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
  let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0,saves=0,saved=0,stood=0,where=-1,jumping=0,lack=0,sends=false;
- const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,steady:()=>!!deck,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
+ const net=onlineParty({card:await shell.card(),playing:()=>place().playing,open:()=>shell.cloud('open'),film:()=>shown?stream:null,steady:()=>!!deck,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
  function end(text){if(closed)return;close(false);over(text);}
 

@@ -299,6 +299,16 @@ public final class MainActivity extends Activity {
                     page.setSystemGestureExclusionRects(w > 0 && h > 0 ? List.of(new android.graphics.Rect(x, y, x + w, y + h)) : List.of());
                 }
                 break;
+            case "card":
+                work.execute(() -> {
+                    try {
+                        back.put("card", Room.card());
+                    } catch (JSONException | RuntimeException e) {
+                        fail(back, "none");
+                    }
+                    say(to, back);
+                });
+                return;
             case "signal":
                 work.execute(() -> {
                     try {

@@ -1,9 +1,13 @@
 package com.ahmedelbehiry.infinitystudio;
 
 import android.content.Context;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.media.MediaFormat;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.os.Build;
 import android.util.Base64;
 
 import com.google.zxing.BinaryBitmap;
@@ -20,6 +24,7 @@ import java.net.HttpURLConnection;
 import java.net.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -41,6 +46,19 @@ final class Room {
     }
 
     private Room() {}
+
+    /** Whether this device has a part of its own that makes H.264. */
+    static boolean card() {
+        for (MediaCodecInfo one : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+            if (!one.isEncoder()) continue;
+            for (String kind : one.getSupportedTypes()) {
+                if (!kind.equalsIgnoreCase(MediaFormat.MIMETYPE_VIDEO_AVC)) continue;
+                String name = one.getName().toLowerCase(Locale.ROOT);
+                if (Build.VERSION.SDK_INT >= 29 ? one.isHardwareAccelerated() : !name.startsWith("omx.google.") && !name.startsWith("c2.android.")) return true;
+            }
+        }
+        return false;
+    }
 
     static Answer signal(Context context, String base, String seat, String body, int ms) throws IOException {
         if (!HOME.matcher(base).matches() || !SEAT.matcher(seat).matches()) throw new IOException("address");
