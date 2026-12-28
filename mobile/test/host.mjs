@@ -7,9 +7,9 @@ import path from 'node:path';
 import {cloudHere} from './cloud.mjs';
 import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 import {provider} from './provider.mjs';
-const out=process.argv[2]||'host',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
+const out=process.argv[2]||'host',OWN=process.argv[3]==='studio',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
-const chrome=(port,url)=>spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--window-size=1100,700','--remote-debugging-port='+port,'--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'page-')),url],{stdio:'ignore'});
+const chrome=(port,url)=>spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--window-size=1100,700','--remote-debugging-port='+port,'--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'page-')),url],{stdio:'ignore'});
 const seller=await provider({folder:mkdtempSync(path.join(tmpdir(),'films-')),host:ip}),report={},pages=[chrome(9333,'about:blank')];let shots=0,phone,talk,cloud,guest;
 const shot=name=>clear()||writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
 const click=q=>phone.run(q=>{const b=document.querySelector(q);if(!b)throw Error('no '+q);b.click();},q),at=s=>until('the page '+s,()=>phone.run(s=>document.body.dataset.s===s,s)),fill=(q,v)=>phone.run((q,v)=>{const i=document.querySelector(q);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));},q,v),tab=k=>click(`.dock button[data-k=${k}]`);
@@ -22,6 +22,26 @@ const watchSteps=()=>{
  let last=performance.now();setInterval(()=>{const from=last;last=performance.now();if(last-from>2500&&slow.length<80)slow.push({at:Math.round((from-t0)/1000),ms:Math.round(last-from),what:'the page stood still'});},500);
 };
 const own=()=>phone.run(()=>{const v=document.querySelector('#film video');return {t:v.currentTime,size:v.videoWidth+'x'+v.videoHeight,paused:v.paused,said:document.querySelector('.s-room .mid')?.textContent||'',note:document.querySelector('#note').textContent};});
+/** Tells what happened to the film of the phone, and who stopped it. */
+const listen=()=>{const v=document.querySelector('#film video'),t0=performance.now(),all=globalThis.__film=[],say=x=>all.length<160&&all.push(Math.round(performance.now()-t0)+' '+x);for(const e of ['pause','play','playing','waiting','stalled','seeking','seeked','emptied','error','volumechange'])v.addEventListener(e,()=>say(e+(e==='volumechange'?' '+v.volume.toFixed(2):'')));const own=v.pause;v.pause=function(){say('told to stop '+new Error().stack.split('\n').slice(2,4).join(' < ').replace(/https?:\/\/[^/]+/g,''));return own.call(v);};};
+/** One thing that is done to the film: how long until it is seen on the phone, and at the guest. */
+const did=async(what,act,runs,ms=40000)=>{
+ const from=Date.now(),r={what};report.steps.push(r);await phone.run(act).catch(e=>{r.act=e.message;});
+ const look=()=>phone.run(()=>{const v=document.querySelector('#film video');return {t:v.currentTime,paused:v.paused,frames:v.getVideoPlaybackQuality().totalVideoFrames,vol:+v.volume.toFixed(2)};});
+ try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}await sleep(1500);const s=await look();r.vol=s.vol;if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
+};
+const key=l=>`[...document.querySelectorAll('.s-room .keys .round')].find(b=>b.getAttribute('aria-label').startsWith('${l}')).click()`;
+const evening=async of=>{
+ const press=l=>Function('return ()=>{'+key(l)+';}')();
+ await did(of+': stopped',press('إيقاف'),false);await did(of+': on again',press('تشغيل'),true);await did(of+': forward',press('تقديم'),true);await did(of+': back',press('رجوع'),true);await did(of+': stopped again',press('إيقاف'),false);await did(of+': moved while it stands',press('تقديم'),false);await did(of+': on after that',press('تشغيل'),true);
+};
+/** Both talk, and the phone wants its film softer meanwhile. */
+const talks=async of=>{
+ await click('.s-room .i-of-sound');await sleep(900);await phone.run(()=>{const c=document.querySelector('.callDuck input');if(!c.checked)c.click();const j=document.querySelector('.callJoin');if(j.checkVisibility())j.click();});await sleep(1500);await phone.run(()=>document.querySelector('.sheet header .round')?.click());
+ await guest.run(()=>{const s=document.querySelector('.i-of-sound');s.click();});await sleep(700);await guest.run(()=>{const j=document.querySelector('.callJoin');if(j.checkVisibility())j.click();});
+ await until('the film goes softer',()=>phone.run(()=>document.querySelector('#film video').volume<.9),30000).catch(e=>{report.steps.push({what:of+': softer',wrong:e.message});});
+ for(let k=0;k<3;k++){await did(of+': while they talk '+k,()=>{},true);await sleep(1500);}
+};
 const moves=async what=>{const a=await until(what,async()=>{const s=await seen();return s&&s.colours>50&&s;},45000);await sleep(3000);const b=await seen();return {...b,moved:+(b.t-a.t).toFixed(1)};};
 try{
  const sfu=await pageOf(9333);cloud=await cloudHere((f,...a)=>sfu.run(f,...a));adb('reverse','tcp:'+cloud.port,'tcp:'+cloud.port);
@@ -42,7 +62,16 @@ try{
  const url=cloud.invitation();await phone.run(()=>document.querySelector('.sheet header .round').click());
  pages.push(chrome(9335,url));guest=await pageOf(9335,p=>p.url.startsWith(cloud.url));await until('the page of the guest',()=>guest.run(()=>!!document.querySelector('input')&&document.readyState==='complete'));await sleep(1500);
  await guest.run(()=>{const i=document.querySelector('input');i.value='ليلى';i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit();});await until('the guest at the door',()=>phone.run(()=>/ليلى/.test(document.querySelector('.s-room .ask')?.textContent||'')));await sleep(800);shot('door');await click('.s-room .ask button:not(.no)');
- report.guest=await moves('the film at the guest');shot('together');
+ report.guest=await moves('the film at the guest');shot('together');report.steps=[];await phone.run(listen);
+ // What runs in the page while the film is stopped and moved, and what held it.
+ const names=OWN?'studio':'page';if(OWN){await phone.run(()=>document.querySelector('.s-room .head').click());await sleep(900);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/لغة الصوت/.test(b.textContent)).click());await sleep(900);await phone.run(()=>[...document.querySelectorAll('.sheet .main')].find(b=>/قراءة/.test(b.textContent)).click());await sleep(1500);await phone.run(()=>document.querySelector('.sheet header .round')?.click());await until('the film of the player of the app',async()=>{const f=await own();return !f.paused&&f.t>2;},45000);await sleep(3000);}
+ await phone.ask('Profiler.enable');await phone.ask('Profiler.setSamplingInterval',{interval:20000});await phone.ask('Profiler.start');
+ await evening(names);await talks(names);shot('talk');
+ const {result:{profile}}=await phone.ask('Profiler.stop');const nodes=new Map(profile.nodes.map(n=>[n.id,n]));let run=null,when=0;report.held=[];
+ profile.samples.forEach((id,k)=>{when+=profile.timeDeltas[k];if(run&&run.id===id){run.ms+=profile.timeDeltas[k]/1000;return;}run={id,ms:profile.timeDeltas[k]/1000,at:Math.round(when/1000)};report.held.push(run);});
+ report.held=report.held.filter(r=>r.ms>300&&!['(idle)','(root)'].includes(nodes.get(r.id).callFrame.functionName)).sort((a,b)=>b.ms-a.ms).slice(0,25).map(r=>({...r,ms:Math.round(r.ms),what:nodes.get(r.id).callFrame.functionName+' '+nodes.get(r.id).callFrame.url.split('/').pop()+':'+nodes.get(r.id).callFrame.lineNumber}));
+ report.film_said=await phone.run(()=>globalThis.__film);
+ const wrong=report.steps.filter(s=>s.wrong);if(wrong.length)throw Error(wrong.map(s=>s.what+': '+s.wrong).join('; '));
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));
  // Another film while the room is open: a channel, which comes as a list of parts.
  await click('.s-room .bar .round');await sleep(700);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/إبقاؤها/.test(b.textContent)).click());await at('home');await sleep(1500);shot('away');
