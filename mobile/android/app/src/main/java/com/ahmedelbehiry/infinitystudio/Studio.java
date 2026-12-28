@@ -465,6 +465,16 @@ final class Studio implements androidx.media3.common.Player.Listener {
         void take(T what);
     }
 
+    /** The size that travels. H.264 is made of squares of 16 dots, and some phones show stripes or nothing for a side that ends inside one. */
+    static int[] paper(float shape, int height) {
+        int h = Math.round(Math.min(720, Math.max(240, height)) / 16f) * 16, w = Math.round(h * shape / 16) * 16;
+        if (w > 1280) {
+            w = 1280;
+            h = Math.round(w / shape / 16) * 16;
+        }
+        return new int[]{Math.max(16, w), Math.max(16, h)};
+    }
+
     /** Takes each picture of the film, makes it small enough to travel, and writes it as H.264. */
     private final class Painter {
         private static final String POINT = "attribute vec4 p;attribute vec4 q;uniform mat4 m;varying vec2 v;void main(){gl_Position=p;v=(m*q).xy;}";
@@ -527,12 +537,9 @@ final class Studio implements androidx.media3.common.Player.Listener {
         void size(float shape, int height) {
             run(() -> {
                 if (pen != null) return;
-                h = Math.min(720, Math.max(240, height)) / 2 * 2;
-                w = Math.round(h * shape / 2) * 2;
-                if (w > 1280) {
-                    w = 1280;
-                    h = Math.max(2, Math.round(w / shape / 2) * 2);
-                }
+                int[] cut = paper(shape, height);
+                w = cut[0];
+                h = cut[1];
                 MediaFormat how = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
                 how.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
                 how.setInteger(MediaFormat.KEY_BIT_RATE, h > 500 ? 5_000_000 : 2_500_000);

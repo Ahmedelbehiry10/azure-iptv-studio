@@ -9,7 +9,7 @@ import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 import {provider} from './provider.mjs';
 import {serveMobile} from '../dev.mjs';
 // `pair`: the friend has the film in a subscription of their own and plays it there. `page`: the friend has the app and no such film, and gets the picture of the phone.
-const out=process.argv[2]||'host',BY=process.argv[3]||'pair',PAGE=BY==='page',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
+const out=process.argv[2]||'host',BY=process.argv[3]||'pair',PAGE=BY!=='pair',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const chrome=(port,url)=>spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--window-size=1100,700','--remote-debugging-port='+port,'--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'page-')),url],{stdio:'ignore'});
 const films=mkdtempSync(path.join(tmpdir(),'films-')),seller=await provider({folder:films,host:ip,one:true}),report={},pages=[chrome(9333,'about:blank')];let shots=0,phone,talk,cloud,guest,home,shop;process.env.PLAIN='1';if(!PAGE)shop=await provider({folder:films});home=await serveMobile(0);
@@ -23,6 +23,14 @@ const watchSteps=()=>{
  const slow=globalThis.__slow=[],t0=performance.now(),keep=(what,from)=>{const ms=Math.round(performance.now()-from);if(ms>400&&slow.length<80)slow.push({at:Math.round((from-t0)/1000),ms,what});};
  for(const [of,names] of [[CanvasRenderingContext2D,['drawImage','getImageData']],[HTMLCanvasElement,['toDataURL','captureStream','getContext']],[HTMLMediaElement,['captureStream','play','pause','load']],[RTCRtpSender,['replaceTrack','setParameters']],[AudioContext,['createMediaStreamSource']]])for(const n of names){const own=of.prototype[n];if(own)of.prototype[n]=function(...a){const from=performance.now();try{return own.apply(this,a);}finally{keep(n+(a[0]?.tagName?' '+a[0].tagName:''),from);}};}
  let last=performance.now();setInterval(()=>{const from=last;last=performance.now();if(last-from>2500&&slow.length<80)slow.push({at:Math.round((from-t0)/1000),ms:Math.round(last-from),what:'the page stood still'});},500);
+};
+/** The player of the app is asked for from the start, and what its picture looks like when it has come into the page is written down. */
+const watchEye=()=>{
+ localStorage.setItem('host-by','studio');const all=globalThis.__eye={out:0,errors:[],asked:[],first:[]},Real=VideoDecoder,c=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d',{willReadFrequently:true});
+ globalThis.VideoDecoder=class extends Real{
+  constructor({output,error}){super({error:e=>{all.errors.push(e.message);error(e);},output:f=>{all.out++;if(all.out===1||all.out%60===0&&all.first.length<8){let n=-1;try{c.drawImage(f,0,0,16,9);const d=c.getImageData(0,0,16,9).data;n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;}catch(e){n=e.message;}all.first.push([all.out,f.format,f.codedWidth+'x'+f.codedHeight,f.visibleRect?.width+'x'+f.visibleRect?.height,'colours '+n]);}output(f);}});}
+  configure(x){all.asked.push(x.codec);for(const hardwareAcceleration of ['prefer-software','prefer-hardware'])Real.isConfigSupported({...x,hardwareAcceleration}).then(r=>all.asked.push(hardwareAcceleration+' '+r.supported),()=>{});super.configure(x);}
+ };
 };
 const own=()=>phone.run(()=>{const v=document.querySelector('#film video');return {t:v.currentTime,size:v.videoWidth+'x'+v.videoHeight,paused:v.paused,said:document.querySelector('.s-room .mid')?.textContent||'',note:document.querySelector('#note').textContent};});
 /** Tells what happened to the film of the phone, and who stopped it. */
@@ -61,7 +69,7 @@ try{
  adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);phone=await pageOf(9334);await at('home');await until('the first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));await sleep(2000);
- await phone.run(watchSteps); await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
+ await phone.run(watchSteps);if(BY==='studio')await phone.run(watchEye); await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
  await tab('empty');await at('empty');await sleep(2500);shot('evening');await click('.s-empty [aria-label="خادم السهرة"]');await at('server');
  await fill('.s-server input[type=url]',cloud.url);await fill('.s-server input[type=password]','a'.repeat(64));await click('.s-server .main');report.refused=await until('the answer to a wrong key',()=>phone.run(()=>/غير صحيح/.test(document.querySelector('#note').textContent)&&document.querySelector('#note').textContent));
  await fill('.s-server input[type=password]',cloud.key);await click('.s-server .main');report.server=await until('the server',()=>phone.run(()=>document.querySelector('.s-server .state.is-good')?.textContent));await sleep(2500);shot('server');
@@ -99,5 +107,6 @@ try{
  report.problems=[...phone.problems,...guest.problems];if(report.problems.length||report.kept||!report.code||report.guest.moved<1||report.guestChannel.moved<1||!report.guest.sound)throw Error('not right');report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');report.page=await phone.run(()=>document.body.dataset.s+' '+document.querySelector('#note').textContent);report.problems=phone.problems;}catch{}}
 report.film_said??=await phone?.run(()=>globalThis.__film).catch(()=>null);
+report.eye=await phone?.run(()=>globalThis.__eye).catch(()=>null);
 report.slow=await phone?.run(()=>globalThis.__slow).catch(e=>e.message);
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();cloud?.close();for(const p of pages)p.kill();seller.close();shop?.close();home?.close();setTimeout(()=>process.exit(),500);
