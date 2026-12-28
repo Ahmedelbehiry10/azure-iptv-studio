@@ -20,6 +20,7 @@ public final class SaveService extends Service {
     /** `on`: Android was asked for the service. `up`: it has shown its notice. Stopped between the two, Android shuts the whole app. */
     private static boolean on, up;
     private PowerManager.WakeLock mind;
+    private android.net.wifi.WifiManager.WifiLock air;
 
     static synchronized void refresh(Context app, Saves of) {
         if (!of.busy()) {
@@ -59,6 +60,12 @@ public final class SaveService extends Service {
         if (mind == null) {
             mind = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "infinity:saves");
             mind.acquire(6 * 3600000L);
+            // Without this the Wi-Fi sleeps between pieces while the screen is dark, and the film crawls.
+            android.net.wifi.WifiManager wifi = getApplicationContext().getSystemService(android.net.wifi.WifiManager.class);
+            if (wifi != null) {
+                air = wifi.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "infinity:saves");
+                air.acquire();
+            }
         }
         if (what != null && REST.equals(what.getAction())) new Thread(of::rest).start();
         if (!of.busy()) stopSelf();
@@ -78,6 +85,7 @@ public final class SaveService extends Service {
             on = up = false;
         }
         if (mind != null && mind.isHeld()) mind.release();
+        if (air != null && air.isHeld()) air.release();
         super.onDestroy();
     }
 

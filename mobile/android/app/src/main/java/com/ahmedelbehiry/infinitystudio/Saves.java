@@ -34,7 +34,12 @@ final class Saves {
     private Consumer<String> ear;
     private Thread worker;
     private volatile String now = "";
-    private volatile HttpURLConnection open;
+    /** The lines that are open for the film that comes down now, the last ones of many. */
+    private final java.util.ArrayDeque<HttpURLConnection> open = new java.util.ArrayDeque<>();
+    /** How many lines a server bore, until the app is shut. */
+    private final Map<String, Integer> bore = new HashMap<>();
+    /** Whether a film of a subscription is being watched on this phone: it needs one of the lines. */
+    static volatile boolean watched;
     private long told;
 
     static synchronized Saves of(Context any) {
@@ -163,8 +168,36 @@ final class Saves {
     }
 
     private void cut(String id) {
-        HttpURLConnection line = open;
-        if (id.equals(now) && line != null) new Thread(line::disconnect).start();
+        if (!id.equals(now)) return;
+        List<HttpURLConnection> shut;
+        synchronized (open) {
+            shut = new ArrayList<>(open);
+            open.clear();
+        }
+        new Thread(() -> {
+            for (HttpURLConnection line : shut) line.disconnect();
+        }).start();
+    }
+
+    private HttpURLConnection opened(HttpURLConnection line) {
+        synchronized (open) {
+            open.add(line);
+            if (open.size() > 12) open.poll();
+        }
+        return line;
+    }
+
+    /** How many lines a film may have. A subscription of one line gets one, and what is watched meanwhile keeps its own. */
+    static int lanes(int lines, boolean watched) {
+        int n = lines <= 0 ? 3 : Math.min(4, lines);
+        return Math.max(1, watched ? n - 1 : n);
+    }
+
+    private static List<long[]> gaps(JSONObject s) {
+        List<long[]> out = new ArrayList<>();
+        JSONArray l = s.optJSONArray("left");
+        for (int i = 0; l != null && i + 1 < l.length(); i += 2) if (l.optLong(i + 1) > l.optLong(i)) out.add(new long[]{l.optLong(i), l.optLong(i + 1)});
+        return out;
     }
 
     private void keep() {
@@ -272,9 +305,7 @@ final class Saves {
         boolean all = new Pieces(folder(s), s.optInt("tall"), s.optLong("rate"), (address, more) -> {
             Map<String, String> say = new HashMap<>(headers);
             say.putAll(more);
-            HttpURLConnection line = Net.open(address, hosts, say, 30000);
-            open = line;
-            return line;
+            return opened(Net.open(address, hosts, say, 30000));
         }, new Pieces.Watch() {
             @Override
             public boolean goes() {
@@ -341,6 +372,86 @@ final class Saves {
         return ways.get(0);
     }
 
+    /** The film there is not the one that was begun: it comes from its beginning. */
+    private IOException anew(JSONObject s, File to) {
+        synchronized (this) {
+            s.remove("left");
+        }
+        return new IOException(to.delete() ? "server" : "full");
+    }
+
+    /** The least that is worth a line of its own. */
+    private static final long STEP = 8_000_000;
+
+    /** Brings a film of one file over as many lines as the subscription and its server bear. */
+    private String over(JSONObject s, File to, long size, List<long[]> left, HttpURLConnection line, InputStream in, int lines, String way, Map<String, String> headers, java.util.Set<String> hosts) throws IOException {
+        String id = s.optString("account");
+        int most;
+        synchronized (this) {
+            most = Math.min(lanes(lines, false), bore.getOrDefault(id, 9));
+        }
+        long[] since = {System.currentTimeMillis(), -1};
+        Lanes all = new Lanes(to, size, STEP, most, (from, end) -> {
+            Map<String, String> say = new HashMap<>(headers);
+            say.put("Range", "bytes=" + from + "-" + (end - 1));
+            return opened(Net.open(way, hosts, say, 30000));
+        }, new Lanes.Watch() {
+            @Override
+            public boolean goes() {
+                return running(s);
+            }
+
+            @Override
+            public int most() {
+                return lanes(lines, watched);
+            }
+
+            @Override
+            public void at(long got) {
+                long t = System.currentTimeMillis();
+                if (since[1] >= 0 && t - since[0] < 1000) return;
+                synchronized (Saves.this) {
+                    try {
+                        s.put("got", got);
+                        if (since[1] >= 0) s.put("speed", Math.max(0, got - since[1]) * 1000 / (t - since[0]));
+                    } catch (JSONException impossible) {
+                        throw new IllegalStateException(impossible);
+                    }
+                }
+                since[0] = t;
+                since[1] = got;
+                tell(false);
+            }
+
+            @Override
+            public void keep(List<long[]> gaps) {
+                JSONArray l = new JSONArray();
+                long missing = 0;
+                for (long[] g : gaps) {
+                    l.put(g[0]).put(g[1]);
+                    missing += g[1] - g[0];
+                }
+                synchronized (Saves.this) {
+                    try {
+                        s.put("got", size - missing);
+                        if (l.length() > 0) s.put("left", l);
+                        else s.remove("left");
+                    } catch (JSONException impossible) {
+                        throw new IllegalStateException(impossible);
+                    }
+                    if (Saves.this.all.contains(s)) Saves.this.keep();
+                }
+            }
+        });
+        try {
+            return all.bring(left, line, in) ? "" : "stopped";
+        } finally {
+            synchronized (this) {
+                if (all.bore() < most) bore.put(id, all.bore());
+            }
+        }
+    }
+
     /** Brings the rest of a film. What is there already is not asked for again. */
     private String fetch(JSONObject s) throws IOException {
         Map<String, String> headers = new HashMap<>();
@@ -349,26 +460,34 @@ final class Saves {
         String way = way(s, fresh, headers);
         File to = file(s);
         if (!home.isDirectory() && !home.mkdirs()) throw new IOException("full");
-        long had = to.length();
+        List<long[]> left;
+        synchronized (this) {
+            left = to.exists() && s.optLong("size") > 0 ? gaps(s) : new ArrayList<>();
+            if (left.isEmpty()) s.remove("left");
+        }
+        long had = left.isEmpty() ? to.length() : left.get(0)[0];
         if (had > 0) headers.put("Range", "bytes=" + had + "-");
-        HttpURLConnection line = Net.open(way, fresh.hosts(), headers, 30000);
-        open = line;
+        HttpURLConnection line = opened(Net.open(way, fresh.hosts(), headers, 30000));
         try {
             int status = line.getResponseCode();
-            if (status == 416 && had > 0 && had == s.optLong("size")) return "";
+            if (status == 416 && left.isEmpty() && had > 0 && had == s.optLong("size")) return "";
             if (status == 416) {
-                // The film there is not the one that was begun.
-                if (!to.delete()) throw new IOException("full");
-                throw new IOException("server");
+                throw anew(s, to);
             }
             if (status == 404 || status == 410) throw new IOException("gone");
             if (status == 401 || status == 403 || status == 429 || status == 456 || status == 458) throw new IOException("refused");
             if (status != 200 && status != 206) throw new IOException("server");
             if (status == 200) had = 0;
-            long left = line.getContentLengthLong(), size = left > 0 ? had + left : 0;
-            if (left > 0 && home.getUsableSpace() < left + 200_000_000L) throw new IOException("full");
+            long rest = line.getContentLengthLong(), size = rest > 0 ? had + rest : 0;
+            if (status == 206 && !left.isEmpty() && size != s.optLong("size")) throw anew(s, to);
+            if (rest > 0 && home.getUsableSpace() < rest + 200_000_000L) throw new IOException("full");
+            if (status == 200) left = new ArrayList<>();
             synchronized (this) {
-                s.put("size", size).put("got", had);
+                s.put("size", size);
+                if (left.isEmpty()) {
+                    s.put("got", had);
+                    s.remove("left");
+                }
             }
             byte[] part = new byte[131072];
             // Some servers give a list of pieces, whatever ending was asked for.
@@ -384,6 +503,19 @@ final class Saves {
                     Pieces.wipe(to);
                     return pieces(s, at, text, headers, fresh.hosts());
                 }
+            }
+            JSONObject account = fresh.find(s.optString("account"));
+            int lines = account == null ? 1 : account.optInt("lines");
+            if (!left.isEmpty() || size - had > 3 * STEP && lanes(lines, false) > 1) {
+                if (left.isEmpty()) {
+                    try (RandomAccessFile out = new RandomAccessFile(to, "rw")) {
+                        out.setLength(had);
+                        out.seek(had);
+                        out.write(part, 0, ready);
+                    }
+                    left.add(new long[]{had + ready, size});
+                }
+                return over(s, to, size, left, line, first, lines, way, headers, fresh.hosts());
             }
             long got = had, since = System.currentTimeMillis(), before = got;
             try (InputStream in = first; RandomAccessFile out = new RandomAccessFile(to, "rw")) {
@@ -423,8 +555,10 @@ final class Saves {
         } catch (JSONException impossible) {
             throw new IllegalStateException(impossible);
         } finally {
-            open = null;
             line.disconnect();
+            synchronized (open) {
+                open.clear();
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ import {lib,pic} from './library.js';
 import {entry} from './lists.js';
 import {watch} from './watch.js';
 import {helpSports} from './sports.js';
-import {openTitle,resume,playPart,openNow} from './pages.js';
+import {openTitle,resume,playPart,openNow,refresh} from './pages.js';
 import {orb} from './orb.js';
 import {el,button,round,sheet,closeSheet,note,icon,facts as pieces,opt,pick} from './ui.js';
 import {onTv} from './set.js';
@@ -13,6 +13,8 @@ import {talker} from './shared/talk.js';
 import {spots} from './shared/speech-script.js';
 import {appHands} from './shared/app-hands.js';
 import {sense} from './sense.js';
+import {orders} from './orders.js';
+import {setting} from './setting.js';
 import {genresOf} from './desktop/smart-search.mjs';
 import {tongue,say} from './tongue.js';
 import {loose,partAt} from './shared/loose.js';
@@ -122,12 +124,14 @@ async function run(step,_,stage=go=>go()){
  if(t==='details'){openRef=step.ref;into(row);return {ok:true};}
  if(t==='favorite'){if(row.type==='match')return {ok:false,error:'For a team or a competition use app with follow_sport.'};return {ok:true,in_favorites:lib.love(row)};}
  if(t==='player')return watch.act(step.player,step.value,step.text);
+ if(t==='setting')return setting(app,step.key,step.value,go=>stage(()=>setTimeout(go,1800)));
  if(t==='launcher')return frontDoor(step.door,go=>stage(()=>setTimeout(go,step.door.action==='turn_off'?2500:900)));
  if(t==='theme'){if(!step.look)return {ok:false,error:'Unknown look.'};if(onTv&&!['gold','day'].includes(step.look))return {ok:false,error:'On the television there are two looks: gold, which is black and gold for the night, and day, which is white and gold.'};app.dress(step.look);return {ok:true};}
  if(t==='page'){shrink();if(app.now()==='watch')watch.leave();app.go(PAGE[step.page]||step.page);return {ok:true};}
  if(['look','press','write'].includes(t)){shrink();await new Promise(ok=>setTimeout(ok,60));return t==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:t==='press'?hands.press(step.control,step.confirmed,step.text):hands.write(step.control,step.text);}
  if(t==='app'){
-  const a=step.action;if(a==='back'){if(!small)shrink();else app.back();return {ok:true};}if(a==='follow_sport'||a==='unfollow_sport')return helpSports.follow(step.text,a==='follow_sport');
+  const a=step.action;if(a==='refresh_library'){if(!lib.now)return {ok:false,error:'There is no subscription yet.'};void refresh();return {ok:true,note:'It goes on by itself.'};}if(a==='open_updates'){if(!app.renewal)return {ok:false,error:'Not on this device.'};shrink();void app.renewal.open();return {ok:true};}
+  if(a==='back'){if(!small&&shelf.length)shrink();else{shrink();app.back('page');}return {ok:true};}if(a==='follow_sport'||a==='unfollow_sport')return helpSports.follow(step.text,a==='follow_sport');
   if(a==='remind_match'||a==='forget_match'){const m=at(step.ref);return m?.type==='match'?helpSports.remind(m.match,a==='remind_match'):{ok:false,error:'There is no match with that number. Use matches first.'};}
   if(a==='download'||a==='share'){const r=at(step.ref);if(!r||r.type==='match')return {ok:false,error:'Name the title first with find, and give its ref.'};const [,s,e]=/(\d+)\D+(\d+)/.exec(step.text||'')||[];return app[a==='share'?'shareLink':a](r,+s||0,+e||0);}
   if(a==='follow'||a==='unfollow'){const r=at(step.ref);if(r?.k!=='series')return {ok:false,error:'Only a series can be followed.'};if(lib.now.kind!=='xtream')return {ok:false,error:'This subscription does not tell of new episodes.'};if(!!lib.follows(r)!==(a==='follow'))await lib.follow(r);return {ok:true,following:!!lib.follows(r)};}
@@ -195,21 +199,45 @@ async function type(words){
  words=words.trim();if(!words)return '';asked=true;hint='';byHand=false;caption(words,true);messages.push({role:'user',content:words});lastHeard=words;turns++;if(talk.type(words))return '';
  typing?.abort();const stop=typing=new AbortController(),me=busy={};now='thinking';paint();let told='';
  try{
+  // A plain order is done at once by the device itself, with or without Google.
+  const list=orders(words);if(list){const said=await obey(list);if(said!==null)return said;}
   if(!key)return await plain(words);
   for(let k=0;k<12;k++){
    const r=await ask('step',{messages,now:context(),speaker:speaker()});if(stop.signal.aborted||busy!==me)return '';
-   if(!r.ok)return told||await plain(words,r.reason);
+   if(!r.ok){if(told)return told;const got=await plain(words,r.reason);if(['limit','service','offline','denied','credit'].includes(r.reason)&&Date.now()-warned>30*60000){warned=Date.now();note(['limit','credit'].includes(r.reason)?'انتهت حصة Google حاليا. أواصل بفهم أبسط على الجهاز':why(r.reason));}return got;}
    const {step}=r;messages.push({role:'assistant',content:r.wrote});if(step.say){told=said.textContent=step.say;ball.level(.8);const hits=phone?[]:spots(step.say,names()),refs=[...new Set(hits.map(h=>h.ref))];refs.slice(0,5).forEach((ref,n)=>setTimeout(()=>{if(busy===me||!busy)if(!byHand&&on&&!small)bring(ref);},300+n*2300));}
    if(step.tool==='none')return told||await plain(words);const result=await run(step).catch(e=>({ok:false,error:String(e.message||e).slice(0,200)}));if(busy!==me)return '';messages.push({role:'user',content:'[app] '+JSON.stringify(result).slice(0,6000)});
-   if(step.tool==='end'||result.ok&&step.say&&(['play','details','page','player','favorite','theme','app'].includes(step.tool)&&step.player!=='status'||step.tool==='standings'&&step.view!=='read'))return told;
+   if(step.tool==='end'||result.ok&&step.say&&!step.more&&(['setting','launcher','play','details','page','player','favorite','theme','app'].includes(step.tool)&&step.player!=='status'&&step.key!=='state'&&step.door?.action!=='state'||step.tool==='standings'&&step.view!=='read'))return told;
   }return told;
  }finally{if(busy===me){busy=null;now='asleep';paint();}}
+}
+let warned=-1e9;
+/** The orders that the device understood by itself, one after the other. null when they fit nothing that is here, so that the model may try. */
+async function obey(list){
+ const tell=text=>{text=say(text);said.textContent=text;said.dir='auto';messages.push({role:'assistant',content:text});paint();return text;};const none=()=>list.length>1||!key?tell('غير متاح الآن'):null;let word='حسنا';
+ for(const o of list){
+  let r={ok:true};
+  if(o.tool==='player'){if(!watch.on){if(!['louder','quieter','mute','unmute','volume'].includes(o.player))return tell('لا شيء يعمل الآن');const now=await shell.level('sound',0).catch(()=>null);if(now===null)return tell('غير متاح الآن');await shell.level('sound',{louder:.15,quieter:-.15,mute:-1,unmute:.4}[o.player]??o.value/100-now);}
+   else{r=await watch.act(o.player,o.value,o.text);if(!r.ok&&o.player==='captions'&&o.text==='any'&&r.there_are?.length)r=await watch.act('captions',0,String(r.there_are[0]));if(!r.ok&&r.there_are)return tell('غير متوفر في هذه النسخة');}word=DID[o.player]||'حسنا';}
+  else if(o.tool==='setting'){r=await run({...o});if(r.permission)return tell('يلزم إذن من التلفاز مرة واحدة');word=o.key==='sleep_timer'?+o.value?'سيتوقف التلفاز في الموعد':'ألغيت المؤقت':'غيرت الإعداد';}
+  else if(o.tool==='theme'){r=await run({tool:'theme',look:!onTv&&o.look==='gold'&&document.documentElement.dataset.look==='gold'?'cinema':o.look});word='غيرت المظهر';}
+  else if(o.tool==='launch'){if(!onTv)return null;r=await frontDoor({action:'open_app',app:o.app},go=>setTimeout(go,900));if(!r.ok)return list.length>1?none():null;}
+  else if(o.tool==='launcher'){r=await run(o);word='إلى اللقاء';}
+  else if(o.tool==='turn'){if(shelf.length&&!small)r=await run({tool:'cards',move:o.move});else if(watch.on)r=await watch.act(o.move);else return none();}
+  else if(o.tool==='love'){const row=at(0)||watch.row;if(!row||row.type==='match')return none();if(!!lib.loves(row)!==o.on)lib.love(row);word=o.on?'أضفته إلى المفضلة':'أزلته من المفضلة';if(shelf.length)light(lit);}
+  else if(o.tool==='play'||o.tool==='details'){const row=o.nth?shelf[o.nth-1]?.row:at(0);if(!row)return none();r=o.tool==='play'?await play(row):(into(row),{ok:true});if(r.choice_needed)return tell('اختر القناة من صفحة المباراة');word=o.tool==='play'?'حالا':'حسنا';}
+  else if(o.tool==='episode'){let row=at(0);if(o.name)row=(await lib.seek({type:'series',titles:[o.name],people:[],genres:[],from:0,to:0,rating:0,sort:''}).catch(()=>null))?.rows[0];if(row?.k!=='series')return none();r=await play(row,o.season||(watch.on&&watch.row?.i===row.i?watch.seen?.ep?.s||0:0),o.episode);if(r.choice_needed)return tell('في أي موسم؟ اذكر رقم الموسم مع الحلقة');if(!r.ok)return tell('هذه الحلقة غير موجودة');word='حالا';}
+  else if(o.tool==='leave'){if(!small&&shelf.length){shelf=[];paint();}else{shrink();app.back('page');}}
+  else r=await run({...o,ref:0});
+  if(!r?.ok)return list.length>1?tell('غير متاح الآن'):r?.error&&/only one subscription/i.test(r.error)?tell('لديك اشتراك واحد فقط'):key?null:tell('غير متاح الآن');
+ }
+ return tell(word);
 }
 let said_=0;const any=(...x)=>x[said_++%x.length];
 const COUNT=n=>n===1?'وجدت نتيجة واحدة':n===2?'وجدت نتيجتين':n<11?`وجدت ${n}`:`وجدت ${n} عمل`,DID={pause:'أوقفته',resume:'تابعنا',forward:'قدمت قليلا',back:'رجعت قليلا',louder:'رفعت الصوت',quieter:'خفضت الصوت',next:'الحلقة التالية',close:'أغلقته'};
 /** Without the model the phone finds out by itself what was meant, does it, and says so. */
 async function plain(words,reason=''){
- const tell=text=>{text=say(text);said.textContent=text;said.dir='auto';messages.push({role:'assistant',content:text});paint();return text;},put=(rows,text)=>{show(keep(rows));return tell(text);};
+ const turn=turns,late=()=>turn!==turns,tell=text=>{if(late())return '';text=say(text);said.textContent=text;said.dir='auto';messages.push({role:'assistant',content:text});paint();return text;},put=(rows,text)=>{if(late())return '';show(keep(rows));return tell(text);};
  try{
   if(voting){const w=words.trim();if(/^(?:ا?بد[أا]|يلا ابدأ|start)(?:\s+(?:ال)?تصويت|\s+the vote|\s+vote)?$/i.test(w)){const r=await choices('vote_start',{});return tell(r.ok?'بدأ التصويت':'يلزم خياران على الأقل');}if(shelf.length&&/^(?:ضيف|ضيفه|ضيفها|حطه|حطها|اختاره|ده|add|add it)(?:\s+(?:ده|دي|للتصويت))?$/i.test(w)){const ok=app.vote.add(shelf[lit].row);light(lit);paint();return tell(ok?'أضفته إلى التصويت':'الحد الأقصى للتصويت خمسة خيارات');}}
   const t=helpSports.askedTable(words);if(t){const r=await helpSports.standings(t);if(r.ok){shrink();return tell(`هذا ${t.view==='tree'?'مخطط':'ترتيب'} ${r.competition}`);}return tell('لم أجد جدولا بهذا الاسم. اذكر اسم البطولة كاملا');}
@@ -227,6 +255,7 @@ async function plain(words,reason=''){
   // A word that was taken for a filler may belong to the name: "What We Do", "Something New".
   if(!r&&!near&&w.whole&&w.whole!==w.words){const got=await lib.seek({...w.find,type:'all',titles:[w.whole]}).catch(()=>null);if(got?.rows.length)got.near?near=got:r=got;}
   const close=!r&&!!near;r||=near;if(!r?.rows.length){shelf=[];return tell(w.words?`بحثت عن «${w.words}» ولم أجده في اشتراكك. هل نجرب اسما آخر؟`:'لم أجد شيئا بهذا الوصف. هل نعدل الطلب؟');}
+  if(late())return '';
   if(w.play&&!close&&(r.rows.length===1||w.as[0]==='titles')){await play(r.rows[0]);return tell(`حالا! أشغل ${r.rows[0].t}`);}
   return put(r.rows.slice(0,20),close?`لم أجد «${w.words}» تماما. هل تقصد أحد هذه؟`:r.rows.length===1?`وجدته: ${r.rows[0].t}`:`${COUNT(Math.max(r.total,r.rows.length))}، وأولها ${r.rows[0].t}`);
  }catch{return tell('حدث خطأ أثناء البحث. أعد طلبك من فضلك');}

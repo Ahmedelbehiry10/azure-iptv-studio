@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  */
 final class Pieces {
     static final String LIST = "index.m3u8";
-    private static final int MOST = 8_000_000;
+    private static final int MOST = 8_000_000, LANES = 6;
     private static final Pattern PAIR = Pattern.compile("([A-Z0-9-]+)=(\"[^\"]*\"|[^\",]*)");
 
     interface Way {
@@ -364,6 +364,7 @@ final class Pieces {
         int still = 0;
         for (int i = 0, x = 0; ; ) {
             for (; x < t.extras.size(); x++) if (!piece(t.extras.get(x))) return false;
+            many(t.parts.subList(i, t.parts.size()));
             for (; i < t.parts.size(); i++) if (!piece(t.parts.get(i))) return false;
             if (t.ended) return true;
             // A film without an end in its list is still being made by the server. When nothing more comes, that was all of it.
@@ -389,6 +390,42 @@ final class Pieces {
         }
     }
 
+    /** Several pieces at once, as every player asks for them. What did not come is left to be asked for one by one, and a server that bears less gets less. */
+    private void many(List<Part> parts) throws IOException {
+        List<Part> left = new ArrayList<>();
+        for (int lanes = LANES; lanes > 1; ) {
+            left.clear();
+            for (Part p : parts) if (!file(p).exists()) left.add(p);
+            if (left.size() < 4 || !watch.goes()) return;
+            java.util.concurrent.atomic.AtomicInteger next = new java.util.concurrent.atomic.AtomicInteger(), came = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+            List<Thread> all = new ArrayList<>();
+            for (int k = 0; k < Math.min(lanes, left.size()); k++) {
+                Thread one = new Thread(() -> {
+                    for (int n; !stop.get() && (n = next.getAndIncrement()) < left.size(); ) try {
+                        if (!one(left.get(n))) stop.set(true);
+                        else came.incrementAndGet();
+                    } catch (IOException | RuntimeException refused) {
+                        stop.set(true);
+                    }
+                }, "saves-piece");
+                all.add(one);
+                one.start();
+            }
+            try {
+                for (Thread one : all) one.join();
+            } catch (InterruptedException stopped) {
+                stop.set(true);
+                Thread.currentThread().interrupt();
+                throw new IOException("line");
+            }
+            if (stop.get()) {
+                if (came.get() < lanes * 4) lanes /= 2;
+                if (watch.goes()) rest(500);
+            }
+        }
+    }
+
     private boolean piece(Part p) throws IOException {
         if (file(p).exists()) return watch.goes();
         for (int k = 0; ; k++) try {
@@ -405,8 +442,9 @@ final class Pieces {
         Map<String, String> more = new LinkedHashMap<>();
         if (p.count >= 0) more.put("Range", "bytes=" + p.from + "-" + (p.from + p.count - 1));
         HttpURLConnection line = open(p.address, more);
-        File next = new File(home, "next");
-        long came = 0, before = got;
+        File next = new File(home, p.name + ".new");
+        long came = 0;
+        boolean all = false;
         try (InputStream in = line.getInputStream(); FileOutputStream out = new FileOutputStream(next)) {
             boolean cut = p.count >= 0 && line.getResponseCode() == 200;
             long skip = cut ? p.from : 0, want = p.count >= 0 ? p.count : line.getContentLengthLong();
@@ -418,22 +456,28 @@ final class Pieces {
                 int take = (int) (p.count >= 0 ? Math.min(n - at, p.count - came) : n - at);
                 out.write(b, at, take);
                 came += take;
-                got += take;
-                tell(false);
+                count(take, 0);
             }
             if (want >= 0 && came < want) throw new IOException("line");
             if (came == 0) throw new IOException("server");
+            all = true;
         } catch (IOException e) {
-            got = before;
+            count(-came, 0);
             if (watch.room() < 1_000_000L) throw new IOException("full");
             throw e;
         } finally {
-            line.disconnect();
+            // A line that gave all of its piece is used again for the next one.
+            if (!all) line.disconnect();
         }
         Files.move(next.toPath(), file(p).toPath(), StandardCopyOption.REPLACE_EXISTING);
-        done += p.seconds;
-        tell(false);
+        count(0, p.seconds);
         return true;
+    }
+
+    private synchronized void count(long bytes, double seconds) {
+        got += bytes;
+        done += seconds;
+        tell(false);
     }
 
     /** The addresses of pieces live for a short while. One that is refused is asked for again through a new list. */
@@ -465,7 +509,7 @@ final class Pieces {
         Files.move(next.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
     }
 
-    private void tell(boolean surely) {
+    private synchronized void tell(boolean surely) {
         long t = System.currentTimeMillis();
         if (!surely && t - told < 900) return;
         told = t;

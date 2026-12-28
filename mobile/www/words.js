@@ -233,6 +233,20 @@ export const WORDS=`
 لا عليك، المهم أن تستمتع|No worries, just enjoy it|Pas de souci, profites-en bien|Tranquillo, basta che ti diverta|Tranquilo, tú disfruta
 أعرف مكتبتك كلها. اذكر فيلما أو ممثلا أو نوعا أو مباراة اليوم، واترك الباقي لي|I look after the whole library here. Name a film, an actor, a genre or today's match, and leave the rest to me|Je m'occupe de toute la vidéothèque. Dis-moi un film, un acteur, un genre ou le match du jour, et je fais le reste|Mi occupo io di tutta la videoteca. Dimmi un film, un attore, un genere o la partita di oggi, al resto penso io|Yo cuido toda la videoteca. Dime una película, un actor, un género o el partido de hoy, y déjame el resto
 لا شيء يعمل الآن|Nothing is playing|Rien en lecture|Niente in riproduzione|No hay nada en marcha
+انتهت حصة Google حاليا. أواصل بفهم أبسط على الجهاز|Google's free share is used up for now. I go on with a simpler understanding on this device|Le quota gratuit de Google est épuisé pour l'instant. Je continue avec une compréhension plus simple sur l'appareil|La quota gratuita di Google è finita per ora. Continuo con una comprensione più semplice sul dispositivo|La cuota gratuita de Google se agotó por ahora. Sigo con una comprensión más sencilla en el dispositivo
+غير متوفر في هذه النسخة|Not in this copy|Absent de cette version|Non presente in questa versione|No está en esta versión
+سيتوقف التلفاز في الموعد|The television will turn off on time|Le téléviseur s'éteindra à l'heure|Il televisore si spegnerà all'ora scelta|El televisor se apagará a la hora elegida
+ألغيت المؤقت|Timer cancelled|Minuteur annulé|Timer annullato|Temporizador cancelado
+غيرت الإعداد|Setting changed|Réglage modifié|Impostazione cambiata|Ajuste cambiado
+غيرت المظهر|Look changed|Apparence modifiée|Aspetto cambiato|Aspecto cambiado
+إلى اللقاء|Goodbye|Au revoir|Arrivederci|Hasta luego
+أضفته إلى المفضلة|Added to favorites|Ajouté aux favoris|Aggiunto ai preferiti|Añadido a favoritos
+أزلته من المفضلة|Removed from favorites|Retiré des favoris|Rimosso dai preferiti|Quitado de favoritos
+حالا|Right away|Tout de suite|Subito|Enseguida
+في أي موسم؟ اذكر رقم الموسم مع الحلقة|Which season? Say its number with the episode|Quelle saison ? Dites son numéro avec l'épisode|Quale stagione? Di' il numero con l'episodio|¿Qué temporada? Di su número con el episodio
+هذه الحلقة غير موجودة|This episode is not here|Cet épisode n'est pas là|Questo episodio non c'è|Este episodio no está
+لديك اشتراك واحد فقط|You have only one subscription|Vous n'avez qu'un abonnement|Hai un solo abbonamento|Solo tienes una suscripción
+اضغط مطولا على الحلقة لإضافتها إلى قائمة|Hold an episode to add it to a list|Maintenez un épisode pour l'ajouter à une liste|Tieni premuto un episodio per aggiungerlo a una lista|Mantén pulsado un episodio para añadirlo a una lista
 حسنا|Sure|D'accord|Va bene|Claro
 هذه آخر الأعمال التي كنت تشاهدها|What you watched last|Vos dernières lectures|Le ultime cose viste|Lo último que viste
 لم تبدأ شيئا لتتابعه بعد|Nothing to continue yet|Rien à reprendre pour l'instant|Ancora niente da riprendere|Aún no hay nada que continuar

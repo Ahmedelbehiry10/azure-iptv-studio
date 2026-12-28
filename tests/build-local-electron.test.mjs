@@ -24,10 +24,10 @@ test('clean Windows build uses unique release directory and refuses an old runni
   assert.match(builder, /call node scripts\\verify-local-electron\.cjs/);
   assert.match(builder, /rmdir \/s \/q "dist\\win-unpacked"/);
   assert.match(builder, /call npm run build:win:dir/);
-  assert.match(builder, /rename "dist\\win-unpacked" "AZURE_6\.6\.0_PORTABLE"/);
+  assert.match(builder, /rename "dist\\win-unpacked" "AZURE_6\.7\.0_PORTABLE"/);
   assert.match(builder, /call node scripts\\verify-packaged-azure\.cjs/);
   assert.match(builder, /scripts\\package-windows-zip\.ps1/);
   assert.match(builder, /if \/I "%AZURE_SKIP_INSTALLER%"=="1" goto success/);
   assert.match(portable, /set "AZURE_SKIP_INSTALLER=1"/);
-  assert.match(read('scripts/package-windows-zip.ps1'), /Infinity Studio 6\.6\.0 PORTABLE\.zip/);
+  assert.match(read('scripts/package-windows-zip.ps1'), /Infinity Studio 6\.7\.0 PORTABLE\.zip/);
 });

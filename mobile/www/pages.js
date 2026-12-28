@@ -9,6 +9,7 @@ import {putAway} from './lists.js';
 import {send} from './share.js';
 import {tongue,say,joined} from './tongue.js';
 import {onTv} from './set.js';
+import {deck} from './deck.js';
 import {resumes} from './choices.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon,facts as pieces,opt} from './ui.js';
 const WHY={refused:'رفض الخادم الاسم أو كلمة المرور',expired:'انتهت مدة هذا الاشتراك. جدده لدى مزود الخدمة',address:'هذا العنوان غير صحيح',list:'هذا الرابط ليس قائمة M3U',server:'استجابة الخادم غير مفهومة. راجع العنوان',line:'تعذر الوصول إلى الخادم. تحقق من الإنترنت والعنوان',keep:'تعذر حفظ الاشتراك على الهاتف'};
@@ -39,8 +40,8 @@ function card(r){
 }
 /** A film that was begun, as a wide picture with its line. */
 function begun(s){
- const r=s.row,b=el('button','begun');b.type='button';b.row=r;const a=art(r,480),p=el('i','past-line');p.style.setProperty('--at',(s.done?0:s.t/s.d*100)+'%');a.append(p,Object.assign(el('span','go'),{innerHTML:icon('play')}));
- const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)}، الحلقة ${count(s.ep.e)}`:`متبقي ${count(left)} دقيقة`));
+ const r=s.row,b=el('button','begun');b.type='button';b.row=r;const a=art(r,onTv?160:480),p=el('i','past-line');p.style.setProperty('--at',(s.done?0:s.t/s.d*100)+'%');a.append(p,Object.assign(el('span','go'),{innerHTML:icon('play')}));
+ const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)}، الحلقة ${count(s.ep.e)}`:`متبقي ${count(left)} دقيقة`));if(onTv)b.append(p);
  b.onclick=()=>{beside(b);resume(r);};let held;const drop=()=>clearTimeout(held);b.onpointerdown=()=>{held=setTimeout(()=>{sheet(r.t,box=>box.append(button('row','التفاصيل','',()=>{closeSheet();openTitle(r,a);}),button('row is-bad','إزالة من «متابعة»','',()=>{lib.unmark(r);closeSheet();paintHome();})));},520);};b.onpointerup=b.onpointercancel=b.onpointerleave=drop;b.oncontextmenu=e=>e.preventDefault();return b;
 }
 function channelFace(r){const b=el('button','chan-face');b.type='button';b.append(art(r,160),el('small','',r.t));b.onclick=()=>{app.go('live');tune(r);};return b;}
@@ -50,9 +51,9 @@ const ways=(...rows)=>{const w=el('div','ways');for(const [i,t,s,go] of rows){co
 const top=()=>{const b=app.bar(app.logo(),el('span','ends'));b.lastChild.append(...(onTv?[]:[round('far','التحكم بالتلفاز',()=>app.go('remote'))]),round('find','ابحث',()=>app.go('find')),app.myFace());return b;};
 
 /* ---- the first page ---- */
-let lead=[],shown=0,turning=0,reading={},front=null;
+let lead=[],shown=0,turning=0,reading={},front=null;const stand=onTv?deck():null;
 /** On a television the head of the first page tells of the card that is lit. */
-export const headline=r=>{if(front&&app.now()==='home')front(r);};
+export const headline=(r,card)=>{if(front&&app.now()==='home')front(r,card);};
 export async function paintHome(){
  const s=S.home;clearInterval(turning);
  if(!lib.now){const low=el('div','start');low.append(el('h1','','لا يوجد اشتراك بعد'),el('p','soft','ستظهر أفلامك ومسلسلاتك وقنواتك هنا بعد إضافته'),ways(...(onTv?[['phone','ربط الهاتف','لينقل اشتراكك وإعداداتك تلقائيا',()=>app.pair()]]:[]),['link','إضافة اشتراك','رابط، أو اسم وكلمة مرور',()=>app.go('join')],['seat','لدي دعوة سهرة','المشاهدة مع الأصدقاء',()=>app.go('empty')]));s.replaceChildren(top(),low,el('div','dock-gap'));app.poster('');return;}
@@ -70,7 +71,7 @@ export async function paintHome(){
  const mine=[...lib.loved('movie'),...lib.loved('series')];if(mine.length)scroll.append(rail('قائمتك',mine.slice(0,20).map(card)));
  const games=el('div');scroll.append(games);todayRail().then(cards=>{if(cards)games.append(rail('مبارياتك',cards,()=>app.go('sports')));}).catch(()=>{});
  for(const x of f.shelves)scroll.append(rail(x.name,x.rows.map(card),()=>{asks[x.type]={cat:x.ask.cat||'',sort:x.ask.sort||'new'};app.go(x.type==='movie'?'movies':'series');}));
- scroll.append(el('div','dock-gap'));if(onTv){const stack=el('div','stack');stack.append(...[...scroll.children].filter(x=>x!==hero));scroll.append(stack);}const old=s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(...(onTv?[hero]:[]),scroll,top());scroll.scrollTop=old;
+ scroll.append(el('div','dock-gap'));if(onTv){const stack=el('div','stack');stack.append(...[...scroll.children].filter(x=>x!==hero));scroll.append(stack);}const old=s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(...(onTv?[stand.glow,stand.box,hero]:[]),scroll,...(onTv?[]:[top()]));scroll.scrollTop=old;
  const move=()=>{if(!onTv)document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));s.classList.toggle('is-down',scroll.scrollTop>80);};scroll.onscroll=()=>requestAnimationFrame(move);move();
  if(!lead.length){hero.classList.add('is-empty');return;}
  const paint=(r=lead[shown])=>{
@@ -79,13 +80,15 @@ export async function paintHome(){
   act.append(button('main',r.k==='movie'?lib.seen(r)&&!lib.seen(r).done?'متابعة':'تشغيل':'فتح المسلسل','',()=>r.k==='movie'?resume(r):openTitle(r)),heart,round('info','التفاصيل',()=>openTitle(r)));
   const dots=el('div','dots');lead.forEach((_,k)=>dots.append(Object.assign(el('i'),{className:k===shown?'is-on':''})));
   const kick=pieces(el('p','soft kick'),[r.k==='movie'?'فيلم':'مسلسل',r.y,star(r.r)]),told=el('p','told');told.dir='auto';box.append(h,kick,...(onTv?[told]:[]),act,dots);hero.replaceChildren(box);if(!onTv&&app.now()==='home')app.poster(pic(r.l,720));
-  if(onTv){clearTimeout(telling);telling=setTimeout(async()=>{/* One picture for a film, the wide one where there is one: each change of it is a change of the whole screen. */const hang=src=>{if(box.isConnected&&app.now()==='home')app.poster(src);},late=setTimeout(()=>hang(pic(r.l,720)),1500),a=await known(r);clearTimeout(late);hang(a?.wide?pic(a.wide,1280):pic(r.l,720));if(!a||!box.isConnected)return;told.textContent=a.plot||'';pieces(kick,[r.y||a.year,star(r.r||a.rating||0),a.minutes?`${count(a.minutes)} دقيقة`:'',...(a.genre||[]).slice(0,2)]);},300);}
+  if(onTv){
+   // What stands behind the poster is what comes next in its row.
+   stand.show([r,...behind.filter(x=>x!==r&&x.l&&x.k!=='live')].slice(0,3));clearTimeout(telling);telling=setTimeout(async()=>{stand.light(r);const a=await known(r);if(!a||!box.isConnected)return;told.textContent=a.plot||'';pieces(kick,[star(r.r||a.rating||0),r.y||a.year,a.minutes?`${count(a.minutes)} دقيقة`:'',...(a.genre||[]).slice(0,2)]);},300);}
  };
- let telling=0;let coming=0;front=r=>{clearTimeout(coming);if(r.k!=='live'&&hero.of!==r)coming=setTimeout(()=>{hero.of=r;paint(r);},onTv?190:130);};const step=d=>{shown=(shown+d+lead.length)%lead.length;paint();};paint();
+ let telling=0,coming=0;var behind=lead;front=(r,card)=>{clearTimeout(coming);if(r.k!=='live'&&hero.of!==r)coming=setTimeout(()=>{hero.of=r;if(card?.parentNode){behind=[];for(let c=card.nextElementSibling;c&&behind.length<2;c=c.nextElementSibling)if(c.row)behind.push(c.row);for(let c=card.parentNode.firstElementChild;c&&c!==card&&behind.length<2;c=c.nextElementSibling)if(c.row)behind.push(c.row);}paint(r);},onTv?230:130);};const step=d=>{shown=(shown+d+lead.length)%lead.length;paint();};paint();
  const start=()=>{clearInterval(turning);turning=setInterval(()=>{if(!onTv&&app.now()==='home'&&!document.hidden&&scroll.scrollTop<60&&!document.querySelector('.back')&&!calm.matches)step(1);},9000);};start();
  let x=null,y=0;hero.onpointerdown=e=>{x=e.clientX;y=e.clientY;};hero.onpointerup=e=>{if(x!==null&&Math.abs(e.clientX-x)>50&&Math.abs(e.clientX-x)>Math.abs(e.clientY-y)*1.5){step(e.clientX>x?1:-1);start();}x=null;};hero.onpointercancel=()=>{x=null;};
 }
-export const showLead=()=>{if(onTv&&lib.full&&S.home.querySelector('.hero')?.of){const h=S.home.querySelector('.hero'),r=h.of;h.of=null;return headline(r);}if(lib.full&&lead[shown])app.poster(pic(lead[shown].l,720));else app.poster('');};
+export const showLead=()=>{if(onTv)return app.poster('');if(lib.full&&lead[shown])app.poster(pic(lead[shown].l,720));else app.poster('');};
 
 /** What the server tells of a title, asked once while the light goes over the cards. */
 const facts_=new Map();export function known(r){const k=lib.key(r);if(!facts_.has(k)){if(facts_.size>80)facts_.clear();facts_.set(k,lib.about(r).catch(()=>null));}return facts_.get(k);}
@@ -109,7 +112,7 @@ const empty=s=>{const low=el('div','start');low.append(el('h1','',lib.now?'لا 
 export async function paintShelf(type){
  const s=S[type==='movie'?'movies':'series'],ask=asks[type];if(!lib.sizes[type])return empty(s);
  const cats=await lib.cats(type);if(ask.cat&&!cats.some(c=>c.id===ask.cat))ask.cat='';
- const head=app.bar(el('h1','',NAMES[type]),el('span','ends'));head.lastChild.append(round('sort','الترتيب',()=>sheet('الترتيب',box=>box.append(choice('الترتيب حسب',SORTS,ask.sort,v=>{ask.sort=v;closeSheet();paintShelf(type);})))),round('find','ابحث',()=>app.go('find')));
+ const head=app.bar(el('h1','',NAMES[type]),el('span','ends'));head.lastChild.append(round('sort','الترتيب',()=>sheet('الترتيب',box=>box.append(choice('الترتيب حسب',SORTS,ask.sort,v=>{ask.sort=v;closeSheet();paintShelf(type);})))),...(onTv?[]:[round('find','ابحث',()=>app.go('find'))]));
  const scroll=el('div','scroll'),grid=el('div','grid');scroll.append(grid);
  s.replaceChildren(scroll,(()=>{const h=el('div','head-glass');h.append(head,chips(cats,ask.cat,id=>{ask.cat=id;paintShelf(type);}));return h;})());
  await endless(scroll,grid,from=>lib.list(type,{...ask,from,n:60}),card);scroll.append(el('div','dock-gap'));
@@ -143,7 +146,7 @@ async function paintStage(){
 export async function paintLive(){
  const s=S.live;if(!lib.sizes.live)return empty(s);
  const cats=await lib.cats('live'),mine=lib.loved('live');if(liveAsk.cat==='♥'&&!mine.length||liveAsk.cat&&liveAsk.cat!=='♥'&&!cats.some(c=>c.id===liveAsk.cat))liveAsk.cat='';
- const head=app.bar(el('h1','','القنوات'),el('span','ends'));head.lastChild.append(round('find','ابحث',()=>app.go('find')));
+ const head=app.bar(el('h1','','القنوات'),el('span','ends'));if(!onTv)head.lastChild.append(round('find','ابحث',()=>app.go('find')));
  const tv=el('div','tv');tv.dataset.say=say('اختر قناة');const hole=el('button','tv-hole');hole.type='button';hole.setAttribute('aria-label','ملء الشاشة');hole.onclick=()=>watch.full();hole.innerHTML='<i class="spin"></i>'+icon('full');const line=el('div','tv-line');line.append(el('span','tv-said'),round('close','إغلاق القناة',()=>{watch.stop();paintStage();for(const x of s.querySelectorAll('.chan.is-on'))x.classList.remove('is-on');},''));tv.append(hole,line);
  const scroll=el('div','scroll'),list=el('div','chans'),side=el('div','side');scroll.append(list);side.append(head,tv,chips(cats,liveAsk.cat,id=>{liveAsk.cat=id;paintLive();},[['','الكل'],...(mine.length?[['♥','قنواتك']]:[])]));s.replaceChildren(side,scroll);
  order=[];await endless(scroll,list,async from=>{const r=liveAsk.cat==='♥'?{total:mine.length,rows:from?[]:mine}:await lib.list('live',{cat:liveAsk.cat,from,n:60});order.push(...r.rows);return r;},chanRow);scroll.append(el('div','dock-gap'));paintStage();
@@ -223,7 +226,7 @@ export async function paintTitle(fresh=true){
     const b=el('button','ep');b.type='button';const p=eps[x.i]||0,t=el('span'),name=episodeName(x,r.n),n=el('strong','',`الحلقة ${count(x.e)}`),m=el('small','',joined([name,x.m?`${count(x.m)} د`:'']));m.dir='auto';const mark=more.episodes?.[x.s+':'+x.e];if(mark)n.append(el('em','','★ '+mark.toFixed(1)));if(news.has(x.i))n.append(el('i','fresh','جديدة'));t.append(n,m);const a=art({l:x.l||r.l,t:String(x.e)},240);if(p){const l=el('i','past-line');l.style.setProperty('--at',p*100+'%');a.append(l);}a.append(Object.assign(el('span','go'),{innerHTML:icon(p===1?'check':'play')}));b.append(a,t);b.classList.toggle('is-now',x.i===now);b.classList.toggle('is-done',p===1);b.onclick=()=>playShow(r,title.a.seasons,x);const box=el('div','ep-box');if(onTv){/* From the sofa a card is one step. What else can be done with it opens when OK is held. */b.onpointerdown=e=>{if(!e.isTrusted)sheet(name||`الحلقة ${count(x.e)}`,s=>{const k=saveKey(r,x,'');s.append(button('main','تشغيل','',()=>{closeSheet();b.click();}),button('row',k.getAttribute('aria-label'),'down',()=>{closeSheet();k.click();}),button('row','إضافة الحلقة إلى قائمة','list',()=>{closeSheet();setTimeout(()=>putAway(r,x),320);}));});};box.append(b);return box;}
     box.append(b,saveKey(r,x,'ep-more'),round('list','إضافة الحلقة إلى قائمة أو إرسالها',()=>putAway(r,x,()=>send(r,x)),'ep-more'));return box;}));};
    if(a.seasons.length>1)for(const x of a.seasons){const c=button('chip',`الموسم ${count(x.n)}`,'',()=>{title.season=x.n;for(const y of line.children)y.setAttribute('aria-checked',String(y===c));draw();});c.setAttribute('role','radio');c.setAttribute('aria-checked',String(x.n===season));line.append(c);}
-   rest.append(el('h2','',a.seasons.length>1?'المواسم':'الحلقات'),...(a.seasons.length>1?[line]:[]),...(onTv?[el('p','soft hold-word','اضغط مطولا على الحلقة لتنزيلها أو إضافتها إلى قائمة')]:[]),list);draw();more.redraw=draw;
+   rest.append(el('h2','',a.seasons.length>1?'المواسم':'الحلقات'),...(a.seasons.length>1?[line]:[]),...(onTv?[el('p','soft hold-word','اضغط مطولا على الحلقة لإضافتها إلى قائمة')]:[]),list);draw();more.redraw=draw;
   }
  }
  rest.append(head,faces);actors();

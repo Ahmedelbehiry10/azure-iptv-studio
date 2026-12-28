@@ -98,10 +98,11 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
     const r=await call(url,{headers},15000),data=await body(r);if(!r.ok)throw new AiError(keyReason(r.status,data));
     const ids=read(data||{});lists.set(who,{ids,until:clock()+3600000});return ids;
   }
-  async function askGemini({key,quality,instructions,input,schema,flat,signal}){
+  async function askGemini({key,quality,skip=[],instructions,input,schema,flat,signal}){
     const headers={'x-goog-api-key':key,'Content-Type':'application/json'};
-    const model=chooseGemini(await listed('gemini',gemini+'/models?pageSize=1000',headers,d=>(d.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>String(m.name).replace(/^models\//,''))),quality);if(!model)throw new AiError('none-listed');
-    for(const thinking of dropped.has('thinking:'+model)?[false]:[true,false]){
+    const model=chooseGemini((await listed('gemini',gemini+'/models?pageSize=1000',headers,d=>(d.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>String(m.name).replace(/^models\//,'')))).filter(id=>!skip.includes(id)),quality);if(!model)throw new AiError('none-listed');
+    // Which model it was, for a caller that goes on with another one.
+    try{for(const thinking of dropped.has('thinking:'+model)?[false]:[true,false]){
       const r=await call(gemini+'/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers,body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:input.map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),
         generationConfig:{responseMimeType:'application/json',responseJsonSchema:schema,maxOutputTokens:8000,...(thinking?{thinkingConfig:{thinkingLevel:'LOW'}}:{})}})},45000,signal),data=await body(r);
       if(r.ok){
@@ -111,7 +112,7 @@ export function aiClient({fetchImpl=fetch,api=API,local=LOCAL,gemini=GEMINI,clau
       const why=keyReason(r.status,data);if(flat&&r.status===400&&why==='service'&&/schema/i.test(JSON.stringify(data)))throw new AiError('schema');
       if(thinking&&r.status===400&&why==='service'){dropped.add('thinking:'+model);continue;}
       throw new AiError(why);
-    }
+    }}catch(e){if(e&&typeof e==='object')e.model||=model;throw e;}
   }
   async function askClaude({key,quality,instructions,input,schema,flat,signal}){
     const headers={'x-api-key':key,'anthropic-version':'2026-10-21','Content-Type':'application/json'};

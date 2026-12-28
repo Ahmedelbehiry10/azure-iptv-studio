@@ -180,6 +180,7 @@ final class Player implements androidx.media3.common.Player.Listener {
         main.removeCallbacksAndMessages(null);
         turn++;
         if (exo == null) return;
+        Saves.watched = false;
         exo.release();
         exo = null;
         words.setCues(null);

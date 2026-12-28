@@ -7,6 +7,7 @@ import {headline,number,openTitle,openNow} from './pages.js';
 import {el,button,icon,closeSheet,note} from './ui.js';
 export {onTv} from './set.js';
 import {onTv} from './set.js';
+import {tongue} from './tongue.js';
 const body=document.body,FIND='button:not(:disabled),input:not(:disabled),select,[tabindex="0"]:not(:empty)',held=new Map();
 /** Where a page begins, best first. */
 const FIRST={home:'.rail .begun,.rail .poster,.lead .main,.ways button',movies:'.grid .poster',series:'.grid .poster',live:'.chan.is-on .chan-go,.chan-go',sports:'.start .main,.s-sports [aria-checked=true],.s-sports .scroll button',title:'.acts .main',watch:'.keys .play',find:'.seek',join:'.s-join .link-phone,.s-join input',empty:'.start button',room:'.s-room .ask button:not(.no),.s-room .play,.s-room .main,.s-room .vote button',fill:'.s-room button'};
@@ -40,7 +41,7 @@ function bring(e){
  const on=following(s.querySelector(':scope>:is(.stack,.grid,.chans)')),q=e.getBoundingClientRect(),r={top:q.top-on,bottom:q.bottom-on,height:q.height},b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
  if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)roll(s,s.scrollTop+d,soft);
 }
-export function light(e){if(!e)return false;e.focus({preventScroll:true});if(document.activeElement!==e)return false;bring(e);if(!e.closest('.dock,.sheet,.mind'))held.set(app.now(),{e,cls:e.className,name:name(e)});if(e.row)headline(e.row);shell.farSoon?.();if(!dock.contains(e))wish=false;return true;}
+export function light(e){if(!e)return false;e.focus({preventScroll:true});if(document.activeElement!==e)return false;bring(e);if(!e.closest('.dock,.sheet,.mind'))held.set(app.now(),{e,cls:e.className,name:name(e)});if(e.row)headline(e.row,e);shell.farSoon?.();if(!dock.contains(e))wish=false;return true;}
 /** The place where the person was on this page, or where it begins. */
 function start(){
  const root=scope();if(root!==page()){const c=all(root),on=c.find(e=>e.getAttribute('aria-checked')==='true'||e.getAttribute('aria-current')==='true');return light(on||c.find(e=>!e.closest('header'))||c[0]);}
@@ -53,7 +54,11 @@ const rtl=()=>document.documentElement.dir==='rtl',toRail=dir=>dir===(rtl()?'rig
 function go(dir){
  const now=lit(),root=scope();if(now?.matches('.mind-card')&&(dir==='left'||dir==='right'))return light(app.turnCards(dir==='left'?1:-1));if(now?.matches('.mind-card')&&dir==='down')return light(document.querySelector('.mind-acts .round'));if(!now||!root.contains(now)&&!(root===page()&&dock.contains(now)))return start();
  const flat=dir==='left'||dir==='right',on=dir==='right'||dir==='down'?1:-1;
- if(dock.contains(now)){const b=[...dock.querySelectorAll('button')].filter(shown),k=b.indexOf(now);if(!flat)return light(b[k+on]);return !toRail(dir)&&start();}
+ // The rail beside the page goes up and down. The search, the assistant and the hour stand on top: down leads from them into the page, and the end of them into the rail.
+ if(dock.contains(now)){
+  const top=now.closest('.tops'),b=[...dock.querySelectorAll('button')].filter(e=>shown(e)&&!!e.closest('.tops')===!!top),k=b.indexOf(now);
+  if(!top)return flat?!toRail(dir)&&start():light(b[k+on])||on<0&&light(dock.querySelector('.tops button'));
+  if(!flat)return on>0&&start();return light(b[k+(on>0===rtl()?-1:1)])||toRail(dir)&&light(here());}
  // The rows of the first page are gone through in their order, however far one of them has been pushed.
  const rail=now.closest('.rail');
  if(rail&&!flat){const rows=[...rail.closest('.scroll').querySelectorAll('.rail')].filter(shown),x=now.getBoundingClientRect(),to=rows[rows.indexOf(rail)+on];
@@ -74,8 +79,10 @@ function go(dir){
   const score=Math.max(0,far)+off*(flat?4:.6)+Math.abs((r.left+r.right-a.left-a.right)/2)*(flat?0:.08);if(score<least){least=score;best=e;}
  }
  if(rail)rail.last=now;if(best)return light(best);
- if(flat&&toRail(dir)&&root===page()&&dock.classList.contains('is-on'))return light(dock.querySelector('[aria-current]')||dock.querySelector('button'));return false;
+ if(root===page()&&dock.classList.contains('is-on')){if(flat&&toRail(dir))return light(here());if(dir==='up')return light(dock.querySelector('.tops button'));}return false;
 }
+/** The sign of the page that is open, on the rail. */
+const here=()=>dock.querySelector(':scope>[aria-current]')||dock.querySelector(':scope>button');
 
 /* ---- the keys while a film fills the screen ---- */
 let pushed=0,pushAt=0;
@@ -121,7 +128,10 @@ export function television(x){
  const label=(k,i,t,go)=>{const b=button('',t,'',go);b.dataset.k=k;b.innerHTML=icon(i)+`<b>${t}</b>`;return b;};
  // The light goes into the page that was chosen on the rail.
  dock.addEventListener('click',()=>{wish=true;setTimeout(()=>wish&&start(),90);});
- dock.children[1].before(label('find','find','بحث',()=>app.go('find')));dock.append(label('mine','heart','قوائمي',()=>app.go('lists')),label('mind','spark','المساعد',()=>app.ask()),label('me','gear','مركز التحكم',()=>app.go('me')));
+ // The pages stand on the rail. On top, as on the first screen of the television: the search, the assistant beside it, and the hour.
+ const mindKey=label('mind','spark','المساعد',()=>app.ask()),clock=el('time','dock-time'),hour=el('b'),day=el('small'),tops=el('div','tops');mindKey.innerHTML='<i class="ball"></i><b>المساعد</b>';clock.append(hour,day);
+ tops.append(app.logo(),label('find','find','بحث',()=>app.go('find')),mindKey,clock);dock.append(label('mine','heart','قوائمي',()=>app.go('lists')),label('me','gear','مركز التحكم',()=>app.go('me')),tops);
+ const tick=()=>{const t=Date.now(),h=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'}).format(t).replace(/\s?[AP]M/i,''),d=new Intl.DateTimeFormat(tongue.now==='ar'?'ar-EG-u-nu-latn':tongue.place,{weekday:'long',day:'numeric',month:'long'}).format(t).replace('،','');if(hour.textContent!==h)hour.textContent=h;if(day.textContent!==d)day.textContent=d;};tick();setInterval(tick,5000);
  // The light never goes out: when a page is drawn anew, it comes back to where it was.
  let due=0;const back=(tries=20)=>{clearTimeout(due);due=setTimeout(()=>{const e=lit(),r=scope();if(!e||!(r.contains(e)||r===page()&&dock.contains(e))||wish&&dock.contains(e))start();/* A page that is still fading in has nothing to light yet. */if(wish&&tries&&dock.contains(document.activeElement))back(tries-1);},tries===20?60:180);};new MutationObserver(()=>back()).observe(body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-s','class','hidden']});
  let up=false;new MutationObserver(()=>{const on=app.now()==='watch'&&!app.S.watch.classList.contains('is-idle');if(on!==up){up=on;shell.film('lift',{on});}}).observe(app.S.watch,{attributes:true,attributeFilter:['class','hidden']});

@@ -217,4 +217,22 @@ public class PiecesTest {
             assertEquals("format", e.getMessage());
         }
     }
+
+    @Test
+    public void manyPiecesAtOnce() throws IOException {
+        StringBuilder l = new StringBuilder("#EXTM3U\n");
+        int all = 0;
+        for (int k = 0; k < 60; k++) {
+            l.append("#EXTINF:4,\np").append(k).append(".ts\n");
+            put("p" + k + ".ts", "piece " + k);
+            all += ("piece " + k).length();
+        }
+        put("list.m3u8", l + "#EXT-X-ENDLIST\n");
+        broken.put("p9.ts", 2);
+        broken.put("p33.ts", 1);
+        assertTrue(bring("list.m3u8"));
+        for (int k = 0; k < 60; k++) assertEquals("piece " + k, text("v" + k + ".ts"));
+        assertEquals(all, got);
+        assertEquals(63 , asked.size());
+    }
 }

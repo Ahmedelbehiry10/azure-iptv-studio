@@ -715,10 +715,12 @@ public final class MainActivity extends Activity {
         if (screen.isEmpty()) {
             quit();
             player.play(ask, ways, headers, accounts.hosts());
+            Saves.watched = here.isEmpty();
             return;
         }
         player.stop();
         String title = ask.optString("title", "Infinity Studio");
+        Saves.watched = true;
         TvService.show(this, title.substring(0, Math.min(200, title.length())));
         tv.play(screen, ask.getString("token"), title, ask.optBoolean("live"), Math.max(0, ask.optDouble("at", 0)), Math.max(0, ask.optDouble("whole", 0)), ways, headers, accounts.hosts());
     }
@@ -731,6 +733,7 @@ public final class MainActivity extends Activity {
     }
 
     private void quit() {
+        Saves.watched = false;
         tv.stop();
         TvService.hide(this);
     }

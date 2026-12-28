@@ -13,10 +13,10 @@ const ops={
  async test(x){try{await liveModel(x.key);return {ok:true};}catch(e){return {ok:false,reason:why(e)};}},
  async step({messages,now,speaker}){
   const input=chatInput(messages,now);if(!input.length)return {ok:false,reason:'unclear'};if(!key)return {ok:false,reason:'no-key'};
-  // Google counts each model by itself: when the better one has had enough for now, the smaller one goes on.
-  let reason='service';for(const quality of ['quick','saver']){if(tired.get(quality)>Date.now()){reason='limit';continue;}
-   try{const r=await client.askGemini({key,quality,instructions:written(now,speaker),input,schema,flat:true});return {ok:true,step:stepIn(r.data),wrote:JSON.stringify(r.data).slice(0,1900)};}
-   catch(e){reason=why(e);if(reason==='limit')tired.set(quality,Date.now()+5*60000);if(['denied','credit','offline'].includes(reason))break;}}
+  // Google counts each model by itself: when one has had enough for now, or does not answer, another one goes on.
+  let reason='service';for(const quality of ['quick','saver','quick','saver']){const skip=[...tired].filter(([,till])=>till>Date.now()).map(([id])=>id);
+   try{const r=await client.askGemini({key,quality,skip,instructions:written(now,speaker),input,schema,flat:true});return {ok:true,step:stepIn(r.data),wrote:JSON.stringify(r.data).slice(0,1900)};}
+   catch(e){const none=why(e)==='none-listed'&&skip.length;if(none)break;reason=why(e);if(e.model)tired.set(e.model,Date.now()+(reason==='limit'?10*60000:45000));if(['denied','credit','offline'].includes(reason))break;}}
   return {ok:false,reason};
  },
  async start({history,now,speaker,tongue,names}){
