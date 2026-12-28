@@ -98,7 +98,7 @@ function days(){
 }
 
 /* ---- the tables ---- */
-const tiles=(x,now)=>({id:'leagues',k:'belt',x:L,y:232,w:W,h:90,gx:11,items:x.list.map(l=>{const n=short(l.id),w=Math.min(420,Math.ceil(wide(n,22,700))+92);return {id:l.id,w,h:90,r:21,f:l.id===x.league?'card2':'card',lit:2,z:1.03,say:n,...(l.id===x.league?{sel:1}:{}),go:()=>{column=null;f.tables.show(l.id);if(now==='tree')f.tables.tab('tree');draw();},p:[...mark(18,20,50,l.id),N(80,0,w-94,n,22,700,{h:90,c:l.id===x.league?'gold':'ink'})]};})});
+const tiles=(x,now)=>({id:'leagues',k:'belt',x:L,y:232,w:W,h:90,gx:11,items:x.list.map(l=>{const n=short(l.id),w=Math.min(420,Math.ceil(wide(n,22,700))+108);return {id:l.id,w,h:90,r:21,f:l.id===x.league?'card2':'card',lit:2,z:1.03,say:n,...(l.id===x.league?{sel:1}:{}),go:()=>{column=null;f.tables.show(l.id);if(now==='tree')f.tables.tab('tree');draw();},p:[...mark(18,20,50,l.id),N(80,0,w-94,n,22,700,{h:90,c:l.id===x.league?'gold':'ink'})]};})});
 const PLACE={up:'#1f7a46',second:'#2a5f94',maybe:'#2a5f94',risk:'#8a5510',down:'#a3122a',out:'#55504a'};
 const COL=[['played',96,'لعب'],['won',96,'فاز'],['drawn',96,'تعادل'],['lost',96,'خسر'],['diff',128,'الأهداف'],['points',112,'النقاط']];
 function rowOf(r,g,x,y){

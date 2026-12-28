@@ -96,7 +96,7 @@ export const WORDS=`
 عالية|High|Haute|Alta|Alta
 أعلى|Highest|Maximale|Massima|Máxima
 فتح الغرفة|Open the room|Ouvrir la salle|Apri la stanza|Abrir la sala
-يرسل هاتفك الفيلم مرة واحدة مهما كان عدد أصدقائك. يفضل استخدام Wi-Fi. اعرض ما يحق لك مشاركته فقط|The film leaves your phone once, however many friends watch. Wi-Fi is best. Share only what you are allowed to|Le film ne part qu'une fois de votre téléphone, quel que soit le nombre d'amis. Préférez le Wi-Fi. Ne partagez que ce que vous avez le droit de partager|Il film parte una volta sola dal telefono, anche con molti amici. Meglio il Wi-Fi. Condividi solo ciò che ti è permesso|La película sale una sola vez de tu móvil, sean cuantos sean. Mejor con Wi-Fi. Comparte solo lo que tengas permiso de compartir
+يرسل جهازك الفيلم مرة واحدة مهما كان عدد أصدقائك. يفضل استخدام Wi-Fi. اعرض ما يحق لك مشاركته فقط|The film leaves your device once, however many friends watch. Wi-Fi is best. Share only what you are allowed to|Le film ne part qu'une fois de votre appareil, quel que soit le nombre d'amis. Préférez le Wi-Fi. Ne partagez que ce que vous avez le droit de partager|Il film parte una volta sola dal telefono, anche con molti amici. Meglio il Wi-Fi. Condividi solo ciò che ti è permesso|La película sale una sola vez de tu móvil, sean cuantos sean. Mejor con Wi-Fi. Comparte solo lo que tengas permiso de compartir
 جار التحقق من الخادم|Checking the server|Vérification du serveur|Controllo del server|Comprobando el servidor
 اكتب بيانات خادم السهرة|Enter the party server details|Saisir les données du serveur|Inserisci i dati del server|Introduce los datos del servidor
 جار فتح الغرفة…|Opening the room…|Ouverture de la salle…|Apertura della stanza…|Abriendo la sala…
@@ -1129,4 +1129,5 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 رسالة صوتية|Voice message|Message vocal|Messaggio vocale|Mensaje de voz
 صورة|Picture|Image|Immagine|Imagen
 الساعة|Time|Heure|Ora|Hora
+الأسبوع {}|Week {}|Journée {}|Giornata {}|Jornada {}
 `.trim().split('\n').map(line=>line.split('|'));

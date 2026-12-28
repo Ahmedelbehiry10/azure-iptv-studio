@@ -126,10 +126,12 @@ final class Cell extends View {
             if (item.off) colour = fade(colour);
             switch (a.kind) {
                 case Item.TEXT:
-                    a.words.getPaint().setColor(colour);
                     c.save();
                     c.translate(a.x, a.y + a.r);
-                    a.words.draw(c);
+                    if (a.y + a.r >= 0 && a.y + a.r + a.words.getHeight() <= item.h + 1) {
+                        a.words.getPaint().setColor(colour);
+                        a.words.draw(c);
+                    } else c.drawPicture(outside(a, colour));
                     c.restore();
                     break;
                 case Item.BOX:
@@ -185,6 +187,18 @@ final class Cell extends View {
                     pen.setShader(null);
             }
         }
+    }
+
+    /** Lines of words that begin outside of the view are left out by the system when they are drawn straight on it. */
+    private static android.graphics.Picture outside(Item.Part a, int colour) {
+        if (a.drawn != null && a.inked == colour) return a.drawn;
+        android.graphics.Picture p = new android.graphics.Picture();
+        a.words.getPaint().setColor(colour);
+        a.words.draw(p.beginRecording(Math.max(1, a.words.getWidth()), Math.max(1, a.words.getHeight())));
+        p.endRecording();
+        a.drawn = p;
+        a.inked = colour;
+        return p;
     }
 
     private boolean picture(Canvas c, Item.Part a, int i) {

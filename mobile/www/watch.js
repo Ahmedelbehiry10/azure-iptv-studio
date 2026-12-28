@@ -88,6 +88,7 @@ export const watch={
 };
 /** Where the film shows through the page: over the list of the channels, or everywhere. */
 export function place(){
+ if(!app)return;// The window may be told its size before the pages are there.
  const now=app.now(),here=!!row&&(now==='watch'||now==='live'&&live),ground=getComputedStyle(document.documentElement).getPropertyValue('--night').trim();document.body.classList.toggle('is-native',here&&!tv);document.body.classList.toggle('is-tv',!!row&&!!tv);pill.classList.toggle('is-on',!!row&&!!tv&&now!=='watch'&&!(now==='live'&&live)&&!['room','fill','seat'].includes(now));shell.loudKeys(here&&!tv&&now==='watch');if(now!=='watch')glass?.close();else if(row)void sound(0,false);if(!row||tv)return;
  if(now==='watch'||app.floats())return shell.place({},'#000000');if(screen.hole)return shell.place(screen.hole(),ground);const hole=S.live.querySelector('.tv-hole');if(!hole)return;const r=hole.getBoundingClientRect();if(r.width)shell.place({x:r.x,y:r.y,w:r.width,h:r.height},ground);
 }

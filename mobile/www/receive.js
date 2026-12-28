@@ -31,7 +31,7 @@ async function settings(){
 
 /* ---- what the phone asks for ---- */
 const DO={
- go:({page})=>{if(['home','movies','series','live','sports','lists','find','empty'].includes(page)){if(app.now()==='watch')watch.leave();page==='home'?app.home():app.go(page);}},
+ go:({page})=>{if(['home','movies','series','live','sports','lists','find','empty','me'].includes(page)){if(app.now()==='watch')watch.leave();page==='home'?app.home():app.go(page);}},
  loved:()=>{showLiveOf('♥');},shelves:()=>{app.go('live');setTimeout(()=>openShelf('live'),260);},
  seek:({t})=>{if(!watch.live&&t>=0)watch.seek(+t);},jump:({d})=>watch.jump(+d||0),toggle:()=>press('toggle'),next:()=>watch.act('next'),previous:()=>watch.act('previous'),
  async volume({v}){const now=await shell.level('sound',0);if(now!==null)sound=await shell.level('sound',Math.max(0,Math.min(1,+v))-now);soon();},
@@ -76,7 +76,7 @@ function paint(){
  for(const d of open||'····')code.append(el('b','',d));
  box.append(el('h1','','ربط الهاتف'),el('p','soft','افتح Infinity Studio على الهاتف، واختر «التحكم بالتلفاز»، ثم اكتب هذا الرقم'),code,el('p','soft pair-name',hub.name||''));if(hub.at){const p=el('p','soft','إذا لم يظهر التلفاز على الهاتف، فاكتب هذا العنوان: '),b=el('bdi','',hub.at);p.append(b);box.append(p);}
  for(const p of hub.phones){const b=button('row','','phone',()=>{shell.hubPart(p.id);});b.setAttribute('aria-label','فصل '+p.name);const t=el('span'),n=el('strong','',p.name);n.dir='auto';t.append(n,el('small','',p.on?'متصل الآن':'اضغط لفصله'));b.append(t);list.append(b);}
- if(hub.phones.length)box.append(el('h2','','الهواتف المتصلة'),list);
+ if(hub.phones.length)box.append(el('h2','','الهواتف المتصلة'),list);box.append(button('main','رجوع','',()=>app.back()));
  s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('span','ends')),box);
 }
 export function television(x){

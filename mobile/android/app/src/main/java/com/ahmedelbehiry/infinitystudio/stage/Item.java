@@ -41,6 +41,9 @@ final class Item {
         boolean instead, rtl, only;
         String address;
         Layout words;
+        /** The words as they were drawn last, when they stand outside of their own thing. */
+        android.graphics.Picture drawn;
+        int inked;
         Path path;
         int[] shades;
         float[] stops;

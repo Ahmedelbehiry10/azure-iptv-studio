@@ -34,7 +34,7 @@ const no=x=>({no:1,...x});
 export const words=(x,y,w,h,...p)=>no({x,y,w,h,p});
 /** A key: a picture, a word, or both. */
 export function key(id,name,v,go,o={}){
- const h=o.h||64,s=o.s||26,i=Math.round(h*.45),pad=Math.round(h*.42),t=v?Math.ceil(wide(say(v),s,700))+4:0,w=o.w||(t?pad*2+t+(name?i+12:0):h),c=o.c||(o.sel?'gold':'ink'),x0=o.w&&t?Math.max(pad,(w-t-(name?i+12:0))/2):pad;
+ const h=o.h||64,s=o.s||26,i=Math.round(h*.45),pad=Math.round(h*.42),t=v?Math.ceil(wide(say(v),s,800))+4:0,w=o.w||(t?pad*2+t+(name?i+12:0):h),c=o.c||(o.sel?'gold':'ink'),x0=o.w&&t?Math.max(pad,(w-t-(name?i+12:0))/2):pad;
  return {id,w,h,r:h/2,f:o.f||'card2',lit:1,z:1.04,say:say(o.say||v||''),go,...(o.sel?{sel:1}:{}),...(o.off?{off:1}:{}),...(o.hold?{hold:o.hold}:{}),...(o.own?{own:o.own,move:o.move}:{}),p:[...(name?[I(t?x0:(w-i)/2,(h-i)/2,i,name,{c})]:[]),...(t?[T(x0+(name?i+12:0),0,t,v,s,o.sel?800:700,{h,c})]:[])]};
 }
 export const chip=(id,v,sel,go,o={})=>key(id,o.icon||'',v,go,{h:54,sel,...o});

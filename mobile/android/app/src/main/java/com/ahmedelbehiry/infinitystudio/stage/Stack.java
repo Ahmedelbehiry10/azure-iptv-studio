@@ -62,7 +62,15 @@ final class Stack extends Block {
 
     private void reach(boolean soft) {
         if (belts.isEmpty()) return;
-        for (int i = 0; i < belts.size(); i++) belts.get(i).wake(Math.abs(i - row) <= 1);
+        for (int i = 0; i < belts.size(); i++) {
+            Belt b = belts.get(i);
+            b.wake(Math.abs(i - row) <= 1);
+            // The rows that were passed go out, so that they do not stand on what is above the rows.
+            float to = i < row ? 0 : 1;
+            b.animate().cancel();
+            if (soft && Math.abs(i - row) <= 1 && b.getAlpha() != to) b.animate().alpha(to).setDuration(to == 0 ? 110 : 160).start();
+            else b.setAlpha(to);
+        }
         float to = belts.get(row).of.y;
         if (soft) down.go(to);
         else down.jump(to);

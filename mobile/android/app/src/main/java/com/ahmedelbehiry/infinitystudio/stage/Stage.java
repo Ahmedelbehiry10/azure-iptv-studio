@@ -400,7 +400,10 @@ public final class Stage extends FrameLayout {
         }
         for (int i = 0; i < p.parts.size(); i++) base.part(p.parts.get(i), !same, i);
         for (Block b : chrome) b.setVisibility(p.bare ? INVISIBLE : VISIBLE);
-        if (p.bare && chrome.contains(base.lit)) base.lit = null;
+        if (p.bare && chrome.contains(base.lit)) {
+            base.lit.light(false, false);
+            base.lit = null;
+        }
         art.show(p.art, p.artHow);
         invalidate();
         if (!same) {

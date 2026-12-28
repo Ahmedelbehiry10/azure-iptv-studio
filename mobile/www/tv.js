@@ -10,7 +10,7 @@ import {screens,page,plain,facts,factsOf,ask,chrome,HOLE} from './screens.js';
 import {arena,gameCard} from './arena.js';
 import {theatre,turn,roomKey,awake} from './theatre.js';
 export {pen} from './form.js';
-let app,big=false;const watching=()=>app.now()==='watch',inRoom=()=>['room','fill'].includes(app.now());
+let app,big=false,touched='';const watching=()=>app.now()==='watch',inRoom=()=>['room','fill'].includes(app.now());
 
 /* ---- the keys while a film fills the screen ---- */
 let pushed=0,pushAt=0;
@@ -51,7 +51,7 @@ export function around(){
 
 /** Before the first page is drawn. */
 export async function begin(x){
- app=x;await st.ready();st.begin({key:rest,at(i){if(watching())wakeKeys();else if(inRoom())awake();tv.at(i);}});
+ app=x;await st.ready();st.begin({key:rest,at(i){/* A page that is only drawn again is not a hand on the remote. */const moved=i?.id!==touched;touched=i?.id;if(moved&&watching())wakeKeys();else if(moved&&inRoom())awake();tv.at(i);}});
  theatre(app,{page,facts,factsOf,HOLE,card:gameCard});screens(app);arena(app,{page,plain});
  const moved=tv.moved,wear=()=>st.wear(document.documentElement.dataset.look==='day');
  Object.assign(tv,{stride,lit:()=>shell.farSoon?.(),mirror:()=>st.mirror(document.querySelector('#ui')),

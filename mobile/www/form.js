@@ -23,7 +23,8 @@ export function form(root,{w=1136,f='card',skip=null,last=null,again=()=>{}}={})
  const items=[],tiles=[],names=new Map();let x=0,y=0,tall=0;
  const id=t=>{t=String(t).slice(0,60)||'x';const n=names.get(t)||0;names.set(t,n+1);return n?t+'~'+n:t;};
  const end=(gap=16)=>{if(tall){y+=tall+gap;x=0;tall=0;}},flow=(i,gap=13)=>{if(x&&x+i.w>w)end(gap);i.x=x;i.y=y;x+=i.w+gap;tall=Math.max(tall,i.h);items.push(i);},full=(i,gap=11)=>{end();i.x=0;i.y=y;items.push(i);y+=i.h+gap;};
- const para=(e,s,b,c,gap=18)=>{const v=word(e);if(!v)return;const n=Math.min(9,lines(say(v),s,b,w-10)),h=Math.ceil(n*s*1.5),X=e.dir==='auto'?N:T;full({no:1,w,h,p:[X(0,0,w,v,s,b,{h,n,c,lh:1.5})]},gap);};
+ /* A name and what it says stand beside each other on the phone. */const both=e=>{const k=[...e.children].map(word).filter(Boolean);return k.length===2&&k.join('').length>=word(e).length-1?say(k[0])+': '+say(k[1]):word(e);};
+ const para=(e,s,b,c,gap=18)=>{const v=both(e);if(!v)return;const n=Math.min(9,lines(say(v),s,b,w-10)),h=Math.ceil(n*s*1.5),X=e.dir==='auto'?N:T;full({no:1,w,h,p:[X(0,0,w,v,s,b,{h,n,c,lh:1.5})]},gap);};
  function rowOf(e,wide_=w){
   const name=e.querySelector('strong,.opt-t'),small=e.querySelector('small,.opt-v'),img=e.querySelector('img'),back=/url\("?(.*?)"?\)/.exec(e.style.backgroundImage||'')?.[1]||'',pic=source(img)||back,ic=sign(e),sw=e.getAttribute('role')==='switch',mark=on(e)&&!sw;
   let v=name?word(name):'',s=word(small);if(!name){const c=e.cloneNode(true);for(const k of c.querySelectorAll('small,.opt-v,svg'))k.remove();v=word(c)||label(e);}if(e.matches('.pass'))s=[s,...[...e.querySelectorAll('.pass-facts>span')].map(k=>`${word(k.querySelector('b'))} ${say(word(k.querySelector('small')))}`)].filter(Boolean).join(tongue.now==='ar'?'، ':', ');

@@ -13,7 +13,7 @@ for(const [k,f] of Object.entries(files)){const b=readFileSync(f),a=about(b);if(
 let signer=stranger;const asked=[],server=http.createServer((q,r)=>{asked.push(q.url);const f=Object.values(files).find(f=>q.url==='/'+f);if(q.url==='/infinity-update.json')return r.end(letter(apps,signer));if(!f){r.statusCode=404;return r.end();}r.end(readFileSync(f));});await new Promise(ok=>server.listen(8090,'127.0.0.1',ok));
 adb('reverse','tcp:8090','tcp:8090');put('home','http://127.0.0.1:8090/');put('key',publicKey.export({type:'spki',format:'der'}).toString('base64'));put('wait');
 const open=async()=>{adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>sh('pidof',APP).trim())).split(' ')[0];adb('forward','tcp:9335','localabstract:webview_devtools_remote_'+pid);const p=await pageOf(9335);await until('the page',()=>p.run(()=>document.body.dataset.s));return p;};
-const sheet=p=>p.run(()=>document.querySelector('.back.is-on .renewal')?.innerText||''),newer=async(id,k,ms=90000)=>{const from=Date.now();await until('the new version of '+k,()=>code(id)===apps[k].code,ms);return Date.now()-from;};
+const sheet=p=>p.run(()=>document.querySelector('.back.is-on .renewal')?.textContent||''),newer=async(id,k,ms=90000)=>{const from=Date.now();await until('the new version of '+k,()=>code(id)===apps[k].code,ms);return Date.now()-from;};
 const leave=id=>sh('appops','set',id,'REQUEST_INSTALL_PACKAGES','allow');
 try{
  // The shop of the emulator renews the services of Google right after the first start, and Android shuts every app that leans on them just then.
