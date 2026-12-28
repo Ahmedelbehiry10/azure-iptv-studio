@@ -917,12 +917,12 @@ public final class Home extends Activity {
         }
     }
 
-    private final Map<String, Bitmap> drawn = new HashMap<>();
+    private final Map<String, Bitmap> signs = new HashMap<>();
 
     /** A sign drawn once, dot for dot, at the largest size at which it is shown. A drawing that Android keeps small and then enlarges shows its dots. */
     Drawable crisp(int id, float w, float h, float most) {
         int pw = Math.round(w * u * most), ph = Math.round(h * u * most);
-        Bitmap b = drawn.computeIfAbsent(id + " " + pw, x -> {
+        Bitmap b = signs.computeIfAbsent(id + " " + pw, x -> {
             Drawable d = getDrawable(id);
             Bitmap large = Bitmap.createBitmap(pw * 2, ph * 2, Bitmap.Config.ARGB_8888);
             float k = Math.min(large.getWidth() / (float) d.getIntrinsicWidth(), large.getHeight() / (float) d.getIntrinsicHeight());
