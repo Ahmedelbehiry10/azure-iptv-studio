@@ -38,11 +38,16 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   clearTimeout(leaving);if(had)leaving=setTimeout(()=>{if(!shown)say({op:'film',on:false});},quick?0:1800);
  }
  function fail(why){if(closed)return;off();busy=false;error=WHY[why]||WHY.line;changed();}
+ /** The player of the app comes first where it can. A film that the page plays is copied for the guests by the page itself, and a phone that also carries a call
+  * does not keep up with it: the film stands although all of it is there. */
+ const own=()=>shell.native&&!!globalThis.VideoDecoder&&!!globalThis.MediaStreamTrackGenerator&&localStorage.getItem('host-by')!=='page';
+ /** The player of the app did not begin: the page tries, once for each film. */
+ const lost=why=>{if(!film)return;if(film.studio&&!shown&&!film.tried)void share({...film,studio:false,tried:true});else fail(why);};
  async function share(next){
-  const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
+  if(next.studio===undefined)next={...next,studio:own()};const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
   try{
    if(next.studio){
-    let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn&&!(e!=='format'&&rescue()))fail(e);}});
+    let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn&&!(e!=='format'&&rescue()))lost(e);}});
     if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});return;
    }
    const {url:from,mime}=await shell.shareFilm(what);if(mine!==turn||closed)return;begun=performance.now();
@@ -53,7 +58,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
    }else video.src=from;
    if(next.at>0)video.addEventListener('loadedmetadata',()=>{if(mine===turn)video.currentTime=Math.min(next.at,Math.max(0,(video.duration||next.at)-5));},{once:true});
    video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});
-  }catch(e){console.warn('share',e);if(mine===turn&&e.message!=='other')fail(e.message);}
+  }catch(e){console.warn('share',e);if(mine===turn&&e.message!=='other')lost(e.message);}
  }
  function attach(){
   if(closed||shown||!film||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
@@ -66,7 +71,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  async function hang(){const own=film;if(!own||own.live||!own.row.l)return;const file=(await drawn(pic(own.row.l,720),720).catch(()=>'')).split(',')[1];if(file&&film===own&&!closed)say({op:'art',file});}
  const run=on=>{if(!shown)return;stay=0;if(on)going();else halt();},seek=t=>{if(!shown||film.live)return;const n=place();if(!n.length)return;t=Math.max(0,Math.min(n.length-1,t));if(deck)deck.seek(t);else video.currentTime=t;};
  /** The page could not take the film apart: the player of the app tries, once for each film. */
- const other=why=>{if(!film)return;if(!film.studio&&shell.native&&globalThis.VideoDecoder){const n=place();share({...film,studio:true,at:film.live?0:n.t||film.at||0});}else fail(why);};
+ const other=why=>{if(!film)return;if(!film.studio&&!film.tried&&shell.native&&globalThis.VideoDecoder){const n=place();share({...film,studio:true,tried:true,at:film.live?0:n.t||film.at||0});}else fail(why);};
  /** A film that broke off or stands still for no reason is opened again where it was, a few times and not for ever. */
  function rescue(){
   if(!film||!shown||closed)return false;const now=performance.now();if(now-saved>90000)saves=0;if(saves>2)return false;saves++;saved=now;
@@ -107,7 +112,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   try{
    await clock();watch();
    // Nothing to see after a while: a picture that the page has no eyes for, or a server that says nothing.
-   if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))deck?fail('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
+   if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))deck?lost('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
    if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&(!stream.getAudioTracks().length||video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('جار تجهيز صوت الفيلم');other('format');}else note('نوع الصوت في هذه النسخة غير مدعوم على الهاتف. جرب نسخة أخرى');}}
    const r=await net.api('poll',owner);if(closed)return;misses=0;took(r.social);const before=members.map(m=>m.id+m.admitted).join();members=r.members;
    if(door==='open')for(const m of members)if(!m.admitted)admit(m.id);
@@ -124,7 +129,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  beat();
  return {line,url,share,admit,refuse,get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},
   get asking(){return members.filter(m=>!m.admitted);},id:number=>members.find(m=>m.admitted&&m.number===number)?.id,
-  retry:()=>film&&share({...film,studio:false,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},
+  retry:()=>film&&share({...film,studio:undefined,tried:false,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},
   get queue(){return queue;},put,take,next(){if(shown)keep();after();},get result(){return social?.result||null;},
   /** The result of a vote goes into the playlist. Gives the names that were not found. */
   settle(names,more){const out=lined(queue,names,titleOf,n=>more.get(n)),free=!film&&!busy;queue=out.list.slice(0,60);if(free&&queue.length)void take(0);else told();return out.missing;},move(n,to){if(to<0||to>=queue.length)return;queue.splice(to,0,...queue.splice(n,1));told();},drop(n){queue.splice(n,1);told();},clear(){queue=[];told();},

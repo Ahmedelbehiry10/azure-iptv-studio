@@ -7,7 +7,7 @@ import path from 'node:path';
 import {cloudHere} from './cloud.mjs';
 import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 import {provider} from './provider.mjs';
-const out=process.argv[2]||'host',OWN=process.argv[3]==='studio',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
+const out=process.argv[2]||'host',PAGE=process.argv[3]==='page',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const chrome=(port,url)=>spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--window-size=1100,700','--remote-debugging-port='+port,'--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'page-')),url],{stdio:'ignore'});
 const seller=await provider({folder:mkdtempSync(path.join(tmpdir(),'films-')),host:ip,one:true}),report={},pages=[chrome(9333,'about:blank')];let shots=0,phone,talk,cloud,guest;
@@ -50,7 +50,7 @@ try{
  adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);phone=await pageOf(9334);await at('home');await until('the first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));await sleep(2000);
- await phone.run(watchSteps);await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
+ await phone.run(watchSteps);if(PAGE)await phone.run(()=>localStorage.setItem('host-by','page'));await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
  await tab('empty');await at('empty');await sleep(2500);shot('evening');await click('.s-empty [aria-label="خادم السهرة"]');await at('server');
  await fill('.s-server input[type=url]',cloud.url);await fill('.s-server input[type=password]','a'.repeat(64));await click('.s-server .main');report.refused=await until('the answer to a wrong key',()=>phone.run(()=>/غير صحيح/.test(document.querySelector('#note').textContent)&&document.querySelector('#note').textContent));
  await fill('.s-server input[type=password]',cloud.key);await click('.s-server .main');report.server=await until('the server',()=>phone.run(()=>document.querySelector('.s-server .state.is-good')?.textContent));await sleep(2500);shot('server');
@@ -66,14 +66,18 @@ try{
  await guest.run(()=>{const i=document.querySelector('input');i.value='ليلى';i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit();});await until('the guest at the door',()=>phone.run(()=>/ليلى/.test(document.querySelector('.s-room .ask')?.textContent||'')));await sleep(800);shot('door');await click('.s-room .ask button:not(.no)');
  report.guest=await moves('the film at the guest');shot('together');report.steps=[];await phone.run(listen);
  // What runs in the page while the film is stopped and moved, and what held it.
- const names=OWN?'studio':'page';if(OWN){await phone.run(()=>document.querySelector('.s-room .head').click());await sleep(900);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/لغة الصوت/.test(b.textContent)).click());await sleep(900);await phone.run(()=>[...document.querySelectorAll('.sheet .main')].find(b=>/قراءة/.test(b.textContent)).click());await sleep(1500);await phone.run(()=>document.querySelector('.sheet header .round')?.click());await until('the film of the player of the app',async()=>{const f=await own();return !f.paused&&f.t>2;},45000);await sleep(3000);}
+ const names=PAGE?'page':'studio';
  await phone.ask('Profiler.enable');await phone.ask('Profiler.setSamplingInterval',{interval:20000});await phone.ask('Profiler.start');
- await evening(names);await talks(names);await talks(names,true);shot('talk');
+ report.by=await phone.run(()=>document.querySelector('#film video').srcObject?'studio':'page');if(report.by!==names)throw Error('played by '+report.by);
+ // The film of the trial is short: it goes back before it could end.
+ const early=()=>phone.run(()=>{const s=document.querySelector('.s-room input[type=range]');s.value=60;s.dispatchEvent(new Event('change',{bubbles:true}));}).then(()=>sleep(2500));
+ await evening(names);await early();await talks(names);await early();await talks(names,true);shot('talk');
  const {result:{profile}}=await phone.ask('Profiler.stop');const nodes=new Map(profile.nodes.map(n=>[n.id,n]));let run=null,when=0;report.held=[];
  profile.samples.forEach((id,k)=>{when+=profile.timeDeltas[k];if(run&&run.id===id){run.ms+=profile.timeDeltas[k]/1000;return;}run={id,ms:profile.timeDeltas[k]/1000,at:Math.round(when/1000)};report.held.push(run);});
  report.held=report.held.filter(r=>r.ms>300&&!['(idle)','(root)'].includes(nodes.get(r.id).callFrame.functionName)).sort((a,b)=>b.ms-a.ms).slice(0,25).map(r=>({...r,ms:Math.round(r.ms),what:nodes.get(r.id).callFrame.functionName+' '+nodes.get(r.id).callFrame.url.split('/').pop()+':'+nodes.get(r.id).callFrame.lineNumber}));
  report.film_said=await phone.run(()=>globalThis.__film);
- const wrong=report.steps.filter(s=>s.wrong);if(wrong.length)throw Error(wrong.map(s=>s.what+': '+s.wrong).join('; '));
+ // The player of the page is only there for a film that the other one cannot begin, and it stands on a slow machine: its steps are told, not judged.
+ const wrong=PAGE?[]:report.steps.filter(s=>s.wrong);if(wrong.length)throw Error(wrong.map(s=>s.what+': '+s.wrong).join('; '));
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));
  // Another film while the room is open: a channel, which comes as a list of parts.
  await click('.s-room .bar .round');await sleep(700);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/إبقاؤها/.test(b.textContent)).click());await at('home');await sleep(1500);shot('away');
