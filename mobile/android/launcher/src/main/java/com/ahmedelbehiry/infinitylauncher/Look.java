@@ -46,7 +46,7 @@ final class Look {
     }
 
     private static final Map<String, Look> ALL = Map.of(
-            "night", new Look("night", "cinema-live", "#09090b", "#17171b", "#f6f4f0", "#a9a69f", "#e8c47c", "#f6f4f0", "#09090b", 18, "#d8a640"),
+            "night", new Look("night", "cinema-live", "#000000", "#151518", "#f6f4f0", "#a9a69f", "#e8c47c", "#f6f4f0", "#09090b", 18, "#d8a640"),
             "light", new Look("light", "gallery-rest", "#f5f3ee", "#ffffff", "#16140f", "#69645a", "#96690f", "#16140f", "#f5f3ee", 18, "#d8a640"),
             "cinema", new Look("cinema", "cinema-live", "#0b0806", "#1f1812", "#fbf4e8", "#d6cab8", "#e9bd74", "#f0cf95", "#24160a", 14, "#f0cf95"),
             "stark", new Look("stark", "stark-live", "#020406", "#0b151c", "#f1f8fc", "#a9c4d2", "#ffb454", "#ffb454", "#1a0d02", 4, "#ffb454"),

@@ -322,7 +322,7 @@ final class Tile extends FrameLayout {
 
     /** The app that this screen belongs to. */
     void own(Drawable logo, float u) {
-        coat = new int[]{0xff3d2e14, 0xff0d0b08};
+        coat = new int[]{0xff000000, 0xff000000};
         sign = logo;
         ImageView v = new ImageView(getContext());
         v.setImageDrawable(logo);

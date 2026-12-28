@@ -4,7 +4,6 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {socialRoom} from '../public/party/social.js';
 import {createParty} from '../desktop/party.mjs';
 import {cloudServer} from './fixtures/cloud-server.mjs';
-import {appDoor} from '../public/party/lounge.js';
 const file=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const source=file('mobile/www/invite.js');
 // The reader of invitations has no need of a browser; the rest of its file does.
@@ -54,13 +53,13 @@ test('the shell opens one origin, keeps its key out of the repository and speaks
  assert.doesNotMatch(main,/addJavascriptInterface/);assert.match(room,/setInstanceFollowRedirects\(false\)/);assert.match(room,/HOME\.matcher\(base\)\.matches\(\)/);
  assert.doesNotMatch(file('mobile/android/app/build.gradle'),/storePassword = '/);
 });
-test('the page of an invitation offers the app on an Android phone, with a link that the app takes',()=>{
- const made=[],document={createElement:()=>({setAttribute(){},append(){}})},form={append:(...x)=>made.push(...x)},old=globalThis.document;globalThis.document=Object.assign(document,{hidden:true});
- try{
-  const agent='Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140',go=(token,origin,who=agent)=>appDoor(form,token,{agent:who,origin,go(){}});
-  for(const link of [home,wide]){const {origin,hash}=new URL(link),a=go(hash.slice(1),origin);assert.ok(a.href.startsWith('infinity-studio://open?link='));assert.equal(read(new URL(a.href).searchParams.get('link')).link,link);}
-  assert.equal(go('a1'.repeat(24),'http://192.168.1.7:51234','Mozilla/5.0 (iPhone)'),null);assert.equal(go('a1'.repeat(24),'https://192.168.1.7:51235'),null);assert.equal(go('"><img>','http://192.168.1.7:51234'),null);
- }finally{globalThis.document=old;}
+test('the page of an invitation hands it to the app on an Android phone, and offers nothing that is not there',()=>{
+ const code=file('cloud/watch.js'),open=(link,agent)=>{const made={},u=new URL(link),location={hash:u.hash,origin:u.origin,href:''};new Function('document','location','navigator','setTimeout',code)({querySelector:id=>made[id]??={textContent:'',hidden:false,href:''}},location,{userAgent:agent},f=>f());return {made,location};};
+ for(const link of [home,wide]){
+  const a=open(link,'Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140');assert.ok(a.location.href.startsWith('infinity-studio://open?link='));assert.equal(read(new URL(a.location.href).searchParams.get('link')).link,link);assert.match(a.made['#get'].href,/Infinity_Phone\.apk$/);
+  for(const who of ['Mozilla/5.0 (iPhone)','Windows NT 10.0'])assert.ok(open(link,who).made['#open'].hidden&&open(link,who).made['#get'].hidden&&!open(link,who).location.href);
+ }
+ assert.ok(open(new URL(home).origin+'/#"><img>','Android').made['#open'].hidden);
  const manifest=file('mobile/android/app/src/main/AndroidManifest.xml');assert.match(manifest,/android:scheme="infinity-studio" android:host="open"/);assert.match(manifest,/supportsPictureInPicture="true"/);
 });
 test('the door of an online room shows the invitation before a seat is asked for',async()=>{

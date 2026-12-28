@@ -1,5 +1,6 @@
 /* What a page cannot do by itself: reach a room on the home network, read a code, keep the screen awake. The Android shell does it.
  * Without the shell (a browser, while the app is being made) the server of mobile/dev.mjs stands in for the first one. */
+import {onTv} from './set.js';
 const port=globalThis.InfinityShell,waiting=new Map(),ears=new Map();let serial=0;
 if(port)port.onmessage=({data})=>{
  const m=JSON.parse(data);if(m.event)return void ears.get(m.event)?.(m);
@@ -13,6 +14,8 @@ export const shell={
  on(event,go){ears.set(event,go);},
  /** The shell answers with what waited for the page to be ready: the invitation that opened the app. */
  ready:()=>ask('ready').then(m=>{shell.small=!!m.small;if(m.begin)ears.get('begin')?.({text:m.begin});return m.link||'';},()=>''),
+ /** The first page stands: what a television showed until now may go. */
+ opened(){if(onTv)quiet('opened');},
  /** Whether this phone can keep the film in a small window over other apps. */
  small:false,
  /** What the small window would show, so that the phone can open it by itself when the person goes away. */

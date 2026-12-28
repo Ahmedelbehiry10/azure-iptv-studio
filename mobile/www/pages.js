@@ -23,8 +23,8 @@ const arabic=s=>/[\u0600-\u06ff]/.test(s||''),episodes=n=>n===1?'حلقة جدي
 const star=r=>r?`★ ${r.toFixed(1)}`:'';
 function art(r,w=300){
  if(onTv)w=w===300?210:w===480?340:w;
- const a=el('span','art'),src=pic(r.l,w);a.append(el('b','',r.t));
- if(src){const i=new Image();i.alt='';i.loading='lazy';i.decoding='async';i.onload=()=>a.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;a.append(i);}return a;
+ const a=el('span','art'),src=pic(r.l,w),word=()=>a.prepend(el('b','',r.t));/* A television writes the name only where there is no picture. */if(!onTv||!src)word();
+ if(src){const i=new Image();i.alt='';i.loading='lazy';i.decoding='async';i.onload=()=>a.classList.add('is-in');i.onerror=()=>{i.remove();if(onTv)word();};i.src=src;a.append(i);}return a;
 }
 /** The page of a title often has a larger picture than the list. It takes the place of the other only when it is larger. */
 function sharper(stand,r,from){
@@ -32,7 +32,7 @@ function sharper(stand,r,from){
  i.onload=async()=>{await had?.decode().catch(()=>{});if(!stand.isConnected||i.naturalHeight<=i.naturalWidth||had?.isConnected&&i.naturalWidth<=had.naturalWidth)return;had?.remove();stand.append(i);stand.classList.add('is-in');if(app.now()==='title'&&innerWidth<=innerHeight)app.poster(pic(from,720));};i.src=src;
 }
 /** The films of the row that one was chosen from: what the keys for the one before and the one after lead to. */
-let row_=[];const beside=b=>{const c=b.parentNode?[...b.parentNode.children].filter(c=>c.row?.k==='movie').map(c=>c.row):[],k=c.indexOf(b.row);row_=c.slice(Math.max(0,k-100),k+100);};
+let row_=[];const beside=b=>{const c=b.parentNode?(b.parentNode.rows||[...b.parentNode.children].map(c=>c.row)).filter(r=>r?.k==='movie'):[],k=c.indexOf(b.row);row_=c.slice(Math.max(0,k-100),k+100);};
 export const besideOf=r=>row_.length>1&&row_.some(x=>x.i===r.i)?row_:null;
 function card(r){
  const b=el('button','poster'),a=art(r);b.type='button';b.row=r;const s=lib.seen(r);if(r.r)a.append(el('em','',star(r.r)));if(s&&!s.done&&r.k==='movie'){const p=el('i','past-line');p.style.setProperty('--at',s.t/s.d*100+'%');a.append(p);}
@@ -108,6 +108,26 @@ function endless(scroll,into,load,make){
  const more=async()=>{if(busy||from>=total||!end.isConnected)return;busy=true;const r=await load(from);if(!end.isConnected)return;total=r.total;from+=r.rows.length;if(!r.rows.length)total=from;into.append(...r.rows.map(make));busy=false;if(from<total&&end.getBoundingClientRect().top<scroll.getBoundingClientRect().bottom+900)more();};
  new IntersectionObserver(([e])=>{if(e.isIntersecting)more();},{root:scroll,rootMargin:'900px'}).observe(end);return more();
 }
+/** The wall of a television: however long the list is, only the rows near the eye are in the page. The rows are of one height (tv.css), and whole() in tv.js goes by them. */
+const COLS=8,PITCH=174;
+async function wall(scroll,grid,load,make){
+ const rows=grid.rows=[],held=new Map();let total=Infinity,busy=null,due=0;
+ const more=()=>busy||=load(rows.length).then(r=>{total=r.rows.length?r.total:rows.length;rows.push(...r.rows);busy=null;if(!grid.isConnected)return;grid.style.height=Math.ceil(rows.length/COLS)*PITCH+'px';draw();});
+ const line=n=>{const l=document.createDocumentFragment(),mine=[];for(let k=n*COLS;k<Math.min(rows.length,(n+1)*COLS);k++){const c=make(rows[k]),i=c.querySelector('img');if(i)i.loading='eager';c.at=n;c.col=k%COLS;c.style.top=6+n*PITCH+'px';c.style.insetInlineStart=14+k%COLS*105+'px';mine.push(c);l.append(c);}held.set(n,mine);grid.append(l);};
+ // What the eye sees is made at once. The rows around it are made one by one while there is nothing else to do, so that no key waits for them.
+ const draw=()=>{
+  clearTimeout(due);if(!grid.isConnected)return;const at=Math.round(scroll.scrollTop/PITCH),end=Math.ceil(rows.length/COLS),has=n=>n<0||n>=end||held.has(n)&&(held.get(n).length===COLS||n<end-1||held.get(n).length===(rows.length-1)%COLS+1);
+  const put=n=>{for(const c of held.get(n)||[])c.remove();line(n);};for(const n of [at,at+1,at+2,at-1])if(!has(n))put(n);
+  if(rows.length<total&&rows.length<(at+18)*COLS)void more();
+  const next=[3,4,-2,5].map(d=>at+d).find(n=>!has(n));
+  if(next!==undefined)due=setTimeout(()=>{if(!grid.isConnected)return;if(!has(next))put(next);draw();},90);
+  else for(const [n,mine] of [...held])if((n<at-3||n>at+6)&&!mine.includes(document.activeElement)){for(const c of mine)c.remove();held.delete(n);}
+ };
+ grid.pitch=PITCH;
+ /** The card beside another one. The places are known, so nothing is measured. */
+ grid.beside=(c,down,on)=>{const n=c.at+down,col=c.col+on;if(n<0||n*COLS>=rows.length)return null;if(col<0||col>=COLS)return c;if(!held.has(n))line(n);const l=held.get(n);return l[col]||(down?l.at(-1):c);};
+ scroll.addEventListener('scroll',draw,{passive:true});grid.draw=draw;await more();
+}
 const empty=s=>{const low=el('div','start');low.append(el('h1','',lib.now?'لا يوجد شيء هنا بعد':'أضف اشتراكك أولا'),el('p','soft',lib.now?lib.busy?'جار تحميل المكتبة':'لا يتضمن اشتراكك هذا القسم':'وسيظهر محتواه هنا'),...(lib.now?[]:[button('main','إضافة اشتراك','',()=>app.go('join'))]));s.replaceChildren(top(),low,el('div','dock-gap'));app.poster('');};
 export async function paintShelf(type){
  const s=S[type==='movie'?'movies':'series'],ask=asks[type];if(!lib.sizes[type])return empty(s);
@@ -115,6 +135,7 @@ export async function paintShelf(type){
  const head=app.bar(el('h1','',NAMES[type]),el('span','ends'));head.lastChild.append(round('sort','الترتيب',()=>sheet('الترتيب',box=>box.append(choice('الترتيب حسب',SORTS,ask.sort,v=>{ask.sort=v;closeSheet();paintShelf(type);})))),...(onTv?[]:[round('find','ابحث',()=>app.go('find'))]));
  const scroll=el('div','scroll'),grid=el('div','grid');scroll.append(grid);
  s.replaceChildren(scroll,(()=>{const h=el('div','head-glass');h.append(head,chips(cats,ask.cat,id=>{ask.cat=id;paintShelf(type);}));return h;})());
+ if(onTv)return wall(scroll,grid,from=>lib.list(type,{...ask,from,n:120}),card);
  await endless(scroll,grid,from=>lib.list(type,{...ask,from,n:60}),card);scroll.append(el('div','dock-gap'));
 }
 
@@ -206,7 +227,7 @@ export async function paintTitle(fresh=true){
  if(!app.hosting)act.append(round('seat','المشاهدة مع الأصدقاء',()=>app.evening(r,()=>main.onclick())));
  if(r.k==='movie'){if(resumeAt(seen()))act.append(round('again','من البداية',()=>watch.open(r,{at:0})));
   lib.copies('movie',r.i).then(c=>{if(mine!==titleTurn||c.length<2||!act.isConnected)return;act.append(round('copies','النسخ',()=>sheet('اختر النسخة',box=>{for(const x of c){const b=el('button','row');b.type='button';const t=el('span'),n=el('strong','',joined([x.h?x.h===2160?'4K':x.h+'p':'',x.dub])||'نسخة');const m=el('small','',x.raw);m.dir='auto';t.append(n,m);b.append(t);b.setAttribute('aria-current',String(x.i===r.i));b.onclick=()=>{closeSheet();watch.open(x,{at:resumeAt(lib.seen(x))||resumeAt(seen())});};box.append(b);}})));});}
- const stand=art(r,480);stand.classList.add('stand');s.classList.toggle('is-upright',!a?.wide);body.append(h,facts,scores,act,plot,credit,rest);scroll.append(el('div','peek'),stand,body);const kept=fresh?0:s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(scroll,app.bar(round('home','رجوع',()=>app.back()),el('span')));
+ const stand=art(r,480);stand.classList.add('stand');s.classList.toggle('is-upright',!a?.wide);body.append(h,facts,scores,act,plot,credit,rest);scroll.append(el('div','peek'),stand,body);const kept=fresh?0:s.querySelector('.scroll')?.scrollTop||0;const shine=onTv?deck():null;shine?.light(r);s.replaceChildren(...(shine?[shine.glow]:[]),scroll,app.bar(round('home','رجوع',()=>app.back()),el('span')));
  const move=()=>{if(!onTv)document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));s.classList.toggle('is-down',scroll.scrollTop>80);};scroll.onscroll=()=>requestAnimationFrame(move);scroll.scrollTop=kept;move();
  const tell=()=>{pieces(facts,[r.y||a?.year,star(r.r||a?.rating||0),a?.minutes?`${count(a.minutes)} دقيقة`:'',r.k==='series'&&a?.seasons.length>1?`${count(a.seasons.length)} مواسم`:'',...(a?.genre||(r.g?[r.g.split(/[,،/]/)[0].trim()]:[])).slice(0,2)]);};tell();
  if(!a){try{a=await lib.about(r);}catch(e){a={failed:e.message,seasons:[],cast:[],genre:[]};}if(mine!==titleTurn)return;title.a=a;}
@@ -252,7 +273,7 @@ export const showTitle=()=>{if(title)app.poster(pic(innerWidth>innerHeight&&titl
 export function paintJoin(way='link'){
  const s=S.join,f=el('form','card g'),field=(label,x)=>{const l=el('label','',label),i=el('input');Object.assign(i,{dir:'ltr',autocapitalize:'none',spellcheck:false,autocomplete:'off',...x});l.append(i);f.append(l);return i;};f.noValidate=true;
  f.append(choice('ما نوع بياناتك؟',[['link','رابط واحد'],['parts','اسم وكلمة مرور']],way,paintJoin));let get;
- if(way==='link'){const i=field('الصق الرابط كاملا',{type:'url',placeholder:'http://…'});get=()=>address(i.value)||(note('انسخ الرابط كاملا من رسالة مزود الخدمة'),null);const p=button('row','لصق','link',async()=>{const t=await app.paste();if(t)i.value=address(t)?t.match(/https?:\/\/[^\s"'<>]+/i)[0]:t.slice(0,2000);});p.append(document.createTextNode('لصق النص المنسوخ'));f.append(p,el('p','soft','رابط Xtream أو قائمة M3U، من أي مزود'));}
+ if(way==='link'){const i=field('الصق الرابط كاملا',{type:'url',placeholder:'http://…'});get=()=>address(i.value)||(note('انسخ الرابط كاملا من رسالة مزود الخدمة'),null);const p=button('row','لصق','link',async()=>{const t=await app.paste();if(t)i.value=address(t)?t.match(/https?:\/\/[^\s"'<>]+/i)[0]:t.slice(0,2000);});p.append(document.createTextNode('لصق النص المنسوخ'));f.append(...(onTv?[]:[p]),el('p','soft','رابط Xtream أو قائمة M3U، من أي مزود'));}
  else{const a=field('عنوان الخادم',{type:'url',placeholder:'http://server:8080'}),u=field('اسم المستخدم',{type:'text'}),p=field('كلمة المرور',{type:'password'});get=()=>{const url=server(a.value),user=u.value.trim(),pass=p.value.trim();if(!url||!user||!pass){note('اكتب العنوان والاسم وكلمة المرور');return null;}return {kind:'xtream',url,user,pass};};}
  const name=field('اسم للاشتراك (اختياري)',{type:'text',dir:'auto',placeholder:'اشتراكي',maxLength:40}),b=button('main','إضافة الاشتراك','',()=>{});b.type='submit';f.append(b);
  f.onsubmit=async e=>{e.preventDefault();const x=get();if(!x)return;b.disabled=true;b.textContent='جار التحقق من الخادم…';document.activeElement?.blur();try{watch.stop();await lib.join({...x,name:name.value.trim()});}catch(err){b.disabled=false;b.textContent='إضافة الاشتراك';return note(why(err));}note('');reading={};app.home();refresh();app.joined();};

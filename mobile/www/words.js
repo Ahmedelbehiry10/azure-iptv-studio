@@ -188,6 +188,7 @@ export const WORDS=`
 {} م.ب|{} MB|{} Mo|{} MB|{} MB
 تنزيل على الهاتف|Download|Télécharger|Scarica|Descargar
 بدأ التنزيل. تجده في «تنزيلاتي»|Download started. Find it in “My downloads”|Téléchargement lancé. À voir dans « Mes téléchargements »|Download avviato. È in “I miei download”|Descarga iniciada. Está en «Mis descargas»
+تعذر إرسال صورة الفيلم إلى من ليس لديه|The film could not be sent to those who do not have it|Le film n'a pas pu être envoyé à ceux qui ne l'ont pas|Impossibile inviare il film a chi non lo ha|No se pudo enviar la película a quien no la tiene
 تعذر بدء التنزيل|The download could not start|Téléchargement impossible|Impossibile avviare il download|No se pudo iniciar la descarga
 محفوظ على الهاتف|On this phone|Sur ce téléphone|Su questo telefono|En este móvil
 جار التنزيل {}%|Downloading {}%|Téléchargement {} %|Download {}%|Descargando {} %

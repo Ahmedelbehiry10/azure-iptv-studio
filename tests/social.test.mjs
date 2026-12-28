@@ -68,9 +68,9 @@ for(const mode of ['LAN','cloud'])test(mode+' guest isolation, membership, readi
   const path=local?'signal':action;
   return fetch(origin+'/'+path,{method:'POST',headers:{origin,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,token,...args})});
  }
- if(local)for(const path of ['/app/room.css','/app/web.js']){
+ if(local)for(const path of ['/','/watch.js']){
   const res=await fetch(origin+path);assert.equal(res.status,200);
-  assert.match(res.headers.get('content-type'),path.endsWith('css')?/css/:/javascript/);
+  assert.match(res.headers.get('content-type'),path==='/'?/html/:/javascript/);
  }
  const admin=data=>host('social',{data});
  const client=async(token,data)=>(await send('social',token,{data})).json();

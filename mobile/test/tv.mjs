@@ -31,7 +31,7 @@ try{
  adb('forward','tcp:47111','tcp:47111');report.android=sh('getprop','ro.build.version.release').trim();report.web=(sh('dumpsys','webviewupdate').match(/Current WebView package.*\(([^)]*)\)/)||[])[1];
  report.listed=sh('cmd','package','query-activities','-a','android.intent.action.MAIN','-c','android.intent.category.LEANBACK_LAUNCHER').includes(APP);
  sh('pm','grant',APP,'android.permission.POST_NOTIFICATIONS');// An app that was shut because the services of Google were renewed below it is opened once more, as a person would.
- let born=Date.now(),pid='';for(let n=0;n<4;n++){born=Date.now();adb('shell','am','start','-W','-n',APP+'/.MainActivity');pid=await until('the app',()=>sh('pidof',APP).trim());let same=true;for(let k=0;same&&k<8;k++){await sleep(2500);same=await Promise.resolve().then(()=>sh('pidof',APP).trim()===pid).catch(()=>false);}if(same)break;report.shut=(report.shut||0)+1;}await attach();
+ let born=Date.now(),pid='';for(let n=0;n<4;n++){born=Date.now();adb('shell','am','start','-W','-n',APP+'/.MainActivity');if(!n)shot('opening');pid=await until('the app',()=>sh('pidof',APP).trim());let same=true;for(let k=0;same&&k<8;k++){await sleep(2500);same=await Promise.resolve().then(()=>sh('pidof',APP).trim()===pid).catch(()=>false);}if(same)break;report.shut=(report.shut||0)+1;}await attach();
  await until('the first page',()=>page.run(()=>document.body.dataset.s==='home'&&!!document.querySelector('.s-home .way')));report.start=Date.now()-born;await sleep(3500);shot('first');
  report.size=await page.run(()=>[innerWidth,innerHeight,document.documentElement.scrollWidth]);await press(DOWN);report.first=await lit();
  // The number on the screen, a wrong one first.

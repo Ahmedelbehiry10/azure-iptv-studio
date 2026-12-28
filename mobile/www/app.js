@@ -48,7 +48,7 @@ const myFace=()=>{const b=face({name:me.name||'حسابي',avatar:me.avatar},'mi
 const S=Object.fromEntries(['home','movies','series','live','sports','picks','find','title','join','watch','empty','scan','invite','seat','room','nights','host','server','downloads','lists','me','remote','pair'].map(n=>[n,section(n)]));
 
 {const mid=el('div','start'),ways=el('div','ways'),way=(i,t,s,go)=>{const b=el('button','way g');b.type='button';b.innerHTML=icon(i);const w=el('span','',t);w.append(el('small','',s));b.append(w);b.onclick=go;return b;};
- ways.append(way('scan','مسح الرمز','من شاشة صديقك',()=>go('scan')),way('link','لصق الرابط','إذا وصلك في رسالة',paste));mid.append(el('h1','','شاهدوا معا'),el('p','soft','شغل فيلما من اشتراكك ليشاهده أصدقاؤك معك في اللحظة نفسها. وإذا وصلتك دعوة فادخل بها'),button('main','بدء سهرة','',()=>{plan=null;go('host');}),ways);const top=bar(logo(),el('span','ends'));top.lastChild.append(round('globe','خادم السهرة',()=>go('server')),round('time','سهراتي',()=>go('nights')));S.empty.append(top,mid,dock('empty'));}
+ if(!onTv)ways.append(way('scan','مسح الرمز','من شاشة صديقك',()=>go('scan')));ways.append(way('link','لصق الرابط','إذا وصلك في رسالة',paste));mid.append(el('h1','','شاهدوا معا'),el('p','soft','شغل فيلما من اشتراكك ليشاهده أصدقاؤك معك في اللحظة نفسها. وإذا وصلتك دعوة فادخل بها'),button('main','بدء سهرة','',()=>{plan=null;go('host');}),ways);const top=bar(logo(),el('span','ends'));top.lastChild.append(round('globe','خادم السهرة',()=>go('server')),round('time','سهراتي',()=>go('nights')));S.empty.append(top,mid,dock('empty'));}
 {const eye=el('div','eye'),cam=el('video');cam.muted=cam.playsInline=true;cam.className='cam';eye.append(el('i'));S.scan.append(cam,bar(round('home','رجوع',back),el('h2','','مسح رمز الدعوة'),gap()),eye,el('p','','وجه الكاميرا إلى الرمز الظاهر في شاشة السهرة'),button('main','لصق رابط بدلا من الرمز','',paste));}
 
 /** Reads the clipboard, and where that is refused gives a place to paste in. */
@@ -347,6 +347,6 @@ pages(app);watch.set(app);sports(app);mind=helper(app);Object.assign(app,{me,sav
 app.free=()=>!document.hidden&&!live&&!boss&&!plan&&!watch.on&&!floats&&!document.querySelector('.back.is-on,.view,.mind.is-on')&&['home','movies','series','title','sports','empty','lists','me','downloads','nights','picks'].includes(now);app.renewal=renewals(app);
 shell.ready().then(link=>{if(link&&!open(link))note('هذا الرابط ليس دعوة سهرة');});
 own.set(pref,()=>save('pref',pref));let hub=null;if(onTv){television(app);hub=receive({app,press,write,around,mind,looks:LOOKS});}else remote(app);
-const ready=lib.start();ready.then(async any=>{if(lock.on)await lib.child(true);if(now==='home')paintHome();if(any&&(!lib.full||lib.old))refresh();if(any)news();});
+const ready=lib.start();ready.then(async any=>{if(lock.on)await lib.child(true);if(now==='home')paintHome();requestAnimationFrame(()=>setTimeout(shell.opened,60));if(any&&(!lib.full||lib.old))refresh();if(any)news();});
 /** New episodes of the followed shows: now, and each half hour that the app stays open. */
 const news=()=>lib.lookAll().then(n=>{if(n&&now==='home')paintHome();}).catch(()=>{});setInterval(()=>{if(!document.hidden)news();},1800000);

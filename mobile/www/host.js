@@ -17,7 +17,7 @@ let maker=null;
 const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
 
 export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
- let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0,saves=0,saved=0,stood=0,where=-1,lack=0,sends=false;
+ let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0,saves=0,saved=0,stood=0,where=-1,jumping=0,lack=0,sends=false;
  const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,steady:()=>!!deck,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
  function end(text){if(closed)return;close(false);over(text);}
@@ -37,7 +37,9 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
   keep();begun=0;hls?.destroy();hls=null;deck?.close();deck=null;face.close();words('');if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
   clearTimeout(leaving);if(had)leaving=setTimeout(()=>{if(!shown)say({op:'film',on:false});},quick?0:1800);
  }
- function fail(why){if(closed)return;off();busy=false;error=WHY[why]||WHY.line;changed();}
+ /** A copy for a friend is worth less than the film of the host: when the page cannot make one, the film goes back to the player that played it. */
+ function alone(){if(!film?.copy||film.alone)return false;note('تعذر إرسال صورة الفيلم إلى من ليس لديه');void share({...film,alone:true,studio:false,at:film.live?0:(shown?place().t:0)||film.at||0});return true;}
+ function fail(why){if(closed||alone())return;off();busy=false;error=WHY[why]||WHY.line;changed();}
  /** The player of the app comes first where it can. A film that the page plays is copied for the guests by the page itself, and a phone that also carries a call
   * does not keep up with it: the film stands although all of it is there. */
  const by=localStorage.getItem('host-by')||'',own=()=>shell.native&&!!globalThis.VideoDecoder&&!!globalThis.MediaStreamTrackGenerator&&by==='studio';
@@ -47,7 +49,7 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
   if(next.studio===undefined)next={...next,studio:own()};const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
   try{
    // The player of the app plays it, under the page. The page plays it only for a guest who needs a copy of the picture.
-   if(shell.native&&!next.studio&&!sends&&by!=='page'){video.srcObject=null;video.muted=false;begun=performance.now();const {live}=what;await face.open({...what,live},{at:next.at||0,crop:crop()});return;}
+   if(shell.native&&!next.studio&&(!sends||next.alone)&&by!=='page'){video.srcObject=null;video.muted=false;begun=performance.now();const {live}=what;await face.open({...what,live},{at:next.at||0,crop:crop()});return;}
    if(next.studio){
     let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn&&!(e!=='format'&&rescue()))lost(e);}});
     if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});return;
@@ -58,13 +60,14 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
     const Hls=await parts();if(mine!==turn||closed)return;if(!Hls.isSupported())return fail('format');let tries=0;hls=new Hls({enableWorker:true,liveSyncDurationCount:3,maxBufferLength:20,backBufferLength:20});const own=hls;
     own.on(Hls.Events.ERROR,(_,e)=>{if(!e.fatal||own!==hls)return;if(++tries>4)return fail(e.type===Hls.ErrorTypes.NETWORK_ERROR?'line':'format');if(e.type===Hls.ErrorTypes.NETWORK_ERROR)setTimeout(()=>own===hls&&own.startLoad(),1200);else if(e.type===Hls.ErrorTypes.MEDIA_ERROR)own.recoverMediaError();else fail('format');});own.loadSource(from);own.attachMedia(video);
    }else video.src=from;
-   if(next.at>0)video.addEventListener('loadedmetadata',()=>{if(mine===turn)video.currentTime=Math.min(next.at,Math.max(0,(video.duration||next.at)-5));},{once:true});
+   // The first picture comes before the jump: some phones never show one when they are sent on at once.
+   if(next.at>0){jumping=mine;video.addEventListener('loadeddata',()=>{if(mine!==turn)return;video.addEventListener('seeked',()=>{if(mine===turn){jumping=0;attach();}},{once:true});video.currentTime=Math.min(next.at,Math.max(0,(video.duration||next.at)-5));},{once:true});}
    video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});
   }catch(e){console.warn('share',e);if(mine===turn&&e.message!=='other')lost(e.message);}
  }
  /** The page copies the film only while somebody in the room needs the copy. Whoever plays it from their own subscription does not. */
  function give(){
-  if(!shown||deck)return;if(face.on){if(sends){const n=place();void share({...film,rest:!n.playing,at:film.live?0:n.t||film.at||0});}return;}if(!sends){if(stream){for(const t of stream.getTracks())t.stop();stream=null;net.sync();}return;}if(stream)return;
+  if(!shown||deck)return;if(face.on){if(sends&&!film.alone){const n=place();void share({...film,copy:true,rest:!n.playing,at:film.live?0:n.t||film.at||0});}return;}if(!sends){if(stream){for(const t of stream.getTracks())t.stop();stream=null;net.sync();}return;}if(stream)return;
   try{stream=video.captureStream();}catch{return fail('locked');}net.sync();
  }
  /** Who has just come in gets a moment to say that they have the film. */
@@ -73,7 +76,7 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
   const on=all&&(sends||now-lack>2500);if(on!==sends){sends=on;give();}return on;
  }
  function attach(){
-  if(closed||shown||!film||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
+  if(closed||shown||!film||jumping===turn||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
   if(!deck&&!face.on&&!video.captureStream)return fail('locked');begun=0;
   clearTimeout(leaving);shown=true;give();busy=false;error='';video.hidden=false;heard=performance.now()+5000;
   say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});void hang();
@@ -91,7 +94,7 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
  }
  function watch(){
   const now=performance.now(),t=deck?deck.state.t:video.currentTime,wants=shown&&!onBreak&&!held&&(deck?deck.state.want&&!deck.state.ended:!video.paused&&!video.ended);
-  if(!wants||t!==where){where=t;stood=now;}else if(now-stood>20000){stood=now;rescue();}
+  if(!wants||t!==where){where=t;stood=now;}else if(now-stood>20000){stood=now;if(!rescue())alone();}
  }
  /* ---- what comes after this film ---- */
  const told=()=>{say({op:'queue',items:queue.map(x=>({t:titleOf(x).slice(0,100)}))});changed('queue');};

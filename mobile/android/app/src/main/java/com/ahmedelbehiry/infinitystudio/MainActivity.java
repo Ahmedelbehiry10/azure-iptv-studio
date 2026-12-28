@@ -77,6 +77,8 @@ public final class MainActivity extends Activity {
     private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
     private final ExecutorService work = Executors.newFixedThreadPool(4);
+    /** On a television, until the page stands. */
+    private Opening opening;
     private FrameLayout frame;
     private WebView page;
     private Accounts accounts;
@@ -128,7 +130,7 @@ public final class MainActivity extends Activity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         frame = new FrameLayout(this);
-        frame.setBackgroundColor(Color.rgb(11, 8, 6));
+        frame.setBackgroundColor(Color.BLACK);
         big = Hub.here(this);
         accounts = Accounts.of(this);
         cloud = new Cloud(this);
@@ -184,8 +186,10 @@ public final class MainActivity extends Activity {
         boolean seen = saved != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         link = seen ? "" : invitation(getIntent());
         if (big && !seen) begin(getIntent());
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) open();
-        else {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            open();
+            if (big) frame.addView(opening = new Opening(this), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        } else {
             TextView old = new TextView(this);
             old.setText("حدث «Android System WebView» من متجر Google Play، ثم أعد فتح التطبيق");
             old.setTextColor(Color.WHITE);
@@ -247,8 +251,13 @@ public final class MainActivity extends Activity {
     private void hear(JSONObject ask, JavaScriptReplyProxy to) throws JSONException {
         JSONObject back = new JSONObject().put("id", ask.getInt("id"));
         switch (ask.getString("op")) {
+            case "opened":
+                if (opening != null) opening.leave();
+                opening = null;
+                break;
             case "ready":
                 loudKeys = false;
+                if (opening != null) opening.at(0.8f);
                 back.put("link", link).put("small", small).put("begin", begin);
                 link = begin = "";
                 tellEdges();
@@ -1158,6 +1167,11 @@ public final class MainActivity extends Activity {
     /* ---- the microphone, the camera and the pictures, each after the person agrees ---- */
 
     private final class Devices extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView view, int part) {
+            if (opening != null) opening.at(part * 0.006f);
+        }
+
         @Override
         public void onPermissionRequest(PermissionRequest ask) {
             runOnUiThread(() -> {

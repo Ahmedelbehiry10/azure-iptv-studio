@@ -17,7 +17,7 @@ test('the Infinity Studio name, logo and Windows icon are wired into the interfa
   assert.ok((await stat(rootFile('desktop/assets/infinity.ico'))).size > 10000);
 });
 test('nobody reads the old name in the app any more', async () => {
-  for (const file of ['public/index.html', 'public/app.js', 'public/shared/azure-i18n.js', 'public/shared/assistant.js', 'mobile/web/page.html', 'mobile/web/web.js', 'desktop/main.cjs', 'desktop/tv-receivers.mjs']) {
+  for (const file of ['public/index.html', 'public/app.js', 'public/shared/azure-i18n.js', 'public/shared/assistant.js', 'cloud/watch.html', 'cloud/watch.js', 'desktop/main.cjs', 'desktop/tv-receivers.mjs']) {
     const left = (await read(file)).split('\n').filter(line => /Azure IPTV|AZURE (PLAYER|<)|مساعد Azure/.test(line) && !/'NOVA Studio'/.test(line));
     assert.deepEqual(left, [], file);
   }

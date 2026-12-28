@@ -4,7 +4,7 @@ The room on your own Cloudflare account. The rooms on the home network do not ne
 
 - `worker.js` runs on Cloudflare. One Durable Object keeps the room, the chat and the call. `room.js` has all of its rules, and nothing of Cloudflare.
 - The film goes up once from the host to the Realtime SFU, which hands it to every guest that the host let in. It is encrypted on the way, but not from Cloudflare.
-- The pages of the guests come from the one commit of this repository that `SOURCE` names, and are kept in KV.
+- An evening is watched in the app. The page of a link, which opens the app or offers it, comes from the one commit of this repository that `SOURCE` names, and is kept in KV.
 
 ## The free month
 

@@ -32,7 +32,7 @@ export function under(video,shell,{frame=()=>null,seen=()=>false}={}){
   /** What the phone tells of its player. */
   hear(n){
    if(!token||n.token!==token)return;const was=f,sure=performance.now()-acted>900;f=n;at=performance.now();if(n.playing)frames+=12;
-   if(goal!==null&&(Math.abs(n.t-goal)<2.5&&!n.wait||performance.now()-acted>12000)){goal=null;say('seeked');if(!token)return;}
+   if(goal!==null&&(n.t>goal-2.5&&n.t<goal+2.5+(performance.now()-acted)/1000*rate&&!n.wait||performance.now()-acted>12000)){goal=null;say('seeked');if(!token)return;}
    if(n.error){if(!error){error={code:['line','server','refused'].includes(n.error)?2:4,message:n.error};say('error');}return;}error=null;
    if(!meta&&n.started&&(n.w>0||n.d>0)){meta=true;say('loadedmetadata');if(!token)return;say('loadeddata');if(!token)return;}
    if(n.ended&&!was?.ended){ended=true;return say('ended');}

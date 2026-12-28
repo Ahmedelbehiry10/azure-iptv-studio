@@ -12,3 +12,10 @@ test('a television that nobody touches is left to rest',()=>{
  assert.match(file('app.js'),/if\(onTv\)return;if\(document\.hidden/);assert.match(file('tv.css'),/section\.is-away\{content-visibility:hidden\}/);
  for(const l of file('pages.js').split('\n').filter(l=>l.includes("setProperty('--y'")))assert.match(l,/if\(!onTv\)document\.documentElement\.style\.setProperty\('--y'/);
 });
+test('a television starts on black with the name and a line that fills, and nothing is lit over the whole screen at each key',()=>{
+ const at=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8'),res='mobile/android/app/src/main/res/',main=at('mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/MainActivity.java'),css=at('mobile/www/tv.css');
+ assert.match(at(res+'values/styles.xml'),/name="night">#000000</);assert.match(at(res+'values-television-v31/styles.xml'),/AnimatedIcon">@drawable\/nothing</);assert.match(main,/if \(big\) frame\.addView\(opening = new Opening/);assert.match(main,/case "opened":\s+if \(opening != null\) opening\.leave\(\)/);assert.match(at('mobile/www/app.js'),/shell\.opened/);
+ // The name is drawn from lines, so no screen is too large for it.
+ for(const p of [res+'drawable/logo.xml','mobile/android/launcher/src/main/res/drawable/logo.xml','mobile/android/launcher/src/main/res/drawable/logo_day.xml'])assert.match(at(p),/<vector /);
+ assert.match(css,/\.on-tv \.lead\{animation:none\}/);assert.match(css,/\.on-tv \.glow canvas\{animation:none\}/);assert.match(css,/:has\(\.s-title\) #film\{filter:none/);
+});

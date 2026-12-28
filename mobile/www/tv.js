@@ -29,8 +29,15 @@ const following=what=>what?.rolling?.playState==='running'?parseFloat(getCompute
 /** Goes down a page at once, and lets what is on it follow as one picture. */
 function roll(s,top,soft){
  const what=s.querySelector(':scope>:is(.stack,.grid,.chans)');if(!what)return s.scrollTo({top,behavior:soft?'smooth':'auto'});
+ if(!soft){what.rolling?.cancel();s.scrollTop=top;return;}
  const rest=following(what),was=s.scrollTop;s.scrollTop=top;const d=s.scrollTop-was+rest;what.rolling?.cancel();
  if(soft&&d&&!matchMedia('(prefers-reduced-motion:reduce)').matches)what.rolling=what.animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:210,easing:'cubic-bezier(.2,.75,.25,1)'});
+}
+/** A page of rows of one height goes on by whole rows, so none of them is ever cut by the edge of the screen. */
+function whole(s,e,soft){
+ const box=e.closest('.grid,.chans');let c=e;while(c.parentNode!==box)c=c.parentNode;
+ const pitch=box.pitch||62,at=c.at??[...box.children].indexOf(c),n=box.shows||=Math.max(1,Math.floor((s.clientHeight-box.offsetTop+pitch-c.offsetHeight)/pitch)),now=Math.round(s.scrollTop/pitch),to=at<now?at:at>=now+n?at-n+1:now;
+ if(Math.abs(to*pitch-s.scrollTop)>1){roll(s,to*pitch,soft);box.draw?.();}
 }
 function bring(e){
  // While an arrow is held down the page keeps up with it, and glides again after.
@@ -38,6 +45,8 @@ function bring(e){
  const row=e.closest('.reel,.chips,.faces,.dock');if(row?.matches('.reel')){let card=e;while(card.parentNode!==row)card=card.parentNode;shift(row,card,soft);}else if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior});}
  const s=e.closest('.scroll,.list,.sheet,.finds,.cats');if(!s||s===row)return;const rail=e.closest('.rail');
  if(rail&&app.now()==='home')return roll(s,(rail.closest('.stack')?.offsetTop||0)+rail.offsetTop-14,soft);
+ if(['movies','series'].includes(app.now())&&e.closest('.grid')||app.now()==='live'&&e.closest('.chans'))return whole(s,e,soft);
+ if(app.now()==='title'&&e.closest('.acts'))return roll(s,0,soft);
  const on=following(s.querySelector(':scope>:is(.stack,.grid,.chans)')),q=e.getBoundingClientRect(),r={top:q.top-on,bottom:q.bottom-on,height:q.height},b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
  if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)roll(s,s.scrollTop+d,soft);
 }
@@ -65,7 +74,9 @@ function go(dir){
   if(to){const cards=[...to.querySelectorAll('.reel button')],mid=(x.left+x.right)/2,near=cards.map(c=>{const r=c.getBoundingClientRect();return [Math.abs((r.left+r.right)/2-mid),c];}).sort((a,b)=>a[0]-b[0])[0];if(near)return light(to.last?.isConnected?to.last:near[1]);}
   else if(on>0)return false;}
  // In a row or a grid of cards the neighbour is known by its place, and nothing else has to be measured.
- const cards=now.closest('.reel,.grid');
+ const wall=now.parentNode.beside;if(wall){const to=wall(now,flat?0:on,flat?on>0===rtl()?-1:1:0);if(to&&to!==now)return light(to);}
+ const line=!flat&&now.parentNode.closest('.chan');if(line){const to=(on>0?line.nextElementSibling:line.previousElementSibling)?.querySelector('.chan-go');if(to)return light(to);}
+ const cards=wall?null:now.closest('.reel,.grid');
  if(cards&&now.parentNode===cards){
   const l=[...cards.children].filter(e=>e.matches('button')),k=l.indexOf(now),grid=cards.matches('.grid'),y=now.offsetTop,to=flat?l[k+(on>0===rtl()?-1:1)]:null;
   if(to&&(!grid||to.offsetTop===y))return light(to);

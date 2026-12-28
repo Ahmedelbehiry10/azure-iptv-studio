@@ -210,10 +210,6 @@ export function socialRoom(guests,now=Date.now){
  }
  return {act,/** The country of the host, two letters. */from(code){host.country=code;},view,peek,admit,get look(){return look},live(){tick();return phase==='live'}};
 }
-/** The files that the page of a guest is made of, by the address that a browser asks for. It is the room of the app itself. */
-export function guestFile(path){
- if(path==='/')return 'mobile/web/page.html';const own=/^\/app\/((?:room|ui|invite)\.js|(?:look|app|room|watch)\.css|logo(?:-day)?\.svg)$/.exec(path);if(own)return 'mobile/www/'+own[1];
- const web=/^\/app\/((?:web|shell|tongue)\.js|web\.css)$/.exec(path);if(web)return 'mobile/web/'+web[1];
- const party=/^\/app\/party\/((?:lounge|media|voice|call|mic|gate|scene|map|world|wire|rtc)\.js|alexandria(?:-ar)?\.woff2|scenes\/[a-z-]+\.webp)$/.exec(path);return party?'public/party/'+party[1]:'';
-}
-export const GUEST=['/',...['web.js','room.js','ui.js','invite.js','shell.js','tongue.js','look.css','app.css','room.css','watch.css','web.css','logo.svg','logo-day.svg',...['lounge','media','voice','call','mic','gate','scene','map','world','wire','rtc'].map(n=>'party/'+n+'.js'),'party/alexandria.woff2','party/alexandria-ar.woff2',...SCENES.map(s=>'party/'+s)].map(n=>'/app/'+n)];
+/** An evening is watched in the app. In a browser the link of it has one small page, which opens the app or offers it: these are its files. */
+export function guestFile(path){return path==='/'?'cloud/watch.html':path==='/watch.js'?'cloud/watch.js':/^\/(?:alexandria(?:-ar)?\.woff2|scenes\/cinema-rest\.webp)$/.test(path)?'public/party'+path:'';}
+export const GUEST=['/','/watch.js','/alexandria.woff2','/alexandria-ar.woff2','/scenes/cinema-rest.webp'];
