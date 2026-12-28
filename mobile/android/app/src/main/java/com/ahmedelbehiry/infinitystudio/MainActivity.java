@@ -952,7 +952,7 @@ public final class MainActivity extends Activity {
         Shop.of(this).shown(false);
         if (big) hub.away();
         // Nobody sees the film any more: no small window took it over.
-        player.pause();
+        if (!player.room) player.pause();
         super.onStop();
     }
 

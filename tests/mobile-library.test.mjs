@@ -58,7 +58,7 @@ test('a question to the reader beside the page never covers the number that its 
  for(const m of file('mobile/www/library.js').matchAll(/ask\('[a-z]+',(\{[^}]*\})/g))assert.doesNotMatch(m[1],/(?:^\{|,)\s*(?:id|op)\s*[,:}]/,m[0]);
 });
 test('the film fills the screen without losing a part of the picture, and only lying down',()=>{
- const p=java('Player'),w=file('mobile/www/watch.js');assert.match(p,/RESIZE_MODE_FILL/);assert.doesNotMatch(p,/RESIZE_MODE_ZOOM/);assert.match(w,/\{fill:fill&&wide\(\)\}/);
+ const p=java('Player'),w=file('mobile/www/watch.js');assert.match(p,/RESIZE_MODE_FILL/);assert.equal(p.match(/RESIZE_MODE_ZOOM/g).length,1);assert.match(p,/optBoolean\("crop"\) \? AspectRatioFrameLayout\.RESIZE_MODE_ZOOM/);assert.doesNotMatch(w,/crop:/);/* Only a person who chose it for the room gets a cut picture. */assert.match(file('mobile/www/app.js'),/crop=\(\)=>pref\.fit==='crop'/);assert.match(w,/\{fill:fill&&wide\(\)\}/);
  assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/القناة السابقة/);
 });
 test('the player shows its own sound: the keys of the phone come to the page only over a film, and a volume that is not ours has no key',()=>{

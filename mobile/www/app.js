@@ -2,6 +2,7 @@
 import {read,enter} from './invite.js';
 import {room} from './room.js';
 import {pair} from './pair.js';
+import {under} from './under.js';
 import {ballot} from './ballot.js';
 import {hostRoom,cloudWhy} from './host.js';
 import {matrix} from './party/qr.js';
@@ -80,7 +81,7 @@ function dark(){scanning++;camera?.getTracks().forEach(t=>t.stop());camera=null;
 /* ---- the invitation ---- */
 let wished=null;
 /** The film of the room from the own subscription of a guest. */
-let both=null;
+let both=null;const reel=under(video,shell,{frame:()=>film,seen:()=>['room','fill'].includes(now)||floats}),crop=()=>pref.fit==='crop';
 async function openShared(w){
  // A link can start the app: the saved subscriptions are read first. Whoever has none adds one, and goes on to the same film.
  if(!lib.now){const n=wished=w;await ready;if(wished!==n)return;if(!lib.now)return go('join');}wished=null;for(let k=0;k<(lib.busy?360:40)&&!lib.sizes[w.type];k++)await new Promise(ok=>setTimeout(ok,500));
@@ -145,7 +146,7 @@ function paintHost(){
  f.onsubmit=async e=>{
   e.preventDefault();me.name=input.value.trim();if(!me.name){input.focus();return note('اكتب اسمك أولا');}save('me',me);input.blur();if(server&&!server.ready)return go('server');
   b.disabled=true;b.textContent='جار فتح الغرفة…';watch.stop();video.muted=false;let made=null;
-  try{made=await hostRoom({video,name:me.name,look:pref.look,wait:pref.lobby,level:pref.send,door:pref.door,changed:what=>{if(!boss||boss!==made)return;if(what==='tracks'){reTracks?.();return;}if(what==='queue'){reQueue?.();return;}if(what==='result'){void settle(boss.result.items);return;}live?.asks();if(what!=='members'){hang();}else if(now!=='room'&&boss.asking.length)note(boss.asking[0].name+' يطلب دخول السهرة');dress();},words:text=>{subs.textContent=text;subs.hidden=!text;},over:text=>{out(false);wear(pref.look);poster('');go('empty');note(text);}});}
+  try{made=await hostRoom({video,face:reel,crop,name:me.name,look:pref.look,wait:pref.lobby,level:pref.send,door:pref.door,changed:what=>{if(!boss||boss!==made)return;if(what==='tracks'){reTracks?.();return;}if(what==='queue'){reQueue?.();return;}if(what==='result'){void settle(boss.result.items);return;}live?.asks();if(what!=='members'){hang();}else if(now!=='room'&&boss.asking.length)note(boss.asking[0].name+' يطلب دخول السهرة');dress();},words:text=>{subs.textContent=text;subs.hidden=!text;},over:text=>{out(false);wear(pref.look);poster('');go('empty');note(text);}});}
   catch(err){b.disabled=false;b.textContent='فتح الغرفة';return note(cloudWhy(err));}
   boss=made;line=made.line;invite={link:made.url,token:''};about={title:'',place:'',host:''};const first=plan?.start;plan=null;from=[];sitDown();dress();if(first)first();else setTimeout(()=>boss===made&&inviteSheet(),700);
  };
@@ -204,7 +205,7 @@ function dress(){const on=!!boss&&!['room','fill'].includes(now);body.classList.
 /* ---- the room ---- */
 function sitDown(){
  watch.stop(); tonight={at:Date.now(),title:about.title||'',place:about.place||'',host:about.host||'',art:'',link:invite.link};
- const seat=line;both?.close();both=boss?null:pair({video,lib,shell,wanted:()=>pref.source!=='host',hold:on=>seat.hold(on),shown:()=>{video.muted=false;video.hidden=false;live?.middle();},back:()=>{video.hidden=true;live?.middle();if(stream?.active&&!seat.online)show(stream);else stream=null;}});
+ const seat=line;both?.close();both=boss?null:pair({video,lib,face:reel,crop,wanted:()=>pref.source!=='host',hold:on=>seat.hold(on),shown:()=>{video.muted=false;video.hidden=false;live?.middle();},back:()=>{video.hidden=true;live?.middle();if(stream?.active&&!seat.online)show(stream);else stream=null;}});
  live=room({root:S.room,video,line,pref,boss,mine:()=>both?.on,left:()=>leave(),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
   if(what==='full')full();if(what==='tall'){const over=now!=='fill'||bare();if(bare())chat(true);go(over?'fill':'room');}if(what==='wanted')wanted(v);if(what==='small')shrink();if(what==='word')whisper(v);if(what==='invite')inviteSheet();if(what==='vote')vote.show();if(what==='queue')queueSheet();if(what==='tracks')tracksSheet();if(what==='chat')chat();if(what==='pick'){go(lib.now?'home':'join');if(lib.now)note('اختر ما ستشاهدونه');}
   if(what==='state'){both?.take(v);if(boss)dress();else if(v.look)wear(v.look);if(boss);else if(!v.film&&stream){video.hidden=true;}else if(v.film&&stream&&video.hidden&&video.videoWidth)video.hidden=false;for(const k of ['title','place'])if(v[k])tonight[k]=v[k];if(v.host?.name&&!boss)tonight.host=v.host.name;setTimeout(tellFloat);}
@@ -215,7 +216,7 @@ function show(s){
  stream=s;if(video.srcObject!==s)video.srcObject=s;video.hidden=false;live?.middle();
  video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});note('المس الشاشة لتشغيل الصوت');addEventListener('pointerdown',()=>{video.muted=false;video.play().catch(()=>{});note('');},{once:true,capture:true});});
 }
-const fit=()=>{body.dataset.fit=pref.fit;body.classList.toggle('big-text',pref.text==='big');body.dataset.chat=pref.chat;};
+const fit=()=>{body.dataset.fit=pref.fit;reel.fit(crop());body.classList.toggle('big-text',pref.text==='big');body.dataset.chat=pref.chat;};
 const bare=()=>body.classList.contains('is-bare');
 /** The chat goes out of sight and comes back, however the phone is held. While it is away the words go over the film. */
 function chat(on=bare()){body.classList.toggle('is-bare',!on);if(!on)document.activeElement?.blur?.();live?.chatMoved();live?.wake();}
@@ -260,7 +261,7 @@ function remember(){
  if(!tonight||Date.now()-tonight.at<20000&&!tonight.art)return;
  if(tonight.art)nights=[tonight,...nights.filter(n=>n.link!==tonight.link)].slice(0,24);save('nights',{list:nights});
 }
-function snap(){if(!tonight||video.hidden||!video.videoWidth)return;if(boss){const l=boss.film?.row.l,own=tonight;if(l&&own.of!==l){own.of=l;drawn(pic(l,320),320).then(a=>{own.art=a;if(tonight===own)remember();}).catch(()=>{});}return;}const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
+function snap(){if(!tonight||video.hidden||!video.videoWidth||reel.on&&!boss)return;if(boss){const l=boss.film?.row.l,own=tonight;if(l&&own.of!==l){own.of=l;drawn(pic(l,320),320).then(a=>{own.art=a;if(tonight===own)remember();}).catch(()=>{});}return;}const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
 setInterval(snap,15000);
 function out(tell){
  if(live){snap();remember();}both?.close();both=null;live?.close();live=null;tonight=null;line?.close(tell);line=null;if(boss){boss=null;invite=null;about={};dress();}stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}tellFloat();
@@ -329,14 +330,14 @@ const air=document.querySelector('#aura').getContext('2d');let breathed=0,still=
  // No frame is asked for where this light is not seen: it would keep the whole page awake.
  if(onTv)return;if(document.hidden||!['seat','room','fill','invite'].includes(now))return void setTimeout(()=>breathe(performance.now()),300);
  requestAnimationFrame(breathe);if(at-breathed<100)return;breathed=at;
- if(!boss&&!video.hidden&&video.videoWidth){if(video.paused)return;const from=performance.now();air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;breathed+=Math.min(20000,(performance.now()-from)*40);return;}
+ if(!boss&&!reel.on&&!video.hidden&&video.videoWidth){if(video.paused)return;const from=performance.now();air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;breathed+=Math.min(20000,(performance.now()-from)*40);return;}
  const key=html.style.getPropertyValue('--art')+html.dataset.look;if(still===key)return;still=key;const m=/url\(["']?(.+?)["']?\)/.exec(getComputedStyle([...film.querySelectorAll('i')].at(-1)).backgroundImage);if(!m)return;const i=new Image();i.onload=()=>{air.globalAlpha=1;air.drawImage(i,0,0,32,18);};i.src=m[1];
 })();
 const turned=()=>{place();if(floats)return;if(now==='fill'&&wideScreen())go('room');if(document.activeElement?.tagName!=='INPUT')edges();};addEventListener('resize',turned);
 shell.on('back',back);shell.on('link',m=>{if(m.text&&!open(m.text))note('هذا الرابط ليس من Infinity Studio');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hidden&&video.paused&&live?.state?.clock?.playing)video.play().catch(()=>{});});
 body.append(tabs);
-const app={beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},joined:()=>{if(wished)void openShared(wished);},TONES,/** What the person chose: a look, a colour, or whether it is the day or the night. A colour alone keeps the hour. */dress(look,tone,mode){
+const app={room:reel,beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},joined:()=>{if(wished)void openShared(wished);},TONES,/** What the person chose: a look, a colour, or whether it is the day or the night. A colour alone keeps the hour. */dress(look,tone,mode){
  if(look)pref.look=worn(look);if(!onTv){if(tone){pref.tone=tone;if(!look&&!toned(pref.look))pref.look='gold';}if(look==='gold'||look==='day')pref.mode=mode||(look==='day'?'day':'night');else if(mode){pref.mode=mode;if(!toned(pref.look))pref.look='gold';}setTone(pref,dim);}save('pref',pref);wear(pref.look);watch.place();if(now==='me')paintMe(app,true);}};
 /** The phone went from day to night, or back. */
 const dusk=on=>{dim=on;if(onTv||pref.mode!=='auto'||!toned(pref.look))return;const was=pref.look;setTone(pref,dim);if(was===pref.look)return;save('pref',pref);if(html.dataset.look===was)wear(pref.look);};

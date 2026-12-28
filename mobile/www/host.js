@@ -16,7 +16,7 @@ let maker=null;
 /** Channels come in a list of parts, and this reads it. It is only fetched when a channel is shared. */
 const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
 
-export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
+export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
  let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0,saves=0,saved=0,stood=0,where=-1,lack=0,sends=false;
  const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,steady:()=>!!deck,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
@@ -34,18 +34,20 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  function keep(whole=false){const n=place();if(!film||film.live||!shown||!(n.length>60))return;kept=Date.now();lib.mark(film.row,whole?n.length:n.t,n.length,film.ep||null);}
  /** Takes the film off. The guests are told only when no other one follows at once. */
  function off(quick=false){
-  keep();begun=0;hls?.destroy();hls=null;deck?.close();deck=null;words('');if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
+  keep();begun=0;hls?.destroy();hls=null;deck?.close();deck=null;face.close();words('');if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
   clearTimeout(leaving);if(had)leaving=setTimeout(()=>{if(!shown)say({op:'film',on:false});},quick?0:1800);
  }
  function fail(why){if(closed)return;off();busy=false;error=WHY[why]||WHY.line;changed();}
  /** The player of the app comes first where it can. A film that the page plays is copied for the guests by the page itself, and a phone that also carries a call
   * does not keep up with it: the film stands although all of it is there. */
- const by=localStorage.getItem('host-by')||'page',own=()=>shell.native&&!!globalThis.VideoDecoder&&!!globalThis.MediaStreamTrackGenerator&&by==='studio';
+ const by=localStorage.getItem('host-by')||'',own=()=>shell.native&&!!globalThis.VideoDecoder&&!!globalThis.MediaStreamTrackGenerator&&by==='studio';
  /** The player of the app did not begin: the page tries, once for each film. */
  const lost=why=>{if(!film)return;if(film.studio&&!shown&&!film.tried)void share({...film,studio:false,tried:true});else fail(why);};
  async function share(next){
   if(next.studio===undefined)next={...next,studio:own()};const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
   try{
+   // The player of the app plays it, under the page. The page plays it only for a guest who needs a copy of the picture.
+   if(shell.native&&!next.studio&&!sends&&by!=='page'){video.srcObject=null;video.muted=false;begun=performance.now();const {live}=what;await face.open({...what,live},{at:next.at||0,crop:crop()});return;}
    if(next.studio){
     let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn&&!(e!=='format'&&rescue()))lost(e);}});
     if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});return;
@@ -62,7 +64,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  }
  /** The page copies the film only while somebody in the room needs the copy. Whoever plays it from their own subscription does not. */
  function give(){
-  if(!shown||deck)return;if(!sends){if(stream){for(const t of stream.getTracks())t.stop();stream=null;net.sync();}return;}if(stream)return;
+  if(!shown||deck)return;if(face.on){if(sends){const n=place();void share({...film,rest:!n.playing,at:film.live?0:n.t||film.at||0});}return;}if(!sends){if(stream){for(const t of stream.getTracks())t.stop();stream=null;net.sync();}return;}if(stream)return;
   try{stream=video.captureStream();}catch{return fail('locked');}net.sync();
  }
  /** Who has just come in gets a moment to say that they have the film. */
@@ -72,7 +74,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  }
  function attach(){
   if(closed||shown||!film||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
-  if(!deck&&!video.captureStream)return fail('locked');begun=0;
+  if(!deck&&!face.on&&!video.captureStream)return fail('locked');begun=0;
   clearTimeout(leaving);shown=true;give();busy=false;error='';video.hidden=false;heard=performance.now()+5000;
   say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});void hang();
   if(waiting&&!film.live){held=true;halt();}if(film.rest){film.rest=false;halt();}stood=performance.now();where=-1;clock(true).catch(()=>{});changed();
@@ -107,7 +109,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   // Back to where a friend stopped, and on again when they are there.
   if(what==='wait'){const p=social?.people.find(p=>p.number===who);if(p?.late){seek(p.late.from);halt();stay=who;stayed=performance.now();}}
  }
- const moved=()=>{if(video.srcObject&&!deck)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);after();},broke=()=>{if(film&&video.error&&video.getAttribute('src')){if(video.error.code===2){if(!rescue())fail('line');}else other('format');}},ruled=()=>{attach();if(onBreak||held)halt();};
+ const moved=()=>{if(video.srcObject&&!deck)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);after();},broke=()=>{if(film&&face.on){if(!(video.error.code===2&&shown&&rescue()))fail(face.why);return;}if(film&&video.error&&video.getAttribute('src')){if(video.error.code===2){if(!rescue())fail('line');}else other('format');}},ruled=()=>{attach();if(onBreak||held)halt();};
  const EARS=[['playing',ruled],['loadeddata',ruled],['play',ruled],['pause',moved],['playing',moved],['seeked',moved],['ended',ended],['error',broke]];for(const [e,f] of EARS)video.addEventListener(e,f);
 
  /* ---- the pulse of the room ---- */
@@ -122,8 +124,8 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   try{
    await clock();watch();
    // Nothing to see after a while: a picture that the page has no eyes for, or a server that says nothing.
-   if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))deck?lost('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
-   if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&(video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('جار تجهيز صوت الفيلم');other('format');}else note('نوع الصوت في هذه النسخة غير مدعوم على الهاتف. جرب نسخة أخرى');}}
+   if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))face.on?fail('line'):deck?lost('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
+   if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&!face.on&&(video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('جار تجهيز صوت الفيلم');other('format');}else note('نوع الصوت في هذه النسخة غير مدعوم على الهاتف. جرب نسخة أخرى');}}
    const r=await net.api('poll',owner);if(closed)return;misses=0;took(r.social);const before=members.map(m=>m.id+m.admitted).join();members=r.members;
    if(door==='open')for(const m of members)if(!m.admitted)admit(m.id);
    if(before!==members.map(m=>m.id+m.admitted).join())changed('members');net.cast(needs(r.social));
@@ -144,5 +146,5 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   /** The result of a vote goes into the playlist. Gives the names that were not found. */
   settle(names,more){const out=lined(queue,names,titleOf,n=>more.get(n)),free=!film&&!busy;queue=out.list.slice(0,60);if(free&&queue.length)void take(0);else told();return out.missing;},move(n,to){if(to<0||to>=queue.length)return;queue.splice(to,0,...queue.splice(n,1));told();},drop(n){queue.splice(n,1);told();},clear(){queue=[];told();},
   /** The languages inside the film. The page cannot see them: the player of the app reads them, and the film begins again at the same place. */
-  get tracks(){return deck?deck.tracks:null;},readTracks(){if(film&&!film.studio)share({...film,studio:true,at:film.live?0:place().t||film.at||0});},track(kind,k){deck?.track(kind,k);}};
+  get tracks(){return deck?deck.tracks:face.tracks;},readTracks(){if(film&&!film.studio&&!face.on)share({...film,studio:true,at:film.live?0:place().t||film.at||0});},track(kind,k){(deck||face).track(kind,k);}};
 }

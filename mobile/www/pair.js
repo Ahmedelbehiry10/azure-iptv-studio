@@ -4,7 +4,7 @@ const same=x=>String(x??'').replace(/\s+/g,' ').trim().slice(0,80),EPISODE=/ال
 /** What the player does to stand where the room stands: a jump when it is far, a slightly other speed when it is near. */
 export function step(t,to){
  const off=t-to;if(Math.abs(off)>1.6)return {jump:true,rate:1};
- return {jump:false,rate:Math.abs(off)<.12?1:Math.round((1-Math.max(-.08,Math.min(.08,off*.2)))*1000)/1000};
+ const far=Math.abs(off);return {jump:false,rate:far<.15?1:1-Math.sign(off)*(far<.4?.03:far<.9?.05:.08)};
 }
 /** The film of the room in the library of this person, or null. */
 export async function own(lib,{title,sub}){
@@ -14,20 +14,19 @@ export async function own(lib,{title,sub}){
  const ep=(await lib.about(row)).seasons.flatMap(s=>s.list).find(e=>+e.s===+part[1]&&+e.e===+part[2]);return ep?{row,ep}:null;
 }
 /** `hold` tells the line to the room whether the picture of the host is wanted. `shown` is called when the film of this person stands on the glass, `back` when it left it. */
-export function pair({video,lib,shell,hold,shown,back,wanted=()=>true}){
+export function pair({video,lib,face,hold,shown,back,crop=()=>false,wanted=()=>true}){
  let key='',on=false,ready=false,turn=0,state=null,base=0,rest=false,ours=false,moved=0,since=0,began=0,closed=false;const bad=new Set();
  const place=()=>{const c=state.clock,t=c.t+(c.playing?(performance.now()-base)/1000:0);return {t:Math.min(t,c.length),on:c.playing&&!state.paused&&t<c.length-.5};};
  function off(tell=true){
   turn++;const was=on;on=ready=rest=false;if(!was)return;
-  video.playbackRate=1;video.removeAttribute('src');video.removeAttribute('crossorigin');video.load();shell.shareStop();if(tell){hold(false);back();}
+  face.close();if(tell){hold(false);back();}
  }
  function fail(why){if(!on)return;console.warn('own copy',why);bad.add(key);off();}
  async function begin(){
   const mine=++turn;on=true;ready=rest=false;began=performance.now();
   try{
    const got=await own(lib,state);if(mine!==turn)return;if(!got)return fail('not here');const x=got.ep||got.row;
-   const {url,mime}=await shell.shareFilm({account:lib.now.id,type:got.row.k,i:x.i,e:got.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:false});if(mine!==turn)return;if(/mpegurl/i.test(mime||''))return fail('parts');
-   hold(true);video.srcObject=null;video.crossOrigin='anonymous';video.src=url;began=performance.now();
+   hold(true);video.srcObject=null;began=performance.now();await face.open({account:lib.now.id,type:got.row.k,i:x.i,e:got.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:false},{at:place().t,crop:crop()});
   }catch(e){if(mine===turn)fail(e.message);}
  }
  const go=()=>video.play().catch(e=>{if(e.name==='NotAllowedError'&&!video.muted){video.muted=true;addEventListener('pointerdown',()=>{video.muted=false;},{once:true,capture:true});video.play().catch(()=>{});}}),
@@ -39,14 +38,12 @@ export function pair({video,lib,shell,hold,shown,back,wanted=()=>true}){
   const to=place();
   if(!to.on){if(!video.paused){ours=true;video.pause();}video.playbackRate=1;if(Math.abs(video.currentTime-to.t)>.4&&!video.seeking)jump(to.t);return;}
   if(rest)return;if(video.paused)void go();if(video.seeking||video.readyState<3||now-moved<1500)return;
-  // The film runs and its sound cannot be read here: the host's has one.
-  if(now-began>9000&&video.webkitAudioDecodedByteCount===0)return fail('sound');
   const s=step(video.currentTime,to.t);if(s.jump&&now-moved>4000)jump(to.t+.3);if(video.playbackRate!==s.rate)video.playbackRate=s.rate;
  }
  const EARS=[['loadedmetadata',()=>{
-  if(!on||video.srcObject)return;if(!video.videoWidth)return fail('format');if(Math.abs(video.duration-state.clock.length)>3)return fail('another cut');
-  ready=true;since=began=performance.now();jump(place().t);shown();sync();
- }],['error',()=>{if(on&&video.getAttribute('src'))fail('error '+video.error?.code);}],
+  if(!on||!face.on)return;if(Math.abs(video.duration-state.clock.length)>3)return fail('another cut');
+  ready=true;since=began=performance.now();moved=0;shown();sync();
+ }],['error',()=>{if(on&&face.on)fail(face.why);}],
  // Stopped by the person and not by the room: it stays so until they let it go on.
  ['pause',()=>{if(ours||video.ended||!on){ours=false;return;}rest=true;}],['play',()=>{if(on&&rest){rest=false;moved=0;sync();}}]];
  for(const [e,f] of EARS)video.addEventListener(e,f);const beat=setInterval(sync,400);

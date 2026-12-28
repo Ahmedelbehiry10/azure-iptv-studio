@@ -70,6 +70,8 @@ final class Player implements androidx.media3.common.Player.Listener {
     private final Map<String, String> opened = new java.util.HashMap<>();
     private int way, tries, turn;
     private boolean live, started, landed;
+    /** The film of a watch party: it goes on while the phone shows something else, since the others watch too. */
+    boolean room;
     private long from;
     private String error = "", token = "";
     private final Runnable beat = this::beat;
@@ -117,6 +119,7 @@ final class Player implements androidx.media3.common.Player.Listener {
         this.headers = headers;
         this.trusted = trusted;
         live = next;
+        room = ask.optBoolean("room");
         // The film that waits stays in the memory of the app, and a box has little of it.
         boolean box = Hub.here(app);
         token = ask.optString("token");
@@ -126,6 +129,8 @@ final class Player implements androidx.media3.common.Player.Listener {
         error = "";
         surface.setVisibility(View.VISIBLE);
         if (!again) make(box);
+        // In a watch party the call and the film are heard together, so the sound of the one must not stop the other.
+        exo.setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), !room);
         exo.setTrackSelectionParameters(plain);
         exo.setPlaybackSpeed(1f);
         exo.setVolume(1f);
@@ -212,11 +217,14 @@ final class Player implements androidx.media3.common.Player.Listener {
                 break;
             case "fit":
                 // Filled means that every part of the picture is still there: nothing is cut off.
-                shape.setResizeMode(ask.optBoolean("fill") ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                shape.setResizeMode(ask.optBoolean("fill") ? AspectRatioFrameLayout.RESIZE_MODE_FILL : ask.optBoolean("crop") ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : AspectRatioFrameLayout.RESIZE_MODE_FIT);
                 break;
             case "duck":
                 // While the assistant is spoken with, the film goes on softly.
                 exo.setVolume(ask.optBoolean("on") ? 0.18f : 1f);
+                break;
+            case "loud":
+                exo.setVolume((float) Math.min(1, Math.max(0, ask.getDouble("v"))));
                 break;
             case "words":
                 words.setFractionalTextSize(0.055f * (float) Math.min(2, Math.max(0.5, ask.getDouble("v"))));

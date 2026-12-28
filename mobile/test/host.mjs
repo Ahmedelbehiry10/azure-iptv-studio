@@ -1,6 +1,6 @@
 // An evening that starts on an Android phone: the server is written down, a film of the subscription goes up from the phone, and a guest in Chrome sees it.
 // Needs `adb` with one device, the app installed, ffmpeg, and Chrome. node mobile/test/host.mjs OUTPUT_FOLDER
-import {spawn} from 'node:child_process';
+import {execFileSync,spawn} from 'node:child_process';
 import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
@@ -16,7 +16,7 @@ const films=mkdtempSync(path.join(tmpdir(),'films-')),seller=await provider({fol
 const shot=name=>clear()||writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
 const click=q=>phone.run(q=>{const b=document.querySelector(q);if(!b)throw Error('no '+q);b.click();},q),at=s=>until('the page '+s,()=>phone.run(s=>document.body.dataset.s===s,s)),fill=(q,v)=>phone.run((q,v)=>{const i=document.querySelector(q);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));},q,v),tab=k=>click(`.dock button[data-k=${k}]`);
 /** What the guest sees: how far the film is, and how many strong colours are in it. */
-const seen=()=>guest.run(()=>{const v=document.querySelector('video');if(!v?.videoWidth)return null;const c=document.createElement('canvas');c.width=16;c.height=9;const x=c.getContext('2d');x.drawImage(v,0,0,16,9);const d=x.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,frames:v.getVideoPlaybackQuality().totalVideoFrames,size:v.videoWidth+'x'+v.videoHeight,sound:v.srcObject?v.srcObject.getAudioTracks().length:1,own:!v.srcObject};});
+const seen=()=>guest.run(()=>{const v=[document.querySelector('#dev-film'),...document.querySelectorAll('video')].find(v=>v?.videoWidth&&v.style.display!=='none'&&(v.srcObject||v.src));if(!v)return null;const c=document.createElement('canvas');c.width=16;c.height=9;const x=c.getContext('2d');x.drawImage(v,0,0,16,9);const d=x.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,frames:v.getVideoPlaybackQuality().totalVideoFrames,size:v.videoWidth+'x'+v.videoHeight,sound:v.srcObject?v.srcObject.getAudioTracks().length:1,own:!v.srcObject};});
 /** Runs in the page of the phone: keeps every step of the film that holds the page for long, and every time the page stood still. */
 const watchSteps=()=>{
  globalThis.__copied=0;const cap=HTMLMediaElement.prototype.captureStream;HTMLMediaElement.prototype.captureStream=function(){globalThis.__copied++;return cap.call(this);};
@@ -27,11 +27,18 @@ const watchSteps=()=>{
 const own=()=>phone.run(()=>{const v=document.querySelector('#film video');return {t:v.currentTime,size:v.videoWidth+'x'+v.videoHeight,paused:v.paused,said:document.querySelector('.s-room .mid')?.textContent||'',note:document.querySelector('#note').textContent};});
 /** Tells what happened to the film of the phone, and who stopped it. */
 const listen=()=>{const v=document.querySelector('#film video'),t0=performance.now(),all=globalThis.__film=[],say=x=>all.length<260&&all.push(Math.round(performance.now()-t0)+' '+x);for(const e of ['pause','play','playing','waiting','stalled','seeking','seeked','emptied','error','volumechange'])v.addEventListener(e,()=>say(e+(e==='volumechange'?' '+v.volume.toFixed(2):'')));let was=-1;setInterval(()=>{if(!v.paused&&v.currentTime===was){const b=v.buffered,n=b.length;say('stands at '+was.toFixed(1)+' ready '+v.readyState+' net '+v.networkState+' has '+(n?b.end(n-1).toFixed(1):0)+' frames '+v.getVideoPlaybackQuality().totalVideoFrames);}was=v.currentTime;},1000);const own=v.pause;v.pause=function(){say('told to stop '+new Error().stack.split('\n').slice(2,4).join(' < ').replace(/https?:\/\/[^/]+/g,''));return own.call(v);};};
+/** The film that the phone plays under its page is seen only on the glass: how many strong colours are there, and what the picture was. */
+const glass=async()=>{
+ const r=await phone.run(()=>{const r=document.querySelector('#film').getBoundingClientRect();return document.body.classList.contains('is-under')?[r.x/innerWidth,r.y/innerHeight,r.width/innerWidth,r.height/innerHeight]:null;});if(!r)return null;
+ const d=execFileSync('ffmpeg',['-loglevel','error','-f','png_pipe','-i','-','-vf',`crop=iw*${r[2]}:ih*${r[3]}:iw*${r[0]}:ih*${r[1]},scale=64:36`,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-'],{input:adb('exec-out','screencap','-p'),maxBuffer:1<<26});
+ let n=0;for(let i=0;i<d.length;i+=3)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {colours:Math.round(n/16),d};
+};
+const unlike=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>40)n++;return n;};
 /** One thing that is done to the film: how long until it is seen on the phone, and at the guest. */
 const did=async(what,act,runs,ms=40000)=>{
  const from=Date.now(),r={what};report.steps.push(r);await phone.run(act).catch(e=>{r.act=e.message;});
  const look=()=>phone.run(()=>{const v=document.querySelector('#film video');const c=globalThis.__see??=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d',{willReadFrequently:true});c.drawImage(v,0,0,16,9);const d=c.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,paused:document.querySelector('.s-room .play').dataset.is!=='true',frames:v.getVideoPlaybackQuality().totalVideoFrames,vol:+v.volume.toFixed(2)};});
- try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}const s0=await look(),g0=runs&&await seen(),at0=Date.now();await sleep(3000);const s=await look();r.vol=s.vol;r.colours=s.colours;if(runs){const g=await seen(),ms=Date.now()-at0;r.apart=+(g.t-s.t).toFixed(2);if(!PAGE&&!g.own)r.wrong='the friend sees a copy';r.fps=+((s.frames-s0.frames)*1000/ms).toFixed(1);r.ran=+(s.t-s0.t).toFixed(1);r.guestFps=+((g.frames-g0.frames)*1000/ms).toFixed(1);r.guestColours=g.colours;}if(s.colours<50)r.wrong='nothing to see';if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
+ try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}const p0=await glass(),s0=await look(),g0=runs&&await seen(),at0=Date.now();await sleep(3000);const s=await look(),p1=await glass();if(p0&&p1){s.colours=p1.colours;r.other=unlike(p0.d,p1.d);r.under=true;if(runs&&!r.other)r.wrong='the picture stands';}if(!PAGE&&!r.under)r.wrong='not the player of the app';r.vol=s.vol;r.colours=s.colours;if(runs){const g=await seen(),ms=Date.now()-at0;r.apart=+(g.t-s.t).toFixed(2);if(!PAGE&&!g.own)r.wrong='the friend sees a copy';r.fps=+((s.frames-s0.frames)*1000/ms).toFixed(1);r.ran=+(s.t-s0.t).toFixed(1);r.guestFps=+((g.frames-g0.frames)*1000/ms).toFixed(1);r.guestColours=g.colours;}if(s.colours<50)r.wrong='nothing to see';if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
 };
 const key=l=>`[...document.querySelectorAll('.s-room .keys .round')].find(b=>b.getAttribute('aria-label').startsWith('${l}')).click()`;
 const evening=async of=>{
@@ -74,7 +81,7 @@ try{
   await guest.run(text=>{InfinityShell.onmessage({data:JSON.stringify({event:'link',text})});},url);await sleep(2500);await guest.run(()=>document.querySelector('.s-invite .low .main').click());await sleep(800);await guest.run(()=>{const i=document.querySelector('.s-seat input');i.value='ليلى';i.form.requestSubmit();});
  }
  await until('the guest at the door',()=>phone.run(()=>/ليلى/.test(document.querySelector('.s-room .ask')?.textContent||'')));await sleep(800);shot('door');await click('.s-room .ask button:not(.no)');
- report.guest=await moves('the film at the guest');shot('together');report.steps=[];await phone.run(listen);
+ report.guest=await moves('the film at the guest');report.glass=(await glass())?.colours;shot('together');report.steps=[];await phone.run(listen);
  // What runs in the page while the film is stopped and moved, and what held it.
  const names=BY;
  await phone.ask('Profiler.enable');await phone.ask('Profiler.setSamplingInterval',{interval:20000});await phone.ask('Profiler.start');

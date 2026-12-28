@@ -18,3 +18,13 @@ test('The host is told who plays the film from their own subscription',()=>{
  const guests=new Map([['g',{name:'ليلى'}]]),room=socialRoom(guests);room.act({op:'admit',id:'g'});const g=guests.get('g');
  room.act({op:'view',moving:true,here:true,own:true},g);assert.equal(room.view().people[0].own,true);room.act({op:'view',moving:true,here:true},g);assert.equal(room.view().people[0].own,false);
 });
+test('The video of the room speaks for the player of the app, and is itself again afterwards',async()=>{
+ class Video extends EventTarget{volume=.8;muted=false;}const {under}=await import('../mobile/www/under.js'),did=[],heard=[],v=new Video(),classes={toggle(){},remove(){}};globalThis.document={body:{classList:classes}};globalThis.innerWidth=400;globalThis.innerHeight=800;
+ const shell={play:async x=>{did.push(['play',x.room]);token=x.token;},film:(cmd,x)=>did.push([cmd,x]),stop:()=>did.push(['stop']),place(){},shareStop(){}};let token='';const u=under(v,shell);for(const e of ['loadedmetadata','playing','pause','play','seeked','error','ended'])v.addEventListener(e,()=>heard.push(e));
+ try{
+  await u.open({i:1},{at:30});assert.equal(v.readyState,0);assert.equal(v.paused,false);const n={token,t:30,d:5400,playing:true,want:true,wait:false,started:true,w:1920,h:1080,error:'',ended:false};
+  u.hear({...n,token:'1'});assert.equal(v.readyState,0);u.hear(n);assert.equal(v.duration,5400);assert.equal(v.videoWidth,1920);assert.deepEqual(heard,['loadedmetadata','playing']);
+  v.volume=.3;assert.deepEqual(did.at(-1),['loud',{v:.3}]);v.pause();assert.equal(v.paused,true);await null;assert.equal(heard.at(-1),'pause');v.currentTime=600;assert.equal(v.currentTime,600);assert.equal(v.seeking,true);u.hear({...n,t:600,playing:false,want:false});assert.equal(v.seeking,false);
+  u.hear({...n,error:'format'});assert.equal(v.error.code,4);assert.equal(u.why,'format');u.close();assert.equal(did.at(-1)[0],'stop');assert.equal(v.volume,.3);assert.equal(v.paused,undefined);assert.equal(u.on,false);
+ }finally{u.close();delete globalThis.document;}
+});
