@@ -9,6 +9,7 @@ import {lists,whichList,putAway,titleOf} from './lists.js';
 import {knownHomes,toHome} from './remote.js';
 import {named} from './tongue.js';
 import {el,button,round,choice,sheet,closeSheet,note,icon} from './ui.js';
+import {tall,signOf,longPress} from './tall.js';
 const WHY={line:'انقطع الاتصال أو الخادم لا يستجيب',refused:'رفض الخادم التشغيل. قد يكون الاشتراك مستخدما على جهاز آخر',gone:'هذا الملف غير موجود على الخادم',server:'توجد مشكلة في الخادم الآن',format:'لا يدعم هذا الهاتف هذا النوع'},
  FAR={...WHY,format:'لا يدعم هذا التلفاز هذا النوع. جرب «مشاركة الشاشة» أو طريقة أخرى',away:'التلفاز غير ظاهر على الشبكة. تأكد من أنه يعمل',unasked:'لم يفتح التلفاز الفيلم. تأكد من أن الجهازين على الشبكة نفسها',noanswer:'لم يستجب التلفاز. أعد تشغيله ثم حاول مجددا',lost:'انقطع الاتصال بالتلفاز',screen:'تعذر الوصول إلى التلفاز'};
 const two=n=>String(n).padStart(2,'0'),clock=s=>{s=Math.max(0,Math.round(s||0));const h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h?h+':'+two(m):m)+':'+two(s%60);};
@@ -22,7 +23,20 @@ const go=d=>{if(live){step?.(d);wakeKeys();return !!step;}if(beside(d)){next(d);
 const begin=r=>{row=r;const s=lib.seen(r);app.poster(pic(r.l,720));start(s&&!s.done&&s.t>30?s.t:0);paint();};
 const $=q=>S.watch.querySelector(q),wide=()=>innerWidth>innerHeight;
 /** Filled, the picture is stretched to the sides and nothing is cut. Upright that would be no picture any more. */
-const fit=()=>{if(row&&!tv)shell.film('fit',{fill:fill&&wide()});},lie=on=>{if(lying!==on){lying=on;shell.turn(on);}};
+const fit=()=>{if(row&&!tv)shell.film('fit',{fill:fill&&wide()});},lie=on=>{if(lying!==on||up){lying=on;up=false;shell.turn(on);}};let up=false;
+/** The key at the side: onto its side, or upright again, also when it is the hand that holds the phone on its side. */
+const turnOver=()=>{if(!wide()){lying=false;return lie(true);}const upright=()=>{if(wide()&&row&&app.now()==='watch'){lying=false;up=true;shell.turn(false,true);}};if(!lying)return upright();lie(false);setTimeout(upright,900);};
+/* ---- the sound ---- */
+let glass,vol=null,before=.4,spoke=0;
+const turnSound=async by=>{if(!tv)return shell.level('sound',by);const v=Math.max(0,Math.min(1,(f.v>=0?f.v:30)/100+by));if(by){spoke=Date.now();f.v=Math.round(v*100);shell.tvDo('louder',by*100);}return v;};
+const heard=v=>{if(v===null)return;vol=v;if(v>0)before=v;const k=$('.of-sound'),name=signOf('sound',v);if(k&&k.dataset.n!==name){k.dataset.n=name;k.innerHTML=icon(name);}};
+/** The sound by a part of the whole. Where it is somebody else's, as with a sound bar, there is no key for it. */
+async function sound(by,show=true,at){const v=await turnSound(by);S.watch.classList.toggle('no-loud',v===null);if(v===null)return null;heard(v);if(show&&app.now()==='watch')glass.show('sound',v,at,$('.line'),onTv&&!app.pref.loudTold?'السهمان لأعلى ولأسفل لضبط الصوت، وموافق لكتمه':'');return v;}
+const mute=()=>{wakeKeys();return sound(vol===0?before:-1,true,$('.of-sound'));};
+let setting=false,wish=null;/** A finger on the glass: only the last place counts while the phone is still at work. */
+const moveTo=async v=>{wish=v;wakeKeys();if(setting)return;setting=true;while(wish!==null){const to=wish;wish=null;await sound(to-(vol??0),true,$('.of-sound'));}setting=false;};
+/** What was just done stands in the middle for a moment, when no keys are there to show it. */
+function flash(name,side=0,n=10){const s=S.watch;if(tv||app.now()!=='watch'||!s.classList.contains('is-flat')&&!s.classList.contains('is-idle'))return;const w=$('.flash');w.innerHTML=icon(name);const t=w.querySelector('text');if(t)t.textContent=n;w.style.left=50+side*26+'%';w.getAnimations().forEach(a=>a.cancel());w.animate([{opacity:0,scale:.86},{opacity:1,scale:1,offset:.18},{opacity:1,scale:1,offset:.55},{opacity:0,scale:1.08}],{duration:750,easing:'ease-out'});}
 /** The keys work on whatever shows the film: this phone or a television. */
 const does=(cmd,x={})=>tv?shell.tvDo(cmd,x.t??0):shell.film(cmd,x);
 
@@ -39,28 +53,30 @@ export const watch={
  get line(){return line_();},pick:k=>pickLine(k),get row(){return row;},get eps(){return eps;},episode(i){const e=eps?.find(e=>e.i===i);if(!e||e===ep)return;keep();ep=e;start(0);paint();},get live(){return live;},get on(){return !!row;},get tv(){return tv;},
  /** What the small window of the phone would show. */
  get float(){return {seen:!!row&&!tv&&f.started&&!f.error,w:f.w||16,h:f.h||9,playing:!!f.want};},
- set(x){S=x.S;app=x;shell.on('film',m=>{const n=JSON.parse(m.text);if(n.token===token)hear(n);});shell.on('tv',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token)n.gone&&!n.error?far():hear({...n,error:n.error||''});});shell.on('tv-code',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token){tv.at=n.at.replace('http://','');tv.code=n.code;paint();}});shell.on('tv-refused',m=>{if(m.text==='stopped')far();else note('لا يدعم هذا التلفاز هذا الأمر');});
-  addEventListener('resize',fit);shell.on('tracks',m=>{const n=JSON.parse(m.text);if(n.token===token){const first=!tracks.token;tracks=n;const a=n.audio||[];if(first)own.tracks(n,(kind,k)=>shell.film('track',{kind,k}));if(a.length&&!a.some(t=>t.can))note('لا يدعم هذا الهاتف صوت هذه النسخة. جرب نسخة أخرى');}});build();},
+ set(x){S=x.S;app=x;shell.on('film',m=>{const n=JSON.parse(m.text);if(n.token===token)hear(n);});shell.on('tv',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token)n.gone&&!n.error?far():hear({...n,error:n.error||''});});shell.on('tv-code',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token){tv.at=n.at.replace('http://','');tv.code=n.code;paint();}});shell.on('loud',m=>{if(row)void sound(+m.text/15,true,S.watch.classList.contains('is-idle')?null:$('.of-sound'));});shell.on('tv-refused',m=>{if(m.text==='stopped')far();else note('لا يدعم هذا التلفاز هذا الأمر');});
+  addEventListener('resize',()=>{fit();if(row)paint();});shell.on('tracks',m=>{const n=JSON.parse(m.text);if(n.token===token){const first=!tracks.token;tracks=n;const a=n.audio||[];if(first)own.tracks(n,(kind,k)=>shell.film('track',{kind,k}));if(a.length&&!a.some(t=>t.can))note('لا يدعم هذا الهاتف صوت هذه النسخة. جرب نسخة أخرى');}});build();},
  /** A film or an episode, over the whole screen. */
  open(r,{ep:e=null,eps:all=null,at=0,run=null}={}){if(app.hosting)return app.share({row:r,ep:e,eps:all,at});keep();chain=run;row=r;ep=e;eps=all;near=!e&&!run&&r.k==='movie'?app.beside(r):null;live=false;step=null;fill=app.pref.film==='fill';if(app.now()!=='watch')came=app.now();app.poster(pic(r.l,720));app.go('watch');if(!wide()&&!tv)lie(true);start(at);paint();wakeKeys();},
- tune(r,{step:go,from='live'}){if(app.hosting)return app.share({row:r,live:true});keep();chain=near=null;row=r;ep=eps=null;live=true;step=go;fill=app.pref.film==='fill';came=from;if(tv)app.poster(pic(r.l,720));shell.awake(true);start(0);paint();},
- toggle(){if(!row)return;if(f.error)return start(live?0:f.t);const on=f.want??true;f.want=!on;does(on?'pause':'play');paint();},
+ tune(r,{step:go,from='live'}){if(app.hosting)return app.share({row:r,live:true});keep();chain=near=null;row=r;ep=eps=null;live=true;step=go;fill=app.pref.film==='fill';came=from;if(tv)app.poster(pic(r.l,720));start(0);paint();},
+ toggle(){if(!row)return;if(f.error)return start(live?0:f.t);const on=f.want??true;f.want=!on;does(on?'pause':'play');flash(on?'pause':'play');paint();},
+ /** The glass of the sound, for the arrows of a television. */
+ get loud(){return !!glass?.open;},louder(by){app.pref.loudTold=1;app.savePref();wakeKeys();return sound(by,true,$('.of-sound'));},quiet(){glass?.close();},
  pause(){if(row&&!tv)shell.film('pause');},
  /** The whole screen, lying down, whatever the lock of the phone says. */
  full(){if(!row)return;if(app.now()!=='watch'){came=app.now();app.go('watch');}if(!wide()&&!tv)lie(true);wakeKeys();},
- stop(){if(!row)return;keep();row=ep=eps=chain=near=null;token='';live=false;if(tv){tv=null;shell.tvStop();}shell.stop();shell.awake(false);place();app.floatChanged();},
+ stop(){if(!row)return;keep();row=ep=eps=chain=near=null;token='';live=false;if(tv){tv=null;shell.tvStop();}shell.stop();place();app.floatChanged();},
  duck(on){if(row&&!tv)shell.film('duck',{on});},
  /** What the assistant does with the player. */
  async act(cmd,v=0,text=''){
   if(!row)return {ok:false,error:'Nothing is playing.'};const say=()=>({ok:true,playing:row.t,...(ep?{season:ep.s,episode:ep.e}:{}),paused:f.want===false,...(live?{live:true}:{at_minute:Math.floor(f.t/60),minutes:Math.round((f.d||0)/60)}),...(tv?{on_television:tv.name}:{}),...(f.error?{problem:'It does not play.'}:{})}),no=why=>({ok:false,error:why});
   const track=async kind=>{const all=(tracks[kind]||[]).filter(t=>t.can);if(kind==='text'&&/^(off|none|لا|بدون|من غير|اقفل)/i.test(text)){shell.film('track',{kind,k:'off'});return {ok:true};}const w=text.toLowerCase(),want=/عرب|arab/.test(w)?/عرب|^ar/i:/نجليز|engl/.test(w)?/نجليز|^en/i:/فرنس|fren/.test(w)?/فرنس|^fr/i:/ترك|turk/.test(w)?/ترك|^tr/i:null,hit=all.find(t=>want?want.test(t.lang)||want.test(t.name):w&&(t.lang+' '+t.name).toLowerCase().includes(w));if(!hit)return {ok:false,error:all.length?'Not in this copy.':'This copy has none.',there_are:all.map(t=>t.lang||t.name)};shell.film('track',{kind,k:hit.k});return {ok:true,chosen:hit.lang||hit.name};};
-  const sound=async by=>{if(tv)shell.tvDo('louder',by*100);else{const at=await shell.level('sound',by);return {ok:true,volume:Math.round((at??0)*100)};}return {ok:true};};
+  const loud=async by=>{const at=await sound(by,true,null);return at===null?no('This device keeps its volume to itself.'):{ok:true,volume:Math.round(at*100)};};
   switch(cmd){
    case 'status':return say();case 'pause':if(f.want!==false)watch.toggle();return {ok:true};case 'resume':if(f.want===false||f.error)watch.toggle();return {ok:true};
    case 'forward':case 'back':if(live)return no('A live channel cannot be moved.');jump((cmd==='back'?-1:1)*(v||10));return {ok:true};case 'seek':if(live)return no('A live channel cannot be moved.');seek(Math.max(0,v*60));return {ok:true};case 'restart':if(live)return no('A live channel cannot be moved.');seek(0);return {ok:true};
    case 'next':case 'previous':if(live){if(!step)return no('There is no list of channels here.');step(cmd==='next'?1:-1);return {ok:true};}return go(cmd==='next'?1:-1)?say():no('There is nothing there.');
    case 'next_channel':case 'previous_channel':if(!live||!step)return no('No channel is playing from a list.');step(cmd==='next_channel'?1:-1);return {ok:true};
-   case 'volume':{const at=await shell.level('sound',0);return at===null?no('Not possible here.'):sound(v/100-at);}case 'louder':return sound(.15);case 'quieter':return sound(-.15);case 'mute':return sound(-1);case 'unmute':return sound(.4);
+   case 'volume':{const at=await turnSound(0);return at===null?no('Not possible here.'):loud(v/100-at);}case 'louder':return loud(.15);case 'quieter':return loud(-.15);case 'mute':return loud(-1);case 'unmute':return loud(vol===0?before:.2);
    case 'fullscreen':watch.full();return {ok:true};case 'speed':if(live)return no('Not for a live channel.');fast=Math.max(.5,Math.min(2,v||1));shell.film('speed',{v:fast});return {ok:true};case 'captions':return track('text');case 'audio':return track('audio');
    case 'small_window':app.shrink();return {ok:true};case 'television':screens();return {ok:true,note:'The list is open. The person chooses the television.'};case 'close':if(app.now()==='watch')watch.leave();else watch.stop();return {ok:true};
   }return no('Not possible here.');
@@ -71,11 +87,11 @@ export const watch={
 };
 /** Where the film shows through the page: over the list of the channels, or everywhere. */
 export function place(){
- const now=app.now(),here=!!row&&(now==='watch'||now==='live'&&live),ground=getComputedStyle(document.documentElement).getPropertyValue('--night').trim();document.body.classList.toggle('is-native',here&&!tv);document.body.classList.toggle('is-tv',!!row&&!!tv);pill.classList.toggle('is-on',!!row&&!!tv&&now!=='watch'&&!(now==='live'&&live)&&!['room','fill','seat'].includes(now));if(!row||tv)return;
+ const now=app.now(),here=!!row&&(now==='watch'||now==='live'&&live),ground=getComputedStyle(document.documentElement).getPropertyValue('--night').trim();document.body.classList.toggle('is-native',here&&!tv);document.body.classList.toggle('is-tv',!!row&&!!tv);pill.classList.toggle('is-on',!!row&&!!tv&&now!=='watch'&&!(now==='live'&&live)&&!['room','fill','seat'].includes(now));shell.loudKeys(here&&!tv&&now==='watch');if(now!=='watch')glass?.close();else if(row)void sound(0,false);if(!row||tv)return;
  if(now==='watch'||app.floats())return shell.place({},'#000000');const hole=S.live.querySelector('.tv-hole');if(!hole)return;const r=hole.getBoundingClientRect();if(r.width)shell.place({x:r.x,y:r.y,w:r.width,h:r.height},ground);
 }
 function hear(n){
- const was=f;f={...n};if(want!==null){if(Math.abs(n.t-want)<3||Date.now()-hold.at>4000)want=null;else f.t=want;}
+ const was=f;f={...n};if(tv&&was.v>=0&&n.v!==was.v){if(Date.now()-spoke<1500)f.v=was.v;else if(n.v>=0){heard(n.v/100);if(app.now()==='watch')glass.show('sound',n.v/100,null);}}if(want!==null){if(Math.abs(n.t-want)<3||Date.now()-hold.at>4000)want=null;else f.t=want;}
  if(!live&&f.playing&&Date.now()-saved>10000)keep();if(n.error&&n.error!==said){said=n.error;wakeKeys();}
  if(n.ended&&!was.ended){keep(true);if(beside(1))return next();if(eps)lib.close(row);watch.leave();return;}
  /* While nothing but the film is on the screen of a television, the page has nothing to draw: each drawing of it goes over the film. */if(!(onTv&&app.now()==='watch'&&S.watch.classList.contains('is-idle')&&was.want===f.want&&was.wait===f.wait&&was.error===f.error&&was.started===f.started&&!(f.d&&f.d-f.t<45)))paint();if(was.want!==f.want||was.w!==f.w||was.started!==f.started)app.floatChanged();
@@ -95,46 +111,51 @@ function playlist(){
   const mine=[];if(lists.all.some(p=>p.rows.length))mine.push(button('row','تشغيل قائمة محفوظة','',()=>setTimeout(()=>whichList(p=>void lists.play(p.id)),320)));mine.push(button('row',ep?'إضافة هذه الحلقة إلى قائمة':live?'إضافة هذه القناة إلى قائمة':'إضافة هذا الفيلم إلى قائمة','',()=>{const r=row,e=ep;closeSheet();setTimeout(()=>putAway(r,e),320);}));box.append(...mine);requestAnimationFrame(()=>g.querySelector('[aria-current]')?.scrollIntoView({block:'center'}));
  });
 }
-function jump(d){if(live||!f.d)return;seek(Math.max(0,Math.min(f.d-2,(want??f.t)+d)));}
+function jump(d){if(live||!f.d)return;if(Math.abs(d)<=120)flash(d>0?'next':'back',Math.sign(d),Math.abs(d));seek(Math.max(0,Math.min(f.d-2,(want??f.t)+d)));}
 function seek(t){want=t;hold={at:Date.now()};f.t=t;does('seek',{t});paint();}
 
 /* ---- the keys ---- */
 function build(){
  const s=S.watch,head=el('div','head'),line=el('div','line'),track=el('div','track'),range=el('input'),low=el('div','low');head.append(el('h2'),el('small'));
- const bar=app.bar(round('home','رجوع',()=>watch.leave()),head,el('span','ends'));bar.lastChild.append(round('cast','العرض على التلفاز',()=>screens()),round('small','نافذة صغيرة',()=>app.shrink()),round('share','إرسال الرابط',()=>{if(row)void send(row,ep);}),round('gear','الصوت والترجمة',()=>options()));
+ const bar=app.bar(round('home','رجوع',()=>watch.leave()),head,el('span','ends'));bar.lastChild.append(round('cast','العرض على التلفاز',()=>screens()),round('small','نافذة صغيرة',()=>app.shrink(),'g on-top'),round('share','إرسال الرابط',()=>{if(row)void send(row,ep);}),round('gear','الصوت والترجمة',()=>options(),'g at-words'));
  const keys=el('div','keys');keys.append(button('round jump zap is-before','السابق','prevch',()=>go(-1)),button('round jump back10','رجوع ١٠ ثوان','back',()=>{jump(-10);wakeKeys();}),button('round g play','تشغيل','play',()=>watch.toggle()),button('round jump next10','تقديم ١٠ ثوان','next',()=>{jump(10);wakeKeys();}),button('round jump zap is-after','التالي','nextch',()=>go(1)));
  Object.assign(range,{type:'range',min:0,step:1,value:0});range.setAttribute('aria-label','موضع الفيلم');range.oninput=()=>{hold=true;f.t=+range.value;paint();wakeKeys();};range.onchange=()=>{hold=false;seek(+range.value);};
- track.append(range,el('i'));line.dir='ltr';line.append(el('span','at'),track,el('span','all'));low.append(line,el('div','more'));low.lastChild.append(button('pill','الحلقة التالية','',()=>next()),button('pill fit','','',()=>{fill=!fill;app.pref.film=fill?'fill':'whole';app.savePref();if(fill&&!wide())lie(true);fit();paint();}),button('pill home','العودة إلى الهاتف','',()=>home()),round('playlist','قائمة التشغيل',()=>playlist(),'of-line'),round('full','ملء الشاشة',()=>lie(!lying),'turn'));
+ track.append(range,el('i'));line.dir='ltr';line.append(el('span','at'),track,el('span','all'));
+ /* The keys that do like things stand together: how the picture stands where a line begins, the film in the middle, the list and the sound at the end. A television has nothing to turn and no small window. */
+ const deck=el('div','keybar'),shape=el('div','ends'),rest=el('div','ends'),more=el('div','more');keys.dir='ltr';
+ const stretch=round('wide','تمديد الصورة',()=>{fill=!fill;app.pref.film=fill?'fill':'whole';app.savePref();fit();paint();},'fit'),loud=round('sound','مستوى الصوت',()=>{},'of-sound');
+ shape.append(...(onTv?[stretch,round('seat','بدء سهرة',()=>{const r=row,x=ep,all=eps,at=f.t||0;if(!r||live)return;watch.leave();app.evening(r,()=>app.share({row:r,ep:x,eps:all,at}));},'of-seat')]:[round('full','تكبير الشاشة',turnOver,'turn'),stretch,round('small','نافذة صغيرة',()=>app.shrink(),'of-small')]));
+ rest.append(...(onTv?[round('words','الصوت والترجمة',()=>options(),'of-words')]:[]),loud,round('playlist','قائمة التشغيل',()=>playlist(),'of-line'));deck.append(shape,rest);if(onTv)bar.lastChild.replaceChildren();
+ longPress(loud,()=>{wakeKeys();if(glass.open)return onTv?void mute():glass.close();void sound(0,true,loud);},()=>void mute());
+ more.append(button('pill','الحلقة التالية','',()=>next()),button('pill home','العودة إلى الهاتف','',()=>home()));low.append(more,line,deck);
  const say=el('div','trouble');say.append(el('strong'),el('p'),button('main','أعد المحاولة','',()=>start(live?0:f.t)),button('pill other','تشغيل على الهاتف','',()=>home()));const where=el('div','where');where.append(el('i'),el('p'),el('div','type'));
- // A television has no finger, no link to send and nothing to turn. All its keys stand in one bar under the film: play in the middle, ten seconds and the next one to its right, ten seconds and the one before to its left.
- if(onTv){const deck=el('div','tv-deck'),one=el('div','ends'),two=el('div','ends');deck.dir='ltr';
-  one.append(round('playlist','قائمة التشغيل',()=>playlist(),'of-line'),round('words','الصوت والترجمة',()=>options(),'of-words'));
-  two.append(round('full','مقاس الصورة',()=>low.querySelector('.fit').click(),'of-fit'),round('seat','بدء سهرة',()=>{const r=row,x=ep,all=eps,at=f.t||0;if(!r||live)return;watch.leave();app.evening(r,()=>app.share({row:r,ep:x,eps:all,at}));},'of-seat'));deck.append(one,keys,two);low.append(deck);bar.lastChild.replaceChildren();}
- s.replaceChildren(el('div','feel'),el('i','spin'),say,where,...(onTv?[]:[keys]),bar,low,el('div','gauge g'));feel(s.firstChild);
+ s.replaceChildren(el('div','feel'),el('i','spin'),say,where,bar,low,el('div','flash'));glass=tall(s,{move:moveTo,stay:onTv?3500:2000});feel(s.firstChild);
+ // Upright, the keys of the film stand in the middle of the picture. Lying down, and on a wide screen, all of them are in one bar under it.
+ const flat=matchMedia('(orientation:landscape),(min-width:700px)'),settle=()=>{const one=onTv||flat.matches;s.classList.toggle('is-flat',one);if(one)shape.after(keys);else bar.before(keys);glass.close();if(row)paint();};flat.onchange=settle;settle();
  pill.type='button';pill.innerHTML=icon('cast');pill.append(el('span'));pill.onclick=()=>{came=app.now();app.go('watch');wakeKeys();};document.body.append(pill);
 }
 function paint(){
  if(!row)return;const s=S.watch,play=$('.play'),name=ep?`الموسم ${ep.s}، الحلقة ${ep.e}`:'';s.classList.toggle('is-live',live);s.classList.toggle('has-error',!!f.error);const stuck=!!f.wait&&!f.error;s.classList.toggle('is-stuck',stuck);S.live.classList.toggle('is-stuck',stuck);S.live.classList.toggle('has-error',!!f.error);
  const h=$('.head h2');if(h.textContent!==row.t){h.textContent=row.t;h.dir='auto';}$('.head small').textContent=name||(live?'بث مباشر':row.y||'');
- const key=f.want===false||f.error?'play':'pause';if(play.dataset.key!==key){play.dataset.key=key;play.innerHTML=icon(key);play.setAttribute('aria-label',key==='play'?'تشغيل':'إيقاف');}
+ const key=f.want===false||f.error?'play':'pause';if(play.dataset.key!==key){play.dataset.key=key;play.innerHTML=icon(key);play.setAttribute('aria-label',key==='play'?'تشغيل':'إيقاف مؤقت');}
  {const [before,after]=sides();s.classList.toggle('has-sides',before||after);$('.is-before').disabled=!before;$('.is-after').disabled=!after;$('.is-before').setAttribute('aria-label',live?'القناة السابقة':'السابق');$('.is-after').setAttribute('aria-label',live?'القناة التالية':'التالي');}
  const r=$('.track input');if(!live){r.max=Math.round(f.d||1);if(hold!==true)r.value=f.t;$('.track>i').style.setProperty('--at',(f.d?f.t/f.d*100:0)+'%');$('.track>i').style.setProperty('--buffer',(f.d?Math.min(100,(f.b||0)/f.d*100):0)+'%');$('.at').textContent=clock(f.t);$('.all').textContent=clock(f.d);}
- const [nextKey,fit]=$('.more').children;nextKey.hidden=!beside(1);nextKey.textContent=chain?'التالي في القائمة':'الحلقة التالية';s.classList.toggle('is-ending',!nextKey.hidden&&f.d>120&&f.d-f.t<40);fit.textContent=fill?'الصورة بمقاسها الأصلي':'ملء الشاشة';
+ const [nextKey]=$('.more').children;nextKey.hidden=!beside(1);nextKey.textContent=chain?'التالي في القائمة':'الحلقة التالية';s.classList.toggle('is-ending',!nextKey.hidden&&f.d>120&&f.d-f.t<40);{const k=$('.fit'),t=$('.turn'),lies=wide()?'shrink':'full';k.setAttribute('aria-label',fill?'الصورة بمقاسها الأصلي':'تمديد الصورة');k.setAttribute('aria-pressed',String(fill));if(t&&t.dataset.n!==lies){t.dataset.n=lies;t.innerHTML=icon(lies);t.setAttribute('aria-label',lies==='full'?'تكبير الشاشة':'تصغير الشاشة');}}
  s.classList.toggle('is-tv',!!tv);S.live.classList.toggle('is-tv',!!tv);if(tv){const w=$('.where'),typed=tv.code&&!f.started&&!f.error;s.classList.toggle('is-typing',!!typed);w.children[1].textContent=typed?'افتح متصفح التلفاز واكتب هذا العنوان':f.started?`يعرض على ${tv.name}`:`جار الاتصال ${tv.name}`;w.lastChild.replaceChildren(...(typed?[el('b','',tv.at),el('span','','ثم الرمز'),el('b','',tv.code)]:[]));pill.lastChild.textContent=`${row.t} على ${tv.name}`;const hole=S.live.querySelector('.tv-hole');if(hole)hole.dataset.tv=w.children[1].textContent;}else s.classList.remove('is-typing');
  if(f.error){$('.trouble strong').textContent='تعذر التشغيل';const why=(tv?FAR:WHY)[f.error]||WHY.line;$('.trouble p').textContent=why;const box=S.live.querySelector('.tv-said small');if(box)box.textContent=why;}
 }
 export function wakeKeys(){const s=S.watch;if(onTv&&s.classList.contains('is-idle'))paint();s.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(tv)return;if(f.playing&&!document.querySelector('.back')&&hold!==true)s.classList.add('is-idle');else if(row&&app.now()==='watch')wakeKeys();},3600);}
 /** One tap shows the keys, two at a side jump, and a finger up or down changes the light or the sound. */
 function feel(at){
- let from=null,last=0,lastX=0,single,moved=false,sent=0;const gauge=$('.gauge');
+ let from=null,last=0,lastX=0,single,moved=false,sent=0;
  at.onpointerdown=e=>{from={x:e.clientX,y:e.clientY};moved=false;sent=0;at.setPointerCapture(e.pointerId);};
  at.onpointermove=async e=>{
   if(!from)return;const dy=from.y-e.clientY;if(!moved&&Math.abs(dy)<16)return;if(!moved&&Math.abs(e.clientX-from.x)>Math.abs(dy))return;moved=true;const by=dy/(innerHeight*.8)-sent;if(Math.abs(by)<.02)return;sent+=by;
-  const kind=from.x<innerWidth/2?'light':'sound',v=tv&&kind==='sound'?(shell.tvDo('louder',by*100),Math.max(0,Math.min(1,(f.v>=0?f.v:30)/100+sent))):await shell.level(kind,by);if(v===null)return;gauge.innerHTML=icon(kind);gauge.style.setProperty('--v',v*100+'%');gauge.classList.add('is-on');clearTimeout(gauge.t);gauge.t=setTimeout(()=>gauge.classList.remove('is-on'),900);
+  if(from.x<innerWidth/2){const v=await shell.level('light',by);if(v!==null)glass.show('light',v,null);}else void sound(by,true,null);
  };
  at.onpointerup=e=>{
   if(!from)return;from=null;if(moved)return;const side=e.clientX/innerWidth,now=Date.now();
-  if(!live&&now-last<320&&Math.abs(e.clientX-lastX)<90&&(side<.36||side>.64)){clearTimeout(single);const d=side>.5?10:-10;jump(d);last=now;const w=el('i','ripple '+(d>0?'is-right':''),(d>0?'+':'−')+'10');S.watch.append(w);setTimeout(()=>w.remove(),600);return;}
+  if(!live&&now-last<320&&Math.abs(e.clientX-lastX)<90&&(side<.36||side>.64)){clearTimeout(single);const d=side>.5?10:-10;jump(d);last=now;return;}
   last=now;lastX=e.clientX;const s=S.watch,idleNow=s.classList.contains('is-idle');clearTimeout(single);single=setTimeout(()=>{if(idleNow)wakeKeys();else if(f.playing&&!tv)s.classList.add('is-idle');},live?0:230);
  };at.onpointercancel=()=>{from=null;};
 }
@@ -144,7 +165,7 @@ const pill=el('button','far g');
 function far(){if(!tv||!row)return;keep();const seen=app.now()==='watch';watch.stop();note('توقف العرض على التلفاز');if(seen)app.go(came==='watch'?'home':came);if(app.now()==='live')app.stage();}
 /** Back to this phone, at the same place. */
 function home(){if(!tv||!row)return;keep();const at=live?0:f.t;tv=null;shell.tvStop();app.poster(pic(row.l,720));if(app.now()==='watch'&&!wide())lie(true);start(at);place();paint();wakeKeys();}
-function give(to){closeSheet();keep();const at=live?0:f.t;tv={...to};app.poster(pic(row.l,720));lie(false);shell.awake(false);start(at);place();paint();wakeKeys();}
+function give(to){closeSheet();keep();const at=live?0:f.t;tv={...to};app.poster(pic(row.l,720));lie(false);start(at);place();paint();wakeKeys();}
 function screens(){
  sheet('العرض على التلفاز',box=>{
   const list=el('div','pick-list'),hint=el('p','soft');let mine=0;

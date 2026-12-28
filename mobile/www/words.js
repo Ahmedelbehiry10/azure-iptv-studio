@@ -172,6 +172,7 @@ export const WORDS=`
 حجم النص|Text size|Taille du texte|Dimensione del testo|Tamaño del texto
 عادي|Normal|Normal|Normale|Normal
 كبير|Large|Grand|Grande|Grande
+مستوى الصوت|Volume|Volume|Volume|Volumen
 نافذة صغيرة|Small window|Petite fenêtre|Finestra piccola|Ventana pequeña
 بدونها|None|Aucune|Nessuna|Ninguna
 هذا الرابط ليس من Infinity Studio|This link is not from Infinity Studio|Ce lien ne vient pas d'Infinity Studio|Questo link non è di Infinity Studio|Este enlace no es de Infinity Studio
@@ -1019,6 +1020,10 @@ Miracast أو Smart View: تظهر شاشة الهاتف كاملة على ال�
 إضافة إلى المفضلة|Add to favourites|Ajouter aux favoris|Aggiungi ai preferiti|Añadir a favoritos
 يتوقف على التلفاز ويتابع على الهاتف|Stops there and goes on here|S'arrête là-bas et continue ici|Si ferma lì e continua qui|Se detiene allí y sigue aquí
 الانتقال إلى دقيقة محددة|Jump to any minute|Aller à n'importe quelle minute|Vai a qualsiasi minuto|Saltar a cualquier minuto
+تمديد الصورة|Stretch the picture|Étirer l'image|Allarga l'immagine|Estirar la imagen
+تكبير الشاشة|Full screen|Plein écran|Schermo intero|Pantalla completa
+تصغير الشاشة|Leave full screen|Quitter le plein écran|Esci dallo schermo intero|Salir de pantalla completa
+السهمان لأعلى ولأسفل لضبط الصوت، وموافق لكتمه|Up and down set the volume, OK mutes it|Haut et bas règlent le volume, OK coupe le son|Su e giù regolano il volume, OK lo silenzia|Arriba y abajo ajustan el volumen, OK lo silencia
 مقاس الصورة|Picture size|Format de l'image|Formato immagine|Tamaño de imagen
 ملء الشاشة أو العودة إلى المقاس الأصلي|Fill the screen or go back to the original size|Remplir l'écran ou revenir au format d'origine|Riempi lo schermo o torna al formato originale|Llenar la pantalla o volver al tamaño original
 مؤقت السكون|Sleep timer|Minuterie de veille|Timer di spegnimento|Temporizador

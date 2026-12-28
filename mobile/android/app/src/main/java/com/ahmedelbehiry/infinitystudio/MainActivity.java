@@ -107,6 +107,8 @@ public final class MainActivity extends Activity {
     private JSONObject film = new JSONObject();
     private boolean small, shown;
     private double loud = -1;
+    /** A film fills the screen, and the page shows its sound itself. */
+    private boolean loudKeys;
     private final BroadcastReceiver keys = new BroadcastReceiver() {
         @Override
         public void onReceive(Context from, Intent what) {
@@ -246,6 +248,7 @@ public final class MainActivity extends Activity {
         JSONObject back = new JSONObject().put("id", ask.getInt("id"));
         switch (ask.getString("op")) {
             case "ready":
+                loudKeys = false;
                 back.put("link", link).put("small", small).put("begin", begin);
                 link = begin = "";
                 tellEdges();
@@ -288,7 +291,10 @@ public final class MainActivity extends Activity {
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 break;
             case "turn":
-                if (!big) setRequestedOrientation(ask.optBoolean("lying") ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                if (!big) setRequestedOrientation(ask.optBoolean("lying") ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ask.optBoolean("up") ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                break;
+            case "loud-keys":
+                loudKeys = !big && ask.optBoolean("on");
                 break;
             case "bars":
                 bars = ask.optBoolean("on", true);
@@ -816,12 +822,16 @@ public final class MainActivity extends Activity {
             tv.act("louder", key == android.view.KeyEvent.KEYCODE_VOLUME_UP ? 5 : -5);
             return true;
         }
+        if (loudKeys && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            tell("loud", key == android.view.KeyEvent.KEYCODE_VOLUME_UP ? "1" : "-1");
+            return true;
+        }
         return super.onKeyDown(key, press);
     }
 
     @Override
     public boolean onKeyUp(int key, android.view.KeyEvent press) {
-        return (remote || tv.on()) && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) || super.onKeyUp(key, press);
+        return (remote || tv.on() || loudKeys) && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) || super.onKeyUp(key, press);
     }
 
     private static byte[] all(InputStream in) throws IOException {
@@ -849,9 +859,11 @@ public final class MainActivity extends Activity {
     private double level(String kind, double by) {
         if ("sound".equals(kind)) {
             AudioManager sound = getSystemService(AudioManager.class);
+            // Behind a sound bar or an amplifier the volume is not this device's.
+            if (sound.isVolumeFixed()) return -1;
             int most = sound.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             loud = Math.max(0, Math.min(1, (loud < 0 || Math.round(loud * most) != sound.getStreamVolume(AudioManager.STREAM_MUSIC) ? sound.getStreamVolume(AudioManager.STREAM_MUSIC) / (double) most : loud) + by));
-            sound.setStreamVolume(AudioManager.STREAM_MUSIC, (int) Math.round(loud * most), 0);
+            if (by != 0) sound.setStreamVolume(AudioManager.STREAM_MUSIC, (int) Math.round(loud * most), 0);
             return loud;
         }
         WindowManager.LayoutParams now = getWindow().getAttributes();

@@ -61,6 +61,16 @@ test('the film fills the screen without losing a part of the picture, and only l
  const p=java('Player'),w=file('mobile/www/watch.js');assert.match(p,/RESIZE_MODE_FILL/);assert.doesNotMatch(p,/RESIZE_MODE_ZOOM/);assert.match(w,/\{fill:fill&&wide\(\)\}/);
  assert.match(file('mobile/www/pages.js'),/hole\.onclick=\(\)=>watch\.full\(\)/);assert.match(w,/القناة السابقة/);
 });
+test('the player shows its own sound: the keys of the phone come to the page only over a film, and a volume that is not ours has no key',()=>{
+ const m=java('MainActivity'),w=file('mobile/www/watch.js'),t=file('mobile/www/tv.js');
+ assert.match(m,/if \(sound\.isVolumeFixed\(\)\) return -1;/);assert.match(m,/loudKeys = !big && ask\.optBoolean\("on"\)/);assert.match(m,/case "ready":\s+loudKeys = false;/);assert.match(m,/\(remote \|\| tv\.on\(\) \|\| loudKeys\)/);
+ assert.match(w,/shell\.loudKeys\(here&&!tv&&now==='watch'\)/);assert.match(file('mobile/www/shell.js'),/m\.v>=0\?m\.v:null/);assert.match(file('mobile/www/watch.css'),/\.no-loud \.of-sound\{display:none\}/);
+ assert.match(t,/k==='back'&&watch\.loud/);assert.doesNotMatch(w,/gauge|tv-deck|pill fit/);
+});
+test('the screen of the phone stays lit while any film or channel runs, and may sleep when it is paused',()=>{
+ const p=java('Player');assert.match(p,/stage\.setKeepScreenOn\(exo\.getPlayWhenReady\(\) && error\.isEmpty\(\) && \(live \|\| state != ExoPlayer\.STATE_ENDED\)\);/);
+ assert.match(p,/void stop\(\) \{[^}]*setKeepScreenOn\(false\)/);assert.match(file('mobile/www/app.js'),/shell\.awake\(true\);fit\(\);go\('room'\)/);
+});
 test('every reason that a television gives has words on the phone, and the page never tells it the subscription',()=>{
  const w=file('mobile/www/watch.js'),far=w.slice(w.indexOf('FAR={'),w.indexOf('};',w.indexOf('FAR={'))),t=java('Tv');
  for(const why of ['format','away','unasked','noanswer','lost','screen'])assert.match(far,new RegExp('\\b'+why+':'),why);

@@ -25,7 +25,7 @@ export const shell={
  paste:()=>port?ask('paste').then(m=>m.text||''):navigator.clipboard.readText(),
  awake:on=>quiet('awake',{on}),
  /** `lying`: the phone is turned on its side, whatever its own lock says. */
- turn:lying=>quiet('turn',{lying}),
+ turn:(lying,up=false)=>quiet('turn',{lying,up}),/** The keys at the side of the phone are the page's while a film fills it. */loudKeys(on){on=!!on;if(on!==this.loudOn){this.loudOn=on;quiet('loud-keys',{on});}},
  /* ---- the subscription, and the film that the phone plays under the page ---- */
  accounts:()=>ask('accounts').then(m=>m.list||[]),
  join:x=>ask('join',x).then(m=>m.account),part:account=>ask('part',{account}),
@@ -44,7 +44,7 @@ export const shell={
  save:x=>ask('save',x),saveOffers:x=>ask('save-offers',x).then(m=>m.offers||null,()=>null),saves:()=>ask('saves').then(m=>m.list||[],()=>[]),saveDo:(save,cmd)=>ask('save-do',{save,cmd}),
  follow:list=>quiet('follow',{list}),/** Each part of the app has a list of its own, and the phone is given all of them. */
  remind(list,of='matches'){let all={};try{all=JSON.parse(localStorage.getItem('infinity.bells')||'{}');}catch{}all[of]=list;try{localStorage.setItem('infinity.bells',JSON.stringify(all));}catch{}quiet('remind',{list:Object.values(all).flat().filter(x=>x?.at>Date.now()-60000).sort((a,b)=>a.at-b.at)});},web:url=>quiet('web',{url}),
- level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v,()=>null),
+ level:(kind,by)=>ask('level',{kind,by}).then(m=>m.v>=0?m.v:null,()=>null),
  /* ---- the television: its phones, its first screen and its other apps ---- */
  hub:pairing=>ask('hub',pairing===undefined?{}:{pairing}).then(m=>m.hub),hubSay:text=>quiet('hub-say',{text}),hubPart:phone=>quiet('hub-part',{phone}),hubName:name=>quiet('hub-name',{name}),apps:()=>ask('apps').then(m=>m.list||[]),launch:app=>quiet('launch',{app}),appsPage:()=>quiet('apps-page'),/** A page of the first screen of the television. */door:cmd=>quiet('door',{cmd}),rest:m=>ask('rest',{m}).then(()=>true),/** What the person chose for the first screen of the television. */homeOwn:text=>ask('home-own',text===undefined?{}:{text}).then(m=>m.text||''),order:(list,hidden)=>quiet('order',{list,...(hidden?{hidden}:{})}),power:()=>quiet('power'),hand:()=>quiet('hand'),shelf:text=>quiet('shelf',{text}),typeHere:()=>quiet('type-here'),
  /* ---- the phone: its televisions ---- */

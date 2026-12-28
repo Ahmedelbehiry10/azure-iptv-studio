@@ -184,6 +184,7 @@ final class Player implements androidx.media3.common.Player.Listener {
         exo.release();
         exo = null;
         words.setCues(null);
+        stage.setKeepScreenOn(false);
         stage.setVisibility(View.GONE);
     }
 
@@ -396,6 +397,8 @@ final class Player implements androidx.media3.common.Player.Listener {
             long whole = exo.getDuration();
             VideoSize size = exo.getVideoSize();
             int state = exo.getPlaybackState();
+            // The screen stays lit for as long as a film runs or is on its way, and may sleep once it is paused, has ended or has failed.
+            stage.setKeepScreenOn(exo.getPlayWhenReady() && error.isEmpty() && (live || state != ExoPlayer.STATE_ENDED));
             ear.tell("film", new JSONObject().put("token", token).put("t", exo.getCurrentPosition() / 1000.0).put("d", whole == C.TIME_UNSET || live ? 0 : whole / 1000.0).put("b", exo.getBufferedPosition() / 1000.0)
                     .put("playing", exo.isPlaying()).put("want", exo.getPlayWhenReady()).put("wait", error.isEmpty() && (state == ExoPlayer.STATE_BUFFERING || state == ExoPlayer.STATE_IDLE)).put("ended", state == ExoPlayer.STATE_ENDED && !live).put("started", started)
                     .put("w", Math.round(size.width * size.pixelWidthHeightRatio)).put("h", size.height).put("error", error).toString());

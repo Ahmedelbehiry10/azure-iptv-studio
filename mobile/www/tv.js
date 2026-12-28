@@ -90,6 +90,7 @@ let pushed=0,pushAt=0;
 const stride=()=>{const t=Date.now();pushed=t-pushAt<400?pushed+1:0;pushAt=t;return pushed>30?120:pushed>14?60:pushed>5?30:10;};
 function film(k){
  const s=app.S.watch,idle=s.classList.contains('is-idle'),live=watch.live;if(s.classList.contains('has-error')||document.querySelector('.back.is-on'))return false;
+ if(watch.loud){if(k==='up'||k==='down'){void watch.louder(k==='up'?.05:-.05);return true;}if(k==='left'||k==='right')watch.quiet();}
  if(idle){if(k==='left'||k==='right'){if(live){wakeKeys();start();}else{watch.jump((k==='right'?1:-1)*stride());wakeKeys();}return true;}if(live&&(k==='up'||k==='down')){void watch.act(k==='up'?'next_channel':'previous_channel');return true;}
   if(k==='ok'){if(!live)watch.toggle();wakeKeys();light(s.querySelector('.keys .play'));return true;}if(k==='up'||k==='down'){wakeKeys();light(s.querySelector('.keys .play'));return true;}return false;}
  wakeKeys();const at=lit();if((k==='left'||k==='right')&&at?.type==='range'){watch.jump((k==='right'?1:-1)*stride());return true;}if(k==='ok'&&at?.type==='range'){watch.toggle();return true;}
@@ -106,6 +107,7 @@ export function press(k){
  if(k==='play'||k==='pause'||k==='toggle')return void(watch.on?watch.toggle():app.S.room&&['room','fill'].includes(app.now())&&app.S.room.querySelector('.play')?.click());
  if(k==='forward'||k==='rewind')return void(watch.on&&!watch.live&&(watch.jump((k==='forward'?1:-1)*stride()),wakeKeys()));if(k==='next'||k==='previous')return void watch.act(k);if(k==='channel_up'||k==='channel_down')return void watch.act(k==='channel_up'?'next_channel':'previous_channel');
  if(k==='home')return void(app.now()==='watch'&&watch.leave(),app.home());if(k==='menu')return void(dock.classList.contains('is-on')&&light(dock.querySelector('[aria-current]')||dock.querySelector('button')));
+ if(k==='back'&&watch.loud)return void watch.quiet();
  if(k==='back'){if(app.now()==='watch'&&!document.querySelector('.back.is-on')&&watch.playing&&!app.S.watch.classList.contains('is-idle')&&!app.S.watch.classList.contains('has-error')){app.S.watch.classList.add('is-idle');return;}return void app.back();}
  if(app.now()==='watch'&&film(k))return;
  if(k==='ok'){const e=lit();if(!e||!scope().contains(e)&&!dock.contains(e))return void start();if(e.matches('input:not([type=range])')){e.focus();return void shell.typeHere?.();}return void e.click();}
