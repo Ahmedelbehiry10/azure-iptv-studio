@@ -50,6 +50,11 @@ final class Net {
         throw new IOException("round and round");
     }
 
+    /** Answers of a server that may give the film a moment later, such as one that allows a single line and still counts the last. */
+    static boolean busy(int status) {
+        return status == 403 || status == 429 || status == 456 || status == 458 || status >= 500;
+    }
+
     /** The address where a film really is, for a player that does not understand how the server points to it. */
     static String land(String text, Set<String> trusted, Map<String, String> headers) {
         HttpURLConnection line = null;

@@ -127,7 +127,7 @@ final class Studio implements androidx.media3.common.Player.Listener {
             }
         };
         exo = new ExoPlayer.Builder(app, parts.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true))
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, line), boxes))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, Patient.over(line, true)), boxes))
                 .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(20000, 60000, 1500, 3000).build())
                 .setWakeMode(C.WAKE_MODE_NETWORK).build();
         exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
@@ -245,7 +245,7 @@ final class Studio implements androidx.media3.common.Player.Listener {
         }
         boolean line = e.errorCode >= 2000 && e.errorCode < 3000;
         // A server that allows one line may still count the one before when the film is moved or goes on, and any line can break.
-        if (started && line && tries < 8) {
+        if ((started || landed && tries < 3) && line && tries < 8) {
             int mine = turn;
             main.postDelayed(() -> {
                 if (mine != turn || exo == null) return;
