@@ -55,5 +55,6 @@ export const shell={
  /** A newer version of the app: `state`, `check` or `take`. */
  renewal:cmd=>ask('renewal',{cmd}).then(m=>({...m.renewal,heard:m.heard})),
  /** A piece of the side of the screen where Android is not to take the finger for "back". */edge:at=>quiet('edge',at||{}),
+ /** What a television shows, as it is told to the views of Android (stage.js). */stage:x=>quiet('stage',x),stageState:()=>ask('stage').then(m=>m.state),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

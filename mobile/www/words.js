@@ -1083,4 +1083,50 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 النسخة الحالية|Current version|Version actuelle|Versione attuale|Versión actual
 مصدر الفيلم|Source of the film|Source du film|Origine del film|Origen de la película
 جار التنزيل|Downloading|Téléchargement|Download in corso|Descargando
+إعادة تحميل الحلقات|Load the episodes again|Recharger les épisodes|Ricarica gli episodi|Volver a cargar los episodios
+إضافة إلى قنواتك|Add to your channels|Ajouter à vos chaînes|Aggiungi ai tuoi canali|Añadir a tus canales
+جار التشغيل|Starting|Lancement|Avvio|Iniciando
+مسح|Clear|Effacer|Cancella|Borrar
+بعد {} دقيقة|In {} min|Dans {} min|Tra {} min|En {} min
+لم تعلن القناة|Channel not announced|Chaîne non annoncée|Canale non annunciato|Canal sin anunciar
+صباحا|a.m.|du matin|di mattina|a. m.
+مساء|p.m.|du soir|di sera|p. m.
+المواعيد|Fixtures|Calendrier|Calendario|Calendario
+الأدوار|Knockout|Tableau|Tabellone|Eliminatorias
+متابعاتي|Following|Suivis|Seguiti|Siguiendo
+شاهد الآن|Watch now|Regarder|Guarda ora|Ver ahora
+المباراة التالية|Next match|Match suivant|Prossima partita|Siguiente partido
+لا توجد مباريات قريبة لمن تتابعهم|No matches soon for those you follow|Aucun match proche pour vos suivis|Nessuna partita a breve per chi segui|No hay partidos próximos de los que sigues
+ما أتابعه فقط|Only what I follow|Seulement mes suivis|Solo ciò che seguo|Solo lo que sigo
+جار تحميل الجدول|Loading the table|Chargement du classement|Caricamento della classifica|Cargando la tabla
+لا توجد أدوار إقصائية معلنة لهذه البطولة الآن|No knockout rounds announced for this competition yet|Aucune phase finale annoncée pour cette compétition|Nessuna fase finale annunciata per questa competizione|Aún no hay eliminatorias anunciadas en esta competición
+هذا آخر جدول محفوظ. المصدر لا يستجيب الآن|This is the last saved table. The source is not answering|Dernier classement enregistré. La source ne répond pas|Ultima classifica salvata. La fonte non risponde|Última tabla guardada. La fuente no responde
+يتغير مع كل هدف. الترتيب محسوب بالنتائج الحالية|Changes with every goal. Counted with the current scores|Change à chaque but, selon les scores en cours|Cambia a ogni gol, con i risultati attuali|Cambia con cada gol, con los resultados actuales
+لم يتحدد|To be decided|À déterminer|Da definire|Por definir
+المواجهة|Tie|Confrontation|Sfida|Eliminatoria
+تحديد المركز الثالث|Third place|Troisième place|Terzo posto|Tercer puesto
+الأدوار السابقة|Earlier rounds|Tours précédents|Turni precedenti|Rondas anteriores
+الأول|First|Premier|Primo|Primero
+الثاني|Second|Deuxième|Secondo|Segundo
+الثالث|Third|Troisième|Terzo|Tercero
+الرابع|Fourth|Quatrième|Quarto|Cuarto
+الخامس|Fifth|Cinquième|Quinto|Quinto
+السادس|Sixth|Sixième|Sesto|Sexto
+السابع|Seventh|Septième|Settimo|Séptimo
+الثامن|Eighth|Huitième|Ottavo|Octavo
+التاسع|Ninth|Neuvième|Nono|Noveno
+العاشر|Tenth|Dixième|Decimo|Décimo
+اختر قناة أخرى|Choose another channel|Choisir une autre chaîne|Scegli un altro canale|Elegir otro canal
+إلغاء التذكير|Remove the reminder|Annuler le rappel|Annulla il promemoria|Quitar el recordatorio
+الموقع في الترتيب|Place in the table|Place au classement|Posizione in classifica|Puesto en la tabla
+ماذا تود أن تشاهد؟|What would you like to watch?|Que souhaitez-vous regarder ?|Cosa vuoi guardare?|¿Qué te gustaría ver?
+اكتب طلبك هنا|Write your request here|Écrivez votre demande ici|Scrivi qui la tua richiesta|Escribe aquí lo que quieres
+كتابة|Write|Écrire|Scrivi|Escribir
+تحدث، أو اختر من هنا|Speak, or choose from here|Parlez, ou choisissez ici|Parla, o scegli da qui|Habla, o elige aquí
+إزالة من التصويت|Remove from the vote|Retirer du vote|Togli dal voto|Quitar de la votación
+إضافة إلى التصويت|Add to the vote|Ajouter au vote|Aggiungi al voto|Añadir a la votación
+كتابة رسالة|Write a message|Écrire un message|Scrivi un messaggio|Escribir un mensaje
+رسالة صوتية|Voice message|Message vocal|Messaggio vocale|Mensaje de voz
+صورة|Picture|Image|Immagine|Imagen
+الساعة|Time|Heure|Ora|Hora
 `.trim().split('\n').map(line=>line.split('|'));

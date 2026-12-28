@@ -17,7 +17,7 @@ import {downloads,paintDownloads,saves} from './downloads.js';
 import {send} from './share.js';
 import {lists,listsPages,paintLists,listsBack,ordered,gather,whichList,entry,titleOf} from './lists.js';
 import {unpack} from './shared/share-link.js';
-import {onTv,television,press,write,around} from './tv.js';
+import {onTv,tv} from './set.js';
 import {television as receive} from './receive.js';
 import {remote,paintRemote,remoteBack,remoteLeft} from './remote.js';
 import {own,lock} from './choices.js';
@@ -216,7 +216,7 @@ function show(s){
  stream=s;if(video.srcObject!==s)video.srcObject=s;video.hidden=false;live?.middle();
  video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});note('المس الشاشة لتشغيل الصوت');addEventListener('pointerdown',()=>{video.muted=false;video.play().catch(()=>{});note('');},{once:true,capture:true});});
 }
-const fit=()=>{body.dataset.fit=pref.fit;reel.fit(crop());body.classList.toggle('big-text',pref.text==='big');body.dataset.chat=pref.chat;};
+const fit=()=>{body.dataset.fit=pref.fit;reel.fit(crop());body.classList.toggle('big-text',pref.text==='big');body.dataset.chat=pref.chat;tv.larger?.(pref.text==='big');};
 const bare=()=>body.classList.contains('is-bare');
 /** The chat goes out of sight and comes back, however the phone is held. While it is away the words go over the film. */
 function chat(on=bare()){body.classList.toggle('is-bare',!on);if(!on)document.activeElement?.blur?.();live?.chatMoved();live?.wake();}
@@ -301,9 +301,9 @@ function go(s,back=false){
  if(!back&&['find','title','join','me','nights','host','server','picks','downloads','lists','remote','pair'].includes(s)&&s!==now&&now!=='watch')from.push(now);if(ROOTS[s]&&!['me','nights','host','server','downloads','lists'].includes(s))from=[];
  const was=now;now=s;dress();document.body.dataset.s=s;if(onTv)for(const x of ui.children)x.classList.toggle('is-away',x!==S[s==='fill'?'room':s]);if(was==='live'&&s!=='watch'&&watch.live&&!watch.tv)watch.stop();
  if(PARTY.includes(s)&&!PARTY.includes(was)&&!invite)poster('');if(s==='room'&&boss&&was!=='fill')hang();if(s==='host')paintHost();if(s==='server')paintServer();if(s==='nights')paintNights();if(s==='me')paintMe(app);if(s==='downloads')paintDownloads();if(s==='lists')paintLists();if(s==='scan')scan();if(s==='remote')void paintRemote();if(was==='remote')remoteLeft();if(s==='pair')hub?.open();if(was==='pair')hub?.close();
- if(s==='home'){paintHome();showLead();}if(s==='movies')show1('movie',was);if(s==='series')show1('series',was);if(s==='live'){if(was!=='watch'||!S.live.firstChild)paintLive();}if(s==='sports'&&was!=='watch')paintSports();if(s==='picks')paintPicks();if(was==='picks')keepPicks().then(()=>{if(now==='sports')paintSports();});if(s==='find'&&!back)paintFind();if(s==='join')paintJoin();if(s==='title'){showTitle();if(back||was==='watch')paintTitle(false);}
+ if(s==='home'){paintHome();showLead();}if(s==='movies')show1('movie',was);if(s==='series')show1('series',was);if(s==='live'){if(was!=='watch'||!onTv&&!S.live.firstChild)paintLive();}if(s==='sports'&&was!=='watch')paintSports();if(s==='picks')paintPicks();if(was==='picks')keepPicks().then(()=>{if(now==='sports')paintSports();});if(s==='find'&&(onTv||!back))paintFind(!back);if(s==='join')paintJoin();if(s==='title'){showTitle();if(back||was==='watch')paintTitle(false);}
  const tab=ROOTS[s];tabs.classList.toggle('is-on',s in ROOTS);[...tabs.querySelectorAll('button')].forEach((b,n)=>{if(b.dataset.k===tab){b.setAttribute('aria-current','page');tabs.style.setProperty('--n',n);}else b.removeAttribute('aria-current');});tabs.classList.toggle('is-none',!tab);
- mind?.moved(was);edges();place();
+ mind?.moved(was);edges();place();tv.moved?.(s,was);
 }
 const show1=(type,was)=>{const s=S[type==='movie'?'movies':'series'];if(!s.querySelector('.grid')||!['title','watch','find'].includes(was))paintShelf(type);};
 /** The bars of the phone stay, but not over a film that fills the screen. */
@@ -312,11 +312,11 @@ const PARTY_ON=['room','fill'];
 /** `under` goes back in the page below the assistant, which stays. */
 function back(under){
  if(document.querySelector('.view')){document.querySelector('.view').remove();return;}
- if(closeSheet()||under!=='page'&&mind.back())return;if(now==='watch')return watch.leave();if(now==='room'&&lying)return full(false);if(PARTY_ON.includes(now)&&bare())return chat(true);if(now==='fill')return go('room');if(now==='room')return live?live.ask():go('empty');if(now==='seat')return go('invite');if(now==='scan')return go(invite?'invite':'empty');
+ if(closeSheet()||under!=='page'&&mind.back())return;if(now==='watch')return watch.leave();if(now==='room'&&lying)return full(false);if(PARTY_ON.includes(now)&&bare()&&!onTv)return chat(true);if(now==='fill')return go('room');if(now==='room')return live?live.ask():go('empty');if(now==='seat')return go('invite');if(now==='scan')return go(invite?'invite':'empty');
  if(['find','title','join','me','nights','host','server','picks','downloads','lists','remote','pair'].includes(now))return now==='lists'&&listsBack()||now==='remote'&&remoteBack()||go(from.pop()||(['host','server'].includes(now)?'empty':'home'),true);
- if(now==='invite'){line?.close(false);line=null;invite=null;wear(pref.look);poster('');return go('empty');}if(now==='home')shell.leave();else go('home');
+ if(now==='sports'&&tv.leaveSports?.())return;if(now==='invite'){line?.close(false);line=null;invite=null;wear(pref.look);poster('');return go('empty');}if(now==='home')shell.leave();else go('home');
 }
-function wear(look){look=worn(look);const tone=!onTv&&toned(look)?pref.tone:'',had=!!html.dataset.tone;if(!LOOKS.some(l=>l[0]===look)||html.dataset.look===look&&(html.dataset.tone||'')===tone&&body.dataset.worn)return;body.dataset.worn='1';html.dataset.look=look;if(tone)html.dataset.tone=tone;else delete html.dataset.tone;sign();if(had!==!!tone&&now==='home'&&S.home.firstChild)paintHome();document.querySelector('meta[name=theme-color]').content=getComputedStyle(html).getPropertyValue('--night').trim();mind?.look(look);edges();}
+function wear(look){look=worn(look);const tone=!onTv&&toned(look)?pref.tone:'',had=!!html.dataset.tone;if(!LOOKS.some(l=>l[0]===look)||html.dataset.look===look&&(html.dataset.tone||'')===tone&&body.dataset.worn)return;body.dataset.worn='1';html.dataset.look=look;if(tone)html.dataset.tone=tone;else delete html.dataset.tone;sign();if(had!==!!tone&&now==='home'&&S.home.firstChild)paintHome();document.querySelector('meta[name=theme-color]').content=getComputedStyle(html).getPropertyValue('--night').trim();mind?.look(look);edges();tv.wear?.();}
 /** The picture behind everything. A new one comes up over the old one when it has arrived. */
 let hung='';
 function poster(src){
@@ -337,16 +337,17 @@ const turned=()=>{place();if(floats)return;if(now==='fill'&&wideScreen())go('roo
 shell.on('back',back);shell.on('link',m=>{if(m.text&&!open(m.text))note('هذا الرابط ليس من Infinity Studio');});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!video.hidden&&video.paused&&live?.state?.clock?.playing)video.play().catch(()=>{});});
 body.append(tabs);
-const app={room:reel,beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},joined:()=>{if(wished)void openShared(wished);},TONES,/** What the person chose: a look, a colour, or whether it is the day or the night. A colour alone keeps the hour. */dress(look,tone,mode){
+const app={room:reel,evenings:()=>go(boss?'room':invite?'invite':'empty'),beside:besideOf,channelRows,tuneTo,get hosting(){return !!boss;},line:{put:lineUp},queued:()=>boss?.queue.slice(0,10).map(x=>x.row.t)||[],next(){const f=boss?.film;if(!boss?.queue.length&&!f?.eps?.[f.eps.indexOf(f.ep)+1])return false;go('room');boss.next();return true;},lists,run:list=>watch.open(list[0].row,{ep:list[0].ep||null,run:{list,k:0}}),vote,quiet:on=>live?.quiet(on),share:x=>{go('room');return boss.share(x);},shareLink:async(r,s,e)=>send(r,e?{s:s||1,e}:null),play:(r,ep)=>watch.open(r,{ep,eps:ep?[ep]:null,at:(x=>x&&!x.done&&x.t>30&&(!ep||x.ep?.i===ep.i)?x.t:0)(lib.seen(r))}),download:async(r,s,e)=>{if(r.k!=='series')return saves.add(r);const all=((await lib.about(r).catch(()=>null))?.seasons||[]).flatMap(x=>x.list),x=all.find(x=>x.s===(s||1)&&x.e===e);return x?saves.add(r,x):{ok:false,error:'Say which season and episode.'};},evening:(row,start)=>{plan={row,start};go('host');},S,go,back,bar,logo,myFace,pref,now:()=>now,floats:()=>floats,poster,savePref:()=>save('pref',pref),floatChanged:()=>setTimeout(tellFloat),shrink,paste:()=>shell.paste().catch(()=>''),ask:()=>mind.open(),turnCards:by=>mind.turn(by),pair:()=>go(onTv?'pair':'remote'),home:()=>{from=[];now==='home'?paintHome():go('home');},joined:()=>{if(wished)void openShared(wished);},TONES,/** What the person chose: a look, a colour, or whether it is the day or the night. A colour alone keeps the hour. */dress(look,tone,mode){
  if(look)pref.look=worn(look);if(!onTv){if(tone){pref.tone=tone;if(!look&&!toned(pref.look))pref.look='gold';}if(look==='gold'||look==='day')pref.mode=mode||(look==='day'?'day':'night');else if(mode){pref.mode=mode;if(!toned(pref.look))pref.look='gold';}setTone(pref,dim);}save('pref',pref);wear(pref.look);watch.place();if(now==='me')paintMe(app,true);}};
 /** The phone went from day to night, or back. */
 const dusk=on=>{dim=on;if(onTv||pref.mode!=='auto'||!toned(pref.look))return;const was=pref.look;setTone(pref,dim);if(was===pref.look)return;save('pref',pref);if(html.dataset.look===was)wear(pref.look);};
 shell.on('dusk',m=>dusk(m.text==='1'));if(!shell.native||shell.dev)shade.addEventListener('change',()=>dusk(shade.matches));
+/* The pages of a television are drawn by its own part, which a phone never asks for. */const box=onTv?await import('./tv.js'):null;app.again=()=>paintSports();if(box)await box.begin(app);
 pages(app);watch.set(app);sports(app);mind=helper(app);Object.assign(app,{me,save,LOOKS,wear,fit,tellFloat,gap,dock:()=>dock('me'),mind});downloads(app);listsPages(app);wear(pref.look);poster('');fit();go('home');
 // A newer version is told of only on the quiet pages, with no film and no evening.
 app.free=()=>!document.hidden&&!live&&!boss&&!plan&&!watch.on&&!floats&&!document.querySelector('.back.is-on,.view,.mind.is-on')&&['home','movies','series','title','sports','empty','lists','me','downloads','nights','picks'].includes(now);app.renewal=renewals(app);
 shell.ready().then(link=>{if(link&&!open(link))note('هذا الرابط ليس دعوة سهرة');});
-own.set(pref,()=>save('pref',pref));let hub=null;if(onTv){television(app);hub=receive({app,press,write,around,mind,looks:LOOKS});}else remote(app);
+own.set(pref,()=>save('pref',pref));let hub=null;if(onTv)hub=receive({app,press:box.press,write:box.write,around:box.around,mind,looks:LOOKS});else remote(app);
 const ready=lib.start();ready.then(async any=>{if(lock.on)await lib.child(true);if(now==='home')paintHome();requestAnimationFrame(()=>setTimeout(shell.opened,60));if(any&&(!lib.full||lib.old))refresh();if(any)news();});
 /** New episodes of the followed shows: now, and each half hour that the app stays open. */
 const news=()=>lib.lookAll().then(n=>{if(n&&now==='home')paintHome();}).catch(()=>{});setInterval(()=>{if(!document.hidden)news();},1800000);

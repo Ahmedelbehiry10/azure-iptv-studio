@@ -1,6 +1,6 @@
 // The matches of the coming month: fetched from the public pages, joined, kept on this computer and renewed by themselves.
 import {readFile,writeFile,rename} from 'node:fs/promises';import {join} from 'node:path';
-import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,nextOf,leaguesOfFilgoal} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf,idFromName} from './sports-leagues.mjs';import {joinMatches,team,nationOf,SEED} from './sports-join.mjs';import {hasTable} from './sports-tables.mjs';import {NATIONS,ZONES} from './national-teams.mjs';import {readChannel} from '../public/shared/sports-channels.js';
+import {AGENT,cairoDay,readFilgoal,readYallakora,readEspn,nextOf,pagesOfFilgoal,markOfFilgoal,marksOfEspn} from './sports-sources.mjs';import {LEAGUES,GROUPS,byId,leagueOf,idFromName} from './sports-leagues.mjs';import {joinMatches,team,nationOf,SEED} from './sports-join.mjs';import {hasTable} from './sports-tables.mjs';import {NATIONS,ZONES} from './national-teams.mjs';import {readChannel} from '../public/shared/sports-channels.js';
 const HOUR=36e5,DAY=24*HOUR,AHEAD=31;
 /** How old the page of a day may get: today it moves by the minute, next month once a day is enough. */
 export const freshFor=(ahead,live=false)=>live?30e3:ahead<0?3*HOUR:ahead===0?10*6e4:ahead<=2?3*HOUR:ahead<=7?12*HOUR:DAY;
@@ -23,22 +23,22 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books=
   const dayAt=i=>cairoDay(clock()+i*DAY);
   async function day(i,live=false,second=false){
     const d=dayAt(i),[y,m,dd]=d.split('-').map(Number),stale=box=>clock()-(box[d]?.at||0)>freshFor(i,live),jobs=[];
-    if(stale(data.fg)&&!rest('www.filgoal.com'))jobs.push(page('https://www.filgoal.com/matches/?date='+d).then(t=>{const list=readFilgoal(t),names=leaguesOfFilgoal(t);if(!list.length&&!names.length)throw Error('changed page');if(names.length)data.names=names;data.fg[d]={at:clock(),rows:list};}));
+    if(stale(data.fg)&&!rest('www.filgoal.com'))jobs.push(page('https://www.filgoal.com/matches/?date='+d).then(t=>{const list=readFilgoal(t),pages=pagesOfFilgoal(t),names=pages.map(x=>x[1]);if(!list.length&&!names.length)throw Error('changed page');if(names.length){data.names=names;data.photos=Object.fromEntries(pages.map(([n,name])=>[leagueOf(name).id,n]));}data.fg[d]={at:clock(),rows:list};}));
     // Its page is the lighter help: channels of the next days, and the days that the first one has not filled yet. By the minute it is asked only for a match that nobody else has.
     if(second?clock()-(data.yk[d]?.at||0)>2*6e4&&!rest('www.yallakora.com'):!live&&stale(data.yk)&&!rest('www.yallakora.com'))jobs.push(page(`https://www.yallakora.com/matches-center?date=${m}/${dd}/${y}`).then(t=>{data.yk[d]={at:clock(),rows:readYallakora(t,d)};}));
     const done=await Promise.allSettled(jobs),bad=done.find(x=>x.status==='rejected');if(bad)trouble=String(bad.reason?.message||bad.reason).slice(0,80);else if(jobs.length)trouble='';if(jobs.length){rows=null;keep();}return jobs.length;
   }
   async function handbook(league,live=false){
-    const old=data.es[league.id],followed=mine.leagues.includes(league.id);if(!league.espn||rest('site.api.espn.com')||old&&'next' in old&&clock()-old.at<(live?45e3:followed?12*HOUR:3*DAY))return 0;
-    const now0=clock(),months=[...new Set(Array.from({length:AHEAD+3},(_,i)=>new Date(now0+(i-2)*DAY).toISOString().slice(0,7).replace('-','')))],list=[];let next=0;
-    for(const k of months){const got=await page(`https://site.api.espn.com/apis/site/v2/sports/${league.espn}/scoreboard?limit=300&dates=${k}`,'json');list.push(...readEspn(got));next||=nextOf(got,now0);}
-    data.es[league.id]={at:clock(),next,rows:list.filter(r=>r.start>clock()-2*DAY&&r.start<clock()+(AHEAD+1)*DAY)};rows=null;keep();return 1;
+    const old=data.es[league.id],followed=mine.leagues.includes(league.id);if(!league.espn||rest('site.api.espn.com')||old&&'next' in old&&('mark' in old||!followed)&&clock()-old.at<(live?45e3:followed?12*HOUR:3*DAY))return 0;
+    const now0=clock(),months=[...new Set(Array.from({length:AHEAD+3},(_,i)=>new Date(now0+(i-2)*DAY).toISOString().slice(0,7).replace('-','')))],list=[];let next=0,mark=null;
+    for(const k of months){const got=await page(`https://site.api.espn.com/apis/site/v2/sports/${league.espn}/scoreboard?limit=300&dates=${k}`,'json');list.push(...readEspn(got));next||=nextOf(got,now0);mark||=marksOfEspn(got);}
+    data.es[league.id]={at:clock(),next,mark,rows:list.filter(r=>r.start>clock()-2*DAY&&r.start<clock()+(AHEAD+1)*DAY)};rows=null;keep();return 1;
   }
   /** Renews what is due, one page after another, so that no site is pressed. */
   function renew(days=AHEAD){
     return busy||=(async()=>{await load();try{
       for(let i=0;i<Math.min(days,AHEAD);i++){step=i;if(await day(i))await wait(pause);}await day(-1);if(days<AHEAD)return;step=AHEAD;
-      const due=LEAGUES.filter(l=>books==='all'||mine.leagues.includes(l.id)||LEAGUES.some(x=>x.of===l.id&&mine.leagues.includes(x.id))).sort((a,b)=>mine.leagues.includes(b.id)-mine.leagues.includes(a.id));for(const l of due)try{if(await handbook(l))await wait(pause/3);}catch{data.es[l.id]={at:clock()-2*DAY,next:data.es[l.id]?.next||0,rows:data.es[l.id]?.rows||[]};}
+      const due=LEAGUES.filter(l=>books==='all'||mine.leagues.includes(l.id)||LEAGUES.some(x=>x.of===l.id&&mine.leagues.includes(x.id))).sort((a,b)=>mine.leagues.includes(b.id)-mine.leagues.includes(a.id));for(const l of due)try{if(await handbook(l))await wait(pause/3);}catch{data.es[l.id]={at:clock()-2*DAY,next:data.es[l.id]?.next||0,mark:data.es[l.id]?.mark||null,rows:data.es[l.id]?.rows||[]};}
       const first=dayAt(-1);for(const box of [data.fg,data.yk])for(const d of Object.keys(box))if(d<first)delete box[d];data.at=clock();keep();
     }finally{busy=null;step=0;}})();
   }
@@ -62,7 +62,7 @@ export function sportsBoard({dir,fetchImpl=fetch,clock=Date.now,pause=900,books=
   const hasTeam=m=>mine.teams.length>0&&[m.home,m.away].some(t=>t&&!t.name.includes('|')&&mine.teams.some(x=>playsFor(x,m,t))),follows=m=>mine.leagues.includes(m.league)||hasTeam(m);
   const infos=new Map();
   const leagueInfo=id=>{const l=byId.get(id)||infos.get(id)||findLeague(id);if(l)infos.set(id,l);return l;},findLeague=id=>[...new Set([...data.names,...Object.values(data.fg).flatMap(d=>d.rows.map(r=>r.league)),...Object.values(data.yk).flatMap(d=>d.rows.map(r=>r.league))])].map(leagueOf).find(l=>l.id===id)||null;
-  const card=({id,name,en,group,country,sport,nations,q})=>({id,name,en,group,country,sport,...(hasTable(byId.get(id))?{table:true}:{}),...(nations?{nations}:{}),...(q?{q}:{})});
+  const card=({id,name,en,group,country,sport,nations,q})=>({id,name,en,group,country,sport,...(hasTable(byId.get(id))?{table:true}:{}),...(nations?{nations}:{}),...(q?{q}:{}),...(data.es[id]?.mark||(data.photos?.[id]?{logo:markOfFilgoal(data.photos[id])}:{}))});
   /** What the person can choose from: what is being played or begins within the month, and whatever is already chosen. */
   async function menu(){
     await load();const now=clock(),count=new Map();for(const m of all())if(m.start>now-3*HOUR){const c=count.get(m.league)||{count:0,next:m.start,live:0};c.count++;c.live+=m.state==='live';count.set(m.league,c);}

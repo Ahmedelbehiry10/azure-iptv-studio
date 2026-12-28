@@ -11,7 +11,7 @@ const OPEN=new Set((await readFile(new URL('./android/app/src/main/java/com/ahme
 export async function serveMobile(port=0){
  let cloud=null,deck=null,given=false;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
  // What the page is told of a newer version. A trial writes into it.
- const news={now:'1.20.0',version:'',state:'none',part:0};
+ const news={now:'2.0.0',version:'',state:'none',part:0};
  const shell={
   async signal({base,seat,body}){if(!/^http:\/\/(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+:\d+$/.test(base))throw Error('address');const r=await fetch(base+'/signal',{method:'POST',headers:{Origin:base,'Content-Type':'application/json','X-Seat':seat},body});return {status:r.status,text:await r.text()};},
   accounts:m=>({list:m.tv&&!given?[]:accounts.map(shown)}),
@@ -59,9 +59,9 @@ export async function serveMobile(port=0){
    if(pathname==='/__line'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(JSON.stringify(line.box[q.get('to')==='tv'?'tv':'phone'].splice(0)));}
    if(pathname==='/__deck'){res.writeHead(200);return res.end(JSON.stringify(deck?{token:deck.token,t:deck.t+(deck.on?(Date.now()-deck.since)/1000:0),d:90,playing:deck.on,want:deck.on,ended:false,error:''}:{}));}
    if(pathname==='/party/hls.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('../public/vendor/hls.min.js',import.meta.url)));}
-   if(pathname==='/dev-shell.js'){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('./dev-shell.js',import.meta.url)));}
+   if(/^\/dev-(?:shell|stage)\.js$/.test(pathname)){res.writeHead(200,{'Content-Type':TYPES.js});return res.end(await readFile(new URL('.'+pathname,import.meta.url)));}
    const name=pathname==='/'?'index.html':pathname.slice(1);if(!/^(?:party\/(?:scenes\/)?|shared\/|desktop\/|node\/)?[a-z0-9-]+\.[a-z0-9]+$/.test(name))throw Error('name');
-   let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:name.startsWith('desktop/')?'../'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-shell.js"></script><script type="module"');
+   let file=await readFile(new URL(/^(party|shared)\//.test(name)?'../public/'+name:name.startsWith('desktop/')?'../'+name:'./www/'+name,import.meta.url));if(name==='index.html')file=String(file).replace('<script type="module"','<script src="dev-stage.js"></script><script src="dev-shell.js"></script><script type="module"');
    if(name.startsWith('desktop/')){file=String(file);for(const [a,b] of NAMES)file=file.replaceAll(a,b);}
    // A trial has a Gemini of its own on this computer.
    if(process.env.GEMINI&&/^desktop\/|^index/.test(name))file=String(file).replaceAll('wss://generativelanguage.googleapis.com',process.env.GEMINI.replace('http','ws')).replaceAll('https://generativelanguage.googleapis.com',process.env.GEMINI);

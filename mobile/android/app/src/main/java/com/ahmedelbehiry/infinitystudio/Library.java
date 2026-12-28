@@ -203,6 +203,11 @@ final class Library {
         return from;
     }
 
+    /** The same picture for the views of a television. */
+    InputStream small(String from, int wide) throws IOException {
+        return picture(from, Math.min(1600, wide));
+    }
+
     private InputStream picture(String from, int wide) throws IOException {
         File kept = new File(shelf, name("2 " + wide + " " + from));
         if (kept.length() > 0) {

@@ -5,11 +5,10 @@ import {entry} from './lists.js';
 import {watch} from './watch.js';
 import {helpSports} from './sports.js';
 import {openTitle,resume,playPart,openNow,refresh} from './pages.js';
-import {orb} from './orb.js';
 import {lens} from './lens.js';
 import {dot} from './dot.js';
 import {el,button,round,sheet,closeSheet,note,icon,facts as pieces,opt,pick} from './ui.js';
-import {onTv} from './set.js';
+import {onTv,tv} from './set.js';
 import {frontDoor} from './frontdoor.js';
 import {talker} from './shared/talk.js';
 import {spots} from './shared/speech-script.js';
@@ -34,8 +33,8 @@ const armed=()=>ready||=shell.mind().catch(()=>'').then(async k=>{key=k;if(k)awa
 /* ---- what it shows ---- */
 const box=el('div','mind'),veil=el('i','veil'),hues=el('i','hues'),canvas=el('canvas'),ring=el('div','cards'),said=el('p','said'),mine=el('p','mine soft'),acts=el('div','mind-acts'),starts=el('div','starts'),tally=button('row tally','','',()=>finish()),form=el('form','talk-line'),input=el('input','seek');
 /** On a phone it is one dot until it is called, and stays that dot over a film and over a page that it has opened. Its words stand beside it. */
-const big=onTv?orb(canvas):lens(canvas),spot=onTv?null:dot({tap:()=>{if(on&&small)return ['listening','speaking','thinking','opening'].includes(now)?finish():start();if(app.now()==='watch')return here();open();},hold:()=>{if(on&&small){small=false;ball.on();paint();}else open();}});
-const ball={on(){big.on();},off(){big.off();},level(v){big.level(v);spot?.ball.level(v);},think(v){big.think(v);spot?.ball.think(v);},look(l){big.look(l);}};
+const still={on(){},off(){},level(){},think(){},look(){}},big=onTv?still:lens(canvas),spot=onTv?null:dot({tap:()=>{if(on&&small)return ['listening','speaking','thinking','opening'].includes(now)?finish():start();if(app.now()==='watch')return here();open();},hold:()=>{if(on&&small){small=false;ball.on();paint();}else open();}});
+const ball={on(){big.on();},off(){big.off();},level(v){big.level(v);tv.level?.(v);spot?.ball.level(v);},think(v){big.think(v);spot?.ball.think(v);},look(l){big.look(l);}};
 let lull=0,on=false,small=false,found=[],shelf=[],lit=0,hung='',messages=[],busy=null,typing=null,now='asleep',answer='',heard='',ending=null,led={ref:0,at:0},pointed='',byHand=false,openRef=0,openAt=0,reached=0,hint='',asked=false,phone=null,spent=0,voting=false,turns=0,lastHeard='',aloud='';
 const nameOf=r=>r.type==='match'?helpSports.nameOf(r.match):r.t,ways=r=>r.type==='match'?[r.match.home?.name,r.match.away?.name,r.match.title].filter(Boolean):[r.t],keyOf=r=>r.type==='match'?'m'+r.match.id:r.k+r.i;
 /** Numbers the titles. One that was found before keeps its number. */
@@ -59,16 +58,16 @@ function stand(){
 function paint(){
  document.body.classList.toggle('has-mind',on&&!small);box.classList.toggle('is-on',on);box.classList.toggle('is-small',small);box.classList.toggle('has-cards',!small&&shelf.length>0);box.dataset.now=now;box.inert=!on||small&&!onTv;if(spot)stand();tally.hidden=!voting||small;box.classList.toggle('is-voting',voting);if(voting)tally.textContent=app.vote.list.length?`في التصويت ${app.vote.list.length}. راجع ثم ابدأ`:'اضغط + لإضافة ما تريد التصويت عليه';
  ball.think(now==='thinking'||now==='opening');starts.hidden=small||!!shelf.length||messages.length>0||!!said.textContent||!key&&!asked;setup.hidden=small||ready===null||!!key||!on||asked;form.hidden=ready===null;const live=['listening','speaking','thinking','opening'].includes(now)&&(talk.on||!!phone);mic.classList.toggle('is-live',live&&!talk.muted);mic.setAttribute('aria-pressed',String(live&&!talk.muted));mic.setAttribute('aria-label',live?talk.muted?'تشغيل الميكروفون':'إيقاف الميكروفون':'تحدث');
- const st=hint||({opening:'لحظة واحدة',listening:talk.muted?'الميكروفون متوقف':'أستمع إليك',thinking:'أفكر',speaking:''})[now]||'';const told_=small&&!onTv&&st===REASONS.silent?'لم أسمع شيئا. المس الشعار وتحدث':st;if(state.textContent!==told_)state.textContent=told_;
+ const st=hint||({opening:'لحظة واحدة',listening:talk.muted?'الميكروفون متوقف':'أستمع إليك',thinking:'أفكر',speaking:''})[now]||'';const told_=small&&!onTv&&st===REASONS.silent?'لم أسمع شيئا. المس الشعار وتحدث':st;if(state.textContent!==told_)state.textContent=told_;tv.mind?.();
 }
 const words=el('div','words'),state=el('p','state-word soft'),mic=button('round mic g','تحدث','mic',()=>{if(phone)return quietPhone();if(!talk.on)return start();talk.mute(!talk.muted);paint();}),setup=el('div','setup');
 /** What the person said, or an answer that is there as a whole. */
-function caption(words,me=false){if(me){mine.textContent=words;if(words)said.textContent='';}else{spoken(words,words.length);}starts.hidden=true;}
+function caption(words,me=false){if(me){mine.textContent=words;if(words){said.textContent='';delete said.dataset.text;}tv.mind?.();}else{spoken(words,words.length);}starts.hidden=true;}
 /** The part of an answer that is being said, with its lines in place before it is heard. The words only come to light: nothing moves aside for them. */
 function spoken(words,to){
  const {text,from}=partAt(words,to),cut=Math.max(0,Math.min(text.length,to-from)),end=text.slice(cut).search(/\s/),k=end<0?text.length:cut+end;starts.hidden=true;said.dir='auto';
- if(said.dataset.text!==text||!said.children.length){said.dataset.text=text;said.replaceChildren(el('span','',text.slice(0,k)),el('span','yet',text.slice(k)));said.firstChild.dataset.k=k;}
- else if(+said.firstChild.dataset.k!==k){said.firstChild.textContent=text.slice(0,k);said.lastChild.textContent=text.slice(k);said.firstChild.dataset.k=k;}
+ if(said.dataset.text!==text||!said.children.length){said.dataset.text=text;said.replaceChildren(el('span','',text.slice(0,k)),el('span','yet',text.slice(k)));said.firstChild.dataset.k=k;tv.mind?.();}
+ else if(onTv)return;else if(+said.firstChild.dataset.k!==k){said.firstChild.textContent=text.slice(0,k);said.lastChild.textContent=text.slice(k);said.firstChild.dataset.k=k;}
 }
 
 /* ---- the posters ---- */
@@ -91,7 +90,7 @@ function light(k){
  const many=shelf.length,loop=many>3;lit=loop?(k%many+many)%many:Math.max(0,Math.min(many-1,k));[...ring.children].forEach((c,n)=>{let d=n-lit;if(loop)d=((d+Math.floor((many-1)/2))%many+many)%many-Math.floor((many-1)/2);const a=Math.abs(d),s=Math.sign(d),was=c.dataset.d;c.dataset.d=d;
   // A card that goes from one end to the other does not fly across the others: it is put there unseen.
   const jump=was!==undefined&&Math.abs(d-was)>1&&!(a<2||Math.abs(was)<2);c.classList.toggle('is-put',jump);if(jump)requestAnimationFrame(()=>requestAnimationFrame(()=>c.classList.remove('is-put')));c.style.setProperty('--x',s*(a?.62+.34*(a-1):0));c.style.setProperty('--turn',-s*Math.min(1,a)*34+'deg');c.style.setProperty('--z',-a);c.style.zIndex=20-a;c.classList.toggle('is-lit',!d);c.classList.toggle('is-far',a>2);c.tabIndex=d?-1:0;});
- const {row}=shelf[lit]||{};if(!row)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;glow(src);}
+ tv.mind?.();const {row}=shelf[lit]||{};if(!row||onTv)return;const src=row.type==='match'?'':pic(row.l,480);if(src!==hung){hung=src;glow(src);}
  const h=el('strong','',nameOf(row));h.dir='auto';const facts=pieces(el('small','soft'),row.type==='match'?[]:[KIND[row.k],row.y,row.r?'★ '+row.r.toFixed(1):'']),b=voting&&row.t&&row.k!=='live'?choose(row):round('play','تشغيل '+nameOf(row),()=>act(()=>play(row)));b.classList.add('is-main');acts.replaceChildren(el('span'),b);acts.firstChild.append(h,facts);
 }
 /** While a vote is being made, the key beside the poster puts the title among the choices. */
@@ -108,6 +107,8 @@ async function play(row,season=0,episode=0,words=''){
  shrink();if(row.k==='live'){watch.tune(row);watch.full();}else await resume(row);return {ok:true,playing:row.t};
 }
 
+/** For the page of a television (theatre.js): what is said and shown now, and what can be done with it. */
+export const mind_={get on(){return on;},get small(){return small;},get now(){return now;},get busy(){return !!busy;},get live(){return ['listening','speaking','thinking','opening'].includes(now)&&(talk.on||!!phone);},get muted(){return talk.muted;},get said(){return said.dataset.text&&said.children.length?said.dataset.text:said.textContent;},get mine(){return mine.textContent;},get state(){return state.textContent;},get shelf(){return shelf;},get lit(){return lit;},get voting(){return voting;},get tally(){return tally.textContent;},get key(){return !!key;},type:w=>void type(w),mic:()=>mic.click(),light(k){byHand=true;light(k);},into,play:r=>act(()=>play(r)),choose:row=>{app.vote.toggle(row);light(lit);paint();},chosen:row=>app.vote.has(row),done:()=>finish(),stop(){if(phone)shell.hush();else if(talk.on)talk.hush();}};
 /* ---- the titles follow the voice ---- */
 const names=()=>{const seen=new Set(),out=[];for(const {ref,row} of [...shelf,...found.map((row,k)=>({ref:k+1,row}))])for(const name of ways(row))if(!seen.has(name)){seen.add(name);out.push({ref,name});}return out;};
 function bring(ref){if(small&&openRef)return;const k=shelf.findIndex(s=>s.ref===ref);if(k>=0){if(k!==lit)light(k);}else if(found[ref-1]){const one={ref,row:found[ref-1]};if(!shelf.length||small)return show([one]);
@@ -122,7 +123,7 @@ const heardDone=()=>{const w=heard.trim();heard='';if(w){lastHeard=w;turns++;mes
 
 /* ---- what it does ---- */
 const brief=(row,ref)=>row.type==='match'?{ref,...helpSports.brief(row.match)}:{ref,name:row.t,type:row.k,...(row.y?{year:+row.y}:{}),...(row.r?{rating:row.r}:{}),...(row.g?{genres:row.g}:{}),...(lib.loves(row)?{in_favorites:true}:{})};
-const hands=appHands({over:()=>{const s=document.querySelector('.back .sheet');if(s)return [s];const p=app.S[app.now()==='fill'?'room':app.now()];return [p,document.querySelector('.dock')].filter(Boolean);},hidden:x=>['url','password'].includes(x.type)||!!x.closest('.s-join,.s-server,.setup,.mind-key'),accounts:()=>lib.accounts.map(a=>a.name),talkUi:'.mind,.summon',lastWords:()=>({turn:turns,words:lastHeard})});
+const hands=appHands({over:()=>{if(tv.mirror)return tv.mirror();const s=document.querySelector('.back .sheet');if(s)return [s];const p=app.S[app.now()==='fill'?'room':app.now()];return [p,document.querySelector('.dock')].filter(Boolean);},hidden:x=>['url','password'].includes(x.type)||!!x.closest('.s-join,.s-server,.setup,.mind-key'),accounts:()=>lib.accounts.map(a=>a.name),talkUi:'.mind,.summon',lastWords:()=>({turn:turns,words:lastHeard})});
 const PAGE={evening:'empty',search:'find'};
 async function run(step,_,stage=go=>go()){
  const t=step.tool,row=['play','details','favorite','show'].includes(t)?at(step.ref):null;if(['play','details','favorite','show'].includes(t)&&!row)return {ok:false,error:'There is no title with that number. Use find first, or matches for sports.'};

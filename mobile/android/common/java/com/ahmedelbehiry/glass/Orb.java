@@ -1,4 +1,4 @@
-package com.ahmedelbehiry.infinitylauncher;
+package com.ahmedelbehiry.glass;
 
 import android.content.Context;
 import android.graphics.Canvas;
@@ -12,8 +12,8 @@ import android.graphics.Shader;
 import android.view.View;
 
 /** The assistant: a ball of glass with sheets of golden light that turn inside it. They swell with the voice of whoever speaks, hurry while it thinks, and rings go out from it when it speaks or has done something. */
-final class Orb extends View {
-    static final int REST = 0, HEARS = 1, SPEAKS = 2;
+public final class Orb extends View {
+    public static final int REST = 0, HEARS = 1, SPEAKS = 2;
     private static final int[] SHEETS = {0xffd682, 0xec9628, 0xffecbc, 0xd6761a, 0xffc860};
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG), add = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG), ring = new Paint(Paint.ANTI_ALIAS_FLAG), aura = new Paint(Paint.DITHER_FLAG);
     private final boolean moves, big;
@@ -26,7 +26,7 @@ final class Orb extends View {
     private long at = System.nanoTime(), told, rung;
 
     /** `rings` leaves room round the ball for its light and its waves. */
-    Orb(Context app, boolean moves, boolean rings) {
+    public Orb(Context app, boolean moves, boolean rings) {
         super(app);
         this.moves = moves;
         big = rings;
@@ -58,7 +58,7 @@ final class Orb extends View {
     }
 
     /** Whether it hears somebody, speaks, or neither. */
-    void does(int what) {
+    public void does(int what) {
         does = what;
         thinks = false;
         if (what == REST) loud = 0;
@@ -66,7 +66,7 @@ final class Orb extends View {
     }
 
     /** How loud this moment of the speech is, from nothing to one. */
-    void level(float much) {
+    public void level(float much) {
         loud = moves ? much : 0;
         // Each strong word of its own sends a ring out.
         long now = System.nanoTime();
@@ -77,14 +77,14 @@ final class Orb extends View {
         invalidate();
     }
 
-    void think(boolean on) {
+    public void think(boolean on) {
         thinks = on;
         if (on) does = REST;
         invalidate();
     }
 
     /** One wave says that it saw, three that it did. */
-    void wave(int n) {
+    public void wave(int n) {
         waves = n;
         told = System.nanoTime();
         invalidate();

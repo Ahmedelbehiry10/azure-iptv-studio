@@ -49,6 +49,7 @@ import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
+import com.ahmedelbehiry.infinitystudio.stage.Stage;
 import com.ahmedelbehiry.renew.Shop;
 
 import org.json.JSONArray;
@@ -81,6 +82,8 @@ public final class MainActivity extends Activity {
     private Opening opening;
     private FrameLayout frame;
     private WebView page;
+    /** What a television shows: views of Android, which the page behind tells what to show. */
+    private Stage stage;
     private Accounts accounts;
     private Library library;
     private Player player;
@@ -187,6 +190,10 @@ public final class MainActivity extends Activity {
         link = seen ? "" : invitation(getIntent());
         if (big && !seen) begin(getIntent());
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            if (big) {
+                stage = new Stage(this, library::small, text -> tell("stage", text));
+                stage.setFocusable(true);
+            }
             open();
             if (big) frame.addView(opening = new Opening(this), new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         } else {
@@ -242,8 +249,17 @@ public final class MainActivity extends Activity {
             }
         });
         frame.addView(page, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (stage != null) {
+            // The page works out of sight. It is drawn only where a film of an evening comes through it.
+            page.setTranslationX(100000);
+            page.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            page.setFocusable(false);
+            stage.rest();
+            frame.removeView(stage);
+            frame.addView(stage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            stage.requestFocus();
+        }
         page.loadUrl(HOME);
-        if (big) page.requestFocus();
     }
 
     /* ---- what the page asks for ---- */
@@ -254,6 +270,18 @@ public final class MainActivity extends Activity {
             case "opened":
                 if (opening != null) opening.leave();
                 opening = null;
+                break;
+            case "stage":
+                if (stage == null) {
+                    fail(back, "op");
+                    break;
+                }
+                if (ask.has("text")) stage.hear(ask.getString("text"));
+                else if (ask.has("own")) {
+                    stage.now(ask.getJSONObject("own"));
+                    // The picture of a film that the page itself plays stands where the page is.
+                    if (ask.getJSONObject("own").has("page")) page.setTranslationX(ask.getJSONObject("own").getBoolean("page") ? 0 : 100000);
+                } else back.put("state", stage.state());
                 break;
             case "ready":
                 loudKeys = false;
@@ -640,6 +668,7 @@ public final class MainActivity extends Activity {
                 }
                 break;
             case "type-here":
+                if (stage != null) break;
                 page.requestFocus();
                 page.postDelayed(() -> getSystemService(android.view.inputmethod.InputMethodManager.class).showSoftInput(page, 0), 60);
                 break;
@@ -797,28 +826,39 @@ public final class MainActivity extends Activity {
         String name = big && line != null && !writing ? NAMES.get(press.getKeyCode()) : null;
         if (big && press.getAction() == android.view.KeyEvent.ACTION_DOWN) hub.awake();
         if (name == null) return super.dispatchKeyEvent(press);
+        if (stage != null && stage.writes()) {
+            // The keyboard is away: the way back leaves the line, and every other key is for it.
+            if (!"back".equals(name)) return super.dispatchKeyEvent(press);
+            if (press.getAction() == android.view.KeyEvent.ACTION_DOWN) stage.unwrite();
+            return true;
+        }
         if ("ok".equals(name)) {
             // Held down it is another key, so it counts when it is let go.
             if (press.getAction() == android.view.KeyEvent.ACTION_DOWN) {
                 if (press.getRepeatCount() == 0) pressed = press.getEventTime();
                 else if (pressed > 0 && press.getEventTime() - pressed > 560) {
                     pressed = 0;
-                    tell("key", "hold");
+                    key("hold");
                 }
             } else if (pressed > 0) {
                 pressed = 0;
-                tell("key", "ok");
+                key("ok");
             }
             return true;
         }
         if (press.getAction() != android.view.KeyEvent.ACTION_DOWN) return true;
         boolean way = name.matches("up|down|left|right|forward|rewind|channel_up|channel_down");
-        // A box may send forty of them in a second, and the page takes ten.
-        if (press.getRepeatCount() > 0 && (!way || press.getEventTime() - pressed < 95)) return true;
+        // A box may send forty of them in a second. The page takes ten, and the views take what the eye can follow.
+        if (press.getRepeatCount() > 0 && (!way || press.getEventTime() - pressed < (stage != null && stage.up() ? 72 : 95))) return true;
         pressed = way ? press.getEventTime() : 0;
         // A key that is held says so: a slow page then leaves out what it cannot draw.
-        tell("key", press.getRepeatCount() > 0 && name.matches("up|down|left|right") ? name + "+" : name);
+        key(press.getRepeatCount() > 0 && name.matches("up|down|left|right") ? name + "+" : name);
         return true;
+    }
+
+    /** The arrows move the light at once, here. All the rest is for the page. */
+    private void key(String name) {
+        if (stage == null || !stage.key(name)) tell("key", name);
     }
 
     /** The keys at the side of the phone turn the television up and down while it has the film. */
@@ -842,6 +882,12 @@ public final class MainActivity extends Activity {
     @Override
     public boolean onKeyUp(int key, android.view.KeyEvent press) {
         return (remote || tv.on() || loudKeys) && (key == android.view.KeyEvent.KEYCODE_VOLUME_UP || key == android.view.KeyEvent.KEYCODE_VOLUME_DOWN) || super.onKeyUp(key, press);
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (stage != null && level >= TRIM_MEMORY_RUNNING_LOW) stage.small();
     }
 
     private static byte[] all(InputStream in) throws IOException {
@@ -1104,6 +1150,7 @@ public final class MainActivity extends Activity {
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail why) {
             // The phone took the memory of the page back: the app starts again instead of closing.
             frame.removeView(view);
+            if (stage != null) stage.rest();
             view.destroy();
             open();
             return true;
@@ -1287,6 +1334,7 @@ public final class MainActivity extends Activity {
         unshare();
         tv.close();
         library.close();
+        if (stage != null) stage.close();
         work.shutdownNow();
         if (page != null) {
             frame.removeView(page);

@@ -10,6 +10,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
+import com.ahmedelbehiry.glass.Orb;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;

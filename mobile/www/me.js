@@ -1,6 +1,6 @@
 /* The page of the person: who they are, their subscription, and every choice of the app with what it is set to now beside it. */
 import {shell} from './shell.js';
-import {onTv} from './tv.js';
+import {onTv} from './set.js';
 import {lib} from './library.js';
 import {own,ROWS,lock,askPin} from './choices.js';
 import {tongue,TONGUES,joined} from './tongue.js';

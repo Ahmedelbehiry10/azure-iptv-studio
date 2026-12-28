@@ -2,11 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const file=n=>readFileSync(new URL('../mobile/www/'+n,import.meta.url),'utf8');
-test('a television has the two looks of its first screen, in the same colours',()=>{
- const css=file('tv.css'),look=readFileSync(new URL('../mobile/android/launcher/src/main/java/com/ahmedelbehiry/infinitylauncher/Look.java',import.meta.url),'utf8');
- for(const [here,there] of [['gold','night'],['day','light']]){const mine=new RegExp(`\\.on-tv\\[data-look=${here}\\][^{]*\\{([^}]*)\\}`).exec(css)[1],its=new RegExp(`"${there}", new Look\\("${there}", "[^"]+", ("[^)]*)\\)`).exec(look)[1].match(/#[0-9a-f]{6}/g);
-  const long=c=>c.length===4?'#'+[...c.slice(1)].map(x=>x+x).join(''):c;['night','field','text','soft','accent','fill','on'].forEach((k,n)=>assert.equal(long(new RegExp(`--${k}:(#[0-9a-f]+)`).exec(mine)[1]),its[n],here+' '+k));}
+const java=n=>readFileSync(new URL('../mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/'+n+'.java',import.meta.url),'utf8');
+test('what is written on a television can be read in its two looks, and also on the thing that is lit',()=>{
+ const src=java('stage/Skin'),light=h=>{const [r,g,b]=[16,8,0].map(n=>{const v=(h>>n&255)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*r+.7152*g+.0722*b;},far=(a,b)=>{const [x,y]=[light(a),light(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
+ for(const name of ['NIGHT','DAY']){const [bg,ink,soft,gold,card,card2,,on,lit,lit2,,hot]=new RegExp(name+' = new Skin\\((?:true|false), ([^)]*)\\)').exec(src)[1].split(', ').map(x=>parseInt(x)&0xffffff||0);
+  for(const under of [bg,card,card2])for(const over of [ink,soft,gold,hot])assert.ok(far(over,under)>=4.5,`${name} ${over.toString(16)} on ${under.toString(16)}`);for(const under of [lit,lit2])assert.ok(far(on,under)>=4.5,name+' lit');}
  assert.match(file('app.js'),/LOOKS=onTv\?\[\['gold','[^']+'\],\['day','[^']+'\]\]/);
+});
+test('the pages of a television take nothing that the drawing does not know',()=>{
+ // Every name that is brought from another part is really there: a wrong one would leave the television black.
+ for(const f of ['stage','form','screens','arena','theatre','tv'])for(const [,names,from] of file(f+'.js').matchAll(/import \{([^}]+)\} from '\.\/([\w-]+)\.js'/g)){const there=file(from+'.js');
+  for(const n of names.split(',').map(x=>x.trim().split(' as ')[0]).filter(Boolean))assert.ok(new RegExp('export (?:async )?(?:const|let|function\\*?|class) (?:[^;\\n]*[ ,{])?'+n.replace('$','\\$')+'\\b').test(there)||new RegExp('export (?:const|let) [^\\n]*\\b'+n+'\\b').test(there),`${f}.js: ${n} of ${from}.js`);}
 });
 test('a television that nobody touches is left to rest',()=>{
  assert.match(file('app.js'),/if\(onTv\)return;if\(document\.hidden/);assert.match(file('tv.css'),/section\.is-away\{content-visibility:hidden\}/);
@@ -17,11 +23,12 @@ test('a television starts on black with the name and a line that fills, and noth
  assert.match(at(res+'values/styles.xml'),/name="night">#000000</);assert.match(at(res+'values-television-v31/styles.xml'),/AnimatedIcon">@drawable\/nothing</);assert.match(main,/if \(big\) frame\.addView\(opening = new Opening/);assert.match(main,/case "opened":\s+if \(opening != null\) opening\.leave\(\)/);assert.match(at('mobile/www/app.js'),/shell\.opened/);
  // The name is drawn from lines, so no screen is too large for it.
  for(const p of [res+'drawable/logo.xml','mobile/android/launcher/src/main/res/drawable/logo.xml','mobile/android/launcher/src/main/res/drawable/logo_day.xml'])assert.match(at(p),/<vector /);
- assert.match(css,/\.on-tv \.lead\{animation:none\}/);assert.match(css,/\.on-tv \.glow canvas\{animation:none\}/);assert.match(css,/:has\(\.s-title\) #film\{filter:none/);
+ // The page behind the drawing is never painted, and nothing in it moves.
+ assert.match(css,/visibility:hidden/);assert.match(css,/animation:none!important/);
 });
 test('an arrow that is held leaves out the steps that a slow box cannot draw, and a fresh key never',()=>{
  const tv=file('tv.js'),main=readFileSync(new URL('../mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/MainActivity.java',import.meta.url),'utf8');
- assert.match(main,/getRepeatCount\(\) > 0 && name\.matches\("up\|down\|left\|right"\) \? name \+ "\+" : name/);assert.match(tv,/if\(k\.endsWith\('\+'\)\)return hold\(k\.slice\(0,-1\)\)/);assert.match(tv,/if\(drawing&&app\.now\(\)!=='watch'\)return/);
+ assert.match(main,/getRepeatCount\(\) > 0 && name\.matches\("up\|down\|left\|right"\) \? name \+ "\+" : name/);assert.match(java('stage/Stage'),/boolean held = name\.endsWith\("\+"\);/);
 });
 test('the key of the host stops a film that only waits for its next part',()=>{
  assert.match(file('host.js'),/get wants\(\)\{return shown&&\(deck\?deck\.state\.want/);assert.match(file('room.js'),/steer\(running\(\)\?'pause':'play'\)/);assert.match(file('room.js'),/running=\(\)=>boss\?\.shown\?boss\.wants:place\(\)\.playing/);

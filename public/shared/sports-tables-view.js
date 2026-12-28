@@ -148,7 +148,9 @@ export function sportsTablesView({call,L,icon,e,lang,badge,who,name,fmt,clock,to
     bring((tall?a.top+a.height/2:(top+end)/2)-innerHeight*(aim.keys.length===1?.32:.5));for(const r of rows)r.classList.add('is-arrived');
     arrive((aim.order||aim.keys).map(k=>aim.keys.includes(k)?row(k)?.querySelector('.sp-badge'):null),rows[0]);return true;
   }
-  return {need,get,rank,about,goto,goRow,goPath,placeOf,kept:id=>kept.get(id),state:()=>({league,tab,open,sort,find,path,guest,aim:aim&&{...aim,done:true}}),restore(s){({league,tab,open,sort,find,path,guest,aim}=s);fresh();},
+  /** Finds what was asked for, and gives what is kept of the competition that is open. For a page that draws it in its own way. */
+  const look=()=>{const list=pick(),t=kept.get(league);if(t)settle(t);return {list,t,league,tab,path,failed,aim};};
+  return {look,playsNow:(r,t=league)=>matches().some(m=>m.league===t&&m.state==='live'&&(same(r,m.home)||same(r,m.away))),results:(id,at=league)=>{void team(id,at);return results.get(at+'/'+id);},matchIn,tieKey,need,get,rank,about,goto,goRow,goPath,placeOf,kept:id=>kept.get(id),state:()=>({league,tab,open,sort,find,path,guest,aim:aim&&{...aim,done:true}}),restore(s){({league,tab,open,sort,find,path,guest,aim}=s);fresh();},
     /** The match of the board that a row is playing now. */
     rowMatch(b){const r=kept.get(league)?.groups.find(g=>g.name===b.dataset.group)?.rows.find(r=>key(r)===b.dataset.id);return r&&matches().find(m=>m.league===league&&m.state==='live'&&(same(r,m.home)||same(r,m.away)));},
     crests:()=>aim?.tie?[...document.querySelectorAll(`.sp-body [data-tie="${CSS.escape(aim.tie)}"] [data-sp=path] .sp-badge`)]:(aim?.order||aim?.keys||[]).map(k=>document.querySelector(`.sp-body tr[data-row="${CSS.escape(aim.group+'|'+k)}"] .sp-badge`)),

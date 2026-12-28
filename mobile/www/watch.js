@@ -3,7 +3,7 @@ import {shell} from './shell.js';
 import {lib,pic} from './library.js';
 import {saves} from './downloads.js';
 import {send} from './share.js';
-import {onTv} from './set.js';
+import {onTv,tv as screen} from './set.js';
 import {own} from './choices.js';
 import {lists,whichList,putAway,titleOf} from './lists.js';
 import {knownHomes,toHome} from './remote.js';
@@ -36,7 +36,7 @@ const mute=()=>{wakeKeys();return sound(vol===0?before:-1,true,$('.of-sound'));}
 let setting=false,wish=null;/** A finger on the glass: only the last place counts while the phone is still at work. */
 const moveTo=async v=>{wish=v;wakeKeys();if(setting)return;setting=true;while(wish!==null){const to=wish;wish=null;await sound(to-(vol??0),true,$('.of-sound'));}setting=false;};
 /** What was just done stands in the middle for a moment, when no keys are there to show it. */
-function flash(name,side=0,n=10){const s=S.watch;if(tv||app.now()!=='watch'||!s.classList.contains('is-flat')&&!s.classList.contains('is-idle'))return;const w=$('.flash');w.innerHTML=icon(name);const t=w.querySelector('text');if(t)t.textContent=n;w.style.left=50+side*26+'%';w.getAnimations().forEach(a=>a.cancel());w.animate([{opacity:0,scale:.86},{opacity:1,scale:1,offset:.18},{opacity:1,scale:1,offset:.55},{opacity:0,scale:1.08}],{duration:750,easing:'ease-out'});}
+function flash(name,side=0,n=10){if(screen.flash)return screen.flash(name,side,n);const s=S.watch;if(tv||app.now()!=='watch'||!s.classList.contains('is-flat')&&!s.classList.contains('is-idle'))return;const w=$('.flash');w.innerHTML=icon(name);const t=w.querySelector('text');if(t)t.textContent=n;w.style.left=50+side*26+'%';w.getAnimations().forEach(a=>a.cancel());w.animate([{opacity:0,scale:.86},{opacity:1,scale:1,offset:.18},{opacity:1,scale:1,offset:.55},{opacity:0,scale:1.08}],{duration:750,easing:'ease-out'});}
 /** The keys work on whatever shows the film: this phone or a television. */
 const does=(cmd,x={})=>tv?shell.tvDo(cmd,x.t??0):shell.film(cmd,x);
 
@@ -54,6 +54,7 @@ export const watch={
  /** What the small window of the phone would show. */
  get float(){return {seen:!!row&&!tv&&f.started&&!f.error,w:f.w||16,h:f.h||9,playing:!!f.want};},
  set(x){S=x.S;app=x;shell.on('film',m=>{const n=JSON.parse(m.text);if(n.token===token)hear(n);else app.room.hear(n);});shell.on('tv',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token)n.gone&&!n.error?far():hear({...n,error:n.error||''});});shell.on('tv-code',m=>{const n=JSON.parse(m.text);if(tv&&n.token===token){tv.at=n.at.replace('http://','');tv.code=n.code;paint();}});shell.on('loud',m=>{if(row)void sound(+m.text/15,true,S.watch.classList.contains('is-idle')?null:$('.of-sound'));});shell.on('tv-refused',m=>{if(m.text==='stopped')far();else note('لا يدعم هذا التلفاز هذا الأمر');});
+  if(onTv)Object.assign(screen,{options,playlist,mute:()=>void mute(),loud:()=>glass.open?void mute():void sound(0)});
   addEventListener('resize',()=>{fit();if(row)paint();});shell.on('tracks',m=>{const n=JSON.parse(m.text);if(app.room.told(n))return;if(n.token===token){const first=!tracks.token;tracks=n;const a=n.audio||[];if(first)own.tracks(n,(kind,k)=>shell.film('track',{kind,k}));if(a.length&&!a.some(t=>t.can))note('لا يدعم هذا الهاتف صوت هذه النسخة. جرب نسخة أخرى');}});build();},
  /** A film or an episode, over the whole screen. */
  open(r,{ep:e=null,eps:all=null,at=0,run=null}={}){if(app.hosting)return app.share({row:r,ep:e,eps:all,at});keep();chain=run;row=r;ep=e;eps=all;near=!e&&!run&&r.k==='movie'?app.beside(r):null;live=false;step=null;fill=app.pref.film==='fill';if(app.now()!=='watch')came=app.now();app.poster(pic(r.l,720));app.go('watch');if(!wide()&&!tv)lie(true);start(at);paint();wakeKeys();},
@@ -88,7 +89,7 @@ export const watch={
 /** Where the film shows through the page: over the list of the channels, or everywhere. */
 export function place(){
  const now=app.now(),here=!!row&&(now==='watch'||now==='live'&&live),ground=getComputedStyle(document.documentElement).getPropertyValue('--night').trim();document.body.classList.toggle('is-native',here&&!tv);document.body.classList.toggle('is-tv',!!row&&!!tv);pill.classList.toggle('is-on',!!row&&!!tv&&now!=='watch'&&!(now==='live'&&live)&&!['room','fill','seat'].includes(now));shell.loudKeys(here&&!tv&&now==='watch');if(now!=='watch')glass?.close();else if(row)void sound(0,false);if(!row||tv)return;
- if(now==='watch'||app.floats())return shell.place({},'#000000');const hole=S.live.querySelector('.tv-hole');if(!hole)return;const r=hole.getBoundingClientRect();if(r.width)shell.place({x:r.x,y:r.y,w:r.width,h:r.height},ground);
+ if(now==='watch'||app.floats())return shell.place({},'#000000');if(screen.hole)return shell.place(screen.hole(),ground);const hole=S.live.querySelector('.tv-hole');if(!hole)return;const r=hole.getBoundingClientRect();if(r.width)shell.place({x:r.x,y:r.y,w:r.width,h:r.height},ground);
 }
 function hear(n){
  const was=f;f={...n};if(tv&&was.v>=0&&n.v!==was.v){if(Date.now()-spoke<1500)f.v=was.v;else if(n.v>=0){heard(n.v/100);if(app.now()==='watch')glass.show('sound',n.v/100,null);}}if(want!==null){if(Math.abs(n.t-want)<3||Date.now()-hold.at>4000)want=null;else f.t=want;}
@@ -129,7 +130,7 @@ function build(){
  longPress(loud,()=>{wakeKeys();if(glass.open)return onTv?void mute():glass.close();void sound(0,true,loud);},()=>void mute());
  more.append(button('pill','الحلقة التالية','',()=>next()),button('pill home','العودة إلى الهاتف','',()=>home()));low.append(more,line,deck);
  const say=el('div','trouble');say.append(el('strong'),el('p'),button('main','أعد المحاولة','',()=>start(live?0:f.t)),button('pill other','تشغيل على الهاتف','',()=>home()));const where=el('div','where');where.append(el('i'),el('p'),el('div','type'));
- s.replaceChildren(el('div','feel'),el('i','spin'),say,where,bar,low,el('div','flash'));glass=tall(s,{move:moveTo,stay:onTv?3500:2000});feel(s.firstChild);
+ s.replaceChildren(el('div','feel'),el('i','spin'),say,where,bar,low,el('div','flash'));glass=screen.glass||tall(s,{move:moveTo,stay:2000});feel(s.firstChild);
  // Upright, the keys of the film stand in the middle of the picture. Lying down, and on a wide screen, all of them are in one bar under it.
  const flat=matchMedia('(orientation:landscape),(min-width:700px)'),settle=()=>{const one=onTv||flat.matches;s.classList.toggle('is-flat',one);if(one)shape.after(keys);else bar.before(keys);glass.close();if(row)paint();};flat.onchange=settle;settle();
  pill.type='button';pill.innerHTML=icon('cast');pill.append(el('span'));pill.onclick=()=>{came=app.now();app.go('watch');wakeKeys();};document.body.append(pill);
@@ -143,6 +144,7 @@ function paint(){
  const [nextKey]=$('.more').children;nextKey.hidden=!beside(1);nextKey.textContent=chain?'التالي في القائمة':'الحلقة التالية';s.classList.toggle('is-ending',!nextKey.hidden&&f.d>120&&f.d-f.t<40);{const k=$('.fit'),t=$('.turn'),lies=wide()?'shrink':'full';k.setAttribute('aria-label',fill?'الصورة بمقاسها الأصلي':'تمديد الصورة');k.setAttribute('aria-pressed',String(fill));if(t&&t.dataset.n!==lies){t.dataset.n=lies;t.innerHTML=icon(lies);t.setAttribute('aria-label',lies==='full'?'تكبير الشاشة':'تصغير الشاشة');}}
  s.classList.toggle('is-tv',!!tv);S.live.classList.toggle('is-tv',!!tv);if(tv){const w=$('.where'),typed=tv.code&&!f.started&&!f.error;s.classList.toggle('is-typing',!!typed);w.children[1].textContent=typed?'افتح متصفح التلفاز واكتب هذا العنوان':f.started?`يعرض على ${tv.name}`:`جار الاتصال ${tv.name}`;w.lastChild.replaceChildren(...(typed?[el('b','',tv.at),el('span','','ثم الرمز'),el('b','',tv.code)]:[]));pill.lastChild.textContent=`${row.t} على ${tv.name}`;const hole=S.live.querySelector('.tv-hole');if(hole)hole.dataset.tv=w.children[1].textContent;}else s.classList.remove('is-typing');
  if(f.error){$('.trouble strong').textContent='تعذر التشغيل';const why=(tv?FAR:WHY)[f.error]||WHY.line;$('.trouble p').textContent=why;const box=S.live.querySelector('.tv-said small');if(box)box.textContent=why;}
+ if(onTv){const why=f.error?(tv?FAR:WHY)[f.error]||WHY.line:'',now=why+stuck;if(app.now()==='live'&&now!==screen.was){screen.trouble=why;screen.stage();}screen.trouble=why;screen.was=now;screen.player();}
 }
 export function wakeKeys(){const s=S.watch;if(onTv&&s.classList.contains('is-idle'))paint();s.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(tv)return;if(f.playing&&!document.querySelector('.back')&&hold!==true)s.classList.add('is-idle');else if(row&&app.now()==='watch')wakeKeys();},3600);}
 /** One tap shows the keys, two at a side jump, and a finger up or down changes the light or the sound. */

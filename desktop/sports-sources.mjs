@@ -36,6 +36,10 @@ export function readFilgoal(html){
 const choices=(html,id)=>[...(html.match(new RegExp('id="'+id+'"[\\s\\S]*?<\\/select>'))?.[0]||'').matchAll(/<option value="(\d+)"[^>]*>([\s\S]*?)<\/option>/g)].map(m=>[m[1],words(m[2])]).filter(x=>x[1]);
 /** Every competition that the site follows this season, for the lists that the person chooses from; and the numbers of their pages, which change with the season. */
 export const pagesOfFilgoal=html=>choices(html,'dd-champions'),leaguesOfFilgoal=html=>pagesOfFilgoal(html).map(x=>x[1]);
+/** The mark of a competition as the site keeps it. */
+export const markOfFilgoal=id=>/^\d+$/.test(id||'')?`https://semedia.filgoal.com/Photos/Championship/Medium/${id}.png`:'';
+/** The marks that ESPN gives with a competition: one for a light ground, one for a dark one. */
+export function marksOfEspn(data){const all=(data?.leagues?.[0]?.logos||[]).filter(l=>https(l?.href)),of=k=>https(all.find(l=>l.rel?.includes(k))?.href);const logo=of('default')||https(all[0]?.href),dark=of('dark')||logo;return logo?{logo,dark}:null;}
 /** The rounds of one competition, in their order. */
 export const roundsOfFilgoal=html=>choices(html,'dd-weeks');
 export function readYallakora(html,day){

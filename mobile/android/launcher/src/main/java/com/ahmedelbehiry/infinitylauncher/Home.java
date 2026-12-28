@@ -43,6 +43,8 @@ import android.widget.TextView;
 
 import androidx.core.content.ContextCompat;
 
+import com.ahmedelbehiry.glass.Orb;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;

@@ -8,6 +8,7 @@ import {inFront,untilStart,plainWords,minutesAr,askedFor,wantedWords,sportsReque
 import {sportsTablesView,roundName,noteName,groupName} from './shared/sports-tables-view.js';
 import {sync,hand} from './sync.js';
 import {tongue,say,joined} from './tongue.js';
+import {tv} from './set.js';
 let worker=null,serial=0;const waits=new Map();
 const ask=(op,x={})=>{
  if(!worker){worker=new Worker('matches.js',{type:'module'});worker.onmessage=({data})=>{if(data.event)return came(data.done);const w=waits.get(data.id);waits.delete(data.id);if(w)data.error?w.no(Error(data.error)):w.ok(data.ok);};}
@@ -57,10 +58,11 @@ function game(m){
 const order=()=>menu?.leagues.map(l=>l.id)||[];
 async function load(){const got=await ask('matches',{everything:all});data=got;const near=got.matches.filter(m=>m.start>Date.now()-6*36e5&&m.start<start(Date.now(),8)&&['soon','live'].includes(m.state));shows=lib.sizes.live?{...shows,...await lib.tv({matches:near.map(({id,league,channels})=>({id,league,channels})),fixes:got.fixes,seen:got.seen}).catch(()=>({}))}:{};return got;}
 export async function paintSports(){
- const s=S.sports,mine=++turn;clearInterval(ticking);
- if(!s.firstChild)s.replaceChildren(head(),wait('جار تحميل المباريات'));
- try{menu=await ask('menu');await load();}catch{if(mine===turn)s.replaceChildren(head(),wait('تعذر تحميل المباريات',()=>{s.replaceChildren();paintSports();}));return;}if(mine!==turn)return;
+ const s=S.sports,mine=++turn;clearInterval(ticking);if(tv.sports&&!data)tv.sports('wait');
+ if(!s.firstChild&&!tv.sports)s.replaceChildren(head(),wait('جار تحميل المباريات'));
+ try{menu=await ask('menu');await load();}catch{if(mine===turn&&tv.sports)tv.sports('fail');else if(mine===turn)s.replaceChildren(head(),wait('تعذر تحميل المباريات',()=>{s.replaceChildren();paintSports();}));return;}if(mine!==turn)return;
  if(!menu.mine.picked){
+  if(tv.sports)return tv.sports('pick');
   const low=el('div','start');low.append(el('h1','','لم تختر فرقك بعد'),el('p','soft','اختر البطولات والفرق، لتجد هنا المواعيد والنتائج والقناة الناقلة'),button('main','اختيار ما تتابعه','',()=>app.go('picks')));s.replaceChildren(app.bar(el('h1','','الرياضة'),el('span','ends')),low,el('div','dock-gap'));return;
  }
  draw(true);plan();
@@ -68,7 +70,7 @@ export async function paintSports(){
 const head=()=>{const b=app.bar(el('h1','','الرياضة'),el('span','ends'));b.lastChild.append(round('bell','التنبيهات',()=>bells()),round('star','اختيار ما تتابعه',()=>app.go('picks')));return b;};
 const wait=(text,again)=>{const low=el('div','start');low.append(el('h1','',text));if(again)low.append(button('main','أعد المحاولة','',again));else low.append(el('i','running'));return low;};
 /** The page stays where the hand has it: what has not changed is left alone, and while somebody scrolls nothing is drawn at all. */
-function draw(now=false){if(now||!calm)paint();else calm(()=>{if(app.now()==='sports'&&data&&menu?.mine.picked)paint();});}
+function draw(now=false){if(tv.sports){if(app.now()==='sports'&&data&&menu?.mine.picked)tv.sports();return;}if(now||!calm)paint();else calm(()=>{if(app.now()==='sports'&&data&&menu?.mine.picked)paint();});}
 const signOf=m=>JSON.stringify([m,shows[m.id],away(m.start),tongue.now]);
 function paint(){
  const s=S.sports;let scroll=s.querySelector(':scope>.scroll'),h=s.querySelector(':scope>.head-glass');
@@ -92,7 +94,7 @@ function paint(){
  out.push(['gap','',()=>el('div','dock-gap')]);sync(scroll,out);tick();
 }
 /** Goes to the tables, and there does what was asked. */
-function toTable(go){closeSheet();view='table';only='';if(app.now()!=='sports')app.go('sports');const s=S.sports.querySelector('.scroll');if(s)s.scrollTop=0;go();draw(true);}
+function toTable(go){closeSheet();view='table';only='';if(tv.match)tv.match(null);if(app.now()!=='sports')app.go('sports');const s=S.sports.querySelector('.scroll');if(s)s.scrollTop=0;go();draw(true);}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 function tablesPart(){
  const all_=()=>(menu?.leagues||[]).filter(l=>l.table);
@@ -125,8 +127,15 @@ function goal(n){
  document.querySelector('.goal')?.remove();document.body.append(b);requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('is-on')));setTimeout(gone,9000);
 }
 
+/* ---- for the pages of a television ---- */
+/** What arena.js draws from, and what it can do. */
+export const field={get data(){return data;},get menu(){return menu;},get shows(){return shows;},get tables(){return tables;},get view(){return view;},set view(v){view=v;},get day(){return day;},set day(v){day=v;},get all(){return all;},get only(){return only;},set only(v){only=v;},
+ async scope(on){all=on;await load().catch(()=>{});draw(true);},load,order,who,called,told,first,play,ring,pickChannel,bells,dayName,hour,fmt,away,start,games,front(most=6){const list=only?data.matches.filter(m=>m.league===only):data.matches;return inFront(list.filter(m=>!all||m.mine),{order:order(),most});},
+ /** The matches for the first page, or none when nothing is followed. */
+ async today(most=8){if(!await ask('renew').catch(()=>false))return [];menu??=await ask('menu').catch(()=>null);data??=await ask('matches').catch(()=>null);if(!data)return [];if(!Object.keys(shows).length)await load();return inFront(data.matches.filter(m=>!all||m.mine),{order:order(),most});}};
 /* ---- one match ---- */
 function openMatch(m){
+ if(tv.match)return tv.match(m);
  sheet(called(m.league)||'المباراة',box=>{
   box.classList.add('match');box.append(duel(m,true),pieces(el('p','soft facts'),[`${dayName(m.start)} ${fmt(m.start,{day:'numeric',month:'long'})}`,m.state!=='soon'?hour(m.start):'',m.ground]));
   if(['soon','live'].includes(m.state)){
