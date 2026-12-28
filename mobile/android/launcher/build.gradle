@@ -16,7 +16,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '4.2.2'
+        versionName = '4.3.0'
     }
     signingConfigs {
         release {

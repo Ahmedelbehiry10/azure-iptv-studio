@@ -61,7 +61,7 @@ final class Art extends ViewGroup {
     }
 
     void show(String address, String how) {
-        String key = address + how + stage.skin.day + stage.rtl;
+        String key = address + how + stage.skin.day + stage.skin.bg + stage.rtl;
         if (shown.equals(key)) return;
         shown = key;
         int mine = ++turn;
@@ -73,11 +73,12 @@ final class Art extends ViewGroup {
         Skin skin = stage.skin;
         float u = stage.u;
         boolean rtl = stage.rtl;
+        Bitmap floor = stage.floor();
         stage.pics.run(() -> {
             if (mine != turn) return;
             Bitmap made = null;
             try {
-                made = paint(stage.pics.read(address, 1280), skin, u, rtl, how.equals("low"));
+                made = paint(stage.pics.read(address, 1280), skin, u, rtl, how.equals("low"), floor);
                 made.prepareToDraw();
             } catch (IOException | RuntimeException | OutOfMemoryError none) {
                 // The page stands well without it.
@@ -121,7 +122,7 @@ final class Art extends ViewGroup {
         v.animate().alpha(to).setDuration(to > 0 ? 330 : 280).setInterpolator(new DecelerateInterpolator()).start();
     }
 
-    private static Bitmap paint(Bitmap b, Skin skin, float u, boolean rtl, boolean low) {
+    private static Bitmap paint(Bitmap b, Skin skin, float u, boolean rtl, boolean low, Bitmap floor) {
         int w = Math.round((skin.day ? 848 : 1296) * u), h = Math.round((skin.day ? 464 : 768) * u);
         Bitmap whole;
         boolean sharp = b.getWidth() > b.getHeight() && b.getWidth() * 1.7f >= w;
@@ -153,17 +154,26 @@ final class Art extends ViewGroup {
             c.drawRoundRect(0, 0, w, h, 26 * u, 26 * u, p);
             return made;
         }
-        c.drawBitmap(whole, 0, 0, p);
-        if (low) c.drawColor(0x99000000);
-        int bg = skin.bg, clear = bg & 0xffffff;
-        int[] soft = {bg, (bg & 0xffffff) | 0xb0000000, (bg & 0xffffff) | 0x48000000, clear};
-        float from = rtl ? w : 0, to = rtl ? w * 0.42f : w * 0.58f;
-        p.setShader(new LinearGradient(from, 0, to, 0, soft, new float[]{0, 0.35f, 0.7f, 1}, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, p);
-        p.setShader(new LinearGradient(0, h, 0, h * 0.42f, soft, new float[]{0, 0.35f, 0.7f, 1}, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, p);
-        p.setShader(new LinearGradient(0, 0, 0, h * 0.24f, (bg & 0xffffff) | 0x90000000, clear, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h * 0.24f, p);
+        // The ground of the page is painted under it, and the picture goes out into that.
+        Bitmap over = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas o = new Canvas(over);
+        o.drawBitmap(whole, 0, 0, p);
+        if (low) o.drawColor(0x99000000);
+        int bare = skin.bg & 0xffffff;
+        p.setShader(new LinearGradient(0, 0, 0, h * 0.24f, bare | 0x90000000, bare, Shader.TileMode.CLAMP));
+        o.drawRect(0, 0, w, h * 0.24f, p);
+        int[] soft = {0, 0x4f000000, 0xb7000000, 0xff000000};
+        float[] at = {0, 0.35f, 0.7f, 1};
+        p.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        p.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? w * 0.42f : w * 0.58f, 0, soft, at, Shader.TileMode.CLAMP));
+        o.drawRect(0, 0, w, h, p);
+        p.setShader(new LinearGradient(0, h, 0, h * 0.42f, soft, at, Shader.TileMode.CLAMP));
+        o.drawRect(0, 0, w, h, p);
+        float k = 1 / (floor.getWidth() / (1920 * u));
+        int left = rtl ? 0 : floor.getWidth() - Math.round(w / k);
+        c.drawBitmap(floor, new android.graphics.Rect(left, 0, left + Math.round(w / k), Math.round(h / k)), new RectF(0, 0, w, h), new Paint(Paint.FILTER_BITMAP_FLAG));
+        c.drawBitmap(over, 0, 0, null);
+        over.recycle();
         made.setHasAlpha(false);
         return made;
     }

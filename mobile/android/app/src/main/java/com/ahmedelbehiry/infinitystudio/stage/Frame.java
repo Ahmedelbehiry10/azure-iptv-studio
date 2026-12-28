@@ -40,7 +40,7 @@ final class Frame extends View {
         pen.setStyle(Paint.Style.STROKE);
         if (!skin.day) for (int i = 5; i > 0; i--) {
             pen.setStrokeWidth(i * 6 * u);
-            pen.setColor(0x12e6b455);
+            pen.setColor((skin.ring & 0xffffff) | 0x12000000);
             line(c, 5 * u);
         }
         pen.setStrokeWidth(4 * u);

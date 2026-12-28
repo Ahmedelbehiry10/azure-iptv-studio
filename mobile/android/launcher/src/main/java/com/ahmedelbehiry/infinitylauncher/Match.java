@@ -113,7 +113,7 @@ final class Match extends View {
     private void write(Canvas c, String s, float x, float y, float size, Typeface face, int colour, float most, Paint.Align to) {
         pen.setShader(null);
         pen.setTypeface(face);
-        pen.setTextSize(size);
+        pen.setTextSize(Look.size(size));
         pen.setColor(colour);
         pen.setTextAlign(to);
         c.drawText(TextUtils.ellipsize(s, pen, most, TextUtils.TruncateAt.END).toString(), x, y, pen);
@@ -174,8 +174,8 @@ final class Match extends View {
             // A long name stands at the edge and has half of the card.
             String club = side(i, "n");
             pen.setTypeface(bold);
-            pen.setTextSize(22);
-            if (pen.measureText(club) <= 146) write(c, club, x, 220, 22, bold, look.text, 146, Paint.Align.CENTER);
+            pen.setTextSize(23);
+            if (pen.measureText(club) <= 146) write(c, club, x, 220, 23, bold, look.text, 146, Paint.Align.CENTER);
             else write(c, club, x < W / 2f ? 18 : W - 18, 220, 20, bold, look.text, 188, x < W / 2f ? Paint.Align.LEFT : Paint.Align.RIGHT);
         }
         float since = (System.currentTimeMillis() - goal) / 1000f;

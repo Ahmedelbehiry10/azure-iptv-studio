@@ -38,11 +38,11 @@ public final class Dream extends DreamService {
         super.onAttachedToWindow();
         setInteractive(false);
         setFullscreen(true);
-        Look look = Look.of("");
+        Look look = Look.of("", "");
         try {
             JSONObject s = new JSONObject(getSharedPreferences("Home", MODE_PRIVATE).getString("shelf", "{}")).optJSONObject("shelf");
             if (s != null) {
-                look = Own.of(this).on("follow", false) ? Look.of(s.optString("look")) : Look.of("night");
+                look = Own.of(this).on("follow", false) ? Look.of(s.optString("look"), s.optString("tone")) : Look.of("night", Own.of(this).text("tone", "gold"));
                 tongue = s.optString("tongue", "ar");
             }
         } catch (JSONException none) {

@@ -1,8 +1,12 @@
 package com.ahmedelbehiry.infinitystudio.stage;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.fonts.Font;
@@ -10,32 +14,65 @@ import android.graphics.fonts.FontFamily;
 import android.graphics.fonts.FontStyle;
 import android.os.Build;
 
+import org.json.JSONObject;
+
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** The two looks of the television: black with gold for the night, white with gold for the day. And its letters. */
+/** What the television wears: one of the eight colours of the app, for the night or for the day. And its letters. */
 final class Skin {
     private static final Map<Integer, Typeface> LETTERS = new ConcurrentHashMap<>();
-    static final Skin NIGHT = new Skin(false, 0xff000000, 0xffffffff, 0xffdcd5c9, 0xffe6c07a, 0xff141311, 0xff1e1c19, 0x00ffffff, 0xff171005, 0xfff3d89c, 0xffd9a94f, 0xffe6c07a, 0xffff6b6b);
-    static final Skin DAY = new Skin(true, 0xfffbfaf7, 0xff000000, 0xff2f2a22, 0xff6b4500, 0xffffffff, 0xffefe9dc, 0x1f12100c, 0xfff8e6bf, 0xff2b241a, 0xff1a1611, 0xff1d1914, 0xffb3001b);
+    static final Skin NIGHT = new Skin(false, new JSONObject()), DAY = new Skin(true, new JSONObject());
     final boolean day;
-    final int bg, ink, soft, gold, card, card2, line, on, lit, lit2, ring, hot;
+    final int bg, ink, soft, gold, card, top, card2, line, on, lit, lit2, fill, two, ring, hot, glow, glow2;
 
-    private Skin(boolean day, int bg, int ink, int soft, int gold, int card, int card2, int line, int on, int lit, int lit2, int ring, int hot) {
+    /** The page tells the colours that are worn (tones.js). What it does not tell is black, or white, with gold. */
+    Skin(boolean day, JSONObject j) {
         this.day = day;
-        this.bg = bg;
-        this.ink = ink;
-        this.soft = soft;
-        this.gold = gold;
-        this.card = card;
-        this.card2 = card2;
-        this.line = line;
-        this.on = on;
-        this.lit = lit;
-        this.lit2 = lit2;
-        this.ring = ring;
-        this.hot = hot;
+        bg = one(j, "bg", day ? 0xfff7f5f0 : 0xff0c0c0e);
+        ink = one(j, "ink", day ? 0xff1a1712 : 0xfff6f4f0);
+        soft = one(j, "soft", day ? 0xff645d50 : 0xffcecbc4);
+        gold = one(j, "gold", day ? 0xff805606 : 0xffe8c47c);
+        card = one(j, "card", day ? 0xffffffff : 0xff18181c);
+        top = one(j, "top", day ? 0xffffffff : 0xff3a332f);
+        card2 = one(j, "card2", day ? 0xffefebe1 : 0xff29292e);
+        line = one(j, "line", day ? 0x3a805606 : 0x30e8c47c);
+        on = one(j, "on", day ? 0xffffffff : 0xff1c1408);
+        lit = one(j, "lit", day ? 0xff8c6b2c : 0xfff0d9ab);
+        lit2 = one(j, "lit2", day ? 0xff725112 : 0xffd1b070);
+        fill = one(j, "fill", day ? 0xff7f5a14 : 0xffe8c47c);
+        two = one(j, "two", day ? 0xffe3b85c : 0xffa8792a);
+        ring = one(j, "ring", gold);
+        hot = one(j, "hot", day ? 0xffb3001b : 0xffff7a7a);
+        glow = one(j, "glow", day ? 0xffead094 : 0xff57401b);
+        glow2 = one(j, "glow2", day ? 0xffffffff : 0xff41311a);
+    }
+
+    private static int one(JSONObject j, String name, int or) {
+        try {
+            return j.has(name) ? Color.parseColor(j.optString(name)) : or;
+        } catch (IllegalArgumentException unknown) {
+            return or;
+        }
+    }
+
+    /** What lies under every page: the ground, with the light of the look in two of its corners. It is painted once, small, and stands still. */
+    Bitmap floor(int w, int h, boolean rtl) {
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        c.drawColor(bg);
+        Paint p = new Paint(Paint.DITHER_FLAG);
+        spot(c, p, rtl ? w : 0, h * 1.12f, w * 0.56f, glow);
+        spot(c, p, rtl ? w * 0.06f : w * 0.94f, -h * 0.2f, w * 0.62f, glow2);
+        b.setHasAlpha(false);
+        return b;
+    }
+
+    private static void spot(Canvas c, Paint p, float x, float y, float r, int colour) {
+        int bare = colour & 0xffffff;
+        p.setShader(new RadialGradient(x, y, r, new int[]{colour, bare | 0x8c000000, bare | 0x30000000, bare}, new float[]{0, 0.36f, 0.7f, 1}, Shader.TileMode.CLAMP));
+        c.drawRect(0, 0, c.getWidth(), c.getHeight(), p);
     }
 
     /** A colour by its name in the drawings, or as it is written: #rrggbb, or #aarrggbb. */
@@ -58,6 +95,14 @@ final class Skin {
                 return line;
             case "on":
                 return on;
+            case "lit":
+                return lit;
+            case "lit2":
+                return lit2;
+            case "fill":
+                return fill;
+            case "two":
+                return two;
             case "ring":
                 return ring;
             case "hot":
@@ -79,7 +124,7 @@ final class Skin {
 
     /** The light of the thing that is chosen. */
     Shader light(float w, float h) {
-        return new LinearGradient(0, h * 0.2f, w, h * 0.8f, lit, lit2, Shader.TileMode.CLAMP);
+        return new LinearGradient(w * 0.42f, 0, w * 0.58f, h, lit, lit2, Shader.TileMode.CLAMP);
     }
 
     /** The letters of the app, with the ones of the television behind them. */

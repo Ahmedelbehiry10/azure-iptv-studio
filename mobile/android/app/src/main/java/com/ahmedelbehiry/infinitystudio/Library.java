@@ -272,6 +272,12 @@ final class Library {
         }
     }
 
+    /** Lets every picture go that was kept. They come again as they are seen. */
+    void clean() {
+        File[] all = shelf.listFiles();
+        if (all != null) for (File one : all) one.delete();
+    }
+
     /** Keeps the newest pictures, and lets the oldest go when they take too much of the phone. */
     private void tidy() {
         if (!shelf.isDirectory() && !shelf.mkdirs()) return;

@@ -71,14 +71,14 @@ final class Control {
             pen.setShader(null);
             for (int i = 0; i < 4; i++) bar(c, rtl, w, side + i * 94 * u, 124 * u, 80 * u, 36 * u, i == 0 ? look.gold : look.field);
             pen.setColor(look.text);
-            pen.setTextSize(27 * u);
+            pen.setTextSize(26 * u);
             pen.setTextAlign(rtl ? Paint.Align.RIGHT : Paint.Align.LEFT);
             c.drawText(name, rtl ? w - side : side, h - 20 * u, pen);
             if (!yes) return;
             float x = rtl ? 40 * u : w - 40 * u;
             pen.setColor(look.gold);
             c.drawCircle(x, h - 28 * u, 17 * u, pen);
-            pen.setColor(0xff1b1306);
+            pen.setColor(look.on);
             pen.setStrokeWidth(4 * u);
             c.drawLine(x - 8 * u, h - 28 * u, x - 2 * u, h - 21 * u, pen);
             c.drawLine(x - 2 * u, h - 21 * u, x + 9 * u, h - 35 * u, pen);
@@ -201,10 +201,70 @@ final class Control {
             String name = both[i];
             Tile t = new Tile(home, "", false, home.u, 27, home.bold, () -> then.accept(name));
             t.lay(home.u, w, 214);
-            t.hold(new Mini(home, Look.of(name), home.say(name), name.equals(now), home.u, home.bold), Math.round(w * home.u), Math.round(214 * home.u));
+            t.hold(new Mini(home, Look.of(name, own.text("tone", "gold")), home.say(name), name.equals(now), home.u, home.bold), Math.round(w * home.u), Math.round(214 * home.u));
             t.setContentDescription(home.say(name));
             t.dress(home.look, home.u);
             home.put(in, t, start + i * (w + 26), top, w, 214);
+            l.tiles.add(t);
+        }
+    }
+
+    /** One of the eight colours: a drop of it, and its name. */
+    static final class Drop extends View {
+        private final Look worn, of;
+        private final String name;
+        private final boolean yes;
+        private final float u;
+        private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        Drop(android.content.Context app, Look worn, Look of, String name, boolean yes, float u, android.graphics.Typeface face) {
+            super(app);
+            this.worn = worn;
+            this.of = of;
+            this.name = name;
+            this.yes = yes;
+            this.u = u;
+            pen.setTypeface(face);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), r = 19 * u;
+            boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            float x = rtl ? w - 40 * u : 40 * u;
+            pen.setStyle(Paint.Style.FILL);
+            pen.setShader(new android.graphics.LinearGradient(x - r, h / 2 - r, x + r, h / 2 + r, of.accent, of.two, android.graphics.Shader.TileMode.CLAMP));
+            c.drawCircle(x, h / 2, r, pen);
+            pen.setShader(null);
+            if (yes) {
+                pen.setStyle(Paint.Style.STROKE);
+                pen.setStrokeWidth(3 * u);
+                pen.setColor(worn.accent);
+                c.drawCircle(x, h / 2, r + 6 * u, pen);
+                pen.setStyle(Paint.Style.FILL);
+            }
+            pen.setColor(yes ? worn.accent : worn.text);
+            pen.setTextSize(23 * u);
+            pen.setTextAlign(rtl ? Paint.Align.RIGHT : Paint.Align.LEFT);
+            c.drawText(name, rtl ? w - 74 * u : 74 * u, h / 2 + 8 * u, pen);
+        }
+    }
+
+    private void tones(FrameLayout in, Home.Layer l, float start, float top) {
+        String now = own.on("follow", false) ? "" : own.text("tone", "gold");
+        boolean pale = home.look.pale();
+        for (int i = 0; i < Look.TONES.length; i++) {
+            String tone = Look.TONES[i], name = home.say("tone-" + tone);
+            Tile t = new Tile(home, "", false, home.u, 24, home.bold, () -> {
+                own.put("follow", false);
+                home.choose("tone", tone);
+                redraw();
+            });
+            t.lay(home.u, 199, 78);
+            t.hold(new Drop(home, home.look, Look.of(pale ? "light" : "night", tone), name, tone.equals(now), home.u, home.bold), Math.round(199 * home.u), Math.round(78 * home.u));
+            t.setContentDescription(name);
+            t.dress(home.look, home.u);
+            home.put(in, t, start + i % 4 * 217, top + i / 4 * 96, 199, 78);
             l.tiles.add(t);
         }
     }
@@ -235,6 +295,8 @@ final class Control {
                     redraw();
                 });
                 y += 240;
+                tones(pane, layer, 590, y);
+                y += 206;
                 onOff("auto", R.drawable.clock, "auto", false, () -> {
                     if (own.on("auto", false)) home.choose("follow", false);
                     redraw();

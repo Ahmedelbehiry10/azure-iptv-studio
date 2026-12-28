@@ -324,6 +324,7 @@ final class Mind {
         l.inside = new FrameLayout(home);
         l.inside.setClipChildren(false);
         orb = new Orb(home, home.own.on("motion", true), true);
+        orb.dye(home.look.accent, home.look.two, home.look.pale());
         home.put(l.inside, orb, 725, 6, 470, 470);
         answer = home.text(home.bold, 40, home.look.text);
         answer.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);

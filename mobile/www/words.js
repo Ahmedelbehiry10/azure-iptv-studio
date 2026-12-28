@@ -1078,6 +1078,40 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 لديك أحدث نسخة|You have the latest version|Vous avez la dernière version|Hai l'ultima versione|Tienes la última versión
 تعذر البحث عن تحديث. تحقق من الإنترنت|Could not look for an update. Check the internet|Recherche impossible. Vérifiez internet|Ricerca non riuscita. Controlla internet|No se pudo buscar. Revisa internet
 النسخة {} متاحة|Version {} is available|La version {} est disponible|La versione {} è disponibile|La versión {} está disponible
+الاشتراك|Subscription|Abonnement|Abbonamento|Suscripción
+فعال|Active|Actif|Attivo|Activa
+ينتهي قريبا|Ends soon|Se termine bientôt|Scade a breve|Termina pronto
+الأيام المتبقية|Days left|Jours restants|Giorni rimasti|Días restantes
+بلا تاريخ انتهاء معلن|No end date given|Sans date de fin indiquée|Senza data di scadenza|Sin fecha de fin indicada
+عدد الأجهزة: {}|Devices: {}|Appareils : {}|Dispositivi: {}|Dispositivos: {}
+لم يضف اشتراك بعد|No subscription yet|Pas encore d'abonnement|Nessun abbonamento|Aún no hay suscripción
+الاتصال|Connection|Connexion|Connessione|Conexión
+سلكي|Cable|Câble|Cavo|Cable
+شبكة الهاتف|Mobile network|Réseau mobile|Rete mobile|Red móvil
+ميجابت في الثانية|megabits per second|mégabits par seconde|megabit al secondo|megabits por segundo
+اضغط لإعادة القياس|Press to measure again|Appuyez pour remesurer|Premi per misurare di nuovo|Pulsa para medir otra vez
+جار قياس السرعة|Measuring the speed|Mesure de la vitesse|Misuro la velocità|Midiendo la velocidad
+قياس السرعة|Measure the speed|Mesurer la vitesse|Misura la velocità|Medir la velocidad
+اعرف سرعة الإنترنت على هذا التلفاز|See how fast the internet is on this TV|La vitesse d'Internet sur cette télé|La velocità di internet su questa TV|La velocidad de internet en esta tele
+تعذر قياس السرعة. تحقق من الإنترنت|Could not measure the speed. Check the internet|Mesure impossible. Vérifiez Internet|Misura non riuscita. Controlla internet|No se pudo medir. Revisa internet
+الهاتف المقترن|Paired phone|Téléphone associé|Telefono associato|Teléfono vinculado
+لا يوجد هاتف بعد|No phone yet|Pas encore de téléphone|Nessun telefono|Aún no hay teléfono
+عدد الهواتف: {}|Phones: {}|Téléphones : {}|Telefoni: {}|Teléfonos: {}
+يتحكم بالتلفاز ويكتب بدلا منك|Controls the TV and types for you|Commande la télé et écrit pour vous|Comanda la TV e scrive per te|Controla la tele y escribe por ti
+إدارة الهواتف|Manage phones|Gérer les téléphones|Gestisci i telefoni|Gestionar teléfonos
+اقتران جديد|Pair a phone|Associer un téléphone|Associa un telefono|Vincular un teléfono
+التخزين|Storage|Stockage|Spazio|Almacenamiento
+متاح {}|{} free|{} libres|{} liberi|{} libres
+تنظيف الملفات المؤقتة|Clear temporary files|Vider les fichiers temporaires|Elimina i file temporanei|Borrar archivos temporales
+جار التنظيف|Clearing|Nettoyage en cours|Pulizia in corso|Limpiando
+أزيلت ملفات مؤقتة حجمها {}|{} of temporary files removed|{} de fichiers temporaires supprimés|Rimossi {} di file temporanei|Se borraron {} de archivos temporales
+لا توجد ملفات مؤقتة تستحق التنظيف|There are no temporary files to clear|Aucun fichier temporaire à vider|Nessun file temporaneo da eliminare|No hay archivos temporales que borrar
+لا يوجد|None|Aucune|Nessuno|Ninguna
+النسخ والتحديث|Backup and updates|Sauvegarde et mises à jour|Backup e aggiornamenti|Copias y actualizaciones
+آخر نسخة احتياطية|Last backup|Dernière sauvegarde|Ultimo backup|Última copia
+إصدار التطبيق|App version|Version de l'appli|Versione dell'app|Versión de la app
+لون التلفاز|TV colour|Couleur de la télé|Colore della TV|Color de la tele
+غير متصل|Not connected|Non connecté|Non connesso|Sin conexión
 مركز التحكم|Control center|Centre de contrôle|Centro di controllo|Centro de control
 التحديثات|Updates|Mises à jour|Aggiornamenti|Actualizaciones
 النسخة الحالية|Current version|Version actuelle|Versione attuale|Versión actual

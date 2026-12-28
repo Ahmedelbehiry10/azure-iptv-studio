@@ -44,13 +44,13 @@ export function paintMe(app,stay=false){
   b.onclick=()=>{if(pref.look!==k)turn(p,()=>app.dress(k));};looks.append(b);
  }
  const shape=el('div','me-part');shape.append(el('h2','','مظهر التطبيق'));
- if(!onTv){
+ {
   const mine=toned(pref.look),mode=el('div','mode'),tones=el('div','tones');mode.setAttribute('role','radiogroup');mode.setAttribute('aria-label','نهاري أو ليلي');tones.setAttribute('role','radiogroup');tones.setAttribute('aria-label','لون التطبيق');
   for(const [k,t] of MODES){const b=button('',t,'',()=>{if(!mine||pref.mode!==k)turn(b,()=>app.dress('','',k));});b.setAttribute('role','radio');b.setAttribute('aria-checked',String(mine&&pref.mode===k));mode.append(b);}
   for(const [k,t] of TONES){const b=el('button','tone'),p=el('i');b.type='button';p.dataset.look=pref.look==='day'?'day':'gold';p.dataset.tone=k;p.innerHTML=icon('check');b.append(p,el('span','',t));b.setAttribute('role','radio');b.setAttribute('aria-checked',String(mine&&pref.tone===k));b.onclick=()=>{if(!mine||pref.tone!==k)turn(p,()=>app.dress('',k));};tones.append(b);}
-  shape.append(mode,tones,el('h3','','مظاهر أخرى'));
+  shape.append(mode,tones);if(!onTv)shape.append(el('h3','','مظاهر أخرى'));
  }
- shape.append(looks);
+ if(!onTv)shape.append(looks);
  /* the choices */
  const kept=(k,after)=>v=>{pref[k]=v;save('pref',pref);after?.();},row=k=>ROWS.find(r=>r[0]===k),mine=(i,k)=>{const [,t,all]=row(k);return one(i,t,all,()=>own.all[k],v=>own.take(k,v));};
  const lines=()=>{const n=own.all,word=k=>row(k)[2].find(a=>a[0]===n[k])?.[1];return n.subs==='off'?word('subs'):joined([word('subs'),word('words')]);};

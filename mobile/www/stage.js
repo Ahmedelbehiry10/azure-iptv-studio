@@ -3,7 +3,7 @@
 import {shell} from './shell.js';
 import {icon} from './ui.js';
 import {tongue,say} from './tongue.js';
-export const L=141,E=96,W=1920-L-E;
+export const L=184,E=96,W=1920-L-E;
 const send=x=>shell.stage({text:JSON.stringify(x)});
 let big=1,base=null,over=null,cover=null,under=null,chrome=[],sent={},lit=null,pen=null,other=()=>{},moved=()=>{},look='',faces=null;
 export const rtl=()=>document.documentElement.dir!=='ltr';
@@ -11,7 +11,10 @@ export const rtl=()=>document.documentElement.dir!=='ltr';
 export const larger=on=>{big=on?1.13:1;};
 /** How tall a line of words is, for who asked for larger ones too. */
 export const tall=(s,lh)=>S(s)*lh;
-const S=s=>Math.round(s*(s<50?big:1)*10)/10;
+/** The eight sizes of all words on a television: a mark, a detail, plain words, a name, the head of a part, a number, the title of a page, the title of a film. Whatever is asked for becomes the nearest of them. The letter in a round stays in measure with its round. */
+export const SIZES=[20,23,26,30,34,40,48,64];
+export const step=s=>s<18||s>80?s:SIZES.reduce((a,b)=>Math.abs(b-s)<Math.abs(a-s)?b:a);
+const S=s=>{const n=step(s);return Math.round(n*(n<48?big:1)*10)/10;};
 
 /* ---- the letters ---- */
 const pencil=globalThis.document?.createElement('canvas').getContext('2d'),widths=new Map();
@@ -60,8 +63,11 @@ function tell(cmd,plan,was,of){
  send({cmd,...plan});return now;
 }
 /** What stands on a film is always the night look: a dark light would be lost there. */
-let day=false,shown='';
-function tint(plan){const want=day&&plan?.film!=='full'?'day':'night';if(want===shown)return;const back=shown;shown=want;shell.stage({own:{look:want}});if(back&&chrome.length&&!plan?.bare){sent.rail='';rail(chrome);}}
+let day=false,shown='',dyed=()=>({});
+/** `of(day)` gives the colours that are worn, for the views of Android. */
+export const dye=of=>{dyed=of;};
+const wearing=k=>({look:k,skin:dyed(k==='day')});
+function tint(plan){const want=day&&plan?.film!=='full'?'day':'night';if(want===shown)return;const back=shown;shown=want;shell.stage({own:wearing(want)});if(back&&chrome.length&&!plan?.bare){sent.rail='';rail(chrome);}}
 export function show(plan){if(cover){base=plan;return;}tint(plan);sent.base=tell('show',plan,plan.enter?null:base,sent.base);if(base?.id!==plan.id)lit=null;base=plan;}
 /** Something that takes the whole screen for a while. The page under it may go on changing, and stands there again when it goes. */
 export function over_(plan){
@@ -83,7 +89,7 @@ export function write(x,to,done){pen={id:String(Date.now()),to,done};send({cmd:'
 export const unwrite=()=>{if(pen)send({cmd:'write-off'});};
 export const writes=()=>!!pen;
 /** The look, and the side where the words begin. They are known before the next page is told. */
-export function wear(light,page){day=light;const at=cover||base,x={look:day&&at?.film!=='full'?'day':'night',rtl:rtl()},k=flat(x)+big;if(k!==look){look=k;shown=x.look;shell.stage({own:x});again();}if(page!==undefined)shell.stage({own:{page}});}
+export function wear(light,page){day=light;const at=cover||base,x={...wearing(day&&at?.film!=='full'?'day':'night'),rtl:rtl()},k=flat(x)+big;if(k!==look){look=k;shown=x.look;shell.stage({own:x});again();}if(page!==undefined)shell.stage({own:{page}});}
 /** All of it once more: another look, another size of the screen. */
 export function again(){sent={};if(chrome.length)rail(chrome);if(cover){const c=cover;cover=null;show(base);cover=c;sent.cover=tell('show',c,null,null);}else if(base)show(base);if(over)sheet(over);}
 export const forget=()=>{base=null;sent.base=null;};

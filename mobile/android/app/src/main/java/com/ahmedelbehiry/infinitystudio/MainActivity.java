@@ -583,6 +583,19 @@ public final class MainActivity extends Activity {
             case "level":
                 back.put("v", level(ask.getString("kind"), ask.optDouble("by")));
                 break;
+            case "box":
+                String wish = ask.optString("cmd");
+                if (wish.equals("clean")) page.clearCache(true);
+                work.execute(() -> {
+                    try {
+                        if (wish.equals("clean")) library.clean();
+                        back.put("box", wish.equals("speed") ? Box.speed(this) : Box.state(this));
+                    } catch (JSONException | RuntimeException e) {
+                        fail(back, "none");
+                    }
+                    say(to, back);
+                });
+                return;
             case "hub":
                 if (!big) {
                     fail(back, "op");

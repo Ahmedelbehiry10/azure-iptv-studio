@@ -1,6 +1,7 @@
 /* The television as the phone of the person reaches it: the number that joins the two, what is told to the phone, and what the phone may ask for.
  * Whoever speaks here has been let in by that number; the shell keeps everyone else away. */
 import {shell} from './shell.js';
+import {TONES,MODES} from './tones.js';
 import {lib} from './library.js';
 import {watch} from './watch.js';
 import {known,resume,openTitle,channels,tuneTo,refresh,openShelf,showLiveOf} from './pages.js';
@@ -26,7 +27,7 @@ function tell(force=false){
 export const soon=()=>{due||=setTimeout(()=>tell(),90);};
 async function settings(){
  const apps=await shell.apps().catch(()=>[]);
- say({op:'settings',look:app.pref.look,own:own.all,lock:lock.on,accounts:lib.accounts.map(({id,name,kind,mark,until})=>({id,name,kind,mark,until})),now:lib.now?.id||'',mind:mind.ready(),tongue:tongue.now,name:hub.name||'',hand:!!hub.hand,version:hub.version||'',renew:!!hub.renew,launcher:!!hub.launcher,apps,looks,phones:hub.phones.length});
+ say({op:'settings',look:app.pref.look,tone:app.pref.tone,mode:app.pref.mode,tones:TONES,own:own.all,lock:lock.on,accounts:lib.accounts.map(({id,name,kind,mark,until})=>({id,name,kind,mark,until})),now:lib.now?.id||'',mind:mind.ready(),tongue:tongue.now,name:hub.name||'',hand:!!hub.hand,version:hub.version||'',renew:!!hub.renew,launcher:!!hub.launcher,apps,looks,phones:hub.phones.length});
 }
 
 /* ---- what the phone asks for ---- */
@@ -50,7 +51,7 @@ const DO={
 /** The subscription that the phone speaks of, known by its mark, since its number may differ here. */
 async function mine(whose){if(!whose||!lib.now)return !!lib.now;const a=lib.accounts.find(a=>whose.mark?a.mark===whose.mark:a.id===whose.id);if(!a){note('هذا الاشتراك غير موجود على التلفاز. انقله من الهاتف');return false;}if(a!==lib.now){watch.stop();await lib.use(a);}return true;}
 const SET={
- /* A phone has more looks than a television: the nearer of the two is worn. */look:v=>{if(/^[a-z]{3,8}$/.test(v))app.dress(v);},tongue:v=>{if(['ar','en','fr','es','it'].includes(v)&&v!==tongue.now){tongue.set(v);location.reload();}},
+ /* A phone has more looks than a television: the nearer of the two is worn. */look:v=>{if(/^[a-z]{3,8}$/.test(v))app.dress(v);},tone:v=>{if(TONES.some(t=>t[0]===v))app.dress('',v);},mode:v=>{if(MODES.some(m=>m[0]===v))app.dress('','',v);},tongue:v=>{if(['ar','en','fr','es','it'].includes(v)&&v!==tongue.now){tongue.set(v);location.reload();}},
  lock:async v=>{if(v===false)lock.free();else if(!await lock.shut(String(v)))return;await lib.child(lock.on);app.home();},
  async account(v){const a=lib.accounts.find(a=>a.id===v);if(a&&a!==lib.now){watch.stop();await lib.use(a);app.home();if(!lib.full||lib.old)void refresh();}},
  async part(v){if(lib.accounts.some(a=>a.id===v)){if(lib.now?.id===v)watch.stop();await lib.part(v);app.home();}},
@@ -64,7 +65,7 @@ async function hear(m){
   case 'settings':return settings();
   case 'set':if(Object.hasOwn(CHOICES,m.k)){own.take(m.k,m.v);if(['words','plate'].includes(m.k))shell.film('words',{v:own.all.words,plate:own.all.plate});if(watch.seen)own.tracks(watch.seen.tracks,(kind,k)=>shell.film('track',{kind,k}));}else await SET[Object.hasOwn(SET,m.k)?m.k:'']?.(m.v);return settings();
   /* The safe copy of this television lies on the phone, and comes back from there. */
-  case 'copy':return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),front:await shell.homeOwn().catch(()=>''),...(l=>({order:l.map(a=>a.id),hidden:l.filter(a=>a.hidden).map(a=>a.id)}))(await shell.apps().catch(()=>[]))});
+  case 'copy':try{localStorage.setItem('infinity.copied',Date.now());}catch{}return say({op:'copied',at:Date.now(),data:pack(),sports:await sportsPicks(),front:await shell.homeOwn().catch(()=>''),...(l=>({order:l.map(a=>a.id),hidden:l.filter(a=>a.hidden).map(a=>a.id)}))(await shell.apps().catch(()=>[]))});
   case 'given':if(m.accounts){const list=await shell.accounts().catch(()=>null);if(list){lib.accounts=list;for(const a of list)if(!lib.now)await lib.use(a);/* When everything comes over, the page starts anew at once and this is left to it. */setTimeout(()=>{if(lib.now&&!lib.full){app.home();void refresh();}},1500);}}if(m.mind)await mind.again();return;
   case 'move':{const n=unpack(m.data,{ids:m.ids||{}});if(m.sports)await takePicks(m.sports);if(m.order)shell.order(m.order.map(String).slice(0,60),Array.isArray(m.hidden)?m.hidden.map(String).slice(0,200):undefined);if(m.front&&typeof m.front==='string'&&m.front.length<20000)await shell.homeOwn(m.front).catch(()=>{});say({op:'moved',n});sessionStorage.setItem('infinity.moved','1');setTimeout(()=>location.reload(),400);return;}
  }
@@ -86,7 +87,7 @@ export function television(x){
  setInterval(()=>tell(),1000);let channel='';const watchChannel=()=>{const i=watch.live?watch.row?.i:'';if(i&&i!==channel){if(channel)before=channel;channel=i;}};setInterval(watchChannel,800);
  void shell.hub().then(h=>{hub=h;},()=>{});if(sessionStorage.getItem('infinity.moved')){sessionStorage.removeItem('infinity.moved');setTimeout(()=>note('نقل كل شيء من الهاتف'),900);}
  // The launcher wears the same look, and knows where a film was left, at once.
- let shelfDue=0;const shelfSoon=()=>{clearTimeout(shelfDue);shelfDue=setTimeout(shelf,120);};const seen=new MutationObserver(shelfSoon);seen.observe(document.documentElement,{attributes:true,attributeFilter:['data-look','lang']});seen.observe(document.body,{attributes:true,attributeFilter:['data-s']});document.addEventListener('visibilitychange',()=>{if(document.hidden)shelf();});
+ let shelfDue=0;const shelfSoon=()=>{clearTimeout(shelfDue);shelfDue=setTimeout(shelf,120);};const seen=new MutationObserver(shelfSoon);seen.observe(document.documentElement,{attributes:true,attributeFilter:['data-look','data-tone','lang']});seen.observe(document.body,{attributes:true,attributeFilter:['data-s']});document.addEventListener('visibilitychange',()=>{if(document.hidden)shelf();});
  shelf();setInterval(shelf,60000);shell.on('begin',m=>{let x;try{x=JSON.parse(m.text);}catch{return;}begin(x);});
  return {open(){hub={...hub,code:''};paint();void shell.hub(true).then(h=>{hub=h;if(app.now()==='pair')paint();},()=>note('اربط التلفاز بشبكة Wi-Fi أولا'));},close(){void shell.hub(false).then(h=>{hub=h;},()=>{});},get phones(){return hub.phones;}};
 }
@@ -101,5 +102,5 @@ let hung='';const facts=new Map();let asking=false;
 async function tellFacts(){if(asking)return;asking=true;try{for(const s of lib.going().slice(0,8)){const k=lib.key(s.row);if(facts.has(k))continue;const a=await known(s.row);facts.set(k,a?{p:String(a.plot||'').slice(0,320),w:a.wide||'',g:(a.genre||[]).slice(0,2),y:String(s.row.y||a.year||''),r:+(s.row.r||a.rating||0)}:{});shelf();}}finally{asking=false;}}
 function shelf(){
  if(lib.now&&lib.full){void tellFacts();if(hub.launcher)void freshGames().then(ok=>ok&&shelf());}
- const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d,...facts.get(lib.key(s.row))})),x=JSON.stringify({look:app.pref.look==='day'?'light':'night',tongue:tongue.now,rows,next:nextOf(null),games:gamesOf(),mind:mind.ready(),live:lib.loved('live').slice(0,14).map(r=>({t:r.t,l:r.l||'',i:String(r.i)}))});if(x!==hung){hung=x;shell.shelf(x);}
+ const rows=lib.going().slice(0,8).map(s=>({t:s.row.t,l:s.row.l||'',k:s.row.k,i:s.row.i,acc:s.row.acc,sub:s.ep?`${s.ep.s}×${s.ep.e}`:'',at:s.done?0:s.t,d:s.d,...facts.get(lib.key(s.row))})),x=JSON.stringify({look:app.pref.look==='day'?'light':'night',tone:app.pref.tone,tongue:tongue.now,rows,next:nextOf(null),games:gamesOf(),mind:mind.ready(),live:lib.loved('live').slice(0,14).map(r=>({t:r.t,l:r.l||'',i:String(r.i)}))});if(x!==hung){hung=x;shell.shelf(x);}
 }

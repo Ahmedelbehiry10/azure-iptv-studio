@@ -23,7 +23,11 @@ void main(){vec2 p0=v*1.5,p=p0/.75;float r=length(p),px=.012,al=0.,R=.86+.03*lvl
 /** The second light of the looks that are not one of the eight colours. */
 const SECOND={cinema:'#d9521a',stark:'#c2701f',gate:'#1b55c4',grid:'#3f86c9',gallery:'#a5905a',gold:'#a8792a',day:'#e3b85c'};
 const parts=(s,or)=>{const m=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s.trim()),x=(m?m[1]:or.slice(1)),y=x.length===3?[...x].map(c=>c+c).join(''):x;return [0,2,4].map(i=>parseInt(y.slice(i,i+2),16)/255);};
-export function lens(canvas,most=420){
+/** The lens as a picture that stands still, for a page that is not drawn here. Nothing where the glass cannot be drawn. */
+export function lensOf(look,size=276){
+ const c=document.createElement('canvas'),x=lens(c,size,size);x.look(look);x.now?.();let u='';if(x.now)try{u=c.toDataURL('image/png');}catch{}c.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();return u;
+}
+export function lens(canvas,most=420,fixed=0){
  const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,powerPreference:'low-power'}),still=matchMedia('(prefers-reduced-motion:reduce)'),nothing=()=>({on(){},off(){},level(){},think(){},look(){},pass(){}});
  if(!gl){canvas.classList.add('is-plain');return nothing();}
  const make=(k,s)=>{const x=gl.createShader(k);gl.shaderSource(x,s);gl.compileShader(x);return x;};let U,ok=false;
@@ -35,7 +39,7 @@ export function lens(canvas,most=420){
  build();if(!ok)return nothing();
  let on=false,till=0,runs=false,want=0,lvl=0,think=0,thinking=false,at=1.7,last=0,a=[1,.8,.5],b=[.7,.5,.2],pale=0;
  function paint(){
-  const size=Math.min(most,Math.round(canvas.clientWidth*Math.min(2.5,devicePixelRatio||1)));if(!size||gl.isContextLost())return;if(Math.abs(canvas.width-size)>2){canvas.width=canvas.height=size;gl.viewport(0,0,size,size);}
+  const size=fixed||Math.min(most,Math.round(canvas.clientWidth*Math.min(2.5,devicePixelRatio||1)));if(!size||gl.isContextLost())return;if(Math.abs(canvas.width-size)>2){canvas.width=canvas.height=size;gl.viewport(0,0,size,size);}
   gl.uniform1f(U.t,at);gl.uniform1f(U.lvl,lvl);gl.uniform1f(U.think,think);gl.uniform1f(U.pale,pale);gl.uniform3fv(U.a,a);gl.uniform3fv(U.b,b);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
  }
  function frame(now){
@@ -44,7 +48,7 @@ export function lens(canvas,most=420){
  }
  const go=()=>{if(!runs){runs=true;last=performance.now()-31;requestAnimationFrame(frame);}};
  canvas.addEventListener('webglcontextlost',e=>e.preventDefault());canvas.addEventListener('webglcontextrestored',()=>{build();paint();});
- const api={on(){on=true;go();},off(){on=false;},/** The light runs once round and then rests: a lens that nobody touches draws nothing. */pass(ms=2600){if(still.matches)return void requestAnimationFrame(paint);till=Math.max(till,performance.now()+ms);go();},
+ const api={now:paint,on(){on=true;go();},off(){on=false;},/** The light runs once round and then rests: a lens that nobody touches draws nothing. */pass(ms=2600){if(still.matches)return void requestAnimationFrame(paint);till=Math.max(till,performance.now()+ms);go();},
   level(v){want=Math.max(want,Math.min(1,v));},think(v){thinking=v;},
   /** Over a film the glass is always dark: a white one would stand in the dark of the film like a lamp. */look(l,film=false){const css=getComputedStyle(document.documentElement);const day=['day','gallery'].includes(l);a=day&&film?parts(l==='day'?css.getPropertyValue('--two'):'','#e0cf9c'):parts(css.getPropertyValue('--accent'),'#e8c47c');b=parts('',SECOND[l]||SECOND.gold);
    // In the eight colours the glow is the colour itself, a little deeper: a second colour beside it would make it muddy.

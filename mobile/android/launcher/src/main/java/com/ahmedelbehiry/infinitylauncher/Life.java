@@ -16,7 +16,7 @@ final class Life extends View {
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG), glow = new Paint();
     private final float[] x = new float[GRAINS], y = new float[GRAINS], far = new float[GRAINS], way = new float[GRAINS];
     private final Random luck = new Random(7);
-    private Look look = Look.of("");
+    private Look look = Look.of("", "");
     private boolean on;
     private long from;
 

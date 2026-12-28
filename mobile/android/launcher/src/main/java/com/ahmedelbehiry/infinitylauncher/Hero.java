@@ -281,6 +281,12 @@ final class Hero extends View {
         c.drawRect(0, 0, w, h, p);
         p.setShader(new LinearGradient(0, 0, 0, h * 0.22f, night(pale ? 0.5f : 0.72f), night(0), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
+        // The picture goes out into the ground of the page, with the light that lies in it.
+        Bitmap floor = look.floor(rtl, 1900);
+        Paint in = new Paint(Paint.FILTER_BITMAP_FLAG);
+        in.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SRC_IN));
+        c.drawBitmap(floor, new Rect(0, 0, floor.getWidth(), Math.round(floor.getHeight() * 880 / 1900f)), new Rect(0, 0, w, h), in);
+        floor.recycle();
         return b;
     }
 

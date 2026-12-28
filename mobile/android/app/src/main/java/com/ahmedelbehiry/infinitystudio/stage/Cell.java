@@ -18,6 +18,7 @@ final class Cell extends View {
     private final RectF box = new RectF();
     private final Runnable came = this::arrived;
     private Skin skin;
+    private Shader slope;
     private Pics.Shot[] shots = {};
     private Shader[] shaders = {};
     Item item;
@@ -36,6 +37,7 @@ final class Cell extends View {
         boolean same = item != null && next != null && skin == look && item.raw.equals(next.raw);
         item = next;
         skin = look;
+        slope = null;
         if (same) return;
         drop();
         int n = next == null ? 0 : next.parts.length;
@@ -129,7 +131,13 @@ final class Cell extends View {
             pen.setShader(null);
         } else if (item.fill != 0) {
             pen.setColor(item.fill);
+            if (item.card && !skin.day) {
+                if (slope == null) slope = new LinearGradient(0, 0, item.w * 0.3f, item.h, skin.top, item.fill, Shader.TileMode.CLAMP);
+                pen.setColor(0xffffffff);
+                pen.setShader(slope);
+            }
             c.drawRoundRect(0, 0, item.w, item.h, item.r, item.r, pen);
+            pen.setShader(null);
             if (item.line != 0) edge(c, 0, 0, item.w, item.h, item.r, item.line, 1.6f);
         }
         boolean shown = false;

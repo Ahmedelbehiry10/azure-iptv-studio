@@ -28,6 +28,7 @@ if(!globalThis.InfinityShell){
   'save-offers':async m=>{await new Promise(ok=>setTimeout(ok,300));return {offers:Number(m.i)%2?{list:[{h:1080,rate:5e6,real:4.2e6},{h:720,rate:25e5,real:22e5},{h:480,rate:12e5,real:11e5}],size:0}:{list:[],size:21e8}};},
   saves:()=>({list:kept}),save(m){const id=(m.account+m.type+m.i).toLowerCase();let s=kept.find(s=>s.id===id);if(!s)kept.push(s={id,title:m.title,row:m.row,at:Date.now(),got:0,size:1.4e9,speed:0,why:''});s.state='wait';bring();return {};},
   'save-do'(m){const s=kept.find(s=>s.id===m.save);if(m.cmd==='move'&&s?.state==='done'){s.moving=0;const t=setInterval(()=>{s.moving+=20;if(s.moving>=100){clearInterval(t);delete s.moving;s.out=true;}tell('saves',kept);},300);tell('saves',kept);return {};}if(m.cmd==='remove')kept.splice(kept.indexOf(s),1);else if(s&&s.state!=='done'){s.state=m.cmd==='rest'?'rest':'wait';s.speed=0;}bring();return {};},
+  async box(m){if(m.cmd==='speed')await new Promise(ok=>setTimeout(ok,900));if(m.cmd==='clean')local.cache=0;return {box:{free:18.2e9,total:32e9,cache:local.cache??=214e6,net:'wifi',...(m.cmd==='speed'?{v:94.2,line:[40,62,80,91,88,94,99,97,92,95,101,98,93,90,94,97]}:{})}};},
   level:m=>({v:local.fixed&&m.kind==='sound'?-1:local[m.kind]=Math.max(0,Math.min(1,(local[m.kind]??.5)+m.by))}),shrink:()=>({ok:false})
  };
  // The line between a television and a phone that are both pages of this server.

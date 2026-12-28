@@ -226,7 +226,7 @@ final class Tile extends FrameLayout {
             TextView t = new TextView(getContext());
             t.setText(i == 0 ? title : small);
             t.setTypeface(i == 0 ? bold : plain);
-            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (i == 0 ? 25 : 21) * u);
+            t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (i == 0 ? 26 : 20) * u);
             t.setMaxLines(i == 0 ? 2 : 1);
             t.setIncludeFontPadding(false);
             t.setTextAlignment(TEXT_ALIGNMENT_VIEW_START);
@@ -308,7 +308,7 @@ final class Tile extends FrameLayout {
         TextView t = new TextView(getContext());
         t.setText(name);
         t.setTypeface(words.getTypeface());
-        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (name.length() > 9 ? 23 : 27) * u);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (name.length() > 9 ? 23 : 26) * u);
         t.setTextColor(0xffffffff);
         t.setIncludeFontPadding(false);
         t.setMaxLines(name.indexOf(' ') > 0 ? 2 : 1);
@@ -359,7 +359,7 @@ final class Tile extends FrameLayout {
         words = new TextView(app);
         words.setText(name);
         words.setTypeface(bold);
-        words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * u);
+        words.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Look.size(size) * u);
         words.setGravity(Gravity.CENTER);
         words.setMaxLines(key ? 1 : 2);
         words.setEllipsize(TextUtils.TruncateAt.END);
@@ -368,7 +368,7 @@ final class Tile extends FrameLayout {
         below = new TextView(app);
         below.setText(name);
         below.setTypeface(bold);
-        below.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 24 * u);
+        below.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 23 * u);
         below.setGravity(Gravity.CENTER_HORIZONTAL);
         below.setSingleLine(true);
         below.setEllipsize(TextUtils.TruncateAt.END);
@@ -410,13 +410,24 @@ final class Tile extends FrameLayout {
         addView(below, low);
     }
 
+    private void slope(int from, int to) {
+        ground.setOrientation(GradientDrawable.Orientation.TL_BR);
+        ground.setColors(new int[]{from, to});
+    }
+
+    /** By night a card has a little light at its upper edge. */
+    private void calm(int colour) {
+        if (colour == look.field && look.top != colour) slope(look.top, colour);
+        else ground.setColor(colour);
+    }
+
     void dress(Look look, float u) {
         this.look = look;
         unit = u;
         if (coat != null) {
             ground.setOrientation(GradientDrawable.Orientation.TL_BR);
             ground.setColors(coat);
-        } else ground.setColor(bare ? 0 : key && !line ? Look.mix(look.night, look.text, 0.12f) : look.field);
+        } else calm(bare ? 0 : key && !line ? Look.mix(look.night, look.text, 0.12f) : look.field);
         ground.setCornerRadius(round());
         if (!bare && (line || !key)) face.setForeground(edge);
         words.setTextColor(look.text);
@@ -496,7 +507,8 @@ final class Tile extends FrameLayout {
         if (look == null) return;
         if (key) {
             int calm = bare ? line && here ? look.field : 0 : line ? look.field : Look.mix(look.night, look.text, 0.12f);
-            ground.setColor(on ? look.fill : calm);
+            if (on) slope(look.lit, look.lit2);
+            else calm(calm);
             words.setTextColor(on ? look.on : bare && !here ? look.soft : look.text);
             if (switched != null) switched.invalidate();
             words.setCompoundDrawableTintList(ColorStateList.valueOf(on ? look.on : line && !bare ? look.accent : bare && line && !here ? look.soft : look.text));

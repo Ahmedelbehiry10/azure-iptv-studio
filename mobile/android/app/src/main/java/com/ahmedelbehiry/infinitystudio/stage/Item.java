@@ -53,7 +53,7 @@ final class Item {
     final String id, raw, says, own;
     final float x, y, w, h, r, zoom;
     final int fill, line;
-    final boolean fills, turns, rings, chosen, off, still;
+    final boolean card, fills, turns, rings, chosen, off, still;
     final Part[] parts;
 
     Item(JSONObject j, Press p, float cw, float ch) {
@@ -69,8 +69,9 @@ final class Item {
         zoom = (float) j.optDouble("z", 1);
         String f = j.optString("f");
         fill = p.skin.colour(f);
-        // By day a card is as white as the ground, so a thin line shows where it ends.
-        line = p.skin.day && f.equals("card") ? p.skin.line : 0;
+        // A card has a little light at its top, and a thin line where it ends.
+        card = f.equals("card");
+        line = card ? p.skin.line : 0;
         fills = j.optInt("lit") == 1;
         boolean some = false;
         JSONArray drawn = j.optJSONArray("p");
@@ -105,7 +106,7 @@ final class Item {
                 break;
             case "r":
                 a.kind = BOX;
-                a.line = p.skin.day && j.optString("c").equals("card") ? p.skin.line : 0;
+                a.line = j.optString("c").equals("card") ? p.skin.line : 0;
                 a.thick = (float) j.optDouble("s", 0) * u;
                 break;
             case "p":

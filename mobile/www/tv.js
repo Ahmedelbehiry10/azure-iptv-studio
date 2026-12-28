@@ -5,6 +5,7 @@ import {watch,wakeKeys} from './watch.js';
 import {number,openNow} from './pages.js';
 import {note} from './ui.js';
 import {tv} from './set.js';
+import {skin} from './tones.js';
 import * as st from './stage.js';
 import {screens,page,plain,facts,factsOf,ask,chrome,HOLE} from './screens.js';
 import {arena,gameCard} from './arena.js';
@@ -51,7 +52,7 @@ export function around(){
 
 /** Before the first page is drawn. */
 export async function begin(x){
- app=x;await st.ready();st.begin({key:rest,at(i){/* A page that is only drawn again is not a hand on the remote. */const moved=i?.id!==touched;touched=i?.id;if(moved&&watching())wakeKeys();else if(moved&&inRoom())awake();tv.at(i);}});
+ app=x;await st.ready();st.dye(day=>skin(document.documentElement.dataset.tone,day));st.begin({key:rest,at(i){/* A page that is only drawn again is not a hand on the remote. */const moved=i?.id!==touched;touched=i?.id;if(moved&&watching())wakeKeys();else if(moved&&inRoom())awake();tv.at(i);}});
  theatre(app,{page,facts,factsOf,HOLE,card:gameCard});screens(app);arena(app,{page,plain});
  const moved=tv.moved,wear=()=>st.wear(document.documentElement.dataset.look==='day');
  Object.assign(tv,{stride,lit:()=>shell.farSoon?.(),mirror:()=>st.mirror(document.querySelector('#ui')),

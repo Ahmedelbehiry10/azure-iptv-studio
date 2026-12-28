@@ -26,7 +26,7 @@ export function form(root,{w=1136,f='card',skip=null,last=null,again=()=>{}}={})
  /* A name and what it says stand beside each other on the phone. */const both=e=>{const k=[...e.children].map(word).filter(Boolean);return k.length===2&&k.join('').length>=word(e).length-1?say(k[0])+': '+say(k[1]):word(e);};
  const para=(e,s,b,c,gap=18)=>{const v=both(e);if(!v)return;const n=Math.min(9,lines(say(v),s,b,w-10)),h=Math.ceil(n*s*1.5),X=e.dir==='auto'?N:T;full({no:1,w,h,p:[X(0,0,w,v,s,b,{h,n,c,lh:1.5})]},gap);};
  function rowOf(e,wide_=w){
-  const name=e.querySelector('strong,.opt-t'),small=e.querySelector('small,.opt-v'),img=e.querySelector('img'),back=/url\("?(.*?)"?\)/.exec(e.style.backgroundImage||'')?.[1]||'',pic=source(img)||back,ic=sign(e),sw=e.getAttribute('role')==='switch',mark=on(e)&&!sw;
+  const name=e.querySelector('strong,.opt-t'),small=e.querySelector('small,.opt-v'),img=e.querySelector('img'),back=/url\("?(.*?)"?\)/.exec(e.style.backgroundImage||'')?.[1]||'',pic=source(img)||back,ic=sign(e)==='check'?'':sign(e),sw=e.getAttribute('role')==='switch',mark=on(e)&&!sw;
   let v=name?word(name):'',s=word(small);if(!name){const c=e.cloneNode(true);for(const k of c.querySelectorAll('small,.opt-v,svg'))k.remove();v=word(c)||label(e);}if(e.matches('.pass'))s=[s,...[...e.querySelectorAll('.pass-facts>span')].map(k=>`${word(k.querySelector('b'))} ${say(word(k.querySelector('small')))}`)].filter(Boolean).join(tongue.now==='ar'?'، ':', ');
   if(sw)s=e.getAttribute('aria-checked')==='true'?'مفعل':'غير مفعل';
   const X=e.dir==='auto'||name?.dir==='auto'?N:T,art=pic?92:0,start=28+(art?art+22:ic?52:0),room=wide_-start-28-(mark?48:0),both=s&&(e.matches('.way,.found-row,.tv-row,.pass,.night')||wide(say(v),26,700)+wide(say(s),24,500)>room-40),n=both?1:Math.min(2,lines(say(v),26,600,s?room*.7:room)),h=both||art?96:n>1?104:83,bad=e.matches('.is-bad'),c=bad?'hot':mark?'gold':'ink',p=[];
@@ -41,7 +41,8 @@ export function form(root,{w=1136,f='card',skip=null,last=null,again=()=>{}}={})
   const k=e.dataset.k,seat=e.closest('.seats,.me-tints');if(seat)return flow({id:id('s'+[...seat.children].indexOf(e)),w:78,h:78,r:39,lit:2,z:1.06,say:label(e),go:()=>{e.click();again();},...(on(e)?{sel:1}:{}),p:[B(9,9,60,60,TINT[[...seat.children].indexOf(e)]||tint(+k),30),...(on(e)?[I(23,23,32,'check',{c:'#171005',s:2.6})]:[])]});
   const ic=sign(e),v=e.matches('.round')?label(e):word(e)||label(e);
   if(e.matches('.main'))return flow(key(id('k:'+v),ic,v,()=>e.click(),{off:e.disabled,f}));
-  if(e.matches('.chip,.round,.me-key,.day')||e.closest('.choice,.me-looks,.qualities'))return flow(key(id('c:'+v),ic==='check'?'':ic,v,()=>{e.click();again();},{h:58,s:25,sel:on(e),off:e.disabled,f,hold:held(e)}));
+  if(e.matches('.tone')){const i=e.querySelector('i'),c=getComputedStyle(i),v=k=>c.getPropertyValue(k).trim(),W_=(w-39)/4;return flow({id:id('t:'+e.querySelector('i').dataset.tone),w:W_,h:92,r:28,f,lit:2,z:1.03,say:label(e),go:()=>{e.click();again();},...(on(e)?{sel:1}:{}),p:[{k:'g',x:22,y:20,w:52,h:52,r:26,cs:[v('--accent'),v('--two')],way:[8,4,44,50]},T(92,0,W_-92-(on(e)?60:16),label(e),26,on(e)?800:600,{h:92,c:on(e)?'gold':'ink'}),...(on(e)?[I(W_-54,30,32,'check',{c:'gold',s:2.4})]:[])]});}
+  if(e.matches('.chip,.round,.me-key,.day')||e.closest('.choice,.me-looks,.mode,.qualities'))return flow(key(id('c:'+v),ic==='check'?'':ic,v,()=>{e.click();again();},{h:58,s:25,sel:on(e),off:e.disabled,f,hold:held(e)}));
   full(rowOf(e));
  }
  /** Leagues and teams to follow: many of one size, beside each other. */
@@ -75,7 +76,7 @@ export function form(root,{w=1136,f='card',skip=null,last=null,again=()=>{}}={})
   if(e.matches('.me-words,.state')||!e.querySelector(LEAF)){const v=word(e);if(!v){return;}return para(e,24,500,e.matches('.is-bad')?'hot':e.matches('.is-good')?'gold':'soft');}
   const kids=[...e.children];if(kids.length>1&&kids[0].matches('button.row,button.chan-go,button.ep')&&kids.slice(1).every(k=>k.matches('button:not(.row)')))return lined(e,kids[0],kids.slice(1));
   for(const n of e.childNodes)if(n.nodeType===1)walk(n);else if(n.nodeType===3&&n.data.trim()){const s=document.createElement('span');s.textContent=n.data;const v=n.data.trim(),k=Math.min(9,lines(say(v),24,500,w-10)),h=k*36;full({no:1,w,h,p:[T(0,0,w,v,24,500,{h,n:k,c:'soft',lh:1.5})]});}
-  if(e.matches('.acts,.two,.ways,.me-keys,.me-looks,.chips,.seats,.faces,.me-tints,.grid,.works,.reel,.scores'))end(20);
+  if(e.matches('.acts,.two,.ways,.me-keys,.me-looks,.mode,.tones,.chips,.seats,.faces,.me-tints,.grid,.works,.reel,.scores'))end(20);
  }
  for(const e of root.children)walk(e);end();if(last){ending=true;walk(last);end();}if(tiles.length)return {items,h:y,rows:tiles,tall:92,cols:4,wide:(w-39)/4};
  // A long list of lines is a wall, of which only what is seen is made.

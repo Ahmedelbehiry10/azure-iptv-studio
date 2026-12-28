@@ -144,7 +144,7 @@ async function run(step,_,stage=go=>go()){
  if(t==='player')return watch.act(step.player,step.value,step.text);
  if(t==='setting')return setting(app,step.key,step.value,go=>stage(()=>setTimeout(go,1800)));
  if(t==='launcher')return frontDoor(step.door,go=>stage(()=>setTimeout(go,step.door.action==='turn_off'?2500:900)));
- if(t==='theme'){if(!step.look&&(onTv||!step.tone))return {ok:false,error:onTv?'A television has no colours to choose, only gold and day.':'Unknown look.'};if(onTv&&!['gold','day'].includes(step.look))return {ok:false,error:'On the television there are two looks: gold, which is black and gold for the night, and day, which is white and gold.'};app.dress(step.look,step.tone);return {ok:true};}
+ if(t==='theme'){if(!step.look&&!step.tone)return {ok:false,error:'Unknown look.'};if(onTv&&step.look&&!['gold','day'].includes(step.look))return {ok:false,error:'On the television there are the looks gold, which is the night, and day, each in the eight colours of tone.'};app.dress(step.look,step.tone);return {ok:true};}
  if(t==='page'){shrink();if(app.now()==='watch')watch.leave();app.go(PAGE[step.page]||step.page);return {ok:true};}
  if(['look','press','write'].includes(t)){shrink();await new Promise(ok=>setTimeout(ok,60));return t==='look'?{ok:true,...hands.look(Math.max(1,Math.trunc(step.value)||1))}:t==='press'?hands.press(step.control,step.confirmed,step.text):hands.write(step.control,step.text);}
  if(t==='app'){

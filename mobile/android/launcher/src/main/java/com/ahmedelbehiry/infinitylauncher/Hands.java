@@ -70,7 +70,7 @@ final class Hands {
         all.put(f);
     }
 
-    static final String[] SET = {"look", "contrast", "motion", "sounds", "start_tone", "spoken_answers", "assistant_mark", "row_continue", "row_matches", "row_inputs", "clock", "language", "city"};
+    static final String[] SET = {"look", "tone", "contrast", "motion", "sounds", "start_tone", "spoken_answers", "assistant_mark", "row_continue", "row_matches", "row_inputs", "clock", "language", "city"};
     static final String[] PAGES = {"home", "apps", "settings", "quick_controls", "inputs", "hidden_apps", "wifi", "bluetooth", "sound", "display", "storage", "date", "accessibility", "screensaver", "tv_settings"};
 
     static JSONArray tools() {
@@ -243,6 +243,13 @@ final class Hands {
                 own.put("follow", false);
                 own.put("auto", "auto".equals(value));
                 if (!"auto".equals(value)) own.put("look", value);
+                home.pass();
+                home.redraw(null);
+            }
+            case "tone" -> {
+                if (!java.util.Arrays.asList(Look.TONES).contains(value)) return Brain.no("The colours are " + String.join(", ", Look.TONES) + ".");
+                own.put("follow", false);
+                own.put("tone", value);
                 home.pass();
                 home.redraw(null);
             }

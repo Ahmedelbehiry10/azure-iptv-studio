@@ -135,8 +135,10 @@ public final class Home extends Activity {
     private Tile play, more;
     private int film, turn;
     float u = 1;
-    Look look = Look.of("");
+    Look look = Look.of("", "");
     private String worn = "";
+    /** The colour that Infinity Studio wears. */
+    private String dyed = "";
     private String tongue = "ar", dressed = "", drawn = "";
     private JSONArray films = new JSONArray(), games = new JSONArray();
     private final List<Match> cards = new ArrayList<>();
@@ -158,7 +160,7 @@ public final class Home extends Activity {
     private final BroadcastReceiver ticks = new BroadcastReceiver() {
         @Override
         public void onReceive(Context from, Intent it) {
-            if (!look().name.equals(look.name)) draw();
+            if (!look().key().equals(look.key())) draw();
             else tell();
             fresh.look();
         }
@@ -398,11 +400,12 @@ public final class Home extends Activity {
     /** The look that is right at this hour, or the one of the Studio, or the one that was chosen. */
     private Look look() {
         Look l;
-        if (own.on("follow", false)) l = Look.of(worn);
+        String tone = own.text("tone", "gold");
+        if (own.on("follow", false)) l = Look.of(worn, dyed.isEmpty() ? tone : dyed);
         else if (own.on("auto", false)) {
             int h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
-            l = Look.of(h >= 6 && h < 18 ? "light" : "night");
-        } else l = Look.of(own.text("look", "night"));
+            l = Look.of(h >= 6 && h < 18 ? "light" : "night", tone);
+        } else l = Look.of(own.text("look", "night"), tone);
         return own.on("sharp", false) ? l.sharp() : l;
     }
 
@@ -511,6 +514,7 @@ public final class Home extends Activity {
         JSONObject s = x.optJSONObject("shelf");
         if (s == null) return;
         worn = s.optString("look");
+        dyed = s.optString("tone");
         tongue = s.optString("tongue", "ar");
         films = s.optJSONArray("rows") == null ? new JSONArray() : s.optJSONArray("rows");
         film = Math.min(film, Math.max(0, films.length() - 1));
@@ -593,7 +597,7 @@ public final class Home extends Activity {
     TextView text(Typeface face, float size, int colour) {
         TextView t = new TextView(this);
         t.setTypeface(face);
-        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size * u);
+        t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Look.size(size) * u);
         t.setTextColor(colour);
         t.setIncludeFontPadding(false);
         // The dots under the letters need room of their own, or they are cut.
@@ -605,7 +609,7 @@ public final class Home extends Activity {
     private float wide(String s, Typeface face, float size) {
         android.graphics.Paint p = new android.graphics.Paint();
         p.setTypeface(face);
-        p.setTextSize(size);
+        p.setTextSize(Look.size(size));
         return p.measureText(s);
     }
 
@@ -621,7 +625,7 @@ public final class Home extends Activity {
             if (then != null) then.run();
         };
         View lit = getCurrentFocus();
-        if (look().night == look.night || !own.on("motion", true) || !seen || lit == null || frame.getWidth() == 0) {
+        if (look().key().equals(look.key()) || !own.on("motion", true) || !seen || lit == null || frame.getWidth() == 0) {
             now.run();
             return;
         }
@@ -654,7 +658,7 @@ public final class Home extends Activity {
         if (frame.getWidth() == 0) return;
         u = frame.getWidth() / 1920f;
         look = look();
-        String now = look.name + own.on("sharp", false) + tongue() + frame.getWidth();
+        String now = look.key() + own.on("sharp", false) + tongue() + frame.getWidth();
         if (!now.equals(dressed)) {
             dressed = now;
             drawn = seen();
@@ -672,6 +676,7 @@ public final class Home extends Activity {
             stage = new FrameLayout(this);
             stage.setClipChildren(false);
             // The page goes on under the edge of the screen, so it is as tall as what is on it.
+            stage.setBackground(look.ground(getResources(), rtl(), 1900));
             frame.addView(stage, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, Math.round(1900 * u), Gravity.TOP | Gravity.LEFT));
             hero = new Hero(this, look, u, rtl());
             put(stage, hero, 0, 0, 1920, 880);
@@ -697,7 +702,7 @@ public final class Home extends Activity {
             low.topMargin = Math.round(60 * u);
             note.setElevation(60 * u);
             frame.addView(note, low);
-            ring = new Ring(this, u, look.pale() ? 0xffc18a22 : look.accent, own.on("motion", true), this::lit);
+            ring = new Ring(this, u, look.accent, own.on("motion", true), this::lit);
             ring.setElevation(58 * u);
             frame.addView(ring, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             if (first) {
@@ -743,7 +748,7 @@ public final class Home extends Activity {
         bar = new Row();
         String[] names = {"home", "apps", "studio"};
         ImageView logo = new ImageView(this);
-        logo.setImageDrawable(crisp(look.pale() ? R.drawable.logo_day : R.drawable.logo, 298, 70, 1));
+        logo.setImageDrawable(crisp(R.drawable.logo, 298, 70, 1));
         put(stage, logo, EDGE, 43, 298, 70);
         Runnable[] does = {this::toTop, () -> every(0), () -> studio(null)};
         float x = EDGE + 298 + 40;
@@ -758,28 +763,30 @@ public final class Home extends Activity {
             bar.things.add(t);
             x += w + 6;
         }
-        clock = text(bold, 35, look.text);
+        clock = text(bold, 40, look.text);
         clock.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
         clock.setPadding(0, 0, 0, 0);
         clock.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
-        put(stage, clock, 1920 - EDGE - 260, 42, 260, 42);
-        day = text(plain, 21, look.text);
+        put(stage, clock, 1920 - EDGE - 300, 34, 300, 50);
+        day = text(plain, 23, look.text);
         day.setAlpha(0.84f);
         day.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
-        put(stage, day, 1920 - EDGE - 260, 84, 260, 32);
+        put(stage, day, 1920 - EDGE - 300, 84, 300, 32);
         List<Tile> t = new ArrayList<>();
         t.add(mark("find", R.drawable.find, () -> studio("{\"find\":true}")));
         if (own.on("mind-bar", true)) {
             Tile m = new Tile(this, "", true, u, 28, bold, () -> mind.open("", "", 0)).bare();
             m.setContentDescription(say("mind"));
             m.lay(u, 66, 66);
-            m.hold(new Orb(this, own.on("motion", true), false), Math.round(50 * u), Math.round(50 * u));
+            Orb lens = new Orb(this, own.on("motion", true), false);
+            lens.dye(look.accent, look.two, look.pale());
+            m.hold(lens, Math.round(66 * u), Math.round(66 * u));
             t.add(m);
         }
         t.add(mark("panel", R.drawable.sliders, this::panel));
         waved = "";
         t.add(net = mark("net", R.drawable.net, () -> control.open(4)));
-        x = 1920 - EDGE - 260 - 14 - t.size() * 74;
+        x = 1920 - EDGE - 300 - 14 - t.size() * 74;
         for (Tile one : t) {
             one.dress(look, u);
             put(stage, one, x, 46, 66, 66);
@@ -920,15 +927,31 @@ public final class Home extends Activity {
     private final Map<String, Bitmap> crispOnes = new HashMap<>();
 
     /** A sign drawn once, dot for dot, at the largest size at which it is shown. A drawing that Android keeps small and then enlarges shows its dots. */
+    /** The logo is drawn in gold and cream. Here the gold becomes the colour that is worn, and the cream that of the words. */
+    private static void dye(Bitmap b, int gold, int cream) {
+        int w = b.getWidth(), h = b.getHeight();
+        int[] dots = new int[w * h];
+        b.getPixels(dots, 0, w, 0, 0, w, h);
+        for (int i = 0; i < dots.length; i++) {
+            int d = dots[i], a = d >>> 24, red = d >> 16 & 255;
+            if (a == 0) continue;
+            float words = red == 0 ? 0 : Math.max(0, Math.min(1, ((d & 255) / (float) red - 0.52f) / 0.24f));
+            dots[i] = a << 24 | Look.mix(gold, cream, words) & 0xffffff;
+        }
+        b.setPixels(dots, 0, w, 0, 0, w, h);
+    }
+
     Drawable crisp(int id, float w, float h, float most) {
         int pw = Math.round(w * u * most), ph = Math.round(h * u * most);
-        Bitmap b = crispOnes.computeIfAbsent(id + " " + pw, x -> {
+        Bitmap b = crispOnes.computeIfAbsent(id + " " + pw + (id == R.drawable.logo ? look.key() : id == R.drawable.logo_tile ? look.tone : ""), x -> {
             Drawable d = getDrawable(id);
             Bitmap large = Bitmap.createBitmap(pw * 2, ph * 2, Bitmap.Config.ARGB_8888);
             float k = Math.min(large.getWidth() / (float) d.getIntrinsicWidth(), large.getHeight() / (float) d.getIntrinsicHeight());
             int dw = Math.round(d.getIntrinsicWidth() * k), dh = Math.round(d.getIntrinsicHeight() * k), dx = (large.getWidth() - dw) / 2, dy = (large.getHeight() - dh) / 2;
             d.setBounds(dx, dy, dx + dw, dy + dh);
             d.draw(new android.graphics.Canvas(large));
+            if (id == R.drawable.logo) dye(large, look.accent, look.text);
+            if (id == R.drawable.logo_tile) dye(large, Look.of("night", look.tone).accent, 0xfffdf7ea);
             return Bitmap.createScaledBitmap(large, pw, ph, true);
         });
         android.graphics.drawable.BitmapDrawable out = new android.graphics.drawable.BitmapDrawable(getResources(), b);
@@ -1735,7 +1758,7 @@ public final class Home extends Activity {
         Layer l = sheet("write", name, 0);
         android.widget.EditText field = new android.widget.EditText(this);
         field.setTypeface(plain);
-        field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 32 * u);
+        field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 30 * u);
         field.setTextColor(look.text);
         field.setSingleLine(true);
         field.setInputType(secret ? android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : android.text.InputType.TYPE_CLASS_TEXT);
@@ -2196,7 +2219,7 @@ public final class Home extends Activity {
             l.board.setBackground(d);
             l.board.setElevation(24 * u);
             put(l.view, l.board, 1920 - w + 16, 28, w - 44, 1024);
-        } else l.view.setBackgroundColor(look.night);
+        } else l.view.setBackground(look.ground(getResources(), rtl(), 1080));
         l.inside = new FrameLayout(this);
         l.inside.setClipChildren(false);
         l.inside.setElevation(25 * u);

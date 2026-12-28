@@ -40,7 +40,7 @@ public final class Notice extends Activity {
         plain = Home.letters(this, 400);
         bold = Home.letters(this, 600);
         Own own = Own.of(this);
-        look = Look.of("light".equals(own.text("look", "night")) ? "light" : "night");
+        look = Look.of("light".equals(own.text("look", "night")) ? "light" : "night", own.text("tone", "gold"));
         tongue = own.text("tongue", "");
         if (tongue.isEmpty()) try {
             org.json.JSONObject s = new org.json.JSONObject(getSharedPreferences("Home", MODE_PRIVATE).getString("shelf", "{}")).optJSONObject("shelf");
@@ -73,7 +73,7 @@ public final class Notice extends Activity {
     private TextView text(String s, float size, int colour, boolean bold) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Look.size(size) * u);
         t.setTextColor(colour);
         t.setTypeface(bold ? this.bold : plain);
         return t;
@@ -147,7 +147,7 @@ public final class Notice extends Activity {
         b.setText(name);
         b.setAllCaps(false);
         b.setTypeface(bold);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * u);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26 * u);
         b.setPadding(Math.round(32 * u), 0, Math.round(32 * u), 0);
         b.setStateListAnimator(null);
         b.setOnClickListener(v -> go.run());

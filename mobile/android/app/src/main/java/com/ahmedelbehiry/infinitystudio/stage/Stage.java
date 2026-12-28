@@ -2,6 +2,10 @@ package com.ahmedelbehiry.infinitystudio.stage;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Matrix;
+import android.graphics.Shader;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -117,6 +121,10 @@ public final class Stage extends FrameLayout {
     private final List<Block> chrome = new ArrayList<>();
     private final Cell note;
     private final Paint ground = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final RectF whole = new RectF();
+    private Bitmap floor, laid;
+    private String worn = "";
     private final Runnable settled = this::settle, quiet = this::hush;
     private final AccessibilityManager reader;
     private final Map<String, Integer> asked = new HashMap<>();
@@ -166,6 +174,7 @@ public final class Stage extends FrameLayout {
         // The drawings are 1920 by 1080. On a screen of another shape nothing leaves it.
         u = Math.min(w / 1920f, h / 1080f);
         wide = w;
+        floor = null;
         if (first) for (Runnable r : new ArrayList<>(waiting)) r.run();
         else tell("size", null);
         waiting.clear();
@@ -186,10 +195,19 @@ public final class Stage extends FrameLayout {
     protected void onDraw(Canvas c) {
         Plan p = base.plan;
         if (p != null && p.film.equals("full")) return;
-        ground.setColor(skin.bg);
+        Bitmap floor = floor();
         if (p == null || p.hole == null) {
-            c.drawColor(skin.bg);
+            whole.set(0, 0, getWidth(), getHeight());
+            c.drawBitmap(floor, null, whole, smooth);
             return;
+        }
+        if (ground.getShader() == null || laid != floor) {
+            laid = floor;
+            BitmapShader s = new BitmapShader(floor, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            Matrix m = new Matrix();
+            m.setScale(getWidth() / (float) floor.getWidth(), getHeight() / (float) floor.getHeight());
+            s.setLocalMatrix(m);
+            ground.setShader(s);
         }
         float w = p.hole[2], h = p.hole[3], r = p.hole[4], x = rtl ? wide - p.hole[0] - w : p.hole[0], y = p.hole[1];
         c.drawRect(0, 0, getWidth(), y, ground);
@@ -205,6 +223,12 @@ public final class Stage extends FrameLayout {
             corner.close();
             c.drawPath(corner, ground);
         }
+    }
+
+    /** The ground of the page, at half the size of the screen. It is soft, so nothing of it is lost. */
+    Bitmap floor() {
+        if (floor == null) floor = skin.floor(Math.max(1, getWidth() / 2), Math.max(1, getHeight() / 2), rtl);
+        return floor;
     }
 
     private Layer top() {
@@ -290,9 +314,18 @@ public final class Stage extends FrameLayout {
 
     /** Small things, that need nothing to be made ready. The look and the side of the words must be known before the next page is set. */
     public void now(JSONObject j) {
-        if (j.has("look")) skin = "day".equals(j.optString("look")) ? Skin.DAY : Skin.NIGHT;
-        if (j.has("rtl")) rtl = j.optBoolean("rtl", true);
-        dim.setBackgroundColor(skin.day ? 0xb3f0ece2 : 0xb8000000);
+        String told = j.optString("look") + j.optString("skin");
+        if (j.has("look") && !told.equals(worn)) {
+            worn = told;
+            boolean day = "day".equals(j.optString("look"));
+            skin = j.has("skin") ? new Skin(day, j.optJSONObject("skin")) : day ? Skin.DAY : Skin.NIGHT;
+            floor = null;
+        }
+        if (j.has("rtl") && rtl != j.optBoolean("rtl", true)) {
+            rtl = !rtl;
+            floor = null;
+        }
+        dim.setBackgroundColor((skin.bg & 0xffffff) | (skin.day ? 0xb3000000 : 0xb8000000));
         invalidate();
     }
 
@@ -546,7 +579,7 @@ public final class Stage extends FrameLayout {
                 float e = line.getStrokeWidth();
                 line.setColor(0x40ffffff);
                 c.drawArc(e, e, getWidth() - e, getHeight() - e, 0, 360, false, line);
-                line.setColor(Skin.NIGHT.gold);
+                line.setColor(skin.day ? skin.two : skin.gold);
                 c.drawArc(e, e, getWidth() - e, getHeight() - e, -90, 90, false, line);
             }
 
@@ -583,6 +616,7 @@ public final class Stage extends FrameLayout {
             orb.setLayoutParams(at);
         }
         if (orb == null) return;
+        orb.dye(skin.gold, skin.two, skin.day);
         if (j.has("does")) orb.does("hears".equals(j.optString("does")) ? Orb.HEARS : "speaks".equals(j.optString("does")) ? Orb.SPEAKS : Orb.REST);
         if (j.has("think")) orb.think(j.optInt("think") == 1);
         if (j.has("level")) orb.level((float) j.optDouble("level", 0));

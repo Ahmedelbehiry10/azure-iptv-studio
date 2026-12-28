@@ -13,6 +13,8 @@ import {putAway} from './lists.js';
 import {saveKey} from './downloads.js';
 import {send} from './share.js';
 import {gameCards,arena} from './arena.js';
+import {logoOf} from './tones.js';
+import {lensOf} from './lens.js';
 import {el,button,sheet,closeSheet,note} from './ui.js';
 let app;const num=n=>new Intl.NumberFormat(tongue.place).format(n),hour=t=>new Intl.DateTimeFormat(tongue.date,{hour:'numeric',minute:'2-digit'}).format(t*1000),star=r=>r?`★ ${r.toFixed(1)}`:'';
 const RAIL=[['home','house','الرئيسية'],['movies','reel','أفلام'],['series','shows','مسلسلات'],['live','tv','قنوات'],['sports','ball','الرياضة'],['empty','seat','السهرة'],['lists','heart','قوائمي'],['me','gear','مركز التحكم']];
@@ -22,17 +24,21 @@ const OF={home:'home',movies:'movies',series:'series',live:'live',sports:'sports
 let marks={},on='home';
 /** The logo is a picture of lines. It is made into dots once for each look. */
 async function logo(){
- const day=document.documentElement.dataset.look==='day',k=day?'day':'night';if(marks[k])return marks[k];
- const i=new Image();i.src=day?'logo-day.svg':'logo.svg';try{await i.decode();}catch{return null;}const h=212,w=Math.round(h*(i.naturalWidth||4)/(i.naturalHeight||1)),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);return marks[k]={u:c.toDataURL('image/png'),w:Math.round(53*w/h)};
+ const css=getComputedStyle(document.documentElement),a=css.getPropertyValue('--accent').trim(),t=css.getPropertyValue('--text').trim(),look=document.documentElement.dataset.look,k=look+a;if(marks[k])return marks[k];
+ const i=new Image();i.src=await logoOf(a,t)||(look==='day'?'logo-day.svg':'logo.svg');try{await i.decode();}catch{return null;}const h=222,w=Math.round(h*(i.naturalWidth||4)/(i.naturalHeight||1)),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0,w,h);return marks[k]={u:c.toDataURL('image/png'),w:Math.round(74*w/h),ball:lensOf(look)};
 }
+/** The assistant as a picture, for a card. */
+export const ball=()=>Object.values(marks).at(-1)&&marks[document.documentElement.dataset.look+getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()]?.ball||'';
 const clock=()=>{const t=Date.now();return [new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'}).format(t).replace(/\s?[AP]M/i,''),new Intl.DateTimeFormat(tongue.now==='ar'?'ar-EG-u-nu-latn':tongue.place,{weekday:'long',day:'numeric',month:'long'}).format(t).replace('،','')];};
 export async function chrome(){
- const m=await logo(),[h,d]=clock(),wd=Math.ceil(Math.max(wide(d,22,600),wide(h,38,700)))+6,xs=1920-E-wd,sign=(id,i,name,go,sel,x,y,s=61)=>({id,x,y,w:s,h:s,r:18,lit:1,z:1.06,say:say(name),go,...(sel?{sel:1,f:'card2'}:{}),p:[I((s-34)/2,(s-34)/2,34,i,{c:sel?'gold':'ink'})]});
- const rail=RAIL.map(([k,i,name],n)=>{const x=sign(k,i,name,()=>goTo(k),OF[on]===k,0,n*70),t=Math.ceil(wide(say(name),24,700))+40;x.p.push(B(75,6,t,49,'card2',16,{o:1,cl:'card2'}),T(75,6,t,name,24,700,{h:49,a:'c',o:1,cl:'ink'}));return x;});
- // The names beside the signs go out over the page, so the part is as wide as they are.
- st.rail([{id:'rail',k:'free',side:1,x:48,y:304,w:61,h:551,items:rail,to:{up:'top'}},
-  {id:'top',k:'free',side:1,x:0,y:0,w:1920,h:120,items:[...(m?[no({x:L,y:50,w:m.w,h:53,p:[P(0,0,m.w,53,m.u,0,{how:1})]})]:[]),sign('find','find','بحث',()=>goTo('find'),on==='find',xs-160,46),{...sign('mind','spark','المساعد',()=>app.ask(),false,xs-86,46),lit:2,r:31,p:[B(13,13,35,35,'gold',18),{k:'g',x:13,y:13,w:35,h:35,r:18,cs:['#fff6d8','#e6b455','#8a5a14'],at:[0,.5,1],way:[8,4,30,34]}]},
-   no({x:xs,y:40,w:wd,h:72,p:[N(0,0,wd,h,38,700,{h:42}),N(0,40,wd,d,22,600,{h:32,c:'ink'})]})],to:{down:'!down'}}]);
+ const m=await logo(),[h,d]=clock(),wd=Math.ceil(Math.max(wide(d,23,600),wide(h,44,700)))+6,xs=1920-E-wd,xb=xs-24-92,xf=xb-16-72,here=OF[on];
+ // The page that is open has a full round, and what is chosen has a ring, so the two are never taken for each other.
+ const rail=RAIL.map(([k,i,name],n)=>{const sel=here===k,t=Math.ceil(wide(say(name),25,700))+44;return {id:k,x:12,y:22+n*93,w:80,h:80,r:40,lit:2,z:1.05,say:say(name),go:()=>goTo(k),...(sel?{sel:1}:{}),p:[...(sel?[{k:'g',x:0,y:0,w:80,h:80,r:40,cs:['lit','lit2'],way:[30,0,50,80]}]:[]),I(19,19,42,i,{c:sel?'on':'ink',s:1.8}),B(106,14,t,52,'card2',18,{o:1}),T(106,14,t,name,25,700,{h:52,a:'c',o:1})]};});
+ // The names beside the signs go out over the page.
+ st.rail([{id:'rail',k:'free',side:1,x:40,y:174,w:104,h:776,items:[no({x:0,y:0,w:104,h:776,r:52,f:'card'}),...rail],to:{up:'top'}},
+  {id:'top',k:'free',side:1,x:0,y:0,w:1920,h:130,items:[...(m?[no({x:L,y:36,w:m.w,h:74,p:[P(0,0,m.w,74,m.u,0,{how:1})]})]:[]),{id:'find',x:xf,y:38,w:72,h:72,r:36,lit:2,z:1.05,say:say('بحث'),go:()=>goTo('find'),...(on==='find'?{sel:1,f:'card2'}:{}),p:[I(16,16,40,'find',{c:on==='find'?'gold':'ink'})]},
+   {id:'mind',x:xb+6,y:34,w:80,h:80,r:40,lit:2,z:1.05,say:say('المساعد'),go:()=>app.ask(),p:m?.ball?[P(-19,-19,118,118,m.ball,0,{how:1})]:[{k:'g',x:8,y:8,w:64,h:64,r:32,cs:['lit','two'],way:[12,4,52,60]}]},
+   no({x:xs,y:33,w:wd,h:82,p:[N(0,0,wd,h,44,700,{h:50}),N(0,48,wd,d,23,600,{h:34,c:'ink'})]})],to:{down:'!down'}}]);
 }
 const no=x=>({no:1,...x});
 const goTo=k=>{if(k==='empty')return app.evenings();const p=st.now().page,had=kept.get(p?.id);if(p&&app.now()===k)return st.show({...p,focus:had?had.part+'/'+had.item:p.focus,enter:1});app.go(k);};
@@ -120,7 +126,7 @@ async function shelf(type){
  const cats=await lib.cats(type);if(ask.cat&&!cats.some(c=>c.id===ask.cat))ask.cat='';const of=JSON.stringify([ask,lib.now?.id,lib.sizes[type],lib.old]);let w=walls[type];
  if(w?.of!==of){const same=w?.at===ask.cat+ask.sort;w={of,at:ask.cat+ask.sort,rows:[],total:0};const r=await lib.list(type,{...ask,from:0,n:90});w.rows=r.rows;w.total=r.total;if(!same)forget(id);walls[type]=w;}
  if(app.now()!==id)return;const go=c=>{ask.cat=c;void shelf(type);},make=card(w.rows),title=say(NAMES[type]),x=Math.ceil(wide(title,48,800))+34;
- let busy=false;const wall={id:'wall',k:'wall',x:L,y:258,w:W,h:527,cw:163,ch:245,gx:27,gy:37,cols:9,pad:20,clip:1,total:w.total,items:w.rows.map(make),to:{up:'chips'},
+ let busy=false;const wall={id:'wall',k:'wall',x:L,y:258,w:W,h:527,cw:163,ch:245,gx:(W-9*163)/8,gy:37,cols:9,pad:20,clip:1,total:w.total,items:w.rows.map(make),to:{up:'chips'},
   at:i=>{const mine=++over;if(!i.row)return;st.put(told(i.row,within.had(i.row)));known(i.row).then(a=>{if(mine===over&&a&&app.now()===id)st.put(told(i.row,a));});},
   async more(){if(busy||w.rows.length>=w.total)return;busy=true;const r=await lib.list(type,{...ask,from:w.rows.length,n:120}).catch(()=>null);busy=false;if(!r||walls[type]!==w||!r.rows.length)return;w.rows.push(...r.rows);if(st.now().page?.id===id)st.tail('wall',r.rows.map(make),r.total);}};
  page(id,[{id:'title',k:'free',x:L,y:157,w:x,h:62,items:[words(0,0,x,62,T(0,0,x,title,48,800,{h:62}))]},
@@ -209,6 +215,6 @@ export const ask=(t,done)=>{asked=String(t);if(app.now()!=='find'){given=true;ap
 /* ---- the light, for the phone and for the pages ---- */
 export function screens(x){
  app=x;Object.assign(tv,{home,shelf,live,stage,find,reach:i=>{if(app.now()==='live')st.focus('list','c'+i);},title,again:()=>{const n=app.now();if(n==='title')drawTitle();else if(n==='home'&&shown)st.put(homeHero(shown,within.had(shown)));},
-  reTitle:()=>drawTitle(),moved(s){on=s;void chrome();},at(i){const l=st.now().lit,p=st.now().page;if(st.now().over||!l||!p)return;if(!['rail','top'].includes(l.part))kept.set(p.id,{part:l.part,item:l.item});if(p.id==='home'&&i.row)headline(i.row);tv.lit?.();}});
+  reTitle:()=>drawTitle(),moved(s){on=s;void chrome();/* The page of a title stands at once with what is known of it, and does not wait for a server. */if(s==='title')drawTitle();},at(i){const l=st.now().lit,p=st.now().page;if(st.now().over||!l||!p)return;if(!['rail','top'].includes(l.part))kept.set(p.id,{part:l.part,item:l.item});if(p.id==='home'&&i.row)headline(i.row);tv.lit?.();}});
  setInterval(()=>{if(!document.hidden)void chrome();},10000);
 }

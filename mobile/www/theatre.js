@@ -8,6 +8,7 @@ import {shell} from './shell.js';
 import {tv} from './set.js';
 import {say} from './tongue.js';
 import {closeSheet} from './ui.js';
+import {centre} from './centre.js';
 let app,page,pageFacts,cardOf;const rtl=()=>st.rtl(),shown=e=>!!e&&!e.hidden&&e.checkVisibility(),word=e=>(e?.textContent||'').replace(/\s+/g,' ').trim();
 /** A place counted from the left of the screen, whatever way the words go. */
 const left=(x,w,all=W)=>rtl()?all-x-w:x;
@@ -88,12 +89,13 @@ function sheets(){
 
 /* ---- pages that are read from what is written once for the phone ---- */
 const due={};function soon(k,go,ms){clearTimeout(due[k]);due[k]=setTimeout(go,ms);}
-let seen=null,open='';const partSign=t=>Object.entries(PART).find(([k])=>k===t||say(k)===t)?.[1]||'gear';const PART={'اشتراكاتي':'ticket','مظهر التطبيق':'moon','مظاهر أخرى':'moon','التلفاز':'tv','العرض واللغة':'globe','المساعد':'spark','المشاهدة':'play','التحديثات':'again','الحماية':'lock'};let chosen=0;
+let seen=null,open='',inside='';
+/** The control centre: a board of cards that tell how everything stands, and behind each the choices that the phone has too. */
 function settings(){
- const S=app.S.me,who=S.querySelector('.me-who');if(!who)return;const all=[['حسابي','me',who],...[...S.querySelectorAll('.me-part')].map(p=>{const t=word(p.querySelector('h2'));return [t,partSign(t),p];})];chosen=Math.min(chosen,all.length-1);
- const list=()=>all.map(([t,i],n)=>({id:'p'+n,x:0,y:n*78,w:448,h:70,r:19,lit:1,z:1.015,...(n===chosen?{f:'card2',sel:1}:{}),say:say(t),go:()=>st.focus('form'),at(){if(chosen!==n){chosen=n;settings();}},p:[I(24,18,34,i,{c:n===chosen?'gold':'ink'}),T(78,0,350,t,29,n===chosen?800:600,{h:70,c:n===chosen?'gold':'ink'})]}));
- const box=all[chosen][2],got=form(box,{w:1136,skip:e=>e.matches('h2')&&e.parentNode===box||e!==box&&(e.matches('.me-part')||!!e.closest('.me-top .face,.me-seat')),again:()=>soon('page',settings,30)}),x=1920-E-1136;
- page('me',[{id:'sets',k:'free',x:L,y:165,w:448,h:915,items:list(),to:{end:'form'}},...laid(got,{x,y:165,w:1136,h:915,to:{start:'sets'}})],{focus:'sets/p0'});
+ const S=app.S.me,who=S.querySelector('.me-who');if(!who)return;const part=t=>t==='حسابي'?who:[...S.querySelectorAll('.me-part')].find(p=>{const h=p.querySelector('h2');return h&&(h.dataset.ar===t||word(h)===t||word(h)===say(t));}),box=inside&&part(inside);
+ if(!box){inside='';return centre({page,part,again:()=>{if(app.now()==='me'&&!inside)soon('page',settings,30);},into(t){inside=t;settings();},row(t,name){const p=part(t),b=p&&[...p.querySelectorAll('button')].find(b=>{const n=b.querySelector('.opt-t')||b;return word(n)===name||word(n)===say(name);});b?b.click():(inside=t,settings());},go:s=>app.go(s),app});}
+ const got=form(box,{w:1136,skip:e=>e.matches('h2')&&e.parentNode===box||e!==box&&(e.matches('.me-part')||!!e.closest('.me-top .face,.me-seat')),again:()=>soon('page',settings,30)}),mark=got.items.find(i=>!i.no&&(i.on||i.sel));
+ page('me:'+inside,[{id:'title',k:'free',x:L,y:149,w:W,h:62,items:[words(0,0,W,62,T(0,0,W,inside,48,800,{h:62}))]},...laid(got,{x:L,y:240,w:1136,h:840})],{focus:mark?'form/'+mark.id:'form'});
 }
 const NAMES={picks:'ماذا تتابع؟',lists:'قوائمي'};
 function formPage(){
@@ -109,7 +111,7 @@ export function turn(s,from){
  seen?.disconnect();seen=null;open='';
  if(s==='watch'){ending=false;return player();}if(room){open=s;seen=new MutationObserver(()=>soon('room',roomNow,120));seen.observe(app.S.room,WATCHED);awake();return;}
  if(OWN.includes(s)){if(from==='watch'){if(s==='live')tv.live(true);if(s==='sports')tv.sports();}return;}
- open=s;seen=new MutationObserver(()=>soon('page',formPage,60));seen.observe(app.S[s],WATCHED);formPage();
+ if(s==='me'&&from!=='me')inside='';open=s;seen=new MutationObserver(()=>soon('page',formPage,60));seen.observe(app.S[s],WATCHED);formPage();
 }
 const WATCHED={childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['aria-checked','aria-pressed','aria-current','aria-label','hidden','disabled','class','src']};
 /** In the evening the film comes over the line of the room into this page, so the page stands behind the drawing. */
@@ -142,7 +144,7 @@ export const roomKey=k=>{if(!['room','fill'].includes(app.now()))return false;if
 
 export function theatre(x,how){
  app=x;({page}=how);cardOf=how.card;pageFacts=r=>how.facts(how.factsOf(r,null),0,92,1000);
- Object.assign(tv,{player,flash,glass,mind:()=>soon('mind',assistant,16),level:v=>{if(was)st.orb({level:Math.round(v*100)/100});},hole:()=>{const [x0,y,w,h]=how.HOLE,x=left(x0,w,1920);return {x:x/2,y:y/2,w:w/2,h:h/2};}});
+ Object.assign(tv,{leaveMe(){if(!inside)return false;inside='';settings();return true;},player,flash,glass,mind:()=>soon('mind',assistant,16),level:v=>{if(was)st.orb({level:Math.round(v*100)/100});},hole:()=>{const [x0,y,w,h]=how.HOLE,x=left(x0,w,1920);return {x:x/2,y:y/2,w:w/2,h:h/2};}});
  new MutationObserver(()=>soon('sheets',sheets,24)).observe(document.querySelector('#tops'),{childList:true,subtree:true,attributes:true,attributeFilter:['data-gone']});new MutationObserver(()=>player()).observe(app.S.watch,{attributes:true,attributeFilter:['class']});
  const n=document.querySelector('#note');new MutationObserver(()=>{if(!n.hidden&&n.textContent)st.note(n.textContent);}).observe(n,{childList:true,attributes:true,attributeFilter:['hidden']});
 }
