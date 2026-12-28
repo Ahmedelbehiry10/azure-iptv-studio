@@ -5,12 +5,12 @@ import {createReadStream,existsSync,mkdirSync,readFileSync,readdirSync,statSync,
 import path from 'node:path';
 const ff=(...a)=>execFileSync(process.env.FFMPEG||'ffmpeg',['-hide_banner','-loglevel','error','-y',...a],{stdio:['ignore','inherit','inherit'],timeout:110000});
 const NAMES=['ليل المدينة','The Last Harbor','رسالة من الصحراء','Glass Mountain','حكاية شارع','Northern Lights','البيت القديم','Paper Boats','ظل القمر','The Quiet Signal','آخر قطار','Salt and Honey','على باب البحر','Red Orchard','نجمة الجنوب','Wintering','سر الجزيرة','The Long Way Down','مفتاح الذاكرة','Blue Hour','عطر المطر','Second Sunrise','صوت الجبل','Falling Slowly'].map((n,k)=>process.env.LONG&&k%2?n+(k%4===1?' وإفتتاح مهرجان البحر الأحمر السينمائي الدولي الكامل':' The Extraordinary Unabridged Directors Edition'):n);
-export function makeMedia(folder,art=''){
+export function makeMedia(folder,art='',long=90){
  mkdirSync(folder,{recursive:true});const at=n=>path.join(folder,n),own=art?readdirSync(art).filter(f=>/\.jpe?g$/i.test(f)).map(f=>path.join(art,f)):[];
  if(!own.length&&!existsSync(at('p23.jpg')))ff('-f','lavfi','-i','gradients=s=400x600:c0=0x1b1030:c1=0xe08a3c:c2=0x2a6f8f:n=3:speed=0.4:rate=1:d=24','-frames:v','24','-start_number','0',at('p%d.jpg'));
  if(!existsSync(at('film.mkv'))){
   writeFileSync(at('ar.srt'),Array.from({length:20},(_,k)=>`${k+1}\n00:00:${String(k*3).padStart(2,'0')},000 --> 00:00:${String(k*3+2).padStart(2,'0')},800\nدي ترجمة السطر رقم ${k+1}\n`).join('\n'));
-  ff('-f','lavfi','-i','testsrc2=s=854x480:r=24:d=90','-f','lavfi','-i','sine=f=220:d=90','-f','lavfi','-i','sine=f=330:d=90','-i',at('ar.srt'),'-map','0','-map','1','-map','2','-map','3','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-g','48','-c:a:0','aac','-c:a:1','ac3','-c:s','srt','-metadata:s:a:0','language=ara','-metadata:s:a:1','language=eng','-metadata:s:s:0','language=ara',at('film.mkv'));
+  ff('-f','lavfi','-i','testsrc2=s=854x480:r=24:d='+long,'-f','lavfi','-i','sine=f=220:d='+long,'-f','lavfi','-i','sine=f=330:d='+long,'-i',at('ar.srt'),'-map','0','-map','1','-map','2','-map','3','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-g','48','-c:a:0','aac','-c:a:1','ac3','-c:s','srt','-metadata:s:a:0','language=ara','-metadata:s:a:1','language=eng','-metadata:s:s:0','language=ara',at('film.mkv'));
   ff('-i',at('film.mkv'),'-map','0:v','-map','0:a:0','-c','copy','-movflags','+faststart',at('film.mp4'));
   ff('-i',at('film.mp4'),'-c','copy','-f','mpegts',at('live.ts'));ff('-i',at('film.mp4'),'-c','copy','-f','hls','-hls_time','4','-hls_list_size','0','-hls_segment_filename',at('s%d.ts'),at('live.m3u8'));
  }
@@ -28,7 +28,7 @@ export async function provider({folder,art='',host='127.0.0.1',many=0,known={},o
  let lines=0,freed=0;
  // Titles that the internet knows, with nothing told about them, and a show that gets one more episode.
  let more=0;const told=(list,at)=>(list||[]).map((name,k)=>[at+k,name]),bare=id=>id>=700&&id<900;
- const poster=makeMedia(folder,art);let base='';const seen={},b64=s=>Buffer.from(s).toString('base64'),pic=n=>`${base}/art/${n}.jpg`,now=Math.floor(Date.now()/1000);
+ const poster=makeMedia(folder,art,one?300:90);let base='';const seen={},b64=s=>Buffer.from(s).toString('base64'),pic=n=>`${base}/art/${n}.jpg`,now=Math.floor(Date.now()/1000);
  const films=()=>[...told(known.movie,700).map(([id,name])=>({stream_id:id,name,stream_icon:pic(id),added:String(now+id),category_id:'1',container_extension:'mp4'})),...NAMES.map((n,k)=>({stream_id:100+k,name:k===1?`EN - ${n} (2024) [4K]`:k%5===0?`AR | ${n} (2025) FHD`:`${n} (${2015+k%10})`,stream_icon:k===7?'':pic(k),rating:String((5.8+(k*7%35)/10).toFixed(1)),added:String(now-k*86400),category_id:String(1+k%3),container_extension:k%4===2?'mp4':'mkv'})),{stream_id:190,name:'The Last Harbor (2024) 1080p',stream_icon:pic(1),rating:'7',added:String(now-900000),category_id:'2',container_extension:'mp4'},...Array.from({length:many},(_,k)=>({stream_id:10000+k,name:`Extra film number ${k} (${1980+k%45})`,stream_icon:pic(k),rating:'5',added:String(now-1e7-k),category_id:'3',container_extension:'mp4'}))];
  const eps=s=>Array.from({length:s===1?8:6},(_,k)=>({id:String(s*1000+k),title:`حكاية شارع - S0${s}E0${k+1} - ${['البداية','الجار الجديد','رسالة','ليلة طويلة','المفتاح','وش تاني','الرجوع','الحقيقة'][k]}`,episode_num:k+1,season:s,container_extension:'mp4',info:{duration_secs:2700,movie_image:pic(k+3)}}));
  const server=http.createServer((req,res)=>{

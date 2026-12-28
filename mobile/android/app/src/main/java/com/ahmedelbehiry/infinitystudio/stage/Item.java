@@ -55,9 +55,12 @@ final class Item {
     final int fill, line;
     final boolean card, fills, turns, rings, chosen, off, still;
     final Part[] parts;
+    /** The look whose colours it was made with. */
+    final Skin skin;
 
     Item(JSONObject j, Press p, float cw, float ch) {
         raw = j.toString();
+        skin = p.skin;
         id = j.optString("id");
         says = j.optString("say");
         own = j.optString("own");

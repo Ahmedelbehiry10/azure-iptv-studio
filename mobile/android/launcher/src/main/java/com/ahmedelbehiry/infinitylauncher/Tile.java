@@ -418,7 +418,8 @@ final class Tile extends FrameLayout {
     /** By night a card has a little light at its upper edge. */
     private void calm(int colour) {
         if (colour == look.field && look.top != colour) slope(look.top, colour);
-        else ground.setColor(colour);
+        // A plain colour alone would leave the light of a chosen key where it was.
+        else slope(colour, colour);
     }
 
     void dress(Look look, float u) {

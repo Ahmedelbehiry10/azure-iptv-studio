@@ -196,9 +196,10 @@ public final class Stage extends FrameLayout {
         Plan p = base.plan;
         if (p != null && p.film.equals("full")) return;
         Bitmap floor = floor();
-        if (p == null || p.hole == null) {
-            // What a picture hides is not painted under it.
-            if (art.getVisibility() == VISIBLE && art.getAlpha() == 1 && art.covers(whole)) c.clipOutRect(whole);
+        boolean open = p != null && p.hole != null;
+        // What a picture hides is not painted under it.
+        boolean hidden = !open && art.covers(whole);
+        if (!open && !hidden) {
             if (skin.plain()) {
                 c.drawColor(skin.bg);
                 return;
@@ -215,11 +216,12 @@ public final class Stage extends FrameLayout {
             s.setLocalMatrix(m);
             ground.setShader(s);
         }
+        if (hidden) {
+            around(c, whole.left, whole.top, whole.width(), whole.height());
+            return;
+        }
         float w = p.hole[2], h = p.hole[3], r = p.hole[4], x = rtl ? wide - p.hole[0] - w : p.hole[0], y = p.hole[1];
-        c.drawRect(0, 0, getWidth(), y, ground);
-        c.drawRect(0, y + h, getWidth(), getHeight(), ground);
-        c.drawRect(0, y, x, y + h, ground);
-        c.drawRect(x + w, y, getWidth(), y + h, ground);
+        around(c, x, y, w, h);
         for (int i = 0; i < 4; i++) {
             float cx = i % 2 == 0 ? x : x + w, cy = i < 2 ? y : y + h, sx = i % 2 == 0 ? r : -r, sy = i < 2 ? r : -r;
             Path corner = new Path();
@@ -229,6 +231,14 @@ public final class Stage extends FrameLayout {
             corner.close();
             c.drawPath(corner, ground);
         }
+    }
+
+    /** The ground on the four sides of a place. */
+    private void around(Canvas c, float x, float y, float w, float h) {
+        c.drawRect(0, 0, getWidth(), y, ground);
+        c.drawRect(0, y + h, getWidth(), getHeight(), ground);
+        c.drawRect(0, y, x, y + h, ground);
+        c.drawRect(x + w, y, getWidth(), y + h, ground);
     }
 
     /** The ground of the page, at half the size of the screen. It is soft, so nothing of it is lost. */

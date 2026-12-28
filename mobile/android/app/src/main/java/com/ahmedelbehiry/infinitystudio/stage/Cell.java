@@ -33,6 +33,8 @@ final class Cell extends View {
     }
 
     void show(Item next, Skin look) {
+        // It may have been made just before another look was chosen: then the same thing comes once more, in other colours.
+        if (next != null) look = next.skin;
         if (item == next && skin == look) return;
         boolean same = item != null && next != null && skin == look && item.raw.equals(next.raw);
         item = next;
