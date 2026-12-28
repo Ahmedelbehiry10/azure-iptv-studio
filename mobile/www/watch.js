@@ -78,7 +78,7 @@ function hear(n){
  const was=f;f={...n};if(want!==null){if(Math.abs(n.t-want)<3||Date.now()-hold.at>4000)want=null;else f.t=want;}
  if(!live&&f.playing&&Date.now()-saved>10000)keep();if(n.error&&n.error!==said){said=n.error;wakeKeys();}
  if(n.ended&&!was.ended){keep(true);if(beside(1))return next();if(eps)lib.close(row);watch.leave();return;}
- paint();if(was.want!==f.want||was.w!==f.w||was.started!==f.started)app.floatChanged();
+ /* While nothing but the film is on the screen of a television, the page has nothing to draw: each drawing of it goes over the film. */if(!(onTv&&app.now()==='watch'&&S.watch.classList.contains('is-idle')&&was.want===f.want&&was.wait===f.wait&&was.error===f.error&&was.started===f.started&&!(f.d&&f.d-f.t<45)))paint();if(was.want!==f.want||was.w!==f.w||was.started!==f.started)app.floatChanged();
 }
 function next(d=1){const to=beside(d);if(!to)return;keep();if(chain){chain.k+=d;row=to.row;ep=to.ep||null;live=row.k==='live';app.poster(pic(row.l,720));}else ep=to;start(0);paint();}
 function line_(){
@@ -123,7 +123,7 @@ function paint(){
  s.classList.toggle('is-tv',!!tv);S.live.classList.toggle('is-tv',!!tv);if(tv){const w=$('.where'),typed=tv.code&&!f.started&&!f.error;s.classList.toggle('is-typing',!!typed);w.children[1].textContent=typed?'افتح متصفح التلفاز واكتب هذا العنوان':f.started?`يعرض على ${tv.name}`:`جار الاتصال ${tv.name}`;w.lastChild.replaceChildren(...(typed?[el('b','',tv.at),el('span','','ثم الرمز'),el('b','',tv.code)]:[]));pill.lastChild.textContent=`${row.t} على ${tv.name}`;const hole=S.live.querySelector('.tv-hole');if(hole)hole.dataset.tv=w.children[1].textContent;}else s.classList.remove('is-typing');
  if(f.error){$('.trouble strong').textContent='تعذر التشغيل';const why=(tv?FAR:WHY)[f.error]||WHY.line;$('.trouble p').textContent=why;const box=S.live.querySelector('.tv-said small');if(box)box.textContent=why;}
 }
-export function wakeKeys(){const s=S.watch;s.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(tv)return;if(f.playing&&!document.querySelector('.back')&&hold!==true)s.classList.add('is-idle');else if(row&&app.now()==='watch')wakeKeys();},3600);}
+export function wakeKeys(){const s=S.watch;if(onTv&&s.classList.contains('is-idle'))paint();s.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(tv)return;if(f.playing&&!document.querySelector('.back')&&hold!==true)s.classList.add('is-idle');else if(row&&app.now()==='watch')wakeKeys();},3600);}
 /** One tap shows the keys, two at a side jump, and a finger up or down changes the light or the sound. */
 function feel(at){
  let from=null,last=0,lastX=0,single,moved=false,sent=0;const gauge=$('.gauge');

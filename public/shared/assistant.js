@@ -373,8 +373,10 @@ export function installAssistant({request,escape:e,icon,text,country,number,imag
   function chime(){try{const c=new AudioContext(),g=c.createGain();g.connect(c.destination);g.gain.setValueAtTime(0,c.currentTime);g.gain.linearRampToValueAtTime(.12,c.currentTime+.02);g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+.55);for(const [f,t] of [[660,0],[990,.12]]){const o=c.createOscillator();o.frequency.value=f;o.connect(g);o.start(c.currentTime+t);o.stop(c.currentTime+.6);}setTimeout(()=>c.close(),900);}catch{}}
   async function byName(rest,lead){
     if(isGoodbye(rest)){lead();return wakeup.refresh();}
-    void api.talk('front').catch(()=>{});if(rest)chime();else if(!await hello())chime();
-    if(!talk.on){alive();sleepWhy='';if(!over()&&!inside()){open();if(messages.at(-1)?.role==='assistant'&&!rest)caption(messages.at(-1).content);else caption(text('نعم، أستمع إليك','Yes, I am listening'));if(!rest){scene.actions(ideas());void matchesFirst();}}await talk.start(lead);}else lead();
+    void api.talk('front').catch(()=>{});
+    // Seen first, heard next.
+    const show=!talk.on&&!over()&&!inside();if(!talk.on){alive();sleepWhy='';}if(show)open();if(rest)chime();else if(!await hello())chime();
+    if(!talk.on){if(show){if(messages.at(-1)?.role==='assistant'&&!rest)caption(messages.at(-1).content);else caption(text('نعم، أستمع إليك','Yes, I am listening'));if(!rest){scene.actions(ideas());void matchesFirst();}}await talk.start(lead);}else lead();
   }
   function setCalled(v){called={name:v.name||'',wake:Boolean(v.wake),heard:v.heard||[]};wakeup.refresh();if(!called.wake)waiting=false;paint();}
   if(api?.talk)setTimeout(()=>request('/api/ai/wake').then(setCalled).catch(()=>{}),2500);

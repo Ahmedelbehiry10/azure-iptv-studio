@@ -19,14 +19,26 @@ const name=e=>(e.getAttribute('aria-label')||e.textContent||e.placeholder||'').t
 
 /* ---- the light goes from one thing to the next ---- */
 let brought=0;
+/** Puts a row where the card that is lit stands in the middle. The row is moved as one picture, so the page has nothing to draw on the way. */
+function shift(row,card,soft){
+ const w=row.clientWidth,last=row.lastElementChild,pad=14,mid=w/2-card.offsetLeft-card.offsetWidth/2,x=rtl()?Math.max(0,Math.min(mid,pad-last.offsetLeft)):Math.min(0,Math.max(mid,w-pad-last.offsetLeft-last.offsetWidth));
+ row.style.transitionDuration=soft?'':'0s';row.style.translate=Math.round(x)+'px';
+}
+const following=what=>what?.rolling?.playState==='running'?parseFloat(getComputedStyle(what).translate.split(' ')[1])||0:0;
+/** Goes down a page at once, and lets what is on it follow as one picture. */
+function roll(s,top,soft){
+ const what=s.querySelector(':scope>:is(.stack,.grid,.chans)');if(!what)return s.scrollTo({top,behavior:soft?'smooth':'auto'});
+ const rest=following(what),was=s.scrollTop;s.scrollTop=top;const d=s.scrollTop-was+rest;what.rolling?.cancel();
+ if(soft&&d&&!matchMedia('(prefers-reduced-motion:reduce)').matches)what.rolling=what.animate([{translate:`0 ${d}px`},{translate:'0 0'}],{duration:210,easing:'cubic-bezier(.2,.75,.25,1)'});
+}
 function bring(e){
  // While an arrow is held down the page keeps up with it, and glides again after.
- const t=performance.now(),behavior=t-brought<170?'auto':'smooth';brought=t;
- const row=e.closest('.reel,.chips,.faces,.dock');if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior});}
+ const t=performance.now(),soft=t-brought>170,behavior=soft?'smooth':'auto';brought=t;
+ const row=e.closest('.reel,.chips,.faces,.dock');if(row?.matches('.reel')){let card=e;while(card.parentNode!==row)card=card.parentNode;shift(row,card,soft);}else if(row&&row!==dock){const r=e.getBoundingClientRect(),b=row.getBoundingClientRect(),d=(r.left+r.right-b.left-b.right)/2;row.scrollBy({left:d,behavior});}
  const s=e.closest('.scroll,.list,.sheet,.finds,.cats');if(!s||s===row)return;const rail=e.closest('.rail');
- if(rail&&app.now()==='home'){s.scrollTo({top:rail.offsetTop-14,behavior});return;}
- const r=e.getBoundingClientRect(),b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
- if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)s.scrollBy({top:d,behavior});
+ if(rail&&app.now()==='home')return roll(s,(rail.closest('.stack')?.offsetTop||0)+rail.offsetTop-14,soft);
+ const on=following(s.querySelector(':scope>:is(.stack,.grid,.chans)')),q=e.getBoundingClientRect(),r={top:q.top-on,bottom:q.bottom-on,height:q.height},b=s.getBoundingClientRect(),top=e.closest('.sheet')?70:90,low=60;let d=0;
+ if(r.height>b.height*.6)d=r.top-b.top-top;else if(r.top<b.top+top)d=r.top-b.top-b.height*.32;else if(r.bottom>b.bottom-low)d=r.bottom-b.bottom+b.height*.3;if(d)roll(s,s.scrollTop+d,soft);
 }
 export function light(e){if(!e)return false;e.focus({preventScroll:true});if(document.activeElement!==e)return false;bring(e);if(!e.closest('.dock,.sheet,.mind'))held.set(app.now(),{e,cls:e.className,name:name(e)});if(e.row)headline(e.row);shell.farSoon?.();if(!dock.contains(e))wish=false;return true;}
 /** The place where the person was on this page, or where it begins. */

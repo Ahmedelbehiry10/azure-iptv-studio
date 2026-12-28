@@ -1,12 +1,12 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
-title Infinity Studio 6.6.0 - Clean Windows Build
+title Infinity Studio 6.7.0 - Clean Windows Build
 set "AZURE_VERSION=6.5.4"
-set "AZURE_OUT=dist\AZURE_6.6.0_PORTABLE"
+set "AZURE_OUT=dist\AZURE_6.7.0_PORTABLE"
 
 echo ================================================
-echo Infinity Studio 6.6.0 - CLEAN / PRO PLAYER BUILD
+echo Infinity Studio 6.7.0 - CLEAN / PRO PLAYER BUILD
 echo ================================================
 echo.
 rem An older Azure instance retains the single-instance lock and may re-open
@@ -44,7 +44,7 @@ echo [6/8] Packaging the NEW app into a clean Windows folder...
 call npm run build:win:dir
 if errorlevel 1 goto failed
 if not exist "dist\win-unpacked\Infinity Studio.exe" (echo [ERROR] EXE missing & goto failed)
-rename "dist\win-unpacked" "AZURE_6.6.0_PORTABLE"
+rename "dist\win-unpacked" "AZURE_6.7.0_PORTABLE"
 if errorlevel 1 goto failed
 
 echo [7/8] Verifying that packaged app contains the new UI version...

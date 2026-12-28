@@ -114,12 +114,12 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
   sheet(mine?'رسالتك':m.name,box=>{for(const [t,go,c] of rows)box.append(button('row '+(c||''),t,'',()=>{closeSheet();go();}));});
  }
  function rise(m){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;for(let i=0;i<4;i++){const b=el('b','',m.text);b.style.setProperty('--x',(Math.random()*70-35).toFixed(0)+'px');b.style.animationDelay=i*150+'ms';b.style.fontSize=[36,26,32,24][i]+'px';$('.float').append(b);setTimeout(()=>b.remove(),3600);}}
- /** With the chat out of sight each message goes over the film once, from left to right, at the pace of its length. */
+ /** With the chat out of sight each message goes over the film once, first word first, at the pace of its length. */
  const lanes=[];
  function cross(m){
   if(!body.classList.contains('is-bare')||m.reaction||document.hidden)return;const layer=$('.fly'),b=el('p','g'),who=el('b','',m.name);who.dir=b.dir='auto';who.style.setProperty('--c',tint(person(m.number)?.avatar));b.append(who,document.createTextNode(' '+(m.media?tr(m.media.kind==='voice'?'أرسل رسالة صوتية':'أرسل صورة'):m.text)));layer.append(b);
   const W=layer.clientWidth,last=crossTime((m.text||'').length+m.name.length,W),turn=laneFor(lanes,{now:performance.now(),last});b.style.top=turn.lane*50+'px';{const from=performance.now()+(turn.wait||0),w=b.offsetWidth;lanes[turn.lane]={clear:from+last*(w+40)/(W+w),end:from+last};}
-  const go=b.animate([{transform:`translateX(${-b.offsetWidth-20}px)`},{transform:`translateX(${W+20}px)`}],{duration:last,delay:turn.wait||0,fill:'both',easing:'linear'});go.onfinish=()=>b.remove();
+  const way=[{transform:`translateX(${-b.offsetWidth-20}px)`},{transform:`translateX(${W+20}px)`}],go=b.animate(document.documentElement.dir==='rtl'?way:way.reverse(),{duration:last,delay:turn.wait||0,fill:'both',easing:'linear'});go.onfinish=()=>b.remove();
  }
  const files=shelf(line.social);
  function spoken(m){
@@ -234,8 +234,8 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  }
  function wake(){body.classList.remove('is-idle');clearTimeout(idle);idle=setTimeout(()=>{if(body.classList.contains('is-running')&&!document.querySelector('.back')&&document.activeElement!==input&&!body.classList.contains('is-waiting'))body.classList.add('is-idle');else wake();},3400);}
  root.addEventListener('pointerdown',wake);const clock=setInterval(tick,250);key();middle();wake();pulse();
- // A finger puts the chat away towards the side where it stands, and brings it back the other way. Upright that is the side where the words begin; lying down the chat stands on the left. It goes with the finger.
- const touch=new AbortController(),{signal}=touch;let from=null,slid=0;const parts=[log,$('.write')],away=()=>getComputedStyle(log).position==='absolute'||document.documentElement.dir!=='rtl'?-1:1,at=(x,sure=false)=>{for(const p of parts){p.style.transition=sure?'translate .24s ease-out,opacity .24s':'none';p.style.translate=x?`${x}px 0`:'';p.style.opacity=x?String(Math.max(0,1-Math.abs(x)/220)):'';}},still=()=>{for(const p of parts)p.style.transition=p.style.translate=p.style.opacity='';};
+ // A finger puts the chat away towards the side where it stands, and brings it back the other way. That is the side where the words begin: the right in Arabic, the left in the other languages. It goes with the finger.
+ const touch=new AbortController(),{signal}=touch;let from=null,slid=0;const parts=[log,$('.write')],away=()=>document.documentElement.dir==='rtl'?1:-1,at=(x,sure=false)=>{for(const p of parts){p.style.transition=sure?'translate .24s ease-out,opacity .24s':'none';p.style.translate=x?`${x}px 0`:'';p.style.opacity=x?String(Math.max(0,1-Math.abs(x)/220)):'';}},still=()=>{for(const p of parts)p.style.transition=p.style.translate=p.style.opacity='';};
  root.addEventListener('pointerdown',e=>{from=e.isPrimary&&!tape&&!e.target.closest('input,.emoji,.names,.track')?{x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId,on:false}:null;},{signal});
  root.addEventListener('pointermove',e=>{
   if(!from||e.pointerId!==from.id)return;const x=e.clientX-from.x,y=e.clientY-from.y,bare=body.classList.contains('is-bare');

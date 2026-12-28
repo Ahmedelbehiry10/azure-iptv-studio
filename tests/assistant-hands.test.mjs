@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isLasting,hidePrivate,saysNo} from '../public/shared/app-hands.js';
-import {reallyCalled,DECOYS,nameHeard,isGoodbye,fitName,bursts} from '../public/shared/wake-name.js';
+import {plainCall,longName,sung,reallyCalled,DECOYS,nameHeard,isGoodbye,fitName,bursts} from '../public/shared/wake-name.js';
 import {readStep,callStep,typedRules,spokenRules,chatInput} from '../desktop/assistant-chat.mjs';
 import {aiService} from '../desktop/ai-service.mjs';
 
@@ -31,10 +31,10 @@ test('a name that the recogniser joined to its call is still the name',()=>{
 });
 test('a burst of speech is given whole, and a long one in pieces as well',()=>{
   const got=[],b=bursts({onPiece:(f,whole,early)=>got.push([f.length,whole,early])}),push=(n,l)=>{for(let i=0;i<n;i++)b.push(new Int16Array(1600),l);};
-  push(20,.002);push(9,.08);push(9,.002);
+  push(20,.002);push(7,.08);push(9,.002);
   // A short word is looked at when the voice stops, and once more when it stayed silent.
   assert.deepEqual(got.map(x=>x.slice(1)),[[false,true],[true,undefined]]);assert.ok(got[0][0]<got[1][0]);push(1,.08);push(9,.002);assert.equal(got.length,2);
-  push(60,.08);push(9,.002);assert.deepEqual(got.slice(2).map(x=>x[1]),[false,false,false,true]);
+  push(60,.08);push(9,.002);assert.deepEqual(got.slice(2).map(x=>x[1]),[false,false,false,true]);assert.ok(got[2][0]<=14,'the beginning of a long sentence is not kept waiting');
 });
 test('the assistant may work the whole app, with known actions and settings only',()=>{
   const c=callStep('app',{action:'scroll_down',text:'x'});assert.deepEqual([c.tool,c.action],['app','scroll_down']);assert.equal(callStep('app',{action:'format'}).action,'');
@@ -54,6 +54,15 @@ test('switching off is understood, and noise that comes out as the name does not
   for(const w of ['اطفي الترجمة','اقفل الفيلم'])assert.equal(isGoodbye(w,'جارفيس'),false,w);
   const [d]=DECOYS;assert.equal(reallyCalled('يا '+d,'جارفيس',d),false);assert.equal(reallyCalled('','جارفيس',d),false);assert.equal(reallyCalled('شكرا للمشاهدة','جارفيس',d),false);
   for(const w of ['يا جارفيس','جارفس شغل فيلم','يا جرفيز','Jarvis'])assert.equal(reallyCalled(w,'جارفيس',d),true,w);
+});
+test('a call said in full opens at once, and the name alone is looked at again',()=>{
+  for(const [t,n] of [['ياربكيزة.','بكيزة'],['يأتي بكيزة.','بكيزة'],['يا بكيزة شغلي فيلم','بكيزة'],['نعم جارفيس.','جارفيس'],['ينور','نور'],['يا نور','نور'],['Hey Jarvis play','Jarvis']])assert.equal(plainCall(t,n),true,t);
+  for(const [t,n] of [['بكيزة.','بكيزة'],['نور.','نور'],['أخبرك بكيزة.','بكيزة'],['يا بكيزة بكيزة بكيزة بكيزة بكيزة','بكيزة'],['أجل لكيزة.','بكيزة'],['الدنيا نور','نور'],['يا محمد تعالى','نور'],['سلام يا بكيزة','بكيزة'],['سلام بكيزة','بكيزة'],['','نور'],['يا نور','']])assert.equal(plainCall(t,n),false,t+n);
+});
+test('a long name without its call opens at once only when a throat made the sound',()=>{
+  for(const [t,n,yes] of [['بكيزة شورني.','بكيزة',true],['جارفيس','جارفيس',true],['نور.','نور',false],['أجل لكيزة','بكيزة',false],['بكرة نشوف','بكيزة',false]])assert.equal(longName(t,n),yes,t);
+  const make=f=>Array.from({length:6},(_,k)=>({pcm:Int16Array.from({length:1600},(_,i)=>f(k*1600+i))}));let seed=1;const noise=()=>(seed=seed*16807%2147483647)/2147483647-.5;
+  assert.equal(sung(make(i=>4000*Math.sin(i*2*Math.PI*140/16000)+1500*Math.sin(i*2*Math.PI*280/16000))),true);assert.equal(sung(make(()=>9000*noise())),false);assert.equal(sung(make(()=>0)),false);
 });
 test('the workshop manner comes with the theme only, and is never read out as something on the screen',()=>{
   assert.doesNotMatch(typedRules(2026),/inventor/);assert.match(typedRules(2026,'',{manner:'butler'}),/inventor in their own high-tech workshop/);

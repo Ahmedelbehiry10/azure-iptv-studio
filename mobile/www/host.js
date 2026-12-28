@@ -2,7 +2,7 @@
  * To room.js this is a line like the one of a guest; what only the host may do is beside it. */
 import {lined} from './party/lounge.js';
 import {onlineParty} from './party/online.js';
-import {relayCall} from './party/voice.js';
+import {cloudCall} from './party/call.js';
 import {shell} from './shell.js';
 import {lib,pic} from './library.js';
 import {drawn} from './drawn.js';
@@ -109,7 +109,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  function close(tell=true){
   if(closed)return;off(true);clearTimeout(leaving);closed=true;turn++;clearTimeout(timer);for(const [e,f] of EARS)video.removeEventListener(e,f);video.removeAttribute('crossorigin');shell.shareStop();if(tell)net.api('stop').catch(()=>{});else net.close();
  }
- const line={online:true,call:()=>relayCall(line.social),close,async social(data){if(data.op==='ask'){steer(data);await clock(true);data={op:'see'};}return took(await act(data));}};
+ const line={online:true,call:()=>cloudCall({ask:(action,data)=>net.api(action,owner,data),social:line.social}),close,async social(data){if(data.op==='ask'){steer(data);await clock(true);data={op:'see'};}return took(await act(data));}};
  for(const d of [{op:'look',look},...(wait?[{op:'lobby'}]:[]),{op:'film',on:false},{op:'me',name}])await act(d);
  beat();
  return {line,url,share,admit,refuse,get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},

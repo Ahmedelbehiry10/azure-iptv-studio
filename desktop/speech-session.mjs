@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
 import {toolsDirectory} from './semantic-model.mjs';
 
-export function speechSession({binary,model,threads=Math.min(6,availableParallelism())}={}){
+export function speechSession({binary,model,threads=Math.max(Math.min(6,availableParallelism()),Math.min(10,availableParallelism()>>1))}={}){
  const tools=toolsDirectory();binary||=join(tools,'whisper',process.platform==='win32'?'whisper-server.exe':'whisper-server');model||=join(tools,'discovery','whisper-small-q5_1.bin');
  let service=null,idle=null;
  function reset(){clearTimeout(idle);idle=setTimeout(close,120000);idle.unref();}

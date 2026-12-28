@@ -5,7 +5,7 @@ import {socialRoom,MEDIA} from '../public/party/social.js';
 export const LIMIT=900e9;
 /** How long a host may be silent before the room is gone: a phone that changes its network, or takes a call, keeps its evening. */
 const AWAY=90000;
-const key=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const CALL=['voices','call','ready','hear','heard'],key=()=>[...crypto.getRandomValues(new Uint8Array(32))].map(b=>b.toString(16).padStart(2,'0')).join('');
 export const digest=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const no=status=>Object.assign(Error('refused'),{status}),sdpOf=v=>{if(typeof v!=='string'||v.length>60000||!v.startsWith('v=0'))throw no(400);return v;};
 /** `sfu(path,body,method)` talks to the SFU, `store` keeps the month's count, `hash` is the SHA-256 of the host key. */
@@ -32,6 +32,7 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
   r.last=now();
   if(action==='stop'){if(room===r)room=null;await count(0,true);return {};}
   if(action==='social')return r.social.act(data);
+  if(CALL.includes(action))return call(r,r.self,null,action,data);
   if(action==='remove'){r.guests.delete(data.id);return {};}
   if(action==='publish'){
    const sdp=sdpOf(data.sdp),lines=Array.isArray(data.lines)?data.lines:[];
@@ -45,15 +46,43 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
   if(action==='live'){if(r.cast?.gen===data.gen)r.cast.live=true;return {};}
   if(action==='poll'){
    const watching=[...r.guests.values()].filter(g=>r.cast&&g.watching===r.cast.gen).length,sent=Number.isFinite(data.sent)&&data.sent>0?Math.min(data.sent,1e9):0;
-   const bytes=await count(sent*watching*1.1);
+   const all=inside(r),speak=all.filter(p=>p.voice?.live).length,hear=all.filter(p=>p.ear).length;
+   // A voice takes about 8 KB a second for everybody who hears it.
+   const bytes=await count(sent*watching*1.1+speak*Math.max(0,hear-1)*8000);
    return {social:r.social.view(),used:bytes,limit:LIMIT,full:bytes>=LIMIT,members:[...r.guests].map(([id,g])=>({id,name:g.name,admitted:!!g.admitted,number:g.number}))};
   }
   throw no(404);
+ }
+ const inside=r=>[r.self,...[...r.guests.values()].filter(g=>g.admitted)];
+ /** The call. Every voice goes up once on a line of its own, and each person takes the voices of the others from the SFU. */
+ async function call(r,p,g,action,data){
+  if(action==='voices'){
+   const {old,blocked}=r.social.act({op:'voice',talks:data.talks===true},g);
+   return {old,blocked,voices:p.ear?inside(r).filter(x=>x!==p&&x.voice?.live&&!x.blocked).map(x=>({number:x.number||0,n:x.voice.n})):[]};
+  }
+  if(action==='call'){
+   if(data.off){p.voice=p.ear=null;return {};}
+   if(now()<(p.rang||0))throw no(429);p.rang=now()+800;if(await count()>=LIMIT)throw no(507);
+   const sdp=data.listen?'':sdpOf(data.sdp);if(sdp&&(typeof data.mid!=='string'||data.mid.length>8))throw no(400);
+   p.voice=p.ear=null;const {sessionId}=await open('/sessions/new');
+   if(!sdp){p.ear=sessionId;return {};}
+   const made=await open(`/sessions/${sessionId}/tracks/new`,{sessionDescription:{type:'offer',sdp},tracks:[{location:'local',mid:data.mid,trackName:'voice'}]});
+   p.ear=sessionId;p.voice={session:sessionId,n:++r.calls,live:false};return {n:p.voice.n,sdp:made.sessionDescription.sdp};
+  }
+  if(!p.ear)throw no(409);
+  if(action==='ready'){if(p.voice&&p.voice.n===data.n)p.voice.live=true;return {};}
+  if(action==='hear'){
+   const from=inside(r).find(x=>x!==p&&(x.number||0)===data.number&&x.voice?.live&&!x.blocked);if(!from)throw no(409);
+   const n=from.voice.n,made=await open(`/sessions/${p.ear}/tracks/new`,{tracks:[{location:'remote',sessionId:from.voice.session,trackName:'voice'}]});
+   return {n,mid:made.tracks[0].mid,sdp:made.sessionDescription.sdp};
+  }
+  await open(`/sessions/${p.ear}/renegotiate`,{sessionDescription:{type:'answer',sdp:sdpOf(data.sdp)}},'PUT');return {};
  }
  async function guest(r,token,action,data){
   const g=r.guests.get(token);g.last=now();
   if(action==='leave'){r.guests.delete(token);return {};}
   if(action==='social'){const s=r.social.act(data,g);return s.phase?{...s,cast:r.cast?.live&&r.social.live()?r.cast.gen:0}:s;}
+  if(CALL.includes(action)){if(!g.admitted)throw no(409);return call(r,g,g,action,data);}
   if(!g.admitted||!r.cast?.live||!r.social.live())throw no(409);
   if(action==='watch'){
    if(now()<(g.again||0))throw no(429);g.again=now()+1500;const cast=r.cast;
@@ -76,7 +105,7 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
    if(await count()>=LIMIT)throw no(507);
    if(room&&now()-room.last<8000)throw no(409);
    const owner=key(),invite=key(),guests=new Map();
-   room={owner,invite,guests,social:socialRoom(guests,now),expires:now()+14400000,last:now(),gen:0,cast:null};
+   room={owner,invite,guests,social:socialRoom(guests,now),expires:now()+14400000,last:now(),gen:0,cast:null,calls:0,self:{number:0}};
    return {owner,invite,used:used.bytes,limit:LIMIT};
   },
   async usage(secret){await allowed(secret);return {used:await count(),limit:LIMIT};},

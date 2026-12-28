@@ -18,6 +18,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.VideoSize;
 import androidx.media3.common.text.CueGroup;
@@ -62,9 +63,11 @@ final class Player implements androidx.media3.common.Player.Listener {
     private final Executor work;
     private final Handler main = new Handler(Looper.getMainLooper());
     private ExoPlayer exo;
+    private TrackSelectionParameters plain;
     private List<String> ways = new ArrayList<>();
     private Set<String> trusted = Set.of();
     private Map<String, String> headers = Map.of();
+    private final Map<String, String> opened = new java.util.HashMap<>();
     private int way, tries, turn;
     private boolean live, started, landed;
     private long from;
@@ -101,12 +104,19 @@ final class Player implements androidx.media3.common.Player.Listener {
     }
 
     void play(JSONObject ask, List<String> ways, Map<String, String> headers, Set<String> trusted) {
-        stop();
+        boolean next = ask.optBoolean("live"), again = exo != null && live && next && headers.equals(this.headers);
+        if (again) {
+            // From one channel to another the player stays, since a small box takes long to make a new one.
+            main.removeCallbacksAndMessages(null);
+            exo.stop();
+            exo.clearMediaItems();
+            words.setCues(null);
+        } else stop();
         turn++;
-        this.ways = new ArrayList<>(ways);
+        this.ways = known(ways, next);
         this.headers = headers;
         this.trusted = trusted;
-        live = ask.optBoolean("live");
+        live = next;
         // The film that waits stays in the memory of the app, and a box has little of it.
         boolean box = Hub.here(app);
         token = ask.optString("token");
@@ -114,22 +124,48 @@ final class Player implements androidx.media3.common.Player.Listener {
         way = tries = 0;
         started = landed = false;
         error = "";
+        surface.setVisibility(View.VISIBLE);
+        if (!again) make(box);
+        exo.setTrackSelectionParameters(plain);
+        exo.setPlaybackSpeed(1f);
+        exo.setVolume(1f);
+        exo.setPlayWhenReady(true);
+        stage.setVisibility(View.VISIBLE);
+        load(this.ways.get(0));
+        main.post(beat);
+    }
+
+    /** The kind of address that opened a channel of a server comes first for its other channels, so that none has to fail before. */
+    private List<String> known(List<String> ways, boolean live) {
+        List<String> out = new ArrayList<>(ways);
+        String good = live ? opened.get(Uri.parse(ways.get(0)).getAuthority()) : null;
+        if (good != null) for (String way : ways)
+            if (end(way).equals(good)) {
+                out.remove(way);
+                out.add(0, way);
+                break;
+            }
+        return out;
+    }
+
+    static String end(String way) {
+        String path = way.replaceFirst("[?#].*$", "");
+        return path.endsWith(".m3u8") ? "m3u8" : path.endsWith(".ts") ? "ts" : "";
+    }
+
+    private void make(boolean box) {
         DefaultHttpDataSource.Factory line = new DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(12000).setReadTimeoutMs(20000).setUserAgent(headers.getOrDefault("User-Agent", Net.AGENT));
         if (headers.containsKey("Referer")) line.setDefaultRequestProperties(Map.of("Referer", headers.get("Referer")));
         DefaultExtractorsFactory boxes = new DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS | DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES);
         exo = new ExoPlayer.Builder(app, new DefaultRenderersFactory(app).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON).setEnableDecoderFallback(true))
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(new DefaultDataSource.Factory(app, line), boxes))
-                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(live ? 20000 : 40000, live ? 40000 : 90000, live ? 900 : 1500, live ? 2500 : 3500).setBackBuffer(live ? 0 : box ? 8000 : 20000, true).setTargetBufferBytes(box ? 48 << 20 : C.LENGTH_UNSET).build())
+                .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(live ? 20000 : 40000, live ? 40000 : 90000, live ? box ? 600 : 900 : box ? 1000 : 1500, live ? 2500 : 3500).setBackBuffer(live ? 0 : box ? 8000 : 20000, true).setTargetBufferBytes(box ? 48 << 20 : C.LENGTH_UNSET).build())
                 .setSeekBackIncrementMs(10000).setSeekForwardIncrementMs(10000)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
                 .setHandleAudioBecomingNoisy(true).setWakeMode(C.WAKE_MODE_NETWORK).build();
-        exo.setTrackSelectionParameters(exo.getTrackSelectionParameters().buildUpon().setPreferredTextLanguage("ar").build());
+        plain = exo.getTrackSelectionParameters().buildUpon().setPreferredTextLanguage("ar").build();
         exo.addListener(this);
         exo.setVideoSurfaceView(surface);
-        exo.setPlayWhenReady(true);
-        stage.setVisibility(View.VISIBLE);
-        load(this.ways.get(0));
-        main.post(beat);
     }
 
     private void load(String address) {
@@ -238,6 +274,7 @@ final class Player implements androidx.media3.common.Player.Listener {
 
     @Override
     public void onTracksChanged(Tracks now) {
+        if (now.isEmpty()) return;
         ear.tell("tracks", tracks(token, now));
         if (now.containsType(C.TRACK_TYPE_VIDEO) && !now.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) fail("format");
     }
@@ -257,6 +294,7 @@ final class Player implements androidx.media3.common.Player.Listener {
     public void onRenderedFirstFrame() {
         started = true;
         tries = 0;
+        if (live) opened.put(Uri.parse(ways.get(way)).getAuthority(), end(ways.get(way)));
         tell();
     }
 
@@ -341,6 +379,8 @@ final class Player implements androidx.media3.common.Player.Listener {
 
     private void fail(String why) {
         error = why;
+        // The picture of the channel before does not stay behind the words.
+        if (!started) surface.setVisibility(View.INVISIBLE);
         tell();
     }
 

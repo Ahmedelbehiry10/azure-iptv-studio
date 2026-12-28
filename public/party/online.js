@@ -1,7 +1,6 @@
-import {description,preferCard} from './rtc.js';
+import {description,preferCard,STUN} from './rtc.js';
 import {wire} from './wire.js';
 const RATE={high:[6000000,1],mid:[3500000,1],low:[1200000,2]};
-export const STUN=[{urls:'stun:stun.cloudflare.com:3478'}];
 /** The host's side of a room on the internet. The film goes up once, whatever the number of guests. `open` opens the room and gives its address. */
 export function onlineParty({open,film,video,level='high',failed,notice}){
  let line,pc=null,lines=[],closed=false,busy=false,tries=0,counted=0,alone=0,heard=null,source=null,paint,drawn='';

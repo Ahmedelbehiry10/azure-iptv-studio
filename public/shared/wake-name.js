@@ -51,10 +51,30 @@ export function reallyCalled(second,name,decoy,learned=[]){
     return false;
   });
 }
+/** "يا بكيزة" with the call itself in it. Noise that comes out as the hint gives the name alone, so this needs no second look, and that look is slow and refuses many a real call. */
+export function plainCall(text,name,learned=[]){
+  const words=plain(text).split(' ').filter(Boolean),names=[name,...learned].filter(n=>tone(n).length>=2);if(!words.length||words.length>4&&new Set(words.slice(1)).size<3)return false;
+  const same=(said,n)=>tone(n).length<4?tone(said)===tone(n):near(said,n);
+  for(const n of names)for(let k=1;k<=3&&k<=words.length;k++){
+    if(/^(?:يا|هاي|hey|hi)$/.test(words[0])&&words.length>k&&same(words.slice(1,1+k).join(' '),n))return true;
+    // The call comes out as one of these too. Any other word before the name is what is left of a film.
+    if(words.length>k&&tone(n).length>=4&&/^(?:ياتي|يابي|ايه|اي|نعم|يبقي)$/.test(words[0])&&tone(words.slice(1,1+k).join(' '))===tone(n))return true;
+    const said=words.slice(0,k).join(' '),a=tone(said),b=tone(n);if(a===tone('يا'+plain(n))||a===tone('ي'+plain(n))||b.length>=4&&joined(said,n))return true;
+  }
+  return false;
+}
+/** A long name, letter for letter, at the beginning. A microphone often cuts the call before it off. */
+export function longName(text,name,learned=[]){const words=plain(text).split(' ').filter(Boolean);return [name,...learned].some(n=>tone(n).length>=4&&[1,2,3].some(k=>k<=words.length&&tone(words.slice(0,k).join(' '))===tone(n)));}
+/** Whether a throat made this sound: the same wave comes back 75 to 400 times a second. Breath, a fan and a knock have none of it. */
+export function sung(frames){
+  let count=0;for(const {pcm} of frames){let best=0,power=0;const n=800;for(let i=0;i<n;i+=2)power+=pcm[i]*pcm[i];if(power/400<1e4)continue;
+    for(let lag=40;lag<=213;lag+=2){let xy=0,yy=0;for(let i=0;i<n;i+=2){xy+=pcm[i]*pcm[i+lag];yy+=pcm[i+lag]*pcm[i+lag];}best=Math.max(best,xy/Math.sqrt(power*yy+1));}if(best>.6)count++;}
+  return count>=3;
+}
 export const fitName=v=>{const n=String(v||'').replace(/[^\p{L}\p{M} ]/gu,'').replace(/\s+/g,' ').trim().slice(0,24);return tone(n).length>=2&&!STOPS.has(plain(n))&&!CALLS.test(plain(n))?n:'';};
 
 /** Follows bursts of speech in 100 ms frames. A long one is looked at in pieces, so that a name in the middle of other sound is found too. */
-export function bursts({onPiece,first=22,pause=6,longest=80,soon=2}){
+export function bursts({onPiece,begin=14,first=22,pause=6,longest=80,soon=2}){
   let noise=.004,frames=[],voiced=0,quiet=0,on=false,checked=0;
   const reset=()=>{frames=[];voiced=quiet=checked=0;on=false;};
   return {reset,push(pcm,level){
@@ -63,8 +83,9 @@ export function bursts({onPiece,first=22,pause=6,longest=80,soon=2}){
     if(loud){voiced++;quiet=0;}else{quiet++;noise=.995*noise+.005*level;}
     if(quiet>=pause){if(voiced>=3)onPiece(frames,true);reset();}
     // A name is short: it is looked at the moment the voice stops, not only when it has stayed silent.
-    else if(quiet===soon&&voiced>=3&&frames.length<=30&&frames.length-checked>=4){checked=frames.length;onPiece(frames.slice(),false,true);}
-    else if(frames.length-checked>=first){checked=frames.length;onPiece(frames.slice(),false);if(frames.length>=longest){frames=frames.slice(-12);checked=0;noise=Math.max(noise,level*.5);}}
+    else if(quiet===soon&&voiced>=3&&frames.length<=30&&frames.length-checked>=2){checked=frames.length;onPiece(frames.slice(),false,true);}
+    // The name stands at the beginning: a long sentence is looked at early, not only when it has ended.
+    else if(frames.length-checked>=(checked?first:begin)){checked=frames.length;onPiece(frames.slice(),false);if(frames.length>=longest){frames=frames.slice(-12);checked=0;noise=Math.max(noise,level*.5);}}
   }};
 }
 /** Listens for the name whenever `wanted()` says so and nobody is being listened to. */
@@ -79,14 +100,14 @@ export function wakeListener({api,language,options,free,onWake,onMaybe=()=>{},on
     return ()=>{if(t.over)return [];const all=t.kept;t.kept=[];quit(t);return all;};
   }
   async function start(){
-    if(s||!wanted())return;const t=s={stop:new AbortController(),busy:false,next:null,rest:0,recent:[],count:0};
+    if(s||!wanted())return;const t=s={stop:new AbortController(),busy:false,next:null,rest:0,recent:[],count:0,film:-1e9};
     try{
       await api.talk('listen');if(s!==t)return;
       t.ctx=new AudioContext({latencyHint:'playback'});t.ctx.resume().catch(()=>{});
       const stream=await openMicrophone();
       if(s!==t){stream.getTracks().forEach(x=>x.stop());return;}t.stream=stream;
       const cut=bursts({onPiece:(frames,whole,early=false)=>{if(t.next?.whole&&!whole)return;t.next={frames,whole,early,end:t.count};void check(t);}});
-      await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(t.kept){t.kept.push(f);return;}if(s!==t)return;t.recent.push(f);t.count++;if(t.recent.length>160)t.recent.shift();cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});
+      await captureMicrophone(stream,t.ctx,t.stop.signal,f=>{if(t.kept){t.kept.push(f);return;}if(s!==t)return;if(f.film)t.film=t.count;t.recent.push(f);t.count++;if(t.recent.length>160)t.recent.shift();cut.push(f.pcm,f.level);},()=>{if(s===t){stop();again();}});
       if(s!==t)return;t.cut=cut;t.keep=setInterval(()=>{if(s===t)void api.talk('listen').catch(()=>{});},60000);retry=0;onState(true);
     }catch{if(s===t){stop();again();}}
   }
@@ -94,7 +115,9 @@ export function wakeListener({api,language,options,free,onWake,onMaybe=()=>{},on
   let timer=null;function again(){clearTimeout(timer);timer=setTimeout(refresh,Math.min(60000,3000*2**retry++));}
   async function check(t){
     // One piece at a time, the latest one, and with room to breathe when the sound around never ends.
-    if(t.busy||s!==t)return;const wait=t.rest-Date.now();if(wait>0){clearTimeout(t.later);t.later=setTimeout(()=>void check(t),wait);return;}
+    if(t.busy||s!==t)return;const wait=t.rest-Date.now();
+    // A voice that has just stopped does not wait: it may be the call.
+    if(wait>0&&!(t.next?.whole||t.next?.early)){clearTimeout(t.later);t.later=setTimeout(()=>void check(t),wait);return;}
     const piece=t.next;t.next=null;if(!piece)return;t.busy=true;const at=Date.now(),o=options(),name=lesson?.name||o.name;
     try{
       const text=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+name);if(s!==t)return;
@@ -102,14 +125,17 @@ export function wakeListener({api,language,options,free,onWake,onMaybe=()=>{},on
       else{
         const rest=nameHeard(text,name,o.heard);
         if(rest!==null){
-          onMaybe();const decoy=DECOYS.find(d=>away(tone(d),tone(name))>3)||DECOYS[0],second=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+decoy);if(s!==t)return;
-          if(!reallyCalled(second,name,decoy,o.heard)){t.rest=Date.now()+1500;return;}
+          onMaybe();if(plainCall(text,name,o.heard)||t.film<piece.end-piece.frames.length-20&&longName(text,name,o.heard)&&sung(piece.frames.map(pcm=>({pcm}))))return called();
+          const decoy=DECOYS.find(d=>away(tone(d),tone(name))>3)||DECOYS[0],second=await api.voiceTranscribe(waveform(piece.frames,piece.frames.length),language(),true,'يا '+decoy);if(s!==t)return;
+          if(!reallyCalled(second,name,decoy,o.heard)){t.rest=Date.now()+700;return;}
+          return called();
+          function called(){
           // Called and nothing more: only what comes after the name goes on. Otherwise the whole sentence does, as sound.
-          return onWake(rest,handOver(t,(piece.whole||piece.early)&&!rest?piece.end:piece.end-piece.frames.length));
+          return onWake(rest,handOver(t,(piece.whole||piece.early)&&!rest?piece.end:piece.end-piece.frames.length));}
         }
       }
     }catch{}finally{t.busy=false;}
-    const took=Date.now()-at;t.misses=piece.whole||piece.early?0:(t.misses||0)+1;t.rest=Date.now()+(t.misses>2?Math.min(8000,took*2):0);if(t.next)void check(t);
+    const took=Date.now()-at;t.misses=piece.whole||piece.early?0:(t.misses||0)+1;t.rest=Date.now()+(t.misses>2?Math.min(t.count-t.film<60?8000:2000,took*2):0);if(t.next)void check(t);
   }
   function refresh(){clearTimeout(timer);if(wanted())void start();else stop();}
   /** Hears the name a few times, to know how this voice and this microphone say it. */

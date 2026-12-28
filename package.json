@@ -1,7 +1,7 @@
 {
   "name": "infinity-studio",
   "productName": "Infinity Studio",
-  "version": "6.6.0",
+  "version": "6.7.0",
   "azureChannel": "preview",
   "azureUpdate": {
     "repo": "Ahmedelbehiry10/azure-iptv-studio",

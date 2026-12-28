@@ -3,7 +3,7 @@ import {onlineParty} from './online.js';
 import {description,preferCard} from './rtc.js';
 import {lanAccessNotice} from '../shared/lan-access.js';
 import {safeTitle} from './ticket.js';
-import {hostCall} from './call.js';
+import {cloudCall,hostCall} from './call.js';
 import {place} from './scene.js';
 import {translateLabel} from '../shared/azure-i18n.js';
 const tr=text=>translateLabel(text,document.documentElement.lang||'ar');
@@ -240,7 +240,7 @@ start.onclick=async()=>{
   if(!r.online)r.call=hostCall({answer:(id,n,sdp)=>r.api('voiceAnswer',owner,{id,n,sdp}),tell:data=>r.api('social',owner,{data:{op:'call',...data}}).catch(()=>{})});
   await r.api('social',owner,{data:{op:'me',name:myName.value.trim()}});await r.api('social',owner,{data:{op:'place',name:page.place?.()||''}});
   if(room!==r)return;
-  r.chat=lounge({root:document.body,video,online:!!r.online,call:r.call&&{transport:r.call},request:data=>r.api('social',owner,{data}),film:{now:()=>page.now(),toggle:on=>page.toggle(on),seek:t=>page.seek(t)},host:{
+  r.chat=lounge({root:document.body,video,online:!!r.online,call:{transport:r.call||cloudCall({ask:(action,data)=>r.api(action,owner,data),social:data=>r.api('social',owner,{data})})},request:data=>r.api('social',owner,{data}),film:{now:()=>page.now(),toggle:on=>page.toggle(on),seek:t=>page.seek(t)},host:{
    copy:async()=>{try{await navigator.clipboard.writeText(url);return true}catch{return false}},
    remove:id=>{r.peers.get(id)?.close();r.peers.delete(id);r.api('remove',owner,{id}).catch(()=>status('تعذرت الإزالة'))},
    quality:level=>quality(r,level),stop:()=>stop(),home:()=>page.home(),pick:text=>page.pick(text),vote:()=>page.vote?.(),next:page.next,player:()=>page.player(),tracks:page.tracks&&(()=>page.tracks()),away:()=>page.away?.()}});

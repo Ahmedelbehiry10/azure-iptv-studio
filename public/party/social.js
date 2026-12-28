@@ -13,6 +13,10 @@ export function socialRoom(guests,now=Date.now){
  let audioSeq=0,title='',sub='',place='',clock=null,shared=false,look='gold',asks=[],askSerial=0,art=null,moderator=0,paused=false,vote=null,order=null,result=null,pollId=0,queue=[],wishes=[],wishId=0;
  function voice(data,person){
   const time=now();person.called=time;
+  // Who still sends the voice in pieces, as the earlier versions do. The others then listen to that way too.
+  if(Array.isArray(data.blocks)&&data.beside!==true)person.pieces=time;
+  const old=[host,...admitted()].some(u=>u!==person&&time-u.pieces<3000);
+  if(typeof data.talks==='boolean'){if(data.talks&&!person.blocked)person.spoke=time;return {old,blocked:!!person.blocked};}
   const users=[host,...admitted()];
   for(const u of users)u.frames=(u.frames||[]).filter(f=>time-f.at<1200);
   const blocks=data.blocks;

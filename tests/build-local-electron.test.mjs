@@ -6,9 +6,9 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => readFileSync(path.join(root, file), 'utf8');
 
-test('Azure 6.6.0 uses installed Electron runtime for Windows packaging', () => {
+test('Azure 6.7.0 uses installed Electron runtime for Windows packaging', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '6.6.0');
+  assert.equal(pkg.version, '6.7.0');
   assert.equal(pkg.build.electronDist, 'node_modules/electron/dist');
   assert.match(pkg.scripts['build:win:dir'], /electron-builder --win dir --x64/);
   const check = read('scripts/verify-local-electron.cjs');

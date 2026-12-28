@@ -1,7 +1,6 @@
 /* Two kinds of rooms, one way to be in them. `peek` shows the invitation, `join` asks for a seat, and `social` is the pulse of the room. */
 import {description} from './party/rtc.js';
-import {guestCall} from './party/call.js';
-import {relayCall} from './party/voice.js';
+import {cloudCall,guestCall} from './party/call.js';
 import {wire} from './party/wire.js';
 import {shell} from './shell.js';
 const HOME=/^http:\/\/((?:10|127)(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}):(\d{2,5})\/#([0-9a-f]{48})\b/,WIDE=/^(https:\/\/[a-z0-9.-]+(?::\d{2,5})?|http:\/\/127\.0\.0\.1:\d+)\/#([0-9a-f]{64})\b/;
@@ -60,7 +59,7 @@ function wide({base,token},{film,lost}){
    pc=mine;await line.ask('answer',{sdp:await description(mine,offer.sdp)});old?.close();seen=offer.gen;
   }catch{again=performance.now()+2500;}finally{busy=false;}
  }
- const self={online:true,call:()=>relayCall(self.social),
+ const self={online:true,call:()=>cloudCall({ask:(action,data)=>line.ask(action,data,10000),social:self.social}),
   peek:()=>line.ask('peek',{},7000).catch(e=>e.status?{}:{away:true}),
   async join(who){const {id}=await line.ask('join',who,9000);line.seat(id);seated=true;},
   async social(data){

@@ -78,3 +78,22 @@ test('the room tells which country each one watches from, and takes nothing but 
  const seen=await room.call(id,'social',{op:'see'},'EG');
  assert.equal(seen.host.country,'AE');assert.deepEqual(seen.people.map(p=>p.country),['EG','']);
 });
+test('each voice goes up once, and everybody takes the voices of the others only',async()=>{
+ const r=await open(),{room,owner,calls}=r,a=await r.join('A'),b=await r.join('B'),out=await r.join('C');for(const id of [a,b])await room.call(owner,'social',{op:'admit',id});
+ await refused(409,room.call(out,'call',{sdp,mid:'0'}));await refused(409,room.call(a,'hear',{number:0}));await refused(400,room.call(a,'call',{sdp:'no',mid:'0'}));r.pass(1000);
+ const own=await room.call(a,'call',{sdp,mid:'0'}),pushed=calls.at(-1);assert.match(pushed.path,/tracks\/new$/);assert.deepEqual(pushed.body.tracks,[{location:'local',mid:'0',trackName:'voice'}]);await refused(429,room.call(a,'call',{sdp,mid:'0'}));
+ await room.call(b,'call',{listen:true});await room.call(owner,'call',{sdp,mid:'0'});
+ assert.deepEqual((await room.call(b,'voices',{})).voices,[],'not before the voice has arrived');await room.call(a,'ready',{n:own.n+9});assert.equal((await room.call(b,'voices',{})).voices.length,0);
+ await room.call(a,'ready',{n:own.n});assert.deepEqual((await room.call(b,'voices',{})).voices,[{number:1,n:own.n}]);assert.deepEqual((await room.call(a,'voices',{talks:true})).voices,[],'never the own voice');
+ assert.deepEqual((await room.call(b,'social',{op:'see'})).speaking,[1]);assert.deepEqual((await room.call(b,'social',{op:'see'})).inside,[1,2]);
+ await refused(409,room.call(a,'hear',{number:1}));const got=await room.call(b,'hear',{number:1});assert.equal(got.n,own.n);assert.equal(calls.at(-1).body.tracks[0].location,'remote');assert.equal(calls.at(-1).body.tracks[0].sessionId,pushed.path.split('/')[2]);
+ await room.call(b,'heard',{sdp});assert.equal(calls.at(-1).method,'PUT');for(const x of [got,await room.call(b,'voices',{})])assert.ok(!JSON.stringify(x).includes(a));
+ await room.call(owner,'social',{op:'block',number:1,on:true}).catch(()=>{});
+ await room.call(a,'call',{off:true});assert.deepEqual((await room.call(b,'voices',{})).voices,[]);
+});
+test('who still sends the voice in pieces is told of, so that nobody goes unheard',async()=>{
+ const r=await open(),{room,owner}=r,a=await r.join('A'),b=await r.join('B');for(const id of [a,b])await room.call(owner,'social',{op:'admit',id});
+ assert.equal((await room.call(b,'voices',{})).old,false);await room.call(a,'social',{op:'voice',blocks:[]});assert.equal((await room.call(b,'voices',{})).old,true);
+ await room.call(b,'social',{op:'voice',blocks:[],beside:true});assert.equal((await room.call(a,'voices',{})).old,false,'a new one that also listens the old way is not an old one');
+ r.pass(3500);assert.equal((await room.call(b,'voices',{})).old,false);
+});

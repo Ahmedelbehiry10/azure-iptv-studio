@@ -382,13 +382,13 @@ export function lounge({root,video,request,online=false,call=null,film=null,host
   const f=find(`.pr-face[data-seat="${m.number}"]`),s=stage.getBoundingClientRect();if(!f||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const r=f.getBoundingClientRect();for(let i=0;i<3;i++){const up=document.createElement('span');up.className='pr-rise';up.textContent=m.text;up.style.left=r.left-s.left+r.width/2+'px';up.style.bottom=s.bottom-r.top+'px';up.style.setProperty('--sway',(Math.random()*90-45).toFixed(0)+'px');up.style.animationDelay=i*140+'ms';up.style.fontSize=[38,26,30][i]+'px';stage.append(up);setTimeout(()=>up.remove(),3400);}
  }
- /** While the chat is hidden, each message crosses the film once, from left to right, at the pace of its length. */
+ /** While the chat is hidden, each message crosses the film once, first word first, at the pace of its length. */
  let lanes=[],queue=[],passing;
  function pass(){
   clearTimeout(passing);if(disposed||!queue.length)return;const now=performance.now(),{el,length}=queue[0],still=matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.motion==='off';
   if(!el.isConnected){el.style.visibility='hidden';layer.append(el);}const W=layer.clientWidth,w=el.offsetWidth,last=crossTime(length,W),turn=laneFor(lanes,{now,last});
   if(turn.wait>0){passing=setTimeout(pass,turn.wait);return;}queue.shift();lanes[turn.lane]={clear:now+last*(w+40)/(W+w),end:now+last};el.style.top=turn.lane*54+'px';el.style.visibility='';
-  if(still){el.style.left='24px';setTimeout(()=>el.remove(),last);}else el.animate([{transform:`translateX(${-w}px)`},{transform:`translateX(${W}px)`}],{duration:last,fill:'both'}).finished.then(()=>el.remove(),()=>{});
+  if(still){el.style.left='24px';setTimeout(()=>el.remove(),last);}else{const way=[{transform:`translateX(${-w}px)`},{transform:`translateX(${W}px)`}];el.animate(document.documentElement.dir==='rtl'?way:way.reverse(),{duration:last,fill:'both'}).finished.then(()=>el.remove(),()=>{});}
   if(queue.length)passing=setTimeout(pass,60);
  }
  function bubble(m){

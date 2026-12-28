@@ -9,8 +9,10 @@ function inside(what,id,sdp,tracks){
  const all=window.sfu??=new Map(),quiet=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,1500);pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok();}};});
  return (async()=>{
   if(what==='answer'){await all.get(id).pc.setRemoteDescription({type:'answer',sdp});return {};}
-  const pc=new RTCPeerConnection(),named={};all.set(id,{pc,named});
-  if(what==='publish'){await pc.setRemoteDescription({type:'offer',sdp});for(const t of pc.getTransceivers()){t.direction='recvonly';const x=tracks.find(x=>x.mid===t.mid);if(x)named[x.trackName]=t.receiver.track;}await pc.setLocalDescription(await pc.createAnswer());await quiet(pc);return {sdp:pc.localDescription.sdp,tracks};}
+  const {pc,named}=all.get(id)||{pc:new RTCPeerConnection(),named:{}};all.set(id,{pc,named});
+  if(what==='publish'){await pc.setRemoteDescription({type:'offer',sdp});for(const t of pc.getTransceivers()){t.direction='recvonly';const x=tracks.find(x=>x.mid===t.mid);if(!x)continue;const track=named[x.trackName]=t.receiver.track;
+   // Chrome only takes the sound of a line in while somebody listens to it.
+   if(track.kind==='audio'){const a=new Audio();a.srcObject=new MediaStream([track]);a.play().catch(()=>{});(window.kept??=[]).push(a);}}await pc.setLocalDescription(await pc.createAnswer());await quiet(pc);return {sdp:pc.localDescription.sdp,tracks};}
   const made=tracks.map(x=>[x,pc.addTransceiver(all.get(x.sessionId).named[x.trackName],{direction:'sendonly'})]);await pc.setLocalDescription(await pc.createOffer());await quiet(pc);return {sdp:pc.localDescription.sdp,tracks:made.map(([x,t])=>({trackName:x.trackName,sessionId:x.sessionId,mid:t.mid}))};
  })();
 }
