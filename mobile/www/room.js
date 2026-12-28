@@ -38,14 +38,15 @@ export function room({root,video,line,pref,keep,change,left,boss=null,mine=()=>f
  /* ---- the film ---- */
  function place(){const c=state?.clock;if(!c)return {t:0,length:0,playing:false};const t=c.t+(c.playing?(performance.now()-base)/1000:0);return {t:c.length?Math.min(t,c.length):t,length:c.length,playing:c.playing};}
  const steers=()=>!!(state?.control&&state.film&&state.phase==='live'),steer=(act,t)=>{if(steers())send({op:'ask',act,...(t===undefined?{}:{t})});};
+ const running=()=>boss?.shown?boss.wants:place().playing;
  function toggle(){
   if(!state?.control){if(video.hidden)return;if(video.paused)video.play().catch(()=>{});else video.pause();return void setTimeout(tick,60);}
-  if(state.paused&&state.manager)return void send({op:'break',paused:false});steer(place().playing?'pause':'play');
+  if(state.paused&&state.manager)return void send({op:'break',paused:false});steer(running()?'pause':'play');
  }
  const jump=d=>{const n=place();if(n.length)steer('seek',Math.min(n.length-1,Math.max(0,n.t+d)));};
  seek.oninput=()=>{drag=seek.value/1000;tick();};seek.onchange=()=>{const n=place(),t=drag*n.length;drag=null;if(n.length)steer('seek',t);};
  function tick(){
-  if(over||!state)return;const n=place(),part=drag??(n.length?n.t/n.length:0),mine=!state.control,on=mine?!video.paused&&!video.hidden&&n.playing:n.playing;
+  if(over||!state)return;const n=place(),part=drag??(n.length?n.t/n.length:0),mine=!state.control,on=mine?!video.paused&&!video.hidden&&n.playing:running();
   if(play.dataset.is!==String(on)){play.dataset.is=on;play.innerHTML=icon(on?'pause':'play');}play.setAttribute('aria-label',on?mine?'إيقاف لدي فقط':'إيقاف':'تشغيل');
   body.classList.toggle('is-running',on);keys.hidden=!state.film||state.phase!=='live'||video.hidden;for(const b of keys.querySelectorAll('.jump'))b.hidden=!steers()||!n.length;
   if(drag===null)seek.value=Math.round(part*1000);seek.disabled=!steers()||!n.length;$('.track').style.setProperty('--at',(part*100).toFixed(2)+'%');

@@ -112,8 +112,14 @@ function film(k){
 const typed=el('div','typed');typed.hidden=true;let digits='',dialling;
 function digit(d){if(!['live','watch'].includes(app.now())||app.now()==='watch'&&!watch.live)return;digits=(digits+d).slice(-5);typed.textContent=digits;typed.hidden=false;clearTimeout(dialling);dialling=setTimeout(()=>{const n=+digits;digits='';typed.hidden=true;if(!number(n))note(`لا توجد قناة برقم ${n} هنا`);},1300);}
 
+/** An arrow that is held goes on only after the last step has been drawn. On a slow box the steps would otherwise wait for one another, and the page would stand and then jump. A key that is pressed anew always counts. */
+let drawing=false;
+function hold(k){
+ if(drawing&&app.now()!=='watch')return;drawing=true;const on=()=>{clearTimeout(late);drawing=false;},late=setTimeout(on,400);requestAnimationFrame(()=>setTimeout(on));press(k);
+}
 /** One key, wherever it was pressed. */
 export function press(k){
+ if(k.endsWith('+'))return hold(k.slice(0,-1));
  wish&&=k==='ok';if(/^\d$/.test(k))return digit(k);body.classList.remove('is-resting');clearTimeout(ticking);
  if(k==='play'||k==='pause'||k==='toggle')return void(watch.on?watch.toggle():app.S.room&&['room','fill'].includes(app.now())&&app.S.room.querySelector('.play')?.click());
  if(k==='forward'||k==='rewind')return void(watch.on&&!watch.live&&(watch.jump((k==='forward'?1:-1)*stride()),wakeKeys()));if(k==='next'||k==='previous')return void watch.act(k);if(k==='channel_up'||k==='channel_down')return void watch.act(k==='channel_up'?'next_channel':'previous_channel');
@@ -150,6 +156,6 @@ export function television(x){
  let up=false;new MutationObserver(()=>{const on=app.now()==='watch'&&!app.S.watch.classList.contains('is-idle');if(on!==up){up=on;shell.film('lift',{on});}}).observe(app.S.watch,{attributes:true,attributeFilter:['class','hidden']});
  shell.on('key',m=>press(m.text));
  const KEYS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Enter:'ok',Escape:'back',Backspace:'back',' ':'toggle',Home:'home',ContextMenu:'menu',PageUp:'channel_up',PageDown:'channel_down'};
- addEventListener('keydown',e=>{const k=/^\d$/.test(e.key)?e.key:KEYS[e.key],field=document.activeElement?.matches?.('input:not([type=range])');if(!k||field&&!/^Arrow(?:Up|Down)$|^Escape$|^Enter$/.test(e.key))return;if(shell.native&&!shell.dev)return void(!field&&e.preventDefault());if(field&&e.key==='Enter')return;e.preventDefault();press(k);},true);
+ addEventListener('keydown',e=>{const k=/^\d$/.test(e.key)?e.key:KEYS[e.key],field=document.activeElement?.matches?.('input:not([type=range])');if(!k||field&&!/^Arrow(?:Up|Down)$|^Escape$|^Enter$/.test(e.key))return;if(shell.native&&!shell.dev)return void(!field&&e.preventDefault());if(field&&e.key==='Enter')return;e.preventDefault();press(e.repeat&&/^Arrow/.test(e.key)?k+'+':k);},true);
  back();
 }

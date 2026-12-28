@@ -157,7 +157,7 @@ const hang=()=>{const l=boss?.film?.row.l;poster(l?pic(l,720):'');};
 function inviteSheet(){
  const text=()=>(boss.film?`لنشاهد معا ${boss.film.row.t}`:'لنشاهد معا')+'\n'+boss.url;
  sheet('دعوة الأصدقاء',box=>{const c=el('canvas','code'),rows=matrix(boss.url),n=rows.length+4,u=Math.max(3,Math.floor(560/n));c.width=c.height=n*u;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#140c08';rows.forEach((row,j)=>row.forEach((on,i)=>{if(on)x.fillRect((i+2)*u,(j+2)*u,u,u);}));c.setAttribute('role','img');c.setAttribute('aria-label','رمز الدعوة');
-  box.append(c,el('p','soft','يمسحون الرمز من شاشتك، أو يفتحون الرابط من أي مكان'),button('main','إرسال الدعوة','',()=>shell.send(text())),button('row','نسخ الرابط','',()=>{shell.copy(boss.url);note('نسخ الرابط بنجاح');}));});
+  box.append(c,el('p','soft','يمسحون الرمز أو يفتحون الرابط، والمشاهدة من التطبيق على أندرويد'),button('main','إرسال الدعوة','',()=>shell.send(text())),button('row','نسخ الرابط','',()=>{shell.copy(boss.url);note('نسخ الرابط بنجاح');}));});
 }
 /* What comes after the film: the host changes the order, plays one now, or puts more behind it. */
 let reQueue=null,reTracks=null;

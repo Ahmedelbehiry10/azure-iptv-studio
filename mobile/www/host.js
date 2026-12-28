@@ -143,7 +143,9 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
  const line={online:true,call:()=>cloudCall({ask:(action,data)=>net.api(action,owner,data),social:line.social}),close,async social(data){if(data.op==='ask'){steer(data);await clock(true);data={op:'see'};}return took(await act(data));}};
  for(const d of [{op:'look',look},...(wait?[{op:'lobby'}]:[]),{op:'film',on:false},{op:'me',name}])await act(d);
  beat();
- return {line,url,share,admit,refuse,get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},
+ return {line,url,share,admit,refuse,
+  /** Whether the film is meant to run. It is so too while it only waits for its next part, and the key of the host must stop it then. */
+  get wants(){return shown&&(deck?deck.state.want&&!deck.state.ended:!video.paused&&!video.ended);},get film(){return film;},get shown(){return shown;},get busy(){return busy;},get error(){return error;},get door(){return door;},set door(v){door=v;},get level(){return level;},
   get asking(){return members.filter(m=>!m.admitted);},id:number=>members.find(m=>m.admitted&&m.number===number)?.id,
   retry:()=>film&&share({...film,studio:undefined,tried:false,at:film.live?0:lib.seen(film.row)?.t||film.at||0}),quality(v){level=v;net.quality(v);},
   get queue(){return queue;},put,take,next(){if(shown)keep();after();},get result(){return social?.result||null;},

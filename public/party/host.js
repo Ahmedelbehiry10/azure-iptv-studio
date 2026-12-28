@@ -21,7 +21,7 @@ panel.innerHTML=`<img class="party-back" alt="" hidden>
 <section id="partyConsent"><label class="party-switch"><input type="checkbox"><i></i><span>يحق لي مشاركة ما سأعرضه في السهرة</span></label>
 <label class="party-switch"><input id="partyWait" type="checkbox"><i></i><span>صالة انتظار، ثم نبدأ معا بعد عد تنازلي</span></label><button id="partyStart" class="party-main">فتح الغرفة</button></section>
 <details class="party-more"><summary>قبل فتح الغرفة</summary><p class="party-note"><span class="party-how">ادع أي عدد. يرسل جهازك الفيديو إلى كل ضيف، لذا يعتمد العدد المناسب على سرعة الشبكة والجهاز.</span> تأكد من هوية طالب الدخول قبل قبوله. تبقى الغرفة مفتوحة أثناء تغيير الأفلام، وتغلق بعد ٤ ساعات أو عند إنهائها.</p></details></div></div>
-<div class="party-door" hidden><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بالهاتف للدخول مباشرة</figcaption></figure>
+<div class="party-door" hidden><figure class="party-code"><canvas width="440" height="440" aria-label="رمز الدعوة"></canvas><figcaption>امسحه بهاتف أندرويد ليفتح في التطبيق</figcaption></figure>
 <div class="party-link"><input readonly dir="ltr" aria-label="رابط الدعوة"><button id="partyCopy" class="party-main">نسخ الدعوة</button></div>
 <div class="party-ticket"></div></div>
 <p role="status"></p>`;

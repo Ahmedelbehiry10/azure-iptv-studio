@@ -107,7 +107,7 @@ export const WORDS=`
 لنشاهد معا|Let's watch together|Regardons ensemble|Guardiamo insieme|Veámosla juntos
 دعوة الأصدقاء|Invite friends|Inviter des amis|Invita gli amici|Invitar amigos
 رمز الدعوة|Invitation code|Code d'invitation|Codice d'invito|Código de invitación
-يمسحون الرمز من شاشتك، أو يفتحون الرابط من أي مكان|They scan the code on your screen, or open the link from anywhere|Ils scannent le code, ou ouvrent le lien où qu'ils soient|Scansionano il codice o aprono il link da ovunque|Escanean el código o abren el enlace desde donde estén
+يمسحون الرمز أو يفتحون الرابط، والمشاهدة من التطبيق على أندرويد|They scan the code or open the link, and watch in the app on Android|Ils scannent le code ou ouvrent le lien, et regardent dans l'application sur Android|Scansionano il codice o aprono il link, e guardano nell'app su Android|Escanean el código o abren el enlace, y ven en la aplicación en Android
 إرسال الدعوة|Send the invitation|Envoyer l'invitation|Invia l'invito|Enviar la invitación
 نسخ الرابط|Copy the link|Copier le lien|Copia il link|Copiar el enlace
 نسخ الرابط بنجاح|Link copied|Lien copié|Link copiato|Enlace copiado

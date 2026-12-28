@@ -816,7 +816,8 @@ public final class MainActivity extends Activity {
         // A box may send forty of them in a second, and the page takes ten.
         if (press.getRepeatCount() > 0 && (!way || press.getEventTime() - pressed < 95)) return true;
         pressed = way ? press.getEventTime() : 0;
-        tell("key", name);
+        // A key that is held says so: a slow page then leaves out what it cannot draw.
+        tell("key", press.getRepeatCount() > 0 && name.matches("up|down|left|right") ? name + "+" : name);
         return true;
     }
 

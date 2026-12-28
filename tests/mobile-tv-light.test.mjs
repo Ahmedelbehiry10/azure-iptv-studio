@@ -19,3 +19,10 @@ test('a television starts on black with the name and a line that fills, and noth
  for(const p of [res+'drawable/logo.xml','mobile/android/launcher/src/main/res/drawable/logo.xml','mobile/android/launcher/src/main/res/drawable/logo_day.xml'])assert.match(at(p),/<vector /);
  assert.match(css,/\.on-tv \.lead\{animation:none\}/);assert.match(css,/\.on-tv \.glow canvas\{animation:none\}/);assert.match(css,/:has\(\.s-title\) #film\{filter:none/);
 });
+test('an arrow that is held leaves out the steps that a slow box cannot draw, and a fresh key never',()=>{
+ const tv=file('tv.js'),main=readFileSync(new URL('../mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/MainActivity.java',import.meta.url),'utf8');
+ assert.match(main,/getRepeatCount\(\) > 0 && name\.matches\("up\|down\|left\|right"\) \? name \+ "\+" : name/);assert.match(tv,/if\(k\.endsWith\('\+'\)\)return hold\(k\.slice\(0,-1\)\)/);assert.match(tv,/if\(drawing&&app\.now\(\)!=='watch'\)return/);
+});
+test('the key of the host stops a film that only waits for its next part',()=>{
+ assert.match(file('host.js'),/get wants\(\)\{return shown&&\(deck\?deck\.state\.want/);assert.match(file('room.js'),/steer\(running\(\)\?'pause':'play'\)/);assert.match(file('room.js'),/running=\(\)=>boss\?\.shown\?boss\.wants:place\(\)\.playing/);
+});
