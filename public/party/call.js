@@ -8,14 +8,16 @@ export function cloudCall({ask,social}){
  function drop(tell){clearTimeout(timer);clearInterval(ear);for(const n of [...ears.keys()])hush(n);const old=pc;pc=null;if(old){old.close();if(tell)ask('call',{off:true}).catch(()=>{});}}
  function stop(tell=true){serial++;relay?.stop();relay=null;drop(tell);}
  const wake=()=>{for(const e of ears.values())if(e.el?.paused)e.el.play().catch(()=>{});};
+ const joined=link=>new Promise((ok,no)=>{const late=setTimeout(()=>no(Error('late')),12000),see=()=>{if(link.connectionState==='connected'){clearTimeout(late);link.removeEventListener('connectionstatechange',see);ok();}else if(['failed','closed'].includes(link.connectionState)){clearTimeout(late);link.removeEventListener('connectionstatechange',see);no(Error('line'));}};link.addEventListener('connectionstatechange',see);see();});
  async function connect(mine,stream){
   const link=pc=new RTCPeerConnection({iceServers:STUN,bundlePolicy:'max-bundle'}),track=stream?.getAudioTracks()[0];
   if(!track){await ask('call',{listen:true});return link;}
   const up=link.addTransceiver(track,{direction:'sendonly'}),sdp=await description(link);if(mine!==serial)return null;
   const {n,sdp:answer}=await ask('call',{sdp,mid:up.mid});if(mine!==serial)return null;
   await link.setRemoteDescription({type:'answer',sdp:answer});clear(up.sender);
-  await new Promise((ok,no)=>{const late=setTimeout(()=>no(Error('late')),12000),see=()=>{if(link.connectionState==='connected'){clearTimeout(late);ok();}else if(['failed','closed'].includes(link.connectionState)){clearTimeout(late);no(Error('line'));}};link.onconnectionstatechange=see;see();});
-  await ask('ready',{n});return link;
+  await joined(link);
+  // It is told of once the sound has really left. The SFU would keep everybody waiting for a line that brings nothing yet.
+  (async()=>{while(pc===link&&mine===serial){const all=await up.sender.getStats().catch(()=>null);if(all&&[...all.values()].some(s=>s.type==='outbound-rtp'&&s.packetsSent>2))return ask('ready',{n}).catch(()=>ask('ready',{n}));await new Promise(ok=>setTimeout(ok,150));}})().catch(()=>{});return link;
  }
  async function hear(link,mine,v){
   const e={n:v.n,again:performance.now()+4000};ears.set(v.number,e);
@@ -23,6 +25,8 @@ export function cloudCall({ask,social}){
    const {sdp,mid}=await ask('hear',{number:v.number});if(mine!==serial||pc!==link)return;
    const answer=await description(link,sdp);if(mine!==serial||pc!==link)return;await ask('heard',{sdp:answer});if(mine!==serial||ears.get(v.number)!==e)return;
    e.receiver=link.getTransceivers().find(t=>t.mid===mid).receiver;e.el=new Audio();e.el.srcObject=new MediaStream([e.receiver.track]);e.out=loudness(e.el);e.out.set(volume);e.el.play().catch(()=>{});
+   // Who only listens has no line before the first voice, and the SFU takes no second one until it stands.
+   await joined(link);
   }catch{e.broken=true;}
  }
  const self={stop,talking(on){spoke||=on;relay?.talking?.(on);},volume(v){volume=v;relay?.volume(v);for(const e of ears.values())e.out?.set(v);},async start({stream,heard,failed}){
@@ -33,7 +37,8 @@ export function cloudCall({ask,social}){
    if(mine!==serial)return;if(!link){drop(true);relay?.stop();return pieces(false);}
    // Once more over a new line when this one breaks, as when a phone leaves its Wi-Fi.
    link.onconnectionstatechange=()=>{if(link===pc&&mine===serial&&link.connectionState==='failed'){drop(false);enter().catch(()=>{if(mine===serial){stop();failed();}});}};
-   ear=setInterval(()=>{for(const e of ears.values())if(e.receiver?.getSynchronizationSources?.().some(s=>s.audioLevel>.02))return heard();},150);good=performance.now();await look();
+   // Not every server passes the loudness on beside the voice: it is taken from the sound itself.
+   ear=setInterval(async()=>{for(const e of [...ears.values()]){const all=await e.receiver?.getStats().catch(()=>null);if(all&&[...all.values()].some(s=>s.type==='inbound-rtp'&&s.audioLevel>.02))return mine===serial&&heard();}},200);good=performance.now();await look();
   };
   async function look(){
    const now=link,talks=spoke;spoke=false;
