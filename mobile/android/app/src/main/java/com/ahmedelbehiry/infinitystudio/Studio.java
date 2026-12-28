@@ -481,6 +481,7 @@ final class Studio implements androidx.media3.common.Player.Listener {
         private byte[] front = new byte[0];
         private int program, texture, w, h;
         private long drawn;
+        private int painted;
         private final float[] turn = new float[16];
         private final FloatBuffer corners = floats(-1, -1, 1, -1, -1, 1, 1, 1), sides = floats(0, 0, 1, 0, 0, 1, 1, 1);
         private Give<String> lost;
@@ -615,6 +616,15 @@ final class Studio implements androidx.media3.common.Player.Listener {
             GLES20.glVertexAttribPointer(q, 2, GLES20.GL_FLOAT, false, 0, sides);
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+            if (++painted == 40) {
+                ByteBuffer dot = ByteBuffer.allocateDirect(4);
+                StringBuilder dots = new StringBuilder();
+                for (int k = 1; k < 8; k++) {
+                    GLES20.glReadPixels(w * k / 8, h / 2, 1, 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, dot);
+                    dots.append(' ').append(Integer.toHexString(dot.getInt(0) >>> 8));
+                }
+                android.util.Log.i("studio", w + "x" + h + dots + " error " + GLES20.glGetError());
+            }
             EGLExt.eglPresentationTimeANDROID(display, wide, now);
             EGL14.eglSwapBuffers(display, wide);
         }

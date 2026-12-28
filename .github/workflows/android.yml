@@ -107,6 +107,7 @@ jobs:
           - { trial: saves, device: phone, profile: pixel_6 }
           - { trial: host, device: phone, profile: pixel_6 }
           - { trial: host, device: page, profile: pixel_6 }
+          - { trial: host, device: studio, profile: pixel_6 }
           - { trial: tv, device: tv, profile: tv_1080p, target: android-tv, api: 34, arch: x86 }
           - { trial: renew, device: phone, profile: pixel_6 }
           - { trial: renew, device: tv, profile: tv_1080p, target: android-tv, api: 34, arch: x86 }

@@ -34,13 +34,13 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  function keep(whole=false){const n=place();if(!film||film.live||!shown||!(n.length>60))return;kept=Date.now();lib.mark(film.row,whole?n.length:n.t,n.length,film.ep||null);}
  /** Takes the film off. The guests are told only when no other one follows at once. */
  function off(quick=false){
-  keep();begun=0;hls?.destroy();hls=null;deck?.close();deck=null;words('');if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
+  keep();begun=0;hls?.destroy();hls=null;copied?.();deck?.close();deck=null;words('');if(video.srcObject)video.srcObject=null;stream=null;said=null;const had=shown;shown=false;video.hidden=true;video.removeAttribute('src');video.load();net.sync();
   clearTimeout(leaving);if(had)leaving=setTimeout(()=>{if(!shown)say({op:'film',on:false});},quick?0:1800);
  }
  function fail(why){if(closed)return;off();busy=false;error=WHY[why]||WHY.line;changed();}
  /** The player of the app comes first where it can. A film that the page plays is copied for the guests by the page itself, and a phone that also carries a call
   * does not keep up with it: the film stands although all of it is there. */
- const own=()=>shell.native&&!!globalThis.VideoDecoder&&!!globalThis.MediaStreamTrackGenerator&&localStorage.getItem('host-by')!=='page';
+ const by=localStorage.getItem('host-by')||'canvas',own=()=>shell.native&&!!globalThis.VideoDecoder&&!!globalThis.MediaStreamTrackGenerator&&by==='studio';
  /** The player of the app did not begin: the page tries, once for each film. */
  const lost=why=>{if(!film)return;if(film.studio&&!shown&&!film.tried)void share({...film,studio:false,tried:true});else fail(why);};
  async function share(next){
@@ -60,9 +60,19 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
    video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});
   }catch(e){console.warn('share',e);if(mine===turn&&e.message!=='other')lost(e.message);}
  }
+ /** What the guests get is copied from the film picture by picture, on a canvas. The film itself waits for nobody: a phone that is busy copies fewer. */
+ let copied=null;
+ function copy(){
+  const c=document.createElement('canvas'),k=Math.min(1,1280/video.videoWidth,720/video.videoHeight);c.width=Math.round(video.videoWidth*k/2)*2;c.height=Math.round(video.videoHeight*k/2)*2;
+  const ink=c.getContext('2d',{alpha:false}),heard=video.captureStream();for(const t of heard.getVideoTracks())t.stop();let last=0,on=true,ask=0;
+  const draw=()=>{const now=performance.now();if(now-last<30||video.readyState<2)return;last=now;ink.drawImage(video,0,0,c.width,c.height);},next=()=>{ask=video.requestVideoFrameCallback(()=>{if(!on)return;draw();next();});};
+  // No picture is announced while nobody looks at the page.
+  const away=setInterval(()=>{if(document.hidden&&!video.paused)draw();},40);draw();next();
+  copied=()=>{on=false;clearInterval(away);video.cancelVideoFrameCallback(ask);for(const t of s.getTracks())t.stop();copied=null;};const s=new MediaStream([...c.captureStream(30).getVideoTracks(),...heard.getAudioTracks()]);return s;
+ }
  function attach(){
   if(closed||shown||!film||video.srcObject&&!deck||video.readyState<2||!video.videoWidth)return;
-  if(!deck){if(!video.captureStream)return fail('locked');try{stream=video.captureStream();}catch{return fail('locked');}if(!stream.getVideoTracks().length)return;}begun=0;
+  if(!deck){if(!video.captureStream)return fail('locked');try{stream=by==='page'?video.captureStream():copy();}catch{return fail('locked');}if(!stream.getVideoTracks().length)return;}begun=0;
   clearTimeout(leaving);shown=true;busy=false;error='';video.hidden=false;heard=performance.now()+5000;
   say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});void hang();
   if(waiting&&!film.live){held=true;halt();}if(film.rest){film.rest=false;halt();}stood=performance.now();where=-1;clock(true).catch(()=>{});changed();

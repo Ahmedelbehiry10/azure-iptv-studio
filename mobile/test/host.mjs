@@ -7,14 +7,14 @@ import path from 'node:path';
 import {cloudHere} from './cloud.mjs';
 import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
 import {provider} from './provider.mjs';
-const out=process.argv[2]||'host',PAGE=process.argv[3]==='page',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
+const out=process.argv[2]||'host',BY=(process.argv[3]||'phone').replace('phone','canvas'),PAGE=BY==='page',APP='com.ahmedelbehiry.infinitystudio';mkdirSync(out,{recursive:true});
 const ip=Object.values(networkInterfaces()).flat().find(a=>a.family==='IPv4'&&!a.internal&&/^(10\.|192\.168\.)/.test(a.address)).address;
 const chrome=(port,url)=>spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--window-size=1100,700','--remote-debugging-port='+port,'--disable-features=WebRtcHideLocalIpsWithMdns','--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--user-data-dir='+mkdtempSync(path.join(tmpdir(),'page-')),url],{stdio:'ignore'});
 const seller=await provider({folder:mkdtempSync(path.join(tmpdir(),'films-')),host:ip,one:true}),report={},pages=[chrome(9333,'about:blank')];let shots=0,phone,talk,cloud,guest;
 const shot=name=>clear()||writeFileSync(path.join(out,`${++shots}-${name}.png`),adb('exec-out','screencap','-p'));
 const click=q=>phone.run(q=>{const b=document.querySelector(q);if(!b)throw Error('no '+q);b.click();},q),at=s=>until('the page '+s,()=>phone.run(s=>document.body.dataset.s===s,s)),fill=(q,v)=>phone.run((q,v)=>{const i=document.querySelector(q);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));},q,v),tab=k=>click(`.dock button[data-k=${k}]`);
 /** What the guest sees: how far the film is, and how many strong colours are in it. */
-const seen=()=>guest.run(()=>{const v=document.querySelector('video');if(!v?.videoWidth)return null;const c=document.createElement('canvas');c.width=16;c.height=9;const x=c.getContext('2d');x.drawImage(v,0,0,16,9);const d=x.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,size:v.videoWidth+'x'+v.videoHeight,sound:v.srcObject.getAudioTracks().length};});
+const seen=()=>guest.run(()=>{const v=document.querySelector('video');if(!v?.videoWidth)return null;const c=document.createElement('canvas');c.width=16;c.height=9;const x=c.getContext('2d');x.drawImage(v,0,0,16,9);const d=x.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,frames:v.getVideoPlaybackQuality().totalVideoFrames,size:v.videoWidth+'x'+v.videoHeight,sound:v.srcObject.getAudioTracks().length};});
 /** Runs in the page of the phone: keeps every step of the film that holds the page for long, and every time the page stood still. */
 const watchSteps=()=>{
  const slow=globalThis.__slow=[],t0=performance.now(),keep=(what,from)=>{const ms=Math.round(performance.now()-from);if(ms>400&&slow.length<80)slow.push({at:Math.round((from-t0)/1000),ms,what});};
@@ -27,8 +27,8 @@ const listen=()=>{const v=document.querySelector('#film video'),t0=performance.n
 /** One thing that is done to the film: how long until it is seen on the phone, and at the guest. */
 const did=async(what,act,runs,ms=40000)=>{
  const from=Date.now(),r={what};report.steps.push(r);await phone.run(act).catch(e=>{r.act=e.message;});
- const look=()=>phone.run(()=>{const v=document.querySelector('#film video');return {t:v.currentTime,paused:document.querySelector('.s-room .play').dataset.is!=='true',frames:v.getVideoPlaybackQuality().totalVideoFrames,vol:+v.volume.toFixed(2)};});
- try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}await sleep(1500);const s=await look();r.vol=s.vol;if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
+ const look=()=>phone.run(()=>{const v=document.querySelector('#film video');const c=globalThis.__see??=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d',{willReadFrequently:true});c.drawImage(v,0,0,16,9);const d=c.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,paused:document.querySelector('.s-room .play').dataset.is!=='true',frames:v.getVideoPlaybackQuality().totalVideoFrames,vol:+v.volume.toFixed(2)};});
+ try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}const s0=await look(),g0=runs&&await seen(),at0=Date.now();await sleep(3000);const s=await look();r.vol=s.vol;r.colours=s.colours;if(runs){const g=await seen(),ms=Date.now()-at0;r.fps=+((s.frames-s0.frames)*1000/ms).toFixed(1);r.ran=+(s.t-s0.t).toFixed(1);r.guestFps=+((g.frames-g0.frames)*1000/ms).toFixed(1);r.guestColours=g.colours;}if(s.colours<50)r.wrong='nothing to see';if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
 };
 const key=l=>`[...document.querySelectorAll('.s-room .keys .round')].find(b=>b.getAttribute('aria-label').startsWith('${l}')).click()`;
 const evening=async of=>{
@@ -50,7 +50,9 @@ try{
  adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
  adb('logcat','-c');talk=spawn('adb',['logcat','-v','time'],{stdio:['ignore','pipe','ignore']});talk.stdout.pipe(createWriteStream(path.join(out,'log.txt')));
  adb('shell','am','start','-W','-n',APP+'/.MainActivity');const pid=(await until('the app',()=>adb('shell','pidof',APP).toString().trim())).split(' ')[0];adb('forward','tcp:9334','localabstract:webview_devtools_remote_'+pid);phone=await pageOf(9334);await at('home');await until('the first page',()=>phone.run(()=>!!document.querySelector('.s-home .way')));await sleep(2000);
- await phone.run(watchSteps);if(PAGE)await phone.run(()=>localStorage.setItem('host-by','page'));await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
+ await phone.run(watchSteps);await phone.run(by=>localStorage.setItem('host-by',by),BY);
+ // What comes out of the decoder of the page, before anything shows it.
+ if(BY==='studio')await phone.run(()=>{const Own=VideoDecoder;let n=0;globalThis.__eyes=[];globalThis.VideoDecoder=class extends Own{constructor(o){super({...o,output:f=>{if(++n%60===20){const c=new OffscreenCanvas(16,9),x=c.getContext('2d');x.drawImage(f,0,0,16,9);globalThis.__eyes.push([n,f.format,f.codedWidth,...x.getImageData(0,0,16,9).data.filter((_,k)=>k%64===4)]);}o.output(f);}});}};});await click('.s-home .way');await at('join');await fill('.s-join input[type=url]',`${seller.url}/get.php?username=test&password=test&type=m3u_plus`);await click('.s-join .main');await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),60000);
  await tab('empty');await at('empty');await sleep(2500);shot('evening');await click('.s-empty [aria-label="خادم السهرة"]');await at('server');
  await fill('.s-server input[type=url]',cloud.url);await fill('.s-server input[type=password]','a'.repeat(64));await click('.s-server .main');report.refused=await until('the answer to a wrong key',()=>phone.run(()=>/غير صحيح/.test(document.querySelector('#note').textContent)&&document.querySelector('#note').textContent));
  await fill('.s-server input[type=password]',cloud.key);await click('.s-server .main');report.server=await until('the server',()=>phone.run(()=>document.querySelector('.s-server .state.is-good')?.textContent));await sleep(2500);shot('server');
@@ -66,9 +68,9 @@ try{
  await guest.run(()=>{const i=document.querySelector('input');i.value='ليلى';i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit();});await until('the guest at the door',()=>phone.run(()=>/ليلى/.test(document.querySelector('.s-room .ask')?.textContent||'')));await sleep(800);shot('door');await click('.s-room .ask button:not(.no)');
  report.guest=await moves('the film at the guest');shot('together');report.steps=[];await phone.run(listen);
  // What runs in the page while the film is stopped and moved, and what held it.
- const names=PAGE?'page':'studio';
+ const names=BY;
  await phone.ask('Profiler.enable');await phone.ask('Profiler.setSamplingInterval',{interval:20000});await phone.ask('Profiler.start');
- report.by=await phone.run(()=>document.querySelector('#film video').srcObject?'studio':'page');if(report.by!==names)throw Error('played by '+report.by);
+ report.by=await phone.run(()=>!!document.querySelector('#film video').srcObject);if(report.by!==(BY==='studio'))throw Error('played by '+report.by);
  // The film of the trial is short: it goes back before it could end.
  const early=()=>phone.run(()=>{const s=document.querySelector('.s-room input[type=range]');s.value=60;s.dispatchEvent(new Event('change',{bubbles:true}));}).then(()=>sleep(2500));
  await evening(names);await early();await talks(names);await early();await talks(names,true);shot('talk');
@@ -86,5 +88,6 @@ try{
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));await click('.s-room .bar .round');await sleep(700);await click('.sheet .is-bad');await at('empty');report.over=await until('the end at the guest',()=>guest.run(()=>/انتهت|قفل|خلصت/.test(document.body.textContent)));
  report.problems=[...phone.problems,...guest.problems];if(report.problems.length||report.kept||!report.code||report.guest.moved<1||report.guestChannel.moved<1||!report.guest.sound)throw Error('not right');report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');report.page=await phone.run(()=>document.body.dataset.s+' '+document.querySelector('#note').textContent);report.problems=phone.problems;}catch{}}
+report.eyes=await phone?.run(()=>globalThis.__eyes).catch(()=>null);
 report.slow=await phone?.run(()=>globalThis.__slow).catch(e=>e.message);
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();cloud?.close();for(const p of pages)p.kill();seller.close();setTimeout(()=>process.exit(),500);

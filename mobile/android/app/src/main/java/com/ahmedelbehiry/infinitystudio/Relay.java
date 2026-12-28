@@ -134,6 +134,13 @@ final class Relay {
             try {
                 line = Net.open(way, trusted, ask, 15000);
                 int status = line.getResponseCode();
+                // The same film may have been open a moment ago, and a server of one line still counts that.
+                for (int k = 1; !live && k < 5 && Net.busy(status); k++) {
+                    line.disconnect();
+                    android.os.SystemClock.sleep(500L * k);
+                    line = Net.open(way, trusted, ask, 15000);
+                    status = line.getResponseCode();
+                }
                 if (status != 200 && status != 206) {
                     last = new IOException(status == 404 || status == 410 ? "gone" : status == 401 || status == 403 || status == 429 || status == 456 || status == 458 ? "refused" : "server");
                     continue;
