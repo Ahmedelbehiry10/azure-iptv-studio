@@ -93,7 +93,7 @@ function cleanFileName(name, fallback = 'Infinity-video.mp4') {
 // opening its window and a second library engine on the same data.
 if (!app.requestSingleInstanceLock({ exe: process.execPath })) { app.exit(0); process.exit(0); }
 settleData();
-app.on('second-instance', (_e,argv,_dir,other) => {if(argv.includes(matchTask.FLAG)){void tellMatches({fresh:true});return;}if(matchOnly&&!window){if(!argv.includes(background.FLAG)&&!argv.includes('--renewal-reminder'))openFully(matchTask.wanted(argv));return;}if(indexOnly&&!argv.includes('--renewal-reminder')){if(!argv.includes(background.FLAG))leaveBackground(other?.exe);return;}if(argv.includes('--renewal-reminder')){notifyRenewals().catch(()=>{});return;} if (window) { const id=matchTask.wanted(argv); if (id) return showMatch(id); window.show(); window.focus(); } });
+app.on('second-instance', (_e,argv,_dir,other) => {const link=matchTask.linkIn(argv);if(link){showLink(link,other?.exe);return;}if(argv.includes(matchTask.FLAG)){void tellMatches({fresh:true});return;}if(matchOnly&&!window){if(!argv.includes(background.FLAG)&&!argv.includes('--renewal-reminder'))openFully(matchTask.wanted(argv));return;}if(indexOnly&&!argv.includes('--renewal-reminder')){if(!argv.includes(background.FLAG))leaveBackground(other?.exe);return;}if(argv.includes('--renewal-reminder')){notifyRenewals().catch(()=>{});return;} if (window) { const id=matchTask.wanted(argv); if (id) return showMatch(id); window.show(); window.focus(); } });
 
 function assertSender(event) {
   const frame = event.senderFrame?.url || '';
@@ -147,7 +147,7 @@ ipcMain.handle('azure:keepIndexing', async (event, on) => {
 /** The app was opened while its windowless run was working: close that one, then start normally. */
 function leaveBackground(exe, match = '') {
   if (reopen) return;
-  reopen = { args: [...background.plainArgs(process.argv), ...(match ? [matchTask.OPEN + match] : [])], ...(exe && path.isAbsolute(exe) && fsSync.existsSync(exe) ? { execPath: exe } : {}) };
+  reopen = { args: [...background.plainArgs(process.argv), ...(match ? [matchTask.OPEN + match] : []), ...(linkToOpen ? [linkToOpen] : [])], ...(exe && path.isAbsolute(exe) && fsSync.existsSync(exe) ? { execPath: exe } : {}) };
   app.quit();
 }
 async function indexAfterClose() {
@@ -219,7 +219,15 @@ async function readSettings() {
 }
 // Internal Windows download manager: save locally without external downloader integration.
 // --- matches: told while the app is open, and by a short run without a window while it is closed
-let telling = null, matchToOpen = matchTask.wanted(process.argv);
+let telling = null, matchToOpen = matchTask.wanted(process.argv), linkToOpen = matchTask.linkIn(process.argv);
+/** A friend sent a link of a film: the window comes forward with it, and an app that is closed starts with it. */
+function showLink(link, exe) {
+  if (!window) { linkToOpen = link; return leaveBackground(exe); }
+  if (window.isMinimized()) window.restore(); window.show(); window.focus();
+  // A page that is still being read asks for the link itself.
+  if (window.webContents.isLoading()) linkToOpen = link; else window.webContents.send('azure:openLink', link);
+}
+ipcMain.handle('azure:link', event => { assertSender(event); const link = linkToOpen; linkToOpen = ''; return link; });
 /** The windowless run ends and the app starts in the ordinary way. */
 const openFully = (match = '') => leaveBackground(undefined, match);
 function showMatch(id) {
@@ -549,7 +557,7 @@ async function createWindow() {
     window.on('closed', () => { partyConsentUntil=0;cancelVoice();window = null; });
   } finally { openingWindow = false; }
 }
-app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{backendApi?.matchNews.renew().then(()=>tellMatches()).catch(()=>{});},8000)); if(indexOnly)return indexAfterClose(); if(matchOnly)return matchesWhileClosed(); if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}await readSettings();
+app.whenReady().then(async () => { powerMonitor.on('resume',()=>setTimeout(()=>{backendApi?.matchNews.renew().then(()=>tellMatches()).catch(()=>{});},8000)); if(indexOnly)return indexAfterClose(); if(matchOnly)return matchesWhileClosed(); if(reminderOnly){backendApi=await import('../server.mjs');await backendApi.initStore();await backendApi.refreshSubscriptions();await notifyRenewals();setTimeout(()=>{if(!window)app.quit();},15000);return;}if(app.isPackaged)app.setAsDefaultProtocolClient(matchTask.SCHEME);await readSettings();
   // Created before the window, so the page's first question about updates gets an answer.
   updater = new Updater({ send: state => { if (window && !window.isDestroyed()) window.webContents.send('azure:updateState', state); }, quit: () => app.quit(), again: background.FLAG });
   await createWindow();

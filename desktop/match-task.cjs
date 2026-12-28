@@ -28,4 +28,6 @@ function sync({ dir, exe, times, run = schtasks }) {
   });
 }
 const wanted = argv => argv.find(a => a.startsWith(OPEN))?.slice(OPEN.length) || '';
-module.exports = { FLAG, OPEN, sync, taskXml, nameOf, wanted, mine: a => a === FLAG || a.startsWith(OPEN) };
+/** A shared link of a film or a show, as Windows hands it to the app. */
+const SCHEME = 'infinity-studio', isLink = a => a.length < 4000 && a.toLowerCase().startsWith(SCHEME + '://open'), linkIn = argv => argv.find(isLink) || '';
+module.exports = { FLAG, OPEN, SCHEME, sync, taskXml, nameOf, wanted, linkIn, mine: a => a === FLAG || a.startsWith(OPEN) || isLink(a) };

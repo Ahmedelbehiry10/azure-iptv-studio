@@ -3009,6 +3009,19 @@ function syncWindowFocus(){
   $('.app-shell').inert=document.documentElement.classList.contains('party-theatre')||['#profileModal','#detailsModal'].some(selector=>!$(selector).classList.contains('hidden'))||(!document.body.classList.contains('mini-playback')&&!$('#playerModal').classList.contains('hidden'));
 }
 window.novaDesktop?.openSubscriptions?.(()=>openProfiles());
+/** The film of a link that a friend sent, in a subscription of this person. What is not found there is left in the search. */
+let sentLink=0;
+async function openSent(link){
+  let w=null;try{w=unpack(new URL(link).searchParams.get('link'));}catch{}if(!w)return;const mine=++sentLink;
+  for(let k=0;k<30&&!app.profiles.length;k++)await new Promise(done=>setTimeout(done,500));if(mine!==sentLink)return;if(!app.profiles.length)return openProfiles();
+  const name=normalizeSearchText(w.name),year=r=>Number(r.year||/(?:19|20)\d{2}/.exec(String(r.name||''))?.[0])||0;
+  for(const p of [...app.profiles].sort((a,b)=>Number(b.id===app.activeProfile)-Number(a.id===app.activeProfile))){
+    const rows=(await request(makeUrl('/api/search/media',{profile:p.id,type:w.type,q:w.name})).catch(()=>[])).filter(r=>normalizeSearchText(r.name).includes(name)&&(!w.year||!year(r)||year(r)===w.year)),row=rows.find(r=>normalizeSearchText(r.name)===name)||rows[0];
+    if(mine!==sentLink)return;if(row)return openWorkSource({...row,profile:p.id,type:w.type});
+  }
+  if(!$('#detailsModal').classList.contains('hidden'))closeDetails(true);$('#searchInput').value=w.name;await showGlobalResults();toast(label('لم نجد هذا العمل باسمه في اشتراكك'));
+}
+window.novaDesktop?.onOpenLink?.(link=>void openSent(link));setTimeout(()=>window.novaDesktop?.link?.().then(link=>{if(link)void openSent(link);}).catch(()=>{}),1500);
 function openProfiles(){
   const focus=document.activeElement;
   profileReturnTo=focus;

@@ -24,7 +24,8 @@ export function makeMedia(folder,art=''){
  }
  return n=>own.length?own[n%own.length]:at(`p${n%24}.jpg`);
 }
-export async function provider({folder,art='',host='127.0.0.1',many=0,known={}}){
+export async function provider({folder,art='',host='127.0.0.1',many=0,known={},one=false}){
+ let lines=0,freed=0;
  // Titles that the internet knows, with nothing told about them, and a show that gets one more episode.
  let more=0;const told=(list,at)=>(list||[]).map((name,k)=>[at+k,name]),bare=id=>id>=700&&id<900;
  const poster=makeMedia(folder,art);let base='';const seen={},b64=s=>Buffer.from(s).toString('base64'),pic=n=>`${base}/art/${n}.jpg`,now=Math.floor(Date.now()/1000);
@@ -32,7 +33,10 @@ export async function provider({folder,art='',host='127.0.0.1',many=0,known={}})
  const eps=s=>Array.from({length:s===1?8:6},(_,k)=>({id:String(s*1000+k),title:`حكاية شارع - S0${s}E0${k+1} - ${['البداية','الجار الجديد','رسالة','ليلة طويلة','المفتاح','وش تاني','الرجوع','الحقيقة'][k]}`,episode_num:k+1,season:s,container_extension:'mp4',info:{duration_secs:2700,movie_image:pic(k+3)}}));
  const server=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://x'),a=u.searchParams.get('action')||'';seen[a||u.pathname]=(seen[a||u.pathname]||0)+1;const send=(v,s=200)=>{res.writeHead(s,{'Content-Type':'application/json'});res.end(JSON.stringify(v));};
-  const file=(name,type)=>{const size=statSync(name).size,r=/bytes=(\d+)-(\d*)/.exec(req.headers.range||''),from=r?+r[1]:0,to=r&&r[2]?+r[2]:size-1;res.writeHead(r?206:200,{'Content-Type':type,'Content-Length':to-from+1,'Accept-Ranges':'bytes',...(r?{'Content-Range':`bytes ${from}-${to}/${size}`}:{})});const s=createReadStream(name,{start:from,end:to});s.on('error',()=>res.destroy());res.on('close',()=>s.destroy());s.pipe(res);};
+  const file=(name,type)=>{
+   // A subscription of one line: a film that is open already is refused, also for a moment after it was shut.
+   if(one&&/film\.\w+$/.test(name)){if(lines||Date.now()-freed<900){res.writeHead(458);return res.end();}lines++;res.on('close',()=>{lines--;freed=Date.now();});}
+   const size=statSync(name).size,r=/bytes=(\d+)-(\d*)/.exec(req.headers.range||''),from=r?+r[1]:0,to=r&&r[2]?+r[2]:size-1;res.writeHead(r?206:200,{'Content-Type':type,'Content-Length':to-from+1,'Accept-Ranges':'bytes',...(r?{'Content-Range':`bytes ${from}-${to}/${size}`}:{})});const s=createReadStream(name,{start:from,end:to});s.on('error',()=>res.destroy());res.on('close',()=>s.destroy());s.pipe(res);};
   if(u.pathname==='/player_api.php'){
    if(u.searchParams.get('username')!=='test'||u.searchParams.get('password')!=='test')return send({user_info:{auth:0}});
    const cats=n=>n.map((x,k)=>({category_id:String(k+1),category_name:x,parent_id:0}));

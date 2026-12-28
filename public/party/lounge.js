@@ -31,13 +31,17 @@ export function faceSpots(rows,width,size=34,gap=6){
 }
 const initial=name=>Array.from(String(name).trim())[0]?.toUpperCase()||'؟';
 
+/** For a phone without the app: where it is, and that the page works as well. */
+function door(){const get=document.createElement('a'),or=document.createElement('span');get.className='seat-get';get.textContent='تنزيل التطبيق';get.href='https://github.com/Ahmedelbehiry10/azure-iptv-studio/releases/download/tv/Infinity_Phone.apk';or.textContent=' أو تابع من هذه الصفحة';return [get,or];}
 /** On an Android phone the page of the invitation can hand it to the app. The app reads the link again by its own rules. */
-export function appDoor(form,invite,{agent=navigator.userAgent,origin=location.origin}={}){
+export function appDoor(form,invite,{agent=navigator.userAgent,origin=location.origin,go=url=>{location.href=url;}}={}){
  const home=/^[0-9a-f]{48}$/.test(invite)&&origin.startsWith('http://'),wide=/^[0-9a-f]{64}$/.test(invite);
  if(!/Android/.test(agent)||!home&&!wide)return null;
- const a=document.createElement('a'),p=document.createElement('p');a.className='seat-app';a.textContent='فتح في تطبيق Infinity Studio';a.href='infinity-studio://open?link='+encodeURIComponent(origin+'/#'+invite);p.className='seat-word';p.hidden=true;p.setAttribute('role','status');p.textContent='إذا لم يكن التطبيق مثبتا، فتابع من هنا';
+ const a=document.createElement('a'),p=document.createElement('p');a.className='seat-app';a.textContent='فتح في تطبيق Infinity Studio';a.href='infinity-studio://open?link='+encodeURIComponent(origin+'/#'+invite);p.className='seat-word';p.hidden=true;p.setAttribute('role','status');p.append(...door());
  // Nothing tells a page that an app is missing, but a phone that opened one hides the page.
- a.onclick=()=>setTimeout(()=>{if(!document.hidden)p.hidden=false;},1600);form.append(a,p);return a;
+ const wait=()=>setTimeout(()=>{if(globalThis.document?.hidden===false)p.hidden=false;},1600);a.onclick=wait;form.append(a,p);
+ // The first time the page goes to the app by itself. Whoever comes back to the page wants the page.
+ try{const key='app:'+invite.slice(0,12);if(!sessionStorage.getItem(key)){sessionStorage.setItem(key,'1');setTimeout(()=>{go(a.href);wait();},60);}}catch{}return a;
 }
 /** How long a message takes over the film: long enough to be read while it is wholly in sight, and never a crawl. */
 export const crossTime=(length,width)=>Math.round(Math.min(15000,Math.max(6500,5200+length*62)*Math.min(1.25,Math.max(.9,width/1440))));

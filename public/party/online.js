@@ -1,15 +1,16 @@
 import {description,preferCard,STUN} from './rtc.js';
 import {wire} from './wire.js';
 const RATE={high:[6000000,1],mid:[3500000,1],low:[1200000,2]};
-/** The host's side of a room on the internet. The film goes up once, whatever the number of guests. `open` opens the room and gives its address. */
-export function onlineParty({open,film,video,level='high',failed,notice}){
+/** The host's side of a room on the internet. The film goes up once, whatever the number of guests. `open` opens the room and gives its address.
+ * A film that is `steady` gives its picture also while it stands, so nothing has to be taken from it. */
+export function onlineParty({open,film,steady=()=>false,video,level='high',failed,notice}){
  let line,pc=null,lines=[],closed=false,busy=false,tries=0,counted=0,alone=0,heard=null,source=null,paint,drawn='';
  // A track that is silent for half a minute is dropped on the way, so a paused film goes on as a still picture, and the sound as silence.
  const still=document.createElement('canvas');still.width=1280;still.height=720;const ink=still.getContext('2d');ink.fillRect(0,0,1280,720);const picture=still.captureStream(4).getVideoTracks()[0];
  const sound=new AudioContext(),out=sound.createMediaStreamDestination();sound.resume().catch(()=>{});
  const live=(s,kind)=>s?.getTracks().find(t=>t.kind===kind&&t.readyState==='live')||null;
  function sync(){
-  if(closed)return;const s=film(),track=live(s,'video'),moving=track&&!video.paused&&!video.ended,want=moving?track:picture;
+  if(closed)return;const s=film(),track=live(s,'video'),moving=track&&(steady()||!video.paused&&!video.ended),want=moving?track:picture;
   if(moving){track.contentHint='motion';drawn='';}
   else{
    const at=track&&video.videoWidth&&video.readyState>1?video.currentTime+' '+video.videoWidth:'';

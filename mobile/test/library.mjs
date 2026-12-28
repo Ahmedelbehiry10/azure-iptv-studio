@@ -32,7 +32,9 @@ try{
  await click('.s-title .main');report.film=await runs('the film',2);const f=shot('film');report.seen=colours(f);
  // The screen stays lit while the film runs, and may sleep when it is paused.
  {const lit=()=>{const h=held();report.screen[1]=h;return h.lit;},hold=cmd=>phone.run(async cmd=>{const {shell}=await import('./shell.js');shell.film(cmd);},cmd);
-  await until('the screen that stays lit',lit,8000);await hold('pause');await until('the screen that may sleep',()=>!lit(),8000);await hold('play');await until('the screen lit again',lit,8000);report.lit=true;}
+  // Android keeps the screen lit for as long as a debugger is on the page, so what is measured is a page left alone.
+  const alone=async(cmd,want,what)=>{await hold(cmd);const from=phone;from.close();try{await until(what,()=>lit()===want,12000);await sleep(2500);if(lit()!==want)throw Error('not for long: '+what);}finally{phone=await pageOf(9334);phone.problems.push(...from.problems);}};
+  await alone('pause',false,'the screen that may sleep');await alone('play',true,'the screen that stays lit');report.lit=true;}
  await phone.run(()=>document.querySelector('.s-watch [aria-label="الصوت والترجمة"]').click());report.tracks=await until('the languages',()=>phone.run(()=>{const g=[...document.querySelectorAll('.pick-list')].map(g=>g.querySelectorAll('.row').length);return g.length>1&&g;}));
  await phone.run(()=>[...document.querySelectorAll('.pick-list')].at(-1).querySelectorAll('.row')[1].click());await sleep(1200);shot('languages');
  // The second language of the film has Dolby sound, which this phone cannot decode by itself.

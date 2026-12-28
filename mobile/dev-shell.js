@@ -7,7 +7,7 @@ if(!globalThis.InfinityShell){
  for(const e of ['play','pause','playing','waiting','ended','error','loadedmetadata','seeked'])video.addEventListener(e,state);
  const kept=[];let coming=0;const bring=()=>{tell('saves',kept);clearInterval(coming);coming=setInterval(()=>{const s=kept.find(s=>s.state==='run')||kept.find(s=>s.state==='wait');if(!s)return clearInterval(coming);s.state='run';s.speed=9e6;s.got=Math.min(s.size,s.got+s.size/12);if(s.got>=s.size){s.state='done';s.speed=0;}tell('saves',kept);},400);};
  const local={
-  ready:()=>({link:'',small:true}),
+  ready:()=>({link:new URLSearchParams(location.search).get('link')||'',small:true}),
   async play(m){token='';live=!!m.live;video.loop=live;const r=await (await fetch('/__shell',{method:'POST',body:JSON.stringify(m)})).json();if(r.error)return r;token=m.token;video.src='/__film?u='+encodeURIComponent(r.address);video.style.display='block';video.currentTime=m.at||0;video.play().catch(()=>{video.muted=true;video.play().catch(()=>{});});clearInterval(beat);beat=setInterval(state,500);
    setTimeout(()=>tell('tracks',{token,audio:[{k:'1:0',lang:'العربية',name:'',codec:'mp4a-latm',ch:2,h:0,on:true,can:true},{k:'2:0',lang:'الإنجليزية',name:'',codec:'ac3',ch:6,h:0,on:false,can:true}],text:[{k:'3:0',lang:'العربية',name:'',codec:'x-subrip',ch:0,h:0,on:false,can:true}],video:[{k:'0:0',lang:'',name:'',codec:'avc',ch:0,h:1080,on:true,can:true}]}),600);return {};},
   film(m){if(m.cmd==='play')video.play();if(m.cmd==='pause')video.pause();if(m.cmd==='seek')video.currentTime=m.t;if(m.cmd==='duck')video.volume=m.on?.18:1;if(m.cmd==='speed')video.playbackRate=m.v;if(m.cmd==='fit')video.style.objectFit=m.fill?'fill':'contain';state();return {};},

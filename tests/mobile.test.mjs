@@ -55,9 +55,9 @@ test('the shell opens one origin, keeps its key out of the repository and speaks
  assert.doesNotMatch(file('mobile/android/app/build.gradle'),/storePassword = '/);
 });
 test('the page of an invitation offers the app on an Android phone, with a link that the app takes',()=>{
- const made=[],document={createElement:()=>({setAttribute(){}})},form={append:(...x)=>made.push(...x)},old=globalThis.document;globalThis.document=document;
+ const made=[],document={createElement:()=>({setAttribute(){},append(){}})},form={append:(...x)=>made.push(...x)},old=globalThis.document;globalThis.document=Object.assign(document,{hidden:true});
  try{
-  const agent='Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140',go=(token,origin,who=agent)=>appDoor(form,token,{agent:who,origin});
+  const agent='Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/140',go=(token,origin,who=agent)=>appDoor(form,token,{agent:who,origin,go(){}});
   for(const link of [home,wide]){const {origin,hash}=new URL(link),a=go(hash.slice(1),origin);assert.ok(a.href.startsWith('infinity-studio://open?link='));assert.equal(read(new URL(a.href).searchParams.get('link')).link,link);}
   assert.equal(go('a1'.repeat(24),'http://192.168.1.7:51234','Mozilla/5.0 (iPhone)'),null);assert.equal(go('a1'.repeat(24),'https://192.168.1.7:51235'),null);assert.equal(go('"><img>','http://192.168.1.7:51234'),null);
  }finally{globalThis.document=old;}

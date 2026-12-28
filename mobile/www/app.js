@@ -325,7 +325,7 @@ const air=document.querySelector('#aura').getContext('2d');let breathed=0,still=
  // No frame is asked for where this light is not seen: it would keep the whole page awake.
  if(onTv)return;if(document.hidden||!['seat','room','fill','invite'].includes(now))return void setTimeout(()=>breathe(performance.now()),300);
  requestAnimationFrame(breathe);if(at-breathed<100)return;breathed=at;
- if(!boss&&!video.hidden&&video.videoWidth){if(video.paused)return;air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;return;}
+ if(!boss&&!video.hidden&&video.videoWidth){if(video.paused)return;const from=performance.now();air.globalAlpha=.28;air.drawImage(video,0,0,32,18);still=null;breathed+=Math.min(20000,(performance.now()-from)*40);return;}
  const key=html.style.getPropertyValue('--art')+html.dataset.look;if(still===key)return;still=key;const m=/url\(["']?(.+?)["']?\)/.exec(getComputedStyle([...film.querySelectorAll('i')].at(-1)).backgroundImage);if(!m)return;const i=new Image();i.onload=()=>{air.globalAlpha=1;air.drawImage(i,0,0,32,18);};i.src=m[1];
 })();
 const turned=()=>{place();if(floats)return;if(now==='fill'&&wideScreen())go('room');if(document.activeElement?.tagName!=='INPUT')edges();};addEventListener('resize',turned);

@@ -17,14 +17,15 @@ let maker=null;
 const parts=()=>maker??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='party/hls.js';s.onload=()=>ok(globalThis.Hls);s.onerror=()=>{maker=null;no(Error('format'));};document.head.append(s);});
 
 export async function hostRoom({video,name,look,wait=false,level='mid',door='ask',changed,over,words=()=>{}}){
- let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0;
- const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
+ let film=null,stream=null,shown=false,busy=false,error='',turn=0,hls=null,closed=false,social=null,members=[],timer,misses=0,said=null,waiting=wait,held=false,onBreak=false,again=false,answered=0,stay=0,stayed=0,leaving,kept=0,heard=0,deck=null,begun=0,queue=[],settled=0,saves=0,saved=0,stood=0,where=-1;
+ const net=onlineParty({open:()=>shell.cloud('open'),film:()=>shown?stream:null,steady:()=>!!deck,video,level,failed:end,notice:note}),{owner,url}=await net.api('create');
  const act=data=>net.api('social',owner,{data}),say=data=>act(data).catch(()=>{});
  function end(text){if(closed)return;close(false);over(text);}
 
  /* ---- the film ---- */
  const place=()=>deck?{t:shown?deck.t:0,length:shown&&!film?.live?deck.state.length:0,playing:shown&&deck.state.playing}:{t:shown?video.currentTime||0:0,length:shown&&!film?.live&&Number.isFinite(video.duration)?video.duration:0,playing:shown&&!video.paused&&!video.ended&&video.readyState>2};
- const halt=()=>{if(deck)deck.pause();video.pause();},going=()=>{if(deck)deck.play();return video.play().catch(()=>{});};
+ // The player of the app stops and goes on by itself. The page then shows what comes, and its own player is left alone.
+ const halt=()=>{if(deck)deck.pause();else video.pause();},going=()=>{if(deck)deck.play();return deck&&!video.paused?undefined:video.play().catch(()=>{});};
  async function clock(now=false){
   if(!shown)return;const n=place(),at=performance.now(),due=said&&(said.playing?said.t+(at-said.at)/1000:said.t);
   if(!now&&said&&said.playing===n.playing&&said.length===Math.round(n.length)&&Math.abs(due-n.t)<1.5&&at-said.at<15000)return;
@@ -41,7 +42,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   const mine=++turn;off();film=next;busy=true;error='';changed();const x=next.ep||next.row,what={account:lib.now.id,type:next.row.k,i:x.i,e:next.ep?x.x||'':x.e||'',u:x.u||'',ua:x.ua||'',rf:x.rf||'',live:!!next.live};
   try{
    if(next.studio){
-    let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn)fail(e);}});
+    let d=null;d=await studio({...what,at:next.at||0},{changed:e=>{if(!d||deck!==d)return;if(e==='ended')ended();else if(e==='tracks')changed('tracks');else if(e==='words')words(d.words);else{if(d.state.playing&&video.paused&&!onBreak&&!held)video.play().catch(()=>{});clock().catch(()=>{});}},failed:e=>{if(mine===turn&&!(e!=='format'&&rescue()))fail(e);}});
     if(mine!==turn||closed)return d.close();deck=d;stream=d.stream;begun=performance.now();video.removeAttribute('crossorigin');video.srcObject=d.stream;video.muted=false;await video.play().catch(e=>{if(mine===turn&&e.name==='NotAllowedError')note('المس زر التشغيل لبدء الفيلم');});return;
    }
    const {url:from,mime}=await shell.shareFilm(what);if(mine!==turn||closed)return;begun=performance.now();
@@ -59,13 +60,22 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   if(!deck){if(!video.captureStream)return fail('locked');try{stream=video.captureStream();}catch{return fail('locked');}if(!stream.getVideoTracks().length)return;}begun=0;
   clearTimeout(leaving);shown=true;busy=false;error='';video.hidden=false;heard=performance.now()+5000;
   say({op:'title',title:film.row.t.slice(0,80),sub:film.ep?`الموسم ${film.ep.s}، الحلقة ${film.ep.e}`:film.live?'بث مباشر':film.row.y||''});say({op:'film',on:true});void hang();
-  if(waiting&&!film.live){held=true;halt();}clock(true).catch(()=>{});changed();
+  if(waiting&&!film.live){held=true;halt();}if(film.rest){film.rest=false;halt();}stood=performance.now();where=-1;clock(true).catch(()=>{});changed();
  }
  /** The picture of the invitation is the poster. Taking one out of the film that plays can hold the whole page of a phone for half a minute. */
  async function hang(){const own=film;if(!own||own.live||!own.row.l)return;const file=(await drawn(pic(own.row.l,720),720).catch(()=>'')).split(',')[1];if(file&&film===own&&!closed)say({op:'art',file});}
  const run=on=>{if(!shown)return;stay=0;if(on)going();else halt();},seek=t=>{if(!shown||film.live)return;const n=place();if(!n.length)return;t=Math.max(0,Math.min(n.length-1,t));if(deck)deck.seek(t);else video.currentTime=t;};
  /** The page could not take the film apart: the player of the app tries, once for each film. */
  const other=why=>{if(!film)return;if(!film.studio&&shell.native&&globalThis.VideoDecoder){const n=place();share({...film,studio:true,at:film.live?0:n.t||film.at||0});}else fail(why);};
+ /** A film that broke off or stands still for no reason is opened again where it was, a few times and not for ever. */
+ function rescue(){
+  if(!film||!shown||closed)return false;const now=performance.now();if(now-saved>90000)saves=0;if(saves>2)return false;saves++;saved=now;
+  const at=deck?deck.state.t:video.currentTime,rest=deck?!deck.state.want:video.paused&&!video.error;console.warn('opened again at',Math.round(at));void share({...film,rest,at:film.live?0:at||film.at||0});return true;
+ }
+ function watch(){
+  const now=performance.now(),t=deck?deck.state.t:video.currentTime,wants=shown&&!onBreak&&!held&&(deck?deck.state.want&&!deck.state.ended:!video.paused&&!video.ended);
+  if(!wants||t!==where){where=t;stood=now;}else if(now-stood>20000){stood=now;rescue();}
+ }
  /* ---- what comes after this film ---- */
  const told=()=>{say({op:'queue',items:queue.map(x=>({t:titleOf(x).slice(0,100)}))});changed('queue');};
  /** The rest of a show that came from the line is played first. Otherwise the line goes before the next episode. */
@@ -82,7 +92,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
   // Back to where a friend stopped, and on again when they are there.
   if(what==='wait'){const p=social?.people.find(p=>p.number===who);if(p?.late){seek(p.late.from);halt();stay=who;stayed=performance.now();}}
  }
- const moved=()=>{if(video.srcObject&&!deck)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);after();},broke=()=>{if(film&&video.error&&video.getAttribute('src')){if(video.error.code===2)fail('line');else other('format');}},ruled=()=>{attach();if(onBreak||held)halt();};
+ const moved=()=>{if(video.srcObject&&!deck)return;clock(true).catch(()=>{});},ended=()=>{if(!shown)return;keep(true);after();},broke=()=>{if(film&&video.error&&video.getAttribute('src')){if(video.error.code===2){if(!rescue())fail('line');}else other('format');}},ruled=()=>{attach();if(onBreak||held)halt();};
  const EARS=[['playing',ruled],['loadeddata',ruled],['play',ruled],['pause',moved],['playing',moved],['seeked',moved],['ended',ended],['error',broke]];for(const [e,f] of EARS)video.addEventListener(e,f);
 
  /* ---- the pulse of the room ---- */
@@ -95,7 +105,7 @@ export async function hostRoom({video,name,look,wait=false,level='mid',door='ask
  }
  async function beat(){
   try{
-   await clock();
+   await clock();watch();
    // Nothing to see after a while: a picture that the page has no eyes for, or a server that says nothing.
    if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))deck?fail('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
    if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&(!stream.getAudioTracks().length||video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('جار تجهيز صوت الفيلم');other('format');}else note('نوع الصوت في هذه النسخة غير مدعوم على الهاتف. جرب نسخة أخرى');}}

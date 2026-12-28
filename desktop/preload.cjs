@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('novaDesktop', Object.freeze({
   checkRenewals:()=>ipcRenderer.invoke('azure:checkRenewals'),
   openSubscriptions:fn=>ipcRenderer.on('azure:openSubscriptions',()=>fn()),
   matches:action=>ipcRenderer.invoke('azure:matches',action),
+  link:()=>ipcRenderer.invoke('azure:link'),
+  onOpenLink:fn=>ipcRenderer.on('azure:openLink',(_e,link)=>fn(link)),
   onMatch:fn=>ipcRenderer.on('azure:match',(_e,notice)=>fn(notice)),
   onOpenMatch:fn=>ipcRenderer.on('azure:openMatch',(_e,id)=>fn(id)),
   offlinePick:(kind,folder='')=>ipcRenderer.invoke('azure:offlinePick',kind,folder),

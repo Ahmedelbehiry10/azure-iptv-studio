@@ -328,6 +328,12 @@ final class Relay {
         with.put("Accept-Encoding", "identity");
         if (!ask.range.isEmpty()) with.put("Range", ask.range);
         HttpURLConnection line = Net.open(to, s.trusted, with, 25000);
+        // A server that allows one line may still count the one before when the film is moved.
+        for (int k = 1; itself && !s.live && !head && !shut && k < 6 && busy(line.getResponseCode()); k++) {
+            line.disconnect();
+            android.os.SystemClock.sleep(500L * k);
+            line = Net.open(to, s.trusted, with, 25000);
+        }
         try {
             int status = line.getResponseCode();
             if (status >= 400) {
@@ -353,6 +359,10 @@ final class Relay {
         } finally {
             line.disconnect();
         }
+    }
+
+    private static boolean busy(int status) {
+        return status == 403 || status == 429 || status == 456 || status == 458 || status >= 500;
     }
 
     private void pour(InputStream in, OutputStream out, long most) throws IOException {

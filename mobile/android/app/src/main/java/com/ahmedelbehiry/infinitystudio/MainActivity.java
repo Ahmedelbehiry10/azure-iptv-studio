@@ -477,7 +477,7 @@ public final class MainActivity extends Activity {
                         if (near != null) near.close();
                         near = null;
                     }
-                    studio.play(ask.getString("studio"), ways, headers, ask.optBoolean("live"), ask.optDouble("at", 0));
+                    studio.play(ask.getString("studio"), ways, headers, accounts.hosts(), ask.optBoolean("live"), ask.optDouble("at", 0));
                     back.put("url", "studio/" + ask.getString("studio").replaceAll("[^0-9a-z]", ""));
                     break;
                 }

@@ -53,6 +53,9 @@ import java.nio.FloatBuffer;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
@@ -74,7 +77,12 @@ final class Studio implements androidx.media3.common.Player.Listener {
     private ExoPlayer exo;
     private Painter painter;
     private List<String> ways = List.of();
-    private int way;
+    private Map<String, String> headers = Map.of();
+    private Set<String> trusted = Set.of();
+    private final ExecutorService work = Executors.newSingleThreadExecutor();
+    private int way, tries, turn;
+    /** The film ran at least once, and the server was already asked where it points to. */
+    private boolean started, landed;
     private boolean live;
     private long from;
     private String token = "", error = "";
@@ -90,11 +98,16 @@ final class Studio implements androidx.media3.common.Player.Listener {
         return !closed;
     }
 
-    void play(String token, List<String> ways, Map<String, String> headers, boolean live, double at) {
+    void play(String token, List<String> ways, Map<String, String> headers, Set<String> trusted, boolean live, double at) {
         stop();
         closed = false;
         this.token = token;
         this.ways = ways;
+        this.headers = headers;
+        this.trusted = trusted;
+        started = landed = false;
+        tries = 0;
+        turn++;
         this.live = live;
         from = Math.max(0, Math.round(at * 1000));
         way = 0;
@@ -128,12 +141,12 @@ final class Studio implements androidx.media3.common.Player.Listener {
         }), why -> main.post(() -> {
             if (exo == mine) fail("format");
         }));
-        load();
+        load(ways.get(0));
         main.post(this::beat);
     }
 
-    private void load() {
-        String address = ways.get(way), path = String.valueOf(Uri.parse(address).getPath()).toLowerCase(Locale.ROOT);
+    private void load(String address) {
+        String path = String.valueOf(Uri.parse(address).getPath()).toLowerCase(Locale.ROOT);
         MediaItem.Builder item = new MediaItem.Builder().setUri(Uri.parse(address));
         if (path.endsWith(".m3u8") || path.endsWith(".m3u")) item.setMimeType(MimeTypes.APPLICATION_M3U8);
         exo.setMediaItem(item.build(), live ? C.TIME_UNSET : from);
@@ -143,7 +156,10 @@ final class Studio implements androidx.media3.common.Player.Listener {
     void act(String what, double t) {
         if (exo == null) return;
         if ("play".equals(what)) {
-            if (exo.getPlaybackState() == ExoPlayer.STATE_IDLE) exo.prepare();
+            if (exo.getPlaybackState() == ExoPlayer.STATE_IDLE) {
+                error = "";
+                exo.prepare();
+            }
             exo.play();
         }
         if ("pause".equals(what)) exo.pause();
@@ -171,6 +187,7 @@ final class Studio implements androidx.media3.common.Player.Listener {
 
     void stop() {
         closed = true;
+        turn++;
         main.removeCallbacksAndMessages(null);
         if (exo != null) exo.release();
         exo = null;
@@ -194,6 +211,8 @@ final class Studio implements androidx.media3.common.Player.Listener {
     @Override
     public void onPositionDiscontinuity(androidx.media3.common.Player.PositionInfo was, androidx.media3.common.Player.PositionInfo is, int why) {
         needKey = true;
+        // What waits belongs to the place before.
+        if (!closed) out.clear();
         if (painter != null) painter.key();
         now();
     }
@@ -205,6 +224,10 @@ final class Studio implements androidx.media3.common.Player.Listener {
 
     @Override
     public void onPlaybackStateChanged(int state) {
+        if (state == ExoPlayer.STATE_READY) {
+            started = true;
+            tries = 0;
+        }
         if (state == ExoPlayer.STATE_ENDED && live && exo != null) {
             exo.seekToDefaultPosition();
             exo.prepare();
@@ -220,8 +243,40 @@ final class Studio implements androidx.media3.common.Player.Listener {
             exo.prepare();
             return;
         }
-        if (place <= from && ++way < ways.size()) {
-            load();
+        boolean line = e.errorCode >= 2000 && e.errorCode < 3000;
+        // A server that allows one line may still count the one before when the film is moved or goes on, and any line can break.
+        if (started && line && tries < 8) {
+            int mine = turn;
+            main.postDelayed(() -> {
+                if (mine != turn || exo == null) return;
+                if (live) exo.seekToDefaultPosition();
+                exo.prepare();
+            }, 600L * ++tries);
+            tell();
+            return;
+        }
+        if (!started && !landed && line) {
+            // The server may point to the film in a way that the player does not follow.
+            landed = true;
+            int mine = turn;
+            String now = ways.get(way);
+            work.execute(() -> {
+                String real = Net.land(now, trusted, headers);
+                main.post(() -> {
+                    if (mine != turn || exo == null) return;
+                    if (real.equals(now)) next(e);
+                    else load(real);
+                });
+            });
+            return;
+        }
+        next(e);
+    }
+
+    private void next(PlaybackException e) {
+        if (!started && ++way < ways.size()) {
+            landed = false;
+            load(ways.get(way));
             return;
         }
         String why = "line";
@@ -254,6 +309,8 @@ final class Studio implements androidx.media3.common.Player.Listener {
         if (exo == null) return;
         now();
         tell();
+        // A film that stands goes on as the same picture: a line that is silent for half a minute is dropped on the way.
+        if (!moving && painter != null) painter.again();
         main.postDelayed(this::beat, 400);
     }
 
@@ -532,8 +589,22 @@ final class Studio implements androidx.media3.common.Player.Listener {
             long now = System.nanoTime();
             // Sport of 50 pictures a second goes out as 25 to 30.
             if (now - drawn < 24_000_000L) return;
-            drawn = now;
             film.getTransformMatrix(turn);
+            paint(now);
+        }
+
+        /** The last picture once more. */
+        void again() {
+            run(() -> {
+                long now = System.nanoTime();
+                if (film == null || drawn == 0 || wide == EGL14.EGL_NO_SURFACE || now - drawn < 300_000_000L) return;
+                EGL14.eglMakeCurrent(display, wide, wide, context);
+                paint(now);
+            });
+        }
+
+        private void paint(long now) {
+            drawn = now;
             GLES20.glViewport(0, 0, w, h);
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "m"), 1, false, turn, 0);
