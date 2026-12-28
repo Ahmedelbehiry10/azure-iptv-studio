@@ -16,7 +16,7 @@ public class PaperTest {
                 int[] cut = Studio.paper(shape, height);
                 assertEquals(0, cut[0] % 16 + cut[1] % 16);
                 assertTrue(cut[0] <= 1280 && cut[1] <= 720);
-                assertEquals(1, cut[0] / (float) cut[1] / shape, .05);
+                assertEquals(1, cut[0] / (float) cut[1] / shape, .03);
             }
     }
 }

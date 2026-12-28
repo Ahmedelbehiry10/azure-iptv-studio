@@ -467,12 +467,21 @@ final class Studio implements androidx.media3.common.Player.Listener {
 
     /** The size that travels. H.264 is made of squares of 16 dots, and some phones show stripes or nothing for a side that ends inside one. */
     static int[] paper(float shape, int height) {
-        int h = Math.round(Math.min(720, Math.max(240, height)) / 16f) * 16, w = Math.round(h * shape / 16) * 16;
-        if (w > 1280) {
-            w = 1280;
-            h = Math.round(w / shape / 16) * 16;
+        int near = Math.round(Math.min(Math.min(720, 1280 / shape), Math.max(240, height)) / 16) * 16;
+        int[] best = {16, 16};
+        float off = Float.MAX_VALUE;
+        // The nearest height that hardly stretches the picture.
+        for (int step : new int[]{0, -16, 16, -32, 32, -48, 48}) {
+            int h = near + step, w = Math.round(h * shape / 16) * 16;
+            if (h < 16 || w < 16 || h > 720 || w > 1280) continue;
+            float now = Math.abs(w / (float) h / shape - 1);
+            if (now < off) {
+                off = now;
+                best = new int[]{w, h};
+            }
+            if (off < .02f) break;
         }
-        return new int[]{Math.max(16, w), Math.max(16, h)};
+        return best;
     }
 
     /** Takes each picture of the film, makes it small enough to travel, and writes it as H.264. */
