@@ -181,7 +181,7 @@ final class Item {
         float own = pen.getFontMetrics().descent - pen.getFontMetrics().ascent;
         a.words = StaticLayout.Builder.obtain(v, 0, v.length(), pen, wide).setAlignment(by).setMaxLines(most).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false)
                 .setTextDirection(p.rtl ? TextDirectionHeuristics.FIRSTSTRONG_RTL : TextDirectionHeuristics.FIRSTSTRONG_LTR).setLineSpacing(tall - own, 1)
-                .setBreakStrategy(j.optInt("bal") == 1 ? Layout.BREAK_STRATEGY_BALANCED : Layout.BREAK_STRATEGY_SIMPLE).build();
+                .setBreakStrategy(j.optInt("bal") == 1 ? android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED : android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE).build();
         // The words stand in the middle of the height of their lines, as they do on a page.
         float is = a.words.getLineCount() * tall;
         if (a.h == 0) a.h = is;
