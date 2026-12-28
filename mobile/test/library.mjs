@@ -28,9 +28,10 @@ try{
  await until('the library',()=>phone.run(()=>!!document.querySelector('.s-home .lead')),90000);report.read=Date.now()-t;await sleep(5000);shot('home');
  await tab('movies');await until('the films',()=>phone.run(()=>document.querySelectorAll('.s-movies .poster').length>=24));await sleep(wide?9000:3000);shot('movies');
  await phone.run(()=>document.querySelectorAll('.s-movies .poster')[1].click());await at('title');await until('the story',()=>phone.run(()=>document.querySelector('.s-title .plot')?.textContent.length>40));await sleep(wide?7000:2500);shot('title');
+ const held=()=>{const p=adb('shell','dumpsys','power').toString(),w=adb('shell','dumpsys','window','windows').toString();return {lit:/SCREEN_BRIGHT_WAKE_LOCK\s+'WindowManager/.test(p),power:p.split('\n').filter(l=>/_WAKE_LOCK\s+'/.test(l)).map(l=>l.trim()),by:w.split(/\n(?=\s+Window #)/).filter(b=>/KEEP_SCREEN_ON/.test(b)).map(b=>b.trim().split('\n')[0]),holder:w.split('\n').filter(l=>/HoldScreen/.test(l)).map(l=>l.trim())};};report.screen=[held()];
  await click('.s-title .main');report.film=await runs('the film',2);const f=shot('film');report.seen=colours(f);
  // The screen stays lit while the film runs, and may sleep when it is paused.
- {const lit=()=>/SCREEN_BRIGHT_WAKE_LOCK\s+'WindowManager/.test(adb('shell','dumpsys','power').toString()),hold=cmd=>phone.run(async cmd=>{const {shell}=await import('./shell.js');shell.film(cmd);},cmd);
+ {const lit=()=>{const h=held();report.screen[1]=h;return h.lit;},hold=cmd=>phone.run(async cmd=>{const {shell}=await import('./shell.js');shell.film(cmd);},cmd);
   await until('the screen that stays lit',lit,8000);await hold('pause');await until('the screen that may sleep',()=>!lit(),8000);await hold('play');await until('the screen lit again',lit,8000);report.lit=true;}
  await phone.run(()=>document.querySelector('.s-watch [aria-label="الصوت والترجمة"]').click());report.tracks=await until('the languages',()=>phone.run(()=>{const g=[...document.querySelectorAll('.pick-list')].map(g=>g.querySelectorAll('.row').length);return g.length>1&&g;}));
  await phone.run(()=>[...document.querySelectorAll('.pick-list')].at(-1).querySelectorAll('.row')[1].click());await sleep(1200);shot('languages');
