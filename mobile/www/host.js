@@ -123,8 +123,9 @@ export async function hostRoom({video,face,crop=()=>false,name,look,wait=false,l
  async function beat(){
   try{
    await clock();watch();
+   // A film whose size is known is on its way, and a slow phone gets its time: another player would only begin from nothing again.
    // Nothing to see after a while: a picture that the page has no eyes for, or a server that says nothing.
-   if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:22000))face.on?fail('line'):deck?lost('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
+   if(begun&&!shown&&performance.now()-begun>(video.readyState&&!video.videoWidth?6000:!deck&&!face.on&&video.videoWidth?60000:22000))face.on?fail('line'):deck?lost('format'):video.readyState?other('format'):other('line');if(shown&&Date.now()-kept>10000)keep();
    if(shown&&heard&&performance.now()>heard&&!video.paused){heard=0;if(!deck&&!face.on&&(video.webkitAudioDecodedByteCount===0)){if(shell.native&&!film.studio){note('جار تجهيز صوت الفيلم');other('format');}else note('نوع الصوت في هذه النسخة غير مدعوم على الهاتف. جرب نسخة أخرى');}}
    const r=await net.api('poll',owner);if(closed)return;misses=0;took(r.social);const before=members.map(m=>m.id+m.admitted).join();members=r.members;
    if(door==='open')for(const m of members)if(!m.admitted)admit(m.id);

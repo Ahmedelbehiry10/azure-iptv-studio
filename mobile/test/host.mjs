@@ -38,7 +38,7 @@ const unlike=(a,b)=>{let n=0;for(let i=0;i<a.length;i++)if(Math.abs(a[i]-b[i])>4
 const did=async(what,act,runs,ms=40000)=>{
  const from=Date.now(),r={what};report.steps.push(r);await phone.run(act).catch(e=>{r.act=e.message;});
  const look=()=>phone.run(()=>{const v=document.querySelector('#film video');const c=globalThis.__see??=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d',{willReadFrequently:true});c.drawImage(v,0,0,16,9);const d=c.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return {t:v.currentTime,colours:n,paused:document.querySelector('.s-room .play').dataset.is!=='true',frames:v.getVideoPlaybackQuality().totalVideoFrames,vol:+v.volume.toFixed(2)};});
- try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}const p0=await glass(),s0=await look(),g0=runs&&await seen(),at0=Date.now();await sleep(3000);const s=await look(),p1=await glass();if(p0&&p1){s.colours=p1.colours;r.other=unlike(p0.d,p1.d);r.under=true;if(runs&&!r.other)r.wrong='the picture stands';}if(!PAGE&&!r.under)r.wrong='not the player of the app';r.vol=s.vol;r.colours=s.colours;if(runs){const g=await seen(),ms=Date.now()-at0;r.apart=+(g.t-s.t).toFixed(2);if(!PAGE&&!g.own)r.wrong='the friend sees a copy';r.fps=+((s.frames-s0.frames)*1000/ms).toFixed(1);r.ran=+(s.t-s0.t).toFixed(1);r.guestFps=+((g.frames-g0.frames)*1000/ms).toFixed(1);r.guestColours=g.colours;}if(s.colours<50)r.wrong='nothing to see';if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
+ try{const a=await until(what,async()=>{const s=await look();return s.paused!==runs&&s;},ms);if(runs)await until(what+' on the phone',async()=>(await look()).frames>a.frames+8,ms);r.phone=Date.now()-from;if(runs){const g=await seen();await until(what+' at the guest',async()=>(await seen()).t>g.t+.6,ms);r.guest=Date.now()-from;}const p0=await glass(),s0=await look(),g0=runs&&await seen(),at0=Date.now();await sleep(3000);const [s,g]=await Promise.all([look(),runs?seen():null]),ms=Date.now()-at0,p1=await glass();if(p0&&p1){s.colours=p1.colours;r.other=unlike(p0.d,p1.d);r.under=true;if(runs&&!r.other)r.wrong='the picture stands';}if(!PAGE&&!r.under)r.wrong='not the player of the app';r.vol=s.vol;r.colours=s.colours;if(runs){r.apart=+(g.t-s.t).toFixed(2);if(!PAGE&&Math.abs(r.apart)>2)r.wrong='the two are apart';if(!PAGE&&!g.own)r.wrong='the friend sees a copy';r.fps=+((s.frames-s0.frames)*1000/ms).toFixed(1);r.ran=+(s.t-s0.t).toFixed(1);r.guestFps=+((g.frames-g0.frames)*1000/ms).toFixed(1);r.guestColours=g.colours;}if(s.colours<50)r.wrong='nothing to see';if(s.paused===runs)r.wrong='it did not stay so';}catch(e){r.wrong=e.message;}
 };
 const key=l=>`[...document.querySelectorAll('.s-room .keys .round')].find(b=>b.getAttribute('aria-label').startsWith('${l}')).click()`;
 const evening=async of=>{
@@ -54,7 +54,7 @@ const talks=async (of,soft)=>{
  await guest.run(()=>{const s=document.querySelector('.i-of-sound');s.click();});await sleep(700);await guest.run(()=>{const j=document.querySelector('.callJoin');if(j.checkVisibility())j.click();});
  for(let k=0;k<3;k++){await did(of+': while they talk '+k,()=>{},true);await sleep(1500);}
 };
-const moves=async what=>{const a=await until(what,async()=>{const s=await seen();return s&&s.colours>50&&s;},45000);await sleep(3000);const b=await seen();return {...b,moved:+(b.t-a.t).toFixed(1)};};
+const moves=async what=>{const a=await until(what,async()=>{const s=await seen();return s&&s.colours>50&&s;},PAGE?100000:45000);await sleep(3000);const b=await seen();return {...b,moved:+(b.t-a.t).toFixed(1)};};
 try{
  const sfu=await pageOf(9333);cloud=await cloudHere((f,...a)=>sfu.run(f,...a));adb('reverse','tcp:'+cloud.port,'tcp:'+cloud.port);
  adb('shell','wm','size','720x1600');adb('shell','wm','density','280');adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed');adb('shell','pm','grant',APP,'android.permission.RECORD_AUDIO');
@@ -81,7 +81,7 @@ try{
   await guest.run(text=>{InfinityShell.onmessage({data:JSON.stringify({event:'link',text})});},url);await sleep(2500);await guest.run(()=>document.querySelector('.s-invite .low .main').click());await sleep(800);await guest.run(()=>{const i=document.querySelector('.s-seat input');i.value='ليلى';i.form.requestSubmit();});
  }
  await until('the guest at the door',()=>phone.run(()=>/ليلى/.test(document.querySelector('.s-room .ask')?.textContent||'')));await sleep(800);shot('door');await click('.s-room .ask button:not(.no)');
- report.guest=await moves('the film at the guest');report.glass=(await glass())?.colours;shot('together');report.steps=[];await phone.run(listen);
+ const let_in=Date.now();report.guest=await moves('the film at the guest');report.guestAfter=Date.now()-let_in;report.glass=(await glass())?.colours;shot('together');report.steps=[];await phone.run(listen);
  // What runs in the page while the film is stopped and moved, and what held it.
  const names=BY;
  await phone.ask('Profiler.enable');await phone.ask('Profiler.setSamplingInterval',{interval:20000});await phone.ask('Profiler.start');
@@ -96,7 +96,7 @@ try{
  const wrong=PAGE?[]:report.steps.filter(s=>s.wrong);if(wrong.length)throw Error(wrong.map(s=>s.what+': '+s.wrong).join('; '));
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));
  // Another film while the room is open: a channel, which comes as a list of parts.
- await click('.s-room .bar .round');await sleep(700);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/إبقاؤها/.test(b.textContent)).click());await at('home');await sleep(1500);shot('away');
+ await click('.s-room .bar .round');await sleep(700);await phone.run(()=>[...document.querySelectorAll('.sheet .row')].find(b=>/إبقاؤها/.test(b.textContent)).click());await at('home');await calm(phone);shot('away');
  await tab('live');await until('the channels',()=>phone.run(()=>document.querySelectorAll('.chan').length>5));await phone.run(()=>document.querySelectorAll('.chan-go')[1].click());await at('room');await sleep(2500);
  report.channel=await until('the channel on the phone',async()=>{const f=await own();report.last=f;return !f.paused&&f.t>1&&/النيل/.test(await phone.run(()=>document.querySelector('.s-room .head').textContent))&&f;},45000);report.guestChannel=await moves('the channel at the guest');shot('channel');
  await phone.run(()=>document.querySelector('.s-room').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));await click('.s-room .bar .round');await sleep(700);await click('.sheet .is-bad');await at('empty');report.over=await until('the end at the guest',()=>guest.run(()=>/انتهت|قفل|خلصت/.test(document.body.textContent)));
