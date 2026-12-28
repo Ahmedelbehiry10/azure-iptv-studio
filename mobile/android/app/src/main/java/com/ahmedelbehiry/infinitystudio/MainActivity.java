@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     private static final String HOME = "https://" + HOST + "/index.html";
     private static final Map<String, String> TYPES = Map.of("html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css", "svg", "image/svg+xml", "webp", "image/webp", "woff2", "font/woff2");
     private static final String STEPS = "https://github.com/Ahmedelbehiry10/azure-iptv-studio/blob/design/royal-gold/cloud/README.md";
-    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3, ASK_EAR = 4, GIFT = 5;
+    private static final int ASK_DEVICES = 1, PICK = 2, ASK_NEWS = 3, ASK_EAR = 4, GIFT = 5, ASK_STORE = 6;
     private static final String PRESSED = "com.ahmedelbehiry.infinitystudio.PRESSED";
 
     private final ExecutorService work = Executors.newFixedThreadPool(4);
@@ -249,6 +249,15 @@ public final class MainActivity extends Activity {
                 back.put("link", link).put("small", small).put("begin", begin);
                 link = begin = "";
                 tellEdges();
+                tellDusk(getResources().getConfiguration());
+                break;
+            case "edge":
+                // Where the assistant's dot stands at the side, a finger that moves inwards is meant for it, and not for "back".
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    float one = getResources().getDisplayMetrics().density;
+                    int x = Math.round((float) ask.optDouble("x", 0) * one), y = Math.round((float) ask.optDouble("y", 0) * one), w = Math.round((float) ask.optDouble("w", 0) * one), h = Math.round((float) ask.optDouble("h", 0) * one);
+                    page.setSystemGestureExclusionRects(w > 0 && h > 0 ? List.of(new android.graphics.Rect(x, y, x + w, y + h)) : List.of());
+                }
                 break;
             case "signal":
                 work.execute(() -> {
@@ -414,6 +423,11 @@ public final class MainActivity extends Activity {
                 back.put("list", saves.shown());
                 break;
             case "save-do":
+                if (android.os.Build.VERSION.SDK_INT < 29 && "move".equals(ask.optString("cmd")) && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, ASK_STORE);
+                    fail(back, "permission");
+                    break;
+                }
                 work.execute(() -> {
                     try {
                         saves.act(ask.getString("save"), ask.getString("cmd"));
@@ -878,6 +892,17 @@ public final class MainActivity extends Activity {
     private void tellEdges() {
         float one = getResources().getDisplayMetrics().density;
         tell("edges", Math.round(edges.top / one) + " " + Math.round(edges.bottom / one));
+    }
+
+    /** Whether the phone itself is dark now, for a look that follows it. */
+    private void tellDusk(android.content.res.Configuration now) {
+        tell("dusk", (now.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "1" : "0");
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration now) {
+        super.onConfigurationChanged(now);
+        tellDusk(now);
     }
 
     private void showBars(boolean pale) {

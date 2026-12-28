@@ -34,6 +34,8 @@ final class Saves {
     private Consumer<String> ear;
     private Thread worker;
     private volatile String now = "";
+    /** The films that go into the Downloads folder one after the other. */
+    private final java.util.concurrent.ExecutorService hands = java.util.concurrent.Executors.newSingleThreadExecutor();
     /** The lines that are open for the film that comes down now, the last ones of many. */
     private final java.util.ArrayDeque<HttpURLConnection> open = new java.util.ArrayDeque<>();
     /** How many lines a server bore, until the app is shut. */
@@ -58,7 +60,10 @@ final class Saves {
             for (int i = 0; i < list.length(); i++) {
                 JSONObject s = list.getJSONObject(i);
                 if (RUN.equals(s.getString("state")) || WAIT.equals(s.getString("state"))) s.put("state", REST);
-                if (DONE.equals(s.getString("state")) && !there(s).exists()) s.put("state", LOST).put("why", "gone");
+                s.remove("moving");
+                // The person may have taken it out of the Downloads folder since then.
+                if (s.has("out") && !Carry.there(app, s.getString("out"))) s.remove("out");
+                if (DONE.equals(s.getString("state")) && !s.has("out") && !there(s).exists()) s.put("state", LOST).put("why", "gone");
                 all.add(s);
             }
         } catch (IOException | java.security.GeneralSecurityException | JSONException | RuntimeException none) {
@@ -93,17 +98,34 @@ final class Saves {
     /** What the page may see: no address. */
     synchronized JSONArray shown() throws JSONException {
         JSONArray out = new JSONArray();
-        for (JSONObject s : all) out.put(new JSONObject().put("id", s.getString("id")).put("state", s.getString("state")).put("why", s.optString("why")).put("got", s.optLong("got")).put("size", s.optLong("size")).put("speed", s.optLong("speed")).put("at", s.optLong("at")).put("title", s.optString("title")).put("row", s.optJSONObject("row")));
+        for (JSONObject s : all) out.put(new JSONObject().put("id", s.getString("id")).put("state", s.getString("state")).put("why", s.optString("why")).put("got", s.optLong("got")).put("size", s.optLong("size")).put("speed", s.optLong("speed")).put("at", s.optLong("at")).put("title", s.optString("title")).put("row", s.optJSONObject("row")).put("moving", s.optInt("moving", -1)).put("out", s.has("out")).put("stuck", s.optString("stuck")));
         return out;
     }
 
     synchronized boolean busy() {
-        for (JSONObject s : all) if (RUN.equals(s.optString("state")) || WAIT.equals(s.optString("state"))) return true;
+        for (JSONObject s : all) if (RUN.equals(s.optString("state")) || WAIT.equals(s.optString("state")) || s.has("moving")) return true;
         return false;
+    }
+
+    private boolean asked() {
+        for (JSONObject s : all) if (WAIT.equals(s.optString("state"))) return true;
+        return false;
+    }
+
+    /** The film that goes into the Downloads folder now, while none comes down. */
+    synchronized boolean moves() {
+        return find(now) == null && moving() != null;
+    }
+
+    private JSONObject moving() {
+        JSONObject first = null;
+        for (JSONObject s : all) if (s.has("moving") && (first == null || s.optInt("moving") > first.optInt("moving"))) first = s;
+        return first;
     }
 
     synchronized String title() {
         JSONObject s = find(now);
+        if (s == null && moving() != null) return moving().optString("title") + "  " + moving().optInt("moving") + "%";
         if (s == null) return "";
         long size = s.optLong("size");
         return s.optString("title") + (size > 0 ? "  " + Math.min(100, s.optLong("got") * 100 / size) + "%" : "");
@@ -111,6 +133,7 @@ final class Saves {
 
     synchronized int part() {
         JSONObject s = find(now);
+        if (s == null && moving() != null) return moving().optInt("moving");
         return s == null || s.optLong("size") <= 0 ? -1 : (int) Math.min(100, s.optLong("got") * 100 / s.optLong("size"));
     }
 
@@ -138,15 +161,78 @@ final class Saves {
             s.put("state", REST).put("speed", 0);
             cut(id);
         } else if ("go".equals(what) && !DONE.equals(s.getString("state"))) s.put("state", WAIT).put("why", "");
-        else if ("remove".equals(what)) {
+        else if ("move".equals(what)) {
+            if (!DONE.equals(s.getString("state")) || s.has("out") || s.has("moving")) return;
+            s.put("moving", 0).put("stuck", "");
+            hands.execute(() -> move(s));
+        } else if ("remove".equals(what)) {
             all.remove(s);
             cut(id);
+            if (s.has("out")) {
+                String out = s.getString("out");
+                new Thread(() -> Carry.drop(app, out)).start();
+            }
             Pieces.wipe(file(s));
             File parts = folder(s);
             new Thread(() -> Pieces.wipe(parts)).start();
         }
         keep();
         go();
+    }
+
+    /** One file in the Downloads folder takes the place of the copy that only this app can see. The list keeps the film and plays it from there. */
+    private void move(JSONObject s) {
+        String why = "", at = "";
+        long size = Math.max(1, s.optLong("size"));
+        try {
+            JSONObject row = s.optJSONObject("row");
+            String end = s.optString("e").toLowerCase(java.util.Locale.ROOT);
+            JSONObject ep = row == null ? null : row.optJSONObject("ep");
+            String title = ep == null ? s.optString("title") : row.optString("t") + " S" + two(ep.optInt("s")) + "E" + two(ep.optInt("e"));
+            at = Carry.out(app, file(s), folder(s), title, end, bytes -> {
+                int part = (int) Math.min(99, bytes * 100 / size);
+                boolean more;
+                synchronized (this) {
+                    if (!all.contains(s)) return false;
+                    more = s.optInt("moving") != part;
+                    try {
+                        s.put("moving", part);
+                    } catch (JSONException impossible) {
+                        throw new IllegalStateException(impossible);
+                    }
+                }
+                if (more) tell(false);
+                return true;
+            }).toString();
+        } catch (IOException | RuntimeException e) {
+            String m = String.valueOf(e.getMessage());
+            why = m.matches("full|kind|permission") ? m : home.getUsableSpace() < 1_000_000L ? "full" : "move";
+        }
+        synchronized (this) {
+            s.remove("moving");
+            try {
+                if (!all.contains(s)) {
+                    if (!at.isEmpty()) Carry.drop(app, at);
+                    return;
+                }
+                if (at.isEmpty()) s.put("stuck", why);
+                else s.put("out", at);
+            } catch (JSONException impossible) {
+                throw new IllegalStateException(impossible);
+            } finally {
+                keep();
+            }
+        }
+        // Only when the list says where the film is now does the first copy go.
+        if (!at.isEmpty()) {
+            Pieces.wipe(file(s));
+            Pieces.wipe(folder(s));
+        }
+        tell(true);
+    }
+
+    private static String two(int n) {
+        return n < 10 ? "0" + n : String.valueOf(n);
     }
 
     /** Everything stops until the person says otherwise: the notice was pressed, or the phone gives no more time. */
@@ -164,6 +250,7 @@ final class Saves {
     /** The film as it lies on the phone, or nothing. */
     synchronized String place(String id) {
         JSONObject s = find(id);
+        if (s != null && s.has("out")) return Carry.there(app, s.optString("out")) ? s.optString("out") : "";
         return s != null && DONE.equals(s.optString("state")) && there(s).exists() ? android.net.Uri.fromFile(there(s)).toString() : "";
     }
 
@@ -232,7 +319,7 @@ final class Saves {
     }
 
     synchronized void go() {
-        if (worker == null && busy()) {
+        if (worker == null && asked()) {
             worker = new Thread(this::run, "saves");
             worker.start();
         }

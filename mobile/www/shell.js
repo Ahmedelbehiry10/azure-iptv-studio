@@ -51,5 +51,6 @@ export const shell={
  gift:cmd=>ask('gift',{cmd}).then(m=>m.gift||{}),homes:look=>ask('homes',{look:!!look}).then(m=>m.list||[]),homePair:(x,code)=>ask('home-pair',{...x,code}).then(m=>m.home),homeOpen:home=>quiet('home-open',{home}),homeKeys:on=>quiet('home-keys',{on}),homeClose:()=>quiet('home-close'),homePart:home=>quiet('home-part',{home}),homeTell:x=>quiet('home-tell',{text:JSON.stringify(x)}),homeGive:what=>ask('home-give',{what}),buzz:(k='tick')=>quiet('buzz',{k}),
  /** A newer version of the app: `state`, `check` or `take`. */
  renewal:cmd=>ask('renewal',{cmd}).then(m=>({...m.renewal,heard:m.heard})),
+ /** A piece of the side of the screen where Android is not to take the finger for "back". */edge:at=>quiet('edge',at||{}),
  bars:(on,pale)=>quiet('bars',{on,pale}),leave:()=>quiet('leave')
 };

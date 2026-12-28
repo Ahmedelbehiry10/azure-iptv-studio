@@ -44,8 +44,9 @@ public final class SaveService extends Service {
         PendingIntent open = PendingIntent.getActivity(from, 9, new Intent(from, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent rest = PendingIntent.getService(from, 10, new Intent(from, SaveService.class).setAction(REST), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         int part = of.part();
-        return new Notification.Builder(from, ROOM).setSmallIcon(R.drawable.save).setContentTitle(of.title().isEmpty() ? "جار التنزيل" : of.title()).setContentText("جار التنزيل على الهاتف").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).setProgress(100, Math.max(0, part), part < 0)
-                .addAction(new Notification.Action.Builder(null, "إيقاف مؤقت", rest).build()).build();
+        Notification.Builder said = new Notification.Builder(from, ROOM).setSmallIcon(R.drawable.save).setContentTitle(of.title().isEmpty() ? "جار التنزيل" : of.title()).setContentText(of.moves() ? "جار النقل إلى مجلد التنزيلات" : "جار التنزيل على الهاتف").setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open).setProgress(100, Math.max(0, part), part < 0);
+        if (!of.moves()) said.addAction(new Notification.Action.Builder(null, "إيقاف مؤقت", rest).build());
+        return said.build();
     }
 
     @Override

@@ -1,8 +1,8 @@
 // Films and episodes that are kept on an Android phone: they come down, survive a broken line and a refusal, and play without the server.
 // Needs `adb` with one device, the app installed, and ffmpeg. node mobile/test/saves.mjs OUTPUT_FOLDER phone
 import {createHash} from 'node:crypto';
-import {spawn} from 'node:child_process';
-import {createWriteStream,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs';
+import {spawn,spawnSync} from 'node:child_process';
+import {createWriteStream,mkdirSync,mkdtempSync,readFileSync,writeFileSync} from 'node:fs';
 import {networkInterfaces,tmpdir} from 'node:os';
 import path from 'node:path';
 import {adb,pageOf,sleep,until,calm,clear} from './phone.mjs';
@@ -37,6 +37,16 @@ try{
  await title('119');good('pieces',(await keep('pieces','.s-title .save-key','480p')).state==='done'&&!report.pieces.fell&&report.pieces.got>1e6);
  {const count=()=>Object.values(seller.seen).reduce((n,v)=>n+v,0),was=count();await click('.s-title .main');report.piecesPlay=await until('the film in pieces',()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w.querySelector('.at').textContent.split(':').map(Number);return !w.classList.contains('has-error')&&m*60+s>2&&{at:m*60+s,all:w.querySelector('.all').textContent};}),40000).catch(e=>e.message);
   report.piecesAsked=Object.keys(seller.seen).filter(k=>/cut/.test(k)).length&&count()-was;shot('pieces-play');good('pieces play',report.piecesPlay.at>2&&/1:3\d/.test(report.piecesPlay.all));await back('title');await back('movies');}
+ // Into the Downloads folder of the phone: a film of one file, by a long press in the list, and the one in locked pieces with its voice beside it.
+ {const probe=name=>{const f=path.join(out,'moved-'+name);writeFileSync(f,adb('exec-out','cat',`'/sdcard/Download/${name}'`));const r=spawnSync('ffprobe',['-v','error','-show_entries','stream=codec_type,start_time:format=duration','-of','json',f],{encoding:'utf8'}),j=JSON.parse(r.stdout||'{}');return {bytes:readFileSync(f).length,kinds:(j.streams||[]).map(s=>s.codec_type).sort().join(),starts:(j.streams||[]).map(s=>+s.start_time),seconds:+j.format?.duration||0,error:r.stderr.slice(0,200)};},before=(await list()).find(s=>s.title&&s.state==='done'&&s.id.endsWith('100'));
+  await phone.run(()=>document.querySelector('.s-home .face').closest('button').click());await at('me');await phone.run(()=>[...document.querySelectorAll('.s-me button')].find(b=>/التنزيلات/.test(b.innerText)).click());await at('downloads');await sleep(1500);
+  const names=()=>sh('ls','/sdcard/Download').split('\n').map(s=>s.trim()).filter(Boolean);report.folder=names();
+  const move=async(k,name)=>{const p=await phone.run(k=>{const s=[...document.querySelectorAll('.kept-row')].find(w=>w.innerText.includes(k)).querySelector('.kept-go').getBoundingClientRect(),d=devicePixelRatio;return [Math.round((s.x+s.width/2)*d),Math.round((s.y+s.height/2)*d)];},k);sh('input','swipe',...p.map(String),...p.map(String),'900');await until('the choices of '+name,()=>phone.run(()=>{const b=[...document.querySelectorAll('.sheet .row')].find(b=>/نقل/.test(b.innerText));b?.click();return !!b;}),8000);shot('move-'+name);
+   return until('the move of '+name,async()=>{const s=(await list()).find(s=>s.title===k);if(s.stuck)throw Error('stuck '+s.stuck);return s.out&&s;},60000).catch(e=>({stuck:e.message}));};
+  const l=await list(),one=l.find(s=>s===before||s.id===before?.id)||l[0],cut=l.at(-1);
+  report.moved=await move(one.title,'film');report.movedCut=await move(cut.title,'pieces');await sleep(1200);shot('moved');report.names=names();report.files=report.names.filter(n=>!report.folder.includes(n)).map(n=>({n,...probe(n)}));
+  good('moved',report.files.length===2&&report.files.every(f=>f.kinds.includes('audio')&&f.kinds.includes('video')&&f.seconds>60&&Math.max(...f.starts)-Math.min(...f.starts)<.3));good('the first copies are gone',!/film|parts/.test(sh('ls',`/sdcard/Android/data/${APP}/files/Films`).split('\n').filter(n=>n.includes(one.id)||n.includes(cut.id)).join()));
+  await click('.dock button[data-k=movies]');await title('100');const asked_=asked();await click('.s-title .main');report.movedPlays=await until('the moved film',()=>phone.run(()=>{const w=document.querySelector('.s-watch'),[m,s]=w.querySelector('.at').textContent.split(':').map(Number);return !w.classList.contains('has-error')&&m*60+s>2&&m*60+s;}),40000).catch(e=>e.message);good('moved plays',report.movedPlays>2&&asked()===asked_);await back('title');await back('movies');}
  // The other picture of the same film takes the place of the first, once that is taken away.
  await phone.run(async()=>{const {saves}=await import('./downloads.js'),{shell}=await import('./shell.js');await shell.saveDo(saves.list.at(-1).id,'remove');});await sleep(1500);
  await title('119');good('small picture',(await keep('small','.s-title .save-key','360p')).state==='done'&&!report.small.fell&&report.small.got<report.pieces.got/2);await back('movies');

@@ -5,6 +5,7 @@ import {lib} from './library.js';
 import {own,ROWS,lock,askPin} from './choices.js';
 import {tongue,TONGUES,joined} from './tongue.js';
 import {accounts} from './pages.js';
+import {TONES,MODES,toned} from './tones.js';
 import {el,button,round,face,icon,choice,sheet,closeSheet,note,opt,flip,pick,TINT} from './ui.js';
 const calm=matchMedia('(prefers-reduced-motion: reduce)'),html=document.documentElement;
 const group=(title,...rows)=>{const s=el('div','me-part');s.append(el('h2','',title));const g=el('div','me-rows');g.append(...rows.filter(Boolean));s.append(g);return s;};
@@ -14,7 +15,9 @@ const one=(i,title,all,now,go)=>{const word=()=>all.find(a=>a[0]===now())?.[1]||
 /** When the television is to go to sleep, as far as this page set it. */
 let stillTill=0;
 
-export function paintMe(app){
+/** `stay` leaves the page where it was: only what is chosen has changed. */
+export function paintMe(app,stay=false){
+ const was=stay&&app.S.me.querySelector('.scroll')?.scrollTop||0;
  const {S,me,pref,save}=app,scroll=el('div','scroll'),page=el('div','me-page'),who=el('div','me-who'),set=el('div','me-set');
  /* who */
  const seat=el('div','me-seat'),name=el('h1'),top=el('div','me-top');name.dir='auto';
@@ -30,16 +33,24 @@ export function paintMe(app){
  keys.append(onTv?key('phone','ربط الهاتف','pair'):key('far','التلفاز','remote'),...(onTv?[]:[key('save','التنزيلات','downloads')]),key('playlist','القوائم','lists'),key('time','سهراتي','nights'));
  who.append(top,keys,accounts());
  /* the look: every one is a picture, and the page changes from the place that was touched */
- const looks=el('div','me-looks');looks.setAttribute('role','radiogroup');looks.setAttribute('aria-label','مظهر التطبيق');
- for(const [k,t] of app.LOOKS){
+ /** The page changes from the place that was touched. */
+ const turn=(p,wear)=>{
+  if(onTv||calm.matches||!document.startViewTransition)return wear();
+  const r=p.getBoundingClientRect();html.style.setProperty('--tx',r.x+r.width/2+'px');html.style.setProperty('--ty',r.y+r.height/2+'px');html.classList.add('is-dressing');document.startViewTransition(wear).finished.finally(()=>html.classList.remove('is-dressing'));
+ };
+ const looks=el('div','me-looks');looks.setAttribute('role','radiogroup');looks.setAttribute('aria-label',onTv?'مظهر التطبيق':'مظاهر أخرى');
+ for(const [k,t] of app.LOOKS.filter(l=>onTv||!toned(l[0]))){
   const b=el('button'),p=el('i');b.type='button';p.dataset.look=k;p.innerHTML=icon('check');b.setAttribute('role','radio');b.setAttribute('aria-checked',String(pref.look===k));b.append(p,el('span','',t));
-  b.onclick=()=>{
-   if(pref.look===k)return;const wear=()=>{pref.look=k;save('pref',pref);app.wear(k);for(const x of looks.children)x.setAttribute('aria-checked',String(x===b));};
-   if(onTv||calm.matches||!document.startViewTransition)return wear();
-   const r=p.getBoundingClientRect();html.style.setProperty('--tx',r.x+r.width/2+'px');html.style.setProperty('--ty',r.y+r.height/2+'px');html.classList.add('is-dressing');document.startViewTransition(wear).finished.finally(()=>html.classList.remove('is-dressing'));
-  };looks.append(b);
+  b.onclick=()=>{if(pref.look!==k)turn(p,()=>app.dress(k));};looks.append(b);
  }
- const shape=el('div','me-part');shape.append(el('h2','','مظهر التطبيق'),looks);
+ const shape=el('div','me-part');shape.append(el('h2','','مظهر التطبيق'));
+ if(!onTv){
+  const mine=toned(pref.look),mode=el('div','mode'),tones=el('div','tones');mode.setAttribute('role','radiogroup');mode.setAttribute('aria-label','نهاري أو ليلي');tones.setAttribute('role','radiogroup');tones.setAttribute('aria-label','لون التطبيق');
+  for(const [k,t] of MODES){const b=button('',t,'',()=>{if(!mine||pref.mode!==k)turn(b,()=>app.dress('','',k));});b.setAttribute('role','radio');b.setAttribute('aria-checked',String(mine&&pref.mode===k));mode.append(b);}
+  for(const [k,t] of TONES){const b=el('button','tone'),p=el('i');b.type='button';p.dataset.look=pref.look==='day'?'day':'gold';p.dataset.tone=k;p.innerHTML=icon('check');b.append(p,el('span','',t));b.setAttribute('role','radio');b.setAttribute('aria-checked',String(mine&&pref.tone===k));b.onclick=()=>{if(!mine||pref.tone!==k)turn(p,()=>app.dress('',k));};tones.append(b);}
+  shape.append(mode,tones,el('h3','','مظاهر أخرى'));
+ }
+ shape.append(looks);
  /* the choices */
  const kept=(k,after)=>v=>{pref[k]=v;save('pref',pref);after?.();},row=k=>ROWS.find(r=>r[0]===k),mine=(i,k)=>{const [,t,all]=row(k);return one(i,t,all,()=>own.all[k],v=>own.take(k,v));};
  const lines=()=>{const n=own.all,word=k=>row(k)[2].find(a=>a[0]===n[k])?.[1];return n.subs==='off'?word('subs'):joined([word('subs'),word('words')]);};
@@ -71,5 +82,5 @@ export function paintMe(app){
  const bar=app.bar(round('home','رجوع',app.back),el('h2','',onTv?'مركز التحكم':'حسابي'),app.gap()),hall=el('div','me-hall');
  // The hall goes up more slowly than the page, and the head of the page comes when the name has gone under it.
  scroll.onscroll=()=>{const y=scroll.scrollTop;hall.style.setProperty('--y',Math.min(y,400));S.me.classList.toggle('is-down',y>70);};S.me.classList.remove('is-down');
- S.me.replaceChildren(hall,scroll,bar);who.classList.toggle('is-held',onTv&&who.lastElementChild.getBoundingClientRect().bottom-who.getBoundingClientRect().top<scroll.clientHeight-86);looks.querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest',inline:'center'});scroll.scrollTop=0;
+ S.me.replaceChildren(hall,scroll,bar);who.classList.toggle('is-held',onTv&&who.lastElementChild.getBoundingClientRect().bottom-who.getBoundingClientRect().top<scroll.clientHeight-86);looks.querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest',inline:'center'});scroll.scrollTop=was;
 }

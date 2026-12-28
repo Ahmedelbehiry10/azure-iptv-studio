@@ -41,7 +41,7 @@ function card(r){
 /** A film that was begun, as a wide picture with its line. */
 function begun(s){
  const r=s.row,b=el('button','begun');b.type='button';b.row=r;const a=art(r,onTv?160:480),p=el('i','past-line');p.style.setProperty('--at',(s.done?0:s.t/s.d*100)+'%');a.append(p,Object.assign(el('span','go'),{innerHTML:icon('play')}));
- const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)}، الحلقة ${count(s.ep.e)}`:`متبقي ${count(left)} دقيقة`));if(onTv)b.append(p);
+ const left=Math.max(1,Math.round((s.d-s.t)/60)),n=el('strong','',r.t);n.dir='auto';b.append(a,n,el('small','',s.ep?`الموسم ${count(s.ep.s)}، الحلقة ${count(s.ep.e)}`:`متبقي ${count(left)} دقيقة`));if(decked())b.append(p);
  b.onclick=()=>{beside(b);resume(r);};let held;const drop=()=>clearTimeout(held);b.onpointerdown=()=>{held=setTimeout(()=>{sheet(r.t,box=>box.append(button('row','التفاصيل','',()=>{closeSheet();openTitle(r,a);}),button('row is-bad','إزالة من «متابعة»','',()=>{lib.unmark(r);closeSheet();paintHome();})));},520);};b.onpointerup=b.onpointercancel=b.onpointerleave=drop;b.oncontextmenu=e=>e.preventDefault();return b;
 }
 function channelFace(r){const b=el('button','chan-face');b.type='button';b.append(art(r,160),el('small','',r.t));b.onclick=()=>{app.go('live');tune(r);};return b;}
@@ -51,7 +51,7 @@ const ways=(...rows)=>{const w=el('div','ways');for(const [i,t,s,go] of rows){co
 const top=()=>{const b=app.bar(app.logo(),el('span','ends'));b.lastChild.append(...(onTv?[]:[round('far','التحكم بالتلفاز',()=>app.go('remote'))]),round('find','ابحث',()=>app.go('find')),app.myFace());return b;};
 
 /* ---- the first page ---- */
-let lead=[],shown=0,turning=0,reading={},front=null;const stand=onTv?deck():null;
+let lead=[],shown=0,turning=0,reading={},front=null;const stand=deck(),/** A television has the head of posters always, a phone with one of the eight colours. */decked=()=>onTv||!!document.documentElement.dataset.tone;
 /** On a television the head of the first page tells of the card that is lit. */
 export const headline=(r,card)=>{if(front&&app.now()==='home')front(r,card);};
 export async function paintHome(){
@@ -71,7 +71,7 @@ export async function paintHome(){
  const mine=[...lib.loved('movie'),...lib.loved('series')];if(mine.length)scroll.append(rail('قائمتك',mine.slice(0,20).map(card)));
  const games=el('div');scroll.append(games);todayRail().then(cards=>{if(cards)games.append(rail('مبارياتك',cards,()=>app.go('sports')));}).catch(()=>{});
  for(const x of f.shelves)scroll.append(rail(x.name,x.rows.map(card),()=>{asks[x.type]={cat:x.ask.cat||'',sort:x.ask.sort||'new'};app.go(x.type==='movie'?'movies':'series');}));
- scroll.append(el('div','dock-gap'));if(onTv){const stack=el('div','stack');stack.append(...[...scroll.children].filter(x=>x!==hero));scroll.append(stack);}const old=s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(...(onTv?[stand.glow,stand.box,hero]:[]),scroll,...(onTv?[]:[top()]));scroll.scrollTop=old;
+ scroll.append(el('div','dock-gap'));if(onTv){const stack=el('div','stack');stack.append(...[...scroll.children].filter(x=>x!==hero));scroll.append(stack);}const old=s.querySelector('.scroll')?.scrollTop||0;s.replaceChildren(...(onTv?[stand.glow,stand.box,hero]:decked()?[stand.glow]:[]),scroll,...(onTv?[]:[top()]));scroll.scrollTop=old;if(!onTv&&decked())hero.append(stand.box);
  const move=()=>{if(!onTv)document.documentElement.style.setProperty('--y',Math.min(900,scroll.scrollTop));s.classList.toggle('is-down',scroll.scrollTop>80);};scroll.onscroll=()=>requestAnimationFrame(move);move();
  if(!lead.length){hero.classList.add('is-empty');return;}
  const paint=(r=lead[shown])=>{
@@ -79,7 +79,7 @@ export async function paintHome(){
   const act=el('div','acts'),heart=round('heart','في قائمتك',()=>{heart.setAttribute('aria-pressed',String(lib.love(r)));note(lib.loves(r)?'أضيف إلى قائمتك':'أزيل من قائمتك');});heart.setAttribute('aria-pressed',String(lib.loves(r)));
   act.append(button('main',r.k==='movie'?lib.seen(r)&&!lib.seen(r).done?'متابعة':'تشغيل':'فتح المسلسل','',()=>r.k==='movie'?resume(r):openTitle(r)),heart,round('info','التفاصيل',()=>openTitle(r)));
   const dots=el('div','dots');lead.forEach((_,k)=>dots.append(Object.assign(el('i'),{className:k===shown?'is-on':''})));
-  const kick=pieces(el('p','soft kick'),[r.k==='movie'?'فيلم':'مسلسل',r.y,star(r.r)]),told=el('p','told');told.dir='auto';box.append(h,kick,...(onTv?[told]:[]),act,dots);hero.replaceChildren(box);if(!onTv&&app.now()==='home')app.poster(pic(r.l,720));
+  const kick=pieces(el('p','soft kick'),[r.k==='movie'?'فيلم':'مسلسل',r.y,star(r.r)]),told=el('p','told');told.dir='auto';box.append(h,kick,...(onTv?[told]:[]),act,dots);if(onTv||!decked())hero.replaceChildren(box);else{hero.querySelector('.lead')?.remove();hero.append(box);stand.show([0,1,2].map(d=>lead[(shown+d)%lead.length]).filter((x,k,all)=>x&&all.indexOf(x)===k));stand.light(r);}if(!onTv&&!decked()&&app.now()==='home')app.poster(pic(r.l,720));
   if(onTv){
    // What stands behind the poster is what comes next in its row.
    stand.show([r,...behind.filter(x=>x!==r&&x.l&&x.k!=='live')].slice(0,3));clearTimeout(telling);telling=setTimeout(async()=>{stand.light(r);const a=await known(r);if(!a||!box.isConnected)return;told.textContent=a.plot||'';pieces(kick,[star(r.r||a.rating||0),r.y||a.year,a.minutes?`${count(a.minutes)} دقيقة`:'',...(a.genre||[]).slice(0,2)]);},300);}
@@ -88,7 +88,7 @@ export async function paintHome(){
  const start=()=>{clearInterval(turning);turning=setInterval(()=>{if(!onTv&&app.now()==='home'&&!document.hidden&&scroll.scrollTop<60&&!document.querySelector('.back')&&!calm.matches)step(1);},9000);};start();
  let x=null,y=0;hero.onpointerdown=e=>{x=e.clientX;y=e.clientY;};hero.onpointerup=e=>{if(x!==null&&Math.abs(e.clientX-x)>50&&Math.abs(e.clientX-x)>Math.abs(e.clientY-y)*1.5){step(e.clientX>x?1:-1);start();}x=null;};hero.onpointercancel=()=>{x=null;};
 }
-export const showLead=()=>{if(onTv)return app.poster('');if(lib.full&&lead[shown])app.poster(pic(lead[shown].l,720));else app.poster('');};
+export const showLead=()=>{if(decked())return app.poster('');if(lib.full&&lead[shown])app.poster(pic(lead[shown].l,720));else app.poster('');};
 
 /** What the server tells of a title, asked once while the light goes over the cards. */
 const facts_=new Map();export function known(r){const k=lib.key(r);if(!facts_.has(k)){if(facts_.size>80)facts_.clear();facts_.set(k,lib.about(r).catch(()=>null));}return facts_.get(k);}

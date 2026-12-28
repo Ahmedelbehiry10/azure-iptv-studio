@@ -3,9 +3,12 @@ import {shell} from './shell.js';
 import {lib,pic} from './library.js';
 import {el,button,round,sheet,closeSheet,note,icon} from './ui.js';
 const WHY={line:'انقطع الاتصال. سيستأنف التنزيل عند عودته',gone:'الملف غير موجود',refused:'رفض الخادم الطلب. قد يكون الاشتراك مستخدما على جهاز آخر',server:'توجد مشكلة في الخادم',format:'هذا الفيلم محمي ولا يمكن تنزيله',full:'لا توجد مساحة كافية على الهاتف',address:'لا يمكن تنزيل هذا الفيلم'};
+const STUCK={full:'لا تكفي مساحة الهاتف لنقل الملف. أفرغ بعض المساحة وأعد المحاولة',kind:'لا يمكن جمع هذه النسخة في ملف واحد. شاهدها من التطبيق',permission:'اسمح بالوصول إلى ملفات الهاتف ثم أعد المحاولة',move:'لم يكتمل النقل. أعد المحاولة'};
+/** What was told of a film that moves: once when it is there, once when it could not. */
+const carried=was=>{for(const s of list){const w=was.find(x=>x.id===s.id);if(!w||!(w.moving>=0)||s.moving>=0)continue;note(s.out?'انتقل الملف إلى مجلد التنزيلات':STUCK[s.stuck]||STUCK.move);}};
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),size=b=>b>=1e9?(b/1e9).toFixed(1)+' ج.ب':Math.max(1,Math.round(b/1e6))+' م.ب',shareOf=s=>s.size>0?Math.min(100,Math.round(s.got/s.size*100)):0;
 let list=[],ears=new Set(),app=null;
-const hear=all=>{list=all||[];for(const e of [...ears])e();};
+const hear=all=>{const was=list;list=all||[];carried(was);for(const e of [...ears])e();};
 shell.on('saves',m=>{try{hear(JSON.parse(m.text));}catch{}});
 const keyOf=(r,ep)=>clean((r.acc||lib.now?.id||'')+r.k+(ep||r).i);
 /** How the shell is asked for a film or an episode. The page of a film knows its ending better than the list does, and the server has no other file. */
@@ -55,22 +58,26 @@ export function saveKey(r,ep=null,cls='g'){
  const draw=()=>{if(!b.isConnected&&b.dataset.seen){off();return;}if(b.isConnected)b.dataset.seen='1';const s=saves.of(r,ep),state=s?.state||'',key=state==='done'?'check':'save';if(b.dataset.key!==key){b.dataset.key=key;b.innerHTML=icon(key);}b.dataset.state=state;b.style.setProperty('--at',(s?shareOf(s):0)+'%');b.setAttribute('aria-label',!s?'تنزيل على الهاتف':state==='done'?'محفوظ على الهاتف':`جار التنزيل ${shareOf(s)}%`);};
  const off=saves.hear(draw);draw();return b;
 }
+/** Into the Downloads folder of the phone, where every other app finds it. The app goes on playing it from there. */
+const move=s=>{closeSheet();void shell.saveDo(s.id,'move').then(async()=>hear(await shell.saves()),e=>note(STUCK[e.message]||STUCK.move));};
 function about(s){
  sheet(s.title,box=>{const go=(t,cmd,cls='')=>box.append(button('row '+cls,t,'',()=>{closeSheet();void shell.saveDo(s.id,cmd).catch(()=>{});}));
-  if(s.state==='done')box.append(button('main','تشغيل من الهاتف','',()=>{closeSheet();play(s);}));else if(s.state==='run'||s.state==='wait')go('إيقاف مؤقت','rest');else box.append(button('row','استئناف التنزيل','',()=>{closeSheet();void saves.again(s);}));
-  box.append(button('row','كل تنزيلاتي','',()=>{closeSheet();app.go('downloads');}));go(s.state==='done'?'حذف من الهاتف':'إلغاء التنزيل','remove','is-bad');});
+  if(s.state==='done'){box.append(button('main','تشغيل من الهاتف','',()=>{closeSheet();play(s);}));if(s.moving>=0||s.out)box.append(el('p','soft',s.out?'الملف في مجلد التنزيلات':'جار النقل إلى مجلد التنزيلات'));else box.append(button('row','نقل إلى مجلد التنزيلات','save',()=>move(s)));}else if(s.state==='run'||s.state==='wait')go('إيقاف مؤقت','rest');else box.append(button('row','استئناف التنزيل','',()=>{closeSheet();void saves.again(s);}));
+  if(app.now()!=='downloads')box.append(button('row','كل تنزيلاتي','',()=>{closeSheet();app.go('downloads');}));go(s.state==='done'?'حذف من الهاتف':'إلغاء التنزيل','remove','is-bad');});
 }
-const WORD=s=>s.state==='done'?size(s.size):s.state==='run'?[shareOf(s)+'%',s.size>0?`${size(s.got)} من ${size(s.size)}`:size(s.got),s.speed>0?size(s.speed)+' في الثانية':''].filter(Boolean).join('، '):s.state==='wait'?'في الانتظار':s.state==='rest'?`متوقف عند ${shareOf(s)}%`:WHY[s.why]||'توقف التنزيل';
+const WORD=s=>s.state==='done'?s.moving>=0?`جار النقل إلى مجلد التنزيلات ${s.moving}%`:s.out?`${size(s.size)}، في مجلد التنزيلات`:size(s.size):s.state==='run'?[shareOf(s)+'%',s.size>0?`${size(s.got)} من ${size(s.size)}`:size(s.got),s.speed>0?size(s.speed)+' في الثانية':''].filter(Boolean).join('، '):s.state==='wait'?'في الانتظار':s.state==='rest'?`متوقف عند ${shareOf(s)}%`:WHY[s.why]||'توقف التنزيل';
 export function paintDownloads(){
- const s=app.S.downloads,rows=el('div','kept'),sum=el('p','soft'),scroll=el('div','scroll'),had=new Map();scroll.append(sum,rows,el('div','dock-gap'));s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','تنزيلاتي'),el('span','round')),scroll);
+ const s=app.S.downloads,rows=el('div','kept'),sum=el('p','soft'),hint=el('p','soft kept-hint','اضغط ضغطة طويلة على الفيديو لنقله إلى مجلد التنزيلات'),scroll=el('div','scroll'),had=new Map();scroll.append(sum,hint,rows,el('div','dock-gap'));s.replaceChildren(app.bar(round('home','رجوع',()=>app.back()),el('h2','','تنزيلاتي'),el('span','round')),scroll);
  const draw=()=>{
   if(!rows.isConnected){off();return;}const all=[...list].sort((a,b)=>(a.state==='done')-(b.state==='done')||b.at-a.at),done=all.filter(x=>x.state==='done');
-  sum.textContent=!all.length?'لا توجد تنزيلات. افتح أي فيلم أو حلقة واضغط زر التنزيل لتشاهد دون اتصال':done.length?`${done.length===1?'عمل واحد':done.length===2?'عملان':done.length+(done.length<11?' أعمال':' عمل')} على الهاتف، ${size(done.reduce((n,x)=>n+x.size,0))}`:'';
+  sum.textContent=!all.length?'لا توجد تنزيلات. افتح أي فيلم أو حلقة واضغط زر التنزيل لتشاهد دون اتصال':done.length?`${done.length===1?'عمل واحد':done.length===2?'عملان':done.length+(done.length<11?' أعمال':' عمل')} على الهاتف، ${size(done.reduce((n,x)=>n+x.size,0))}`:'';hint.hidden=!done.some(x=>!x.out);
   for(const [id,w] of had)if(!all.some(x=>x.id===id)){w.remove();had.delete(id);}
-  all.forEach((x,n)=>{let w=had.get(x.id);if(!w){w=el('div','kept-row');const b=el('button','kept-go'),a=el('span','art'),t=el('span'),h=el('strong','',x.title);b.type='button';h.dir='auto';a.append(el('b','',x.row?.t||''));const src=pic(x.row?.l,240);if(src){const i=new Image();i.alt='';i.onload=()=>a.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;a.append(i);}t.append(h,el('small'),el('i','kept-line'));b.append(a,t);const k=round('pause','',()=>{},'');w.append(b,k);had.set(x.id,w);}
-   if(rows.children[n]!==w)rows.insertBefore(w,rows.children[n]||null);w.dataset.state=x.state;w.style.setProperty('--at',shareOf(x)+'%');w.querySelector('small').textContent=WORD(x);const b=w.firstChild,k=w.lastChild,done=x.state==='done',runs=x.state==='run'||x.state==='wait',name=done?'bin':runs?'pause':'play';
-   b.onclick=()=>done?play(x):about(x);if(k.dataset.key!==name){k.dataset.key=name;k.innerHTML=icon(name);k.setAttribute('aria-label',done?'حذف من الهاتف':runs?'إيقاف مؤقت':'استئناف التنزيل');}
-   k.onclick=()=>done?sheet('حذف من الهاتف؟',box=>{const p=el('p','soft',x.title);p.dir='auto';box.append(p,button('row is-bad','نعم، احذفه','',()=>{closeSheet();void shell.saveDo(x.id,'remove').catch(()=>{});}),button('row','إبقاء','',()=>closeSheet()));}):void(runs?shell.saveDo(x.id,'rest').catch(()=>{}):saves.again(x));});
+  all.forEach((x,n)=>{let w=had.get(x.id);if(!w){w=el('div','kept-row');const b=el('button','kept-go'),a=el('span','art'),t=el('span'),h=el('strong','',x.title);b.type='button';h.dir='auto';a.append(el('b','',x.row?.t||''));const src=pic(x.row?.l,240);if(src){const i=new Image();i.alt='';i.onload=()=>a.classList.add('is-in');i.onerror=()=>i.remove();i.src=src;a.append(i);}t.append(h,el('small'),el('i','kept-line'));b.append(a,t);
+    // A long press gives what else can be done with it.
+    let held,far=null,opened=false;const drop=()=>clearTimeout(held);b.onpointerdown=e=>{opened=false;far=[e.clientX,e.clientY];held=setTimeout(()=>{opened=true;b.ask?.();},500);};b.onpointermove=e=>{if(far&&Math.hypot(e.clientX-far[0],e.clientY-far[1])>9)drop();};b.onpointerup=b.onpointercancel=b.onpointerleave=drop;b.oncontextmenu=e=>{e.preventDefault();if(!opened){drop();opened=true;b.ask?.();}};b.addEventListener('click',e=>{if(opened){opened=false;e.stopImmediatePropagation();}},true);const k=round('pause','',()=>{},'');w.append(b,k);had.set(x.id,w);}
+   if(rows.children[n]!==w)rows.insertBefore(w,rows.children[n]||null);w.dataset.state=x.moving>=0?'run':x.state;w.style.setProperty('--at',(x.moving>=0?x.moving:shareOf(x))+'%');w.querySelector('small').textContent=WORD(x);const b=w.firstChild,k=w.lastChild,done=x.state==='done',runs=x.state==='run'||x.state==='wait',name=done?'bin':runs?'pause':'play';
+   b.ask=()=>about(x);k.hidden=x.moving>=0;b.onclick=()=>done?play(x):about(x);if(k.dataset.key!==name){k.dataset.key=name;k.innerHTML=icon(name);k.setAttribute('aria-label',done?'حذف من الهاتف':runs?'إيقاف مؤقت':'استئناف التنزيل');}
+   k.onclick=()=>done?sheet('حذف من الهاتف؟',box=>{const p=el('p','soft',x.title);p.dir='auto';box.append(p,...(x.out?[el('p','soft','سيحذف الملف من مجلد التنزيلات أيضا')]:[]),button('row is-bad','نعم، احذفه','',()=>{closeSheet();void shell.saveDo(x.id,'remove').catch(()=>{});}),button('row','إبقاء','',()=>closeSheet()));}):void(runs?shell.saveDo(x.id,'rest').catch(()=>{}):saves.again(x));});
  };const off=saves.hear(draw);draw();
 }
 export function downloads(x){app=x;void saves.start();}

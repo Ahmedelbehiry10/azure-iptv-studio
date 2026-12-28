@@ -97,6 +97,89 @@ final class Pieces {
         if (what.exists() && !what.delete()) what.deleteOnExit();
     }
 
+    /* ---- what lies in the folder, for another app ---- */
+
+    interface Step {
+        boolean at(long bytes);
+    }
+
+    private static String words(File home, String name) throws IOException {
+        return new String(Files.readAllBytes(new File(home, name).toPath()), StandardCharsets.UTF_8);
+    }
+
+    /** The name of the voice that lies beside the picture, or nothing when the picture has its own. */
+    static String voice(File home) throws IOException {
+        String best = "";
+        for (String l : words(home, LIST).split("\n")) {
+            if (!l.startsWith("#EXT-X-MEDIA:")) continue;
+            Map<String, String> a = pairs(l);
+            if (!"AUDIO".equals(a.get("TYPE"))) continue;
+            if (a.get("URI") == null) return "";
+            if (best.isEmpty() || "YES".equals(a.get("DEFAULT"))) best = bare(a.get("URI")).replace(".m3u8", "");
+        }
+        return best;
+    }
+
+    /** Whether the pieces are of the kind of MP4, with one beginning for all of them. */
+    static boolean boxed(File home) throws IOException {
+        return words(home, "v.m3u8").contains("#EXT-X-MAP:");
+    }
+
+    /** How much the picture and its voice weigh. */
+    static long weight(File home) throws IOException {
+        long all = 0;
+        String voice = voice(home);
+        for (String name : voice.isEmpty() ? new String[]{"v"} : new String[]{"v", voice}) for (String l : words(home, name + ".m3u8").split("\n")) if (!l.isEmpty() && !l.startsWith("#")) all += new File(home, l).length();
+        return all;
+    }
+
+    /** Writes the pieces one after the other, opened with the key that lies beside them. False when it was stopped. */
+    static boolean join(File home, String name, java.io.OutputStream out, Step watch) throws IOException {
+        long sequence = 0, done = 0;
+        byte[] key = null, iv = null;
+        String map = "";
+        byte[] b = new byte[131072];
+        for (String l : words(home, name + ".m3u8").split("\n")) {
+            if (l.startsWith("#EXT-X-MEDIA-SEQUENCE:")) sequence = number(l.substring(22));
+            else if (l.startsWith("#EXT-X-KEY:")) {
+                Map<String, String> a = pairs(l);
+                key = "AES-128".equals(a.get("METHOD")) ? Files.readAllBytes(new File(home, bare(a.get("URI"))).toPath()) : null;
+                iv = a.get("IV") == null ? null : new java.math.BigInteger(a.get("IV").substring(2), 16).toByteArray();
+            } else if (l.startsWith("#EXT-X-MAP:")) {
+                String now = bare(pairs(l).get("URI"));
+                // Another beginning in the middle is another film to most players.
+                if (!map.isEmpty() && !now.equals(map)) throw new IOException("kind");
+                if (map.isEmpty()) out.write(Files.readAllBytes(new File(home, now).toPath()));
+                map = now;
+            } else if (!l.isEmpty() && !l.startsWith("#")) {
+                InputStream in = new java.io.FileInputStream(new File(home, l));
+                if (key != null) in = opened(in, key, iv != null ? iv : java.math.BigInteger.valueOf(sequence).toByteArray());
+                try (InputStream from = in) {
+                    for (int n; (n = from.read(b)) > 0; ) {
+                        out.write(b, 0, n);
+                        done += n;
+                        if (!watch.at(done)) return false;
+                    }
+                }
+                sequence++;
+            }
+        }
+        return true;
+    }
+
+    private static InputStream opened(InputStream in, byte[] key, byte[] number) throws IOException {
+        byte[] iv = new byte[16];
+        for (int k = 0; k < Math.min(16, number.length); k++) iv[15 - k] = number[number.length - 1 - k];
+        try {
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding");
+            c.init(javax.crypto.Cipher.DECRYPT_MODE, new javax.crypto.spec.SecretKeySpec(key, "AES"), new javax.crypto.spec.IvParameterSpec(iv));
+            return new javax.crypto.CipherInputStream(in, c);
+        } catch (java.security.GeneralSecurityException | IllegalArgumentException odd) {
+            in.close();
+            throw new IOException("kind", odd);
+        }
+    }
+
     /** Brings all of it. False when the person stopped it. */
     boolean bring(URL at, String text) throws IOException {
         List<Track> tracks = new ArrayList<>();

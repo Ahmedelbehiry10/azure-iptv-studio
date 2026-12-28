@@ -52,7 +52,7 @@ export function note(text){clearTimeout(hush);noteBox.textContent=text||'';noteB
 /** `held` says whether it has to stay for now. */
 export function sheet(title,fill,held=null){
  closeSheet(true);const back=el('div','back'),box=el('div','sheet g'),before=document.activeElement;box.setAttribute('role','dialog');box.setAttribute('aria-label',title);box.tabIndex=-1;
- const h=el('header');h.append(el('h2','',title));if(!held)h.append(round('close','إغلاق',()=>closeSheet(),''));box.append(h);fill(box);back.append(box);tops.append(back);back.onclick=e=>{if(e.target===back)closeSheet();};
+ const h=el('header');h.append(el('h2','',title));if(!held)h.append(round('close','إغلاق',()=>closeSheet(),''));box.append(h);fill(box);back.append(box);tops.append(back);/* The finger that opened it with a long press lifts over the veil: that is not a wish to shut it. */let hit=false;back.onpointerdown=e=>{hit=e.target===back;};back.onclick=e=>{if(e.target===back&&hit)closeSheet();};
  // A finger pulls it down.
  let from=null;h.onpointerdown=e=>{if(!held&&!e.target.closest('button')){from=e.clientY;h.setPointerCapture(e.pointerId);}};h.onpointermove=e=>{if(from!==null)box.style.translate=`0 ${Math.max(0,e.clientY-from)}px`;};h.onpointerup=h.onpointercancel=e=>{if(from!==null&&e.clientY-from>90)closeSheet();else box.style.translate='';from=null;};
  requestAnimationFrame(()=>back.classList.add('is-on'));box.focus({preventScroll:true});shutting=force=>{if(!force&&held?.())return;shutting=null;back.classList.remove('is-on');for(const k of box.querySelectorAll('[data-kept]'))k.remove();setTimeout(()=>back.remove(),320);if(before?.isConnected)before.focus({preventScroll:true});};return box;

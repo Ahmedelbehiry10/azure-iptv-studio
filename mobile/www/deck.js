@@ -1,4 +1,4 @@
-/* The head of the first page of a television, as the first screen of the television has it: the poster of the film that is lit, the next two of its row behind it,
+/* The head of the first page of a television, and of a phone that wears one of the eight colours: the poster of the film that is lit, the next two of its row behind it,
  * and their light over the page. The light is a picture of a few dots made large, so a change of it costs hardly anything. */
 import {el} from './ui.js';
 import {pic} from './library.js';

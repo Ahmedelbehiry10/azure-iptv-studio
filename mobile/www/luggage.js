@@ -1,5 +1,5 @@
 /* What this device knows of its person, packed for another one or for a safe copy, and unpacked there. Passwords are never in it: the shell carries those by itself. */
-export const PARTS=['pref','me','seen','loved','follows','lists','sports','plans','nights','tongue','speaker','quality'];
+export const PARTS=['pref','me','seen','loved','follows','lists','sports','plans','nights','summon','summon-film','tongue','speaker','quality'];
 const at=k=>'infinity.'+k;
 export function pack(parts=PARTS,store=localStorage){const out={};for(const k of parts){const v=store.getItem(at(k));if(v!==null&&v.length<2000000)out[k]=v;}return out;}
 /** `ids` tells which subscription here is the one that was called otherwise there. Only known parts are taken, and nothing that cannot be read. */

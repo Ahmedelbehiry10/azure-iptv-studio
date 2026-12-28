@@ -136,6 +136,35 @@ export const WORDS=`
 مقعدك|Your seat|Votre fauteuil|La tua poltrona|Tu butaca
 مقعد {}|Seat {}|Fauteuil {}|Poltrona {}|Butaca {}
 مظهر التطبيق|App look|Apparence|Aspetto|Aspecto
+مظاهر أخرى|Other looks|Autres apparences|Altri aspetti|Otros aspectos
+لون التطبيق|App colour|Couleur de l'application|Colore dell'app|Color de la app
+إظهار المساعد|Show the assistant|Afficher l'assistant|Mostra l'assistente|Mostrar el asistente
+إيقاف المساعد|Stop the assistant|Arrêter l'assistant|Ferma l'assistente|Detener el asistente
+لا تكفي مساحة الهاتف لنقل الملف. أفرغ بعض المساحة وأعد المحاولة|There is not enough room on the phone to move the file. Free some space and try again|L'espace du téléphone ne suffit pas pour déplacer le fichier. Libérez de l'espace et réessayez|Lo spazio sul telefono non basta per spostare il file. Libera spazio e riprova|No hay espacio suficiente en el teléfono para mover el archivo. Libera espacio e inténtalo de nuevo
+لا يمكن جمع هذه النسخة في ملف واحد. شاهدها من التطبيق|This copy cannot be made into one file. Watch it in the app|Cette copie ne peut pas être réunie en un seul fichier. Regardez-la dans l'application|Questa copia non può diventare un solo file. Guardala nell'app|Esta copia no se puede unir en un solo archivo. Mírala en la app
+اسمح بالوصول إلى ملفات الهاتف ثم أعد المحاولة|Allow access to the files of the phone, then try again|Autorisez l'accès aux fichiers du téléphone, puis réessayez|Consenti l'accesso ai file del telefono, poi riprova|Permite el acceso a los archivos del teléfono y vuelve a intentarlo
+لم يكتمل النقل. أعد المحاولة|The move was not finished. Try again|Le déplacement n'a pas abouti. Réessayez|Lo spostamento non è finito. Riprova|El traslado no terminó. Inténtalo de nuevo
+انتقل الملف إلى مجلد التنزيلات|The file is now in the Downloads folder|Le fichier est maintenant dans le dossier Téléchargements|Il file è ora nella cartella Download|El archivo ya está en la carpeta Descargas
+الملف في مجلد التنزيلات|The file is in the Downloads folder|Le fichier est dans le dossier Téléchargements|Il file è nella cartella Download|El archivo está en la carpeta Descargas
+نقل إلى مجلد التنزيلات|Move to the Downloads folder|Déplacer vers le dossier Téléchargements|Sposta nella cartella Download|Mover a la carpeta Descargas
+جار النقل إلى مجلد التنزيلات {}%|Moving to the Downloads folder, {}%|Déplacement vers Téléchargements, {} %|Spostamento nella cartella Download, {}%|Moviendo a Descargas, {} %
+{}، في مجلد التنزيلات|{}, in the Downloads folder|{}, dans le dossier Téléchargements|{}, nella cartella Download|{}, en la carpeta Descargas
+اضغط ضغطة طويلة على الفيديو لنقله إلى مجلد التنزيلات|Press and hold a video to move it to the Downloads folder|Appuyez longuement sur une vidéo pour la déplacer vers Téléchargements|Tieni premuto un video per spostarlo nella cartella Download|Mantén pulsado un vídeo para moverlo a la carpeta Descargas
+جار النقل إلى مجلد التنزيلات|Moving to the Downloads folder|Déplacement vers le dossier Téléchargements|Spostamento nella cartella Download|Moviendo a la carpeta Descargas
+سيحذف الملف من مجلد التنزيلات أيضا|The file will also be deleted from the Downloads folder|Le fichier sera aussi supprimé du dossier Téléchargements|Il file sarà eliminato anche dalla cartella Download|El archivo también se eliminará de la carpeta Descargas
+لم أسمع شيئا. المس الشعار وتحدث|I heard nothing. Touch the mark and speak|Je n'ai rien entendu. Touchez le logo et parlez|Non ho sentito nulla. Tocca il simbolo e parla|No oí nada. Toca el símbolo y habla
+نهاري أو ليلي|Day or night|Jour ou nuit|Giorno o notte|Día o noche
+نهاري|Day|Jour|Giorno|Día
+ليلي|Night|Nuit|Notte|Noche
+تلقائي|Automatic|Automatique|Automatico|Automático
+ذهبي|Gold|Or|Oro|Dorado
+مرجاني|Coral|Corail|Corallo|Coral
+نعناعي|Mint|Menthe|Menta|Menta
+سماوي|Sky|Ciel|Cielo|Cielo
+ياقوتي|Ruby|Rubis|Rubino|Rubí
+فستقي|Pistachio|Pistache|Pistacchio|Pistacho
+فيروزي|Turquoise|Turquoise|Turchese|Turquesa
+بنفسجي|Violet|Violet|Viola|Violeta
 تنزيلاتي|My downloads|Mes téléchargements|I miei download|Mis descargas
 لغة التطبيق|App language|Langue de l'app|Lingua dell'app|Idioma de la app
 داخل السهرة يظهر مظهر صاحبها|In a party you see the host's look|En soirée, l'apparence est celle de l'hôte|In una serata vedi l'aspetto di chi ospita|En una velada ves el aspecto del anfitrión
