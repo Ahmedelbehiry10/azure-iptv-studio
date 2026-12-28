@@ -93,7 +93,10 @@ export async function paintHome(){
 export const showLead=()=>{if(decked())return app.poster('');if(lib.full&&lead[shown])app.poster(pic(lead[shown].l,720));else app.poster('');};
 
 /** What the server tells of a title, asked once while the light goes over the cards. */
-const facts_=new Map(),held_=new Map();export function known(r){const k=lib.key(r);if(!facts_.has(k)){if(facts_.size>80){facts_.clear();held_.clear();}facts_.set(k,lib.about(r).then(a=>{held_.set(k,a);return a;}).catch(()=>null));}return facts_.get(k);}
+const facts_=new Map(),held_=new Map();/* Servers answer this slowly, and the light may go over thirty cards meanwhile: one question at a time, the last card first, and those that were passed long ago are not asked for. */
+const asked_=[];let asking_=0;
+function ask_(){while(asking_<2&&asked_.length){const go=asked_.pop();while(asked_.length>3){const old=asked_.shift();facts_.delete(old.k);old.ok(null);}asking_++;lib.about(go.r).then(a=>{held_.set(go.k,a);go.ok(a);},()=>{facts_.delete(go.k);go.ok(null);}).finally(()=>{asking_--;ask_();});}}
+export function known(r){const k=lib.key(r);if(!facts_.has(k)){if(facts_.size>80){facts_.clear();held_.clear();}facts_.set(k,new Promise(ok=>{asked_.push({r,k,ok});}));ask_();}return facts_.get(k);}
 /* ---- films and shows ---- */
 const asks={movie:{cat:'',sort:'new'},series:{cat:'',sort:'new'}},NAMES={movie:'الأفلام',series:'المسلسلات'};
 const SORTS=[['new','الأحدث'],['best','التقييم'],['name','الاسم']];
@@ -226,18 +229,21 @@ export function openTitle(r,from){
 }
 /** The page of a title for a television: what is known of it, which grows while it is open, and what can be done with it. The drawing is made in screens.js. */
 async function titleOnTv(fresh){
- const t=title,{r}=t;if(!fresh&&t.x)return tv.title(t.x);const mine=++titleTurn,here=()=>mine===titleTurn&&title===t,more=t.more??={},year=()=>r.y||x.a?.year;
+ const t=title,{r}=t;if(!fresh&&t.x)return tv.title(t.x);const mine=++titleTurn,here=()=>mine===titleTurn&&title===t,more=t.more??={},year=()=>r.y||x.a?.year;const had=held_.get(lib.key(r));if(!t.a&&had)t.a=had;
  const x=t.x={r,a:t.a,more,season:0,fresh:true,copies:[],news:new Set((lib.followed().find(f=>f.row.i===r.i)?.news||[]).map(x=>x.id)),
   story(){const s=more.story,own=x.a?.plot||'';return s&&(!own||arabic(s.plot)&&(!arabic(own)||s.plot.length>own.length*1.2))?s.plot:own||more.plot||'';},
   play(){if(r.k==='movie')watch.open({...r,e:x.a?.ext||r.e},{at:resumeAt(lib.seen(r))});else if(x.a?.seasons.length)playShow(r,x.a.seasons);else note('جار تحميل الحلقات');},
   episode:e=>playShow(r,x.a.seasons,e),follow(){if(!x.a?.seasons.length)return note('جار تحميل الحلقات');note(lib.follow(r,x.a.seasons)?'سنخبرك عند صدور حلقة جديدة':'توقفت متابعة المسلسل');tv.title(x);},evening:()=>app.evening(r,()=>x.play()),person,retry(){t.a=x.a=null;void titleOnTv(true);},
   copySheet:()=>sheet('اختر النسخة',box=>{for(const c of x.copies){const b=el('button','row');b.type='button';const w=el('span'),n=el('strong','',joined([c.h?c.h===2160?'4K':c.h+'p':'',c.dub])||'نسخة'),m=el('small','',c.raw);m.dir='auto';w.append(n,m);b.append(w);b.setAttribute('aria-current',String(c.i===r.i));b.onclick=()=>{closeSheet();watch.open(c,{at:resumeAt(lib.seen(c))||resumeAt(lib.seen(r))});};box.append(b);}})};
  tv.title(x);if(r.k==='movie')lib.copies('movie',r.i).then(c=>{x.copies=c;if(here()&&c.length>1)tv.title(x);}).catch(()=>{});
- if(!x.a){try{x.a=await lib.about(r);}catch(e){x.a={failed:e.message,seasons:[],cast:[],genre:[]};}t.a=x.a;facts_.set(lib.key(r),Promise.resolve(x.a));held_.set(lib.key(r),x.a);if(!here())return;}
- const last=lib.seen(r)?.ep?.s;x.season=x.a.seasons?.some(s=>s.n===last)?last:x.a.seasons?.[0]?.n||0;tv.title(x);if(more.asked)return;more.asked=true;
- const k=await import('./knowing.js').catch(()=>null);if(!k||!here())return;
- k.know({title:r.t,year:year(),type:r.k},x.a.cast,n=>{const {faces,...rest}=n;Object.assign(more,rest);if(faces)more.faces={...more.faces,...faces};if(here())tv.title(x);});
- if(r.k==='series'){k.episodeScores(r.t,year()).then(e=>{if(Object.keys(e).length){more.episodes=e;if(here())tv.title(x);}});if(lib.follows(r)&&x.a.seasons.length)lib.look(r,x.a.seasons).catch(()=>{});}
+ /* What the open internet knows of it. A server that is slow or silent does not hold this up. */
+ const learn=async()=>{if(more.asked||!here())return;more.asked=true;const k=await import('./knowing.js').catch(()=>null);if(!k){more.asked=false;return;}if(!here())return;
+  k.know({title:r.t,year:year(),type:r.k},x.a?.cast||[],n=>{const {faces,...rest}=n;for(const [k,v] of Object.entries(rest))if(Array.isArray(v)?v.length:v)more[k]=v;if(faces)more.faces={...more.faces,...faces};if(here())tv.title(x);});
+  if(r.k==='series')k.episodeScores(r.t,year()).then(e=>{if(Object.keys(e).length){more.episodes=e;if(here())tv.title(x);}});};
+ const late=setTimeout(()=>void learn(),1200);
+ if(!x.a){try{x.a=await lib.about(r);}catch(e){x.a={failed:e.message,seasons:[],cast:[],genre:[]};}clearTimeout(late);t.a=x.a;facts_.set(lib.key(r),Promise.resolve(x.a));held_.set(lib.key(r),x.a);if(!here())return;}
+ clearTimeout(late);const last=lib.seen(r)?.ep?.s;x.season=x.a.seasons?.some(s=>s.n===last)?last:x.a.seasons?.[0]?.n||0;tv.title(x);void learn();
+ if(r.k==='series'&&lib.follows(r)&&x.a.seasons.length)lib.look(r,x.a.seasons).catch(()=>{});
 }
 export async function paintTitle(fresh=true){
  if(tv.title)return titleOnTv(fresh);

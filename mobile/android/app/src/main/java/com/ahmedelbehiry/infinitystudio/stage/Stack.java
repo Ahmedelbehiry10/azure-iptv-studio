@@ -50,6 +50,7 @@ final class Stack extends Block {
             }
             Belt b = belts.get(i);
             boolean other = born || b.of == null || !b.of.id.equals(r.id);
+            b.urgent(i == found);
             b.wake(Math.abs(i - found) <= 1);
             b.home = next.x;
             b.take(r, other || fresh);
@@ -64,6 +65,7 @@ final class Stack extends Block {
         if (belts.isEmpty()) return;
         for (int i = 0; i < belts.size(); i++) {
             Belt b = belts.get(i);
+            b.urgent(i == row);
             b.wake(Math.abs(i - row) <= 1);
             // The rows that were passed go out, so that they do not stand on what is above the rows.
             float to = i < row ? 0 : 1;
@@ -72,8 +74,21 @@ final class Stack extends Block {
             else b.setAlpha(to);
         }
         float to = belts.get(row).of.y;
-        if (soft) down.go(to);
+        if (soft) down.to(to, stage.pace);
         else down.jump(to);
+    }
+
+    @Override
+    void calm() {
+        if (belt() == null) return;
+        for (Belt b : belts) if (b != belt()) b.calm();
+        belt().calm();
+        down.go(belt().of.y);
+    }
+
+    @Override
+    float pace(int way) {
+        return way == UP || way == DOWN ? 0.24f : belt() == null ? 0.12f : belt().pace(way);
     }
 
     private Belt belt() {

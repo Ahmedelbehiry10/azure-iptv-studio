@@ -34,7 +34,8 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
     const {meta}=await get('https://v3-cinemeta.strem.io/meta/'+type+'/'+id+'.json');
     if(!meta||meta.id!==id)return null;
     const score=Number(meta.imdbRating);
-    return {cast:castNames(meta.cast),plot:strip(meta.description),credit:'Cinemeta',url:'https://www.imdb.com/title/'+id+'/',sources:score>0&&score<=10?[{name:'IMDb · Cinemeta',rating:score}]:[]};
+    const names=x=>(Array.isArray(x)?x:String(x||'').split(',')).map(strip).filter(Boolean);
+    return {cast:castNames(meta.cast),director:names(meta.director).slice(0,2).join(', '),genre:names(meta.genre||meta.genres).slice(0,3),minutes:Number.parseInt(meta.runtime,10)||0,year:yearOf(meta.year||meta.releaseInfo),wide:/^https:\/\/images\.metahub\.space\//.test(meta.background||'')?meta.background:'',plot:strip(meta.description),credit:'Cinemeta',url:'https://www.imdb.com/title/'+id+'/',sources:score>0&&score<=10?[{name:'IMDb · Cinemeta',rating:score}]:[]};
   }
   async function arabic(title,year,type){
     const query=new URLSearchParams({action:'wbsearchentities',search:title,language:'ar',format:'json',limit:'5'});
@@ -60,7 +61,7 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
       }
     }
     const intro=wiki&&wiki.type!=='disambiguation'?strip(wiki.extract):'';
-    return {cast,sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
+    return {cast,director:c.director||'',genre:c.genre||[],minutes:c.minutes||0,year:c.year||'',wide:c.wide||'',sources:c.sources||[],plot:intro||c.plot||'',credit:intro?'ويكيبيديا • CC BY-SA':c.credit,url:intro?'https://ar.wikipedia.org/wiki/'+encodeURIComponent(article.replaceAll(' ','_')):c.url};
   }
   async function television(title,year){
     const rows=await get('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(title));
@@ -68,7 +69,7 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
     if(!hit)return null;const score=Number(hit.rating?.average);
     const credits=await get('https://api.tvmaze.com/shows/'+Number(hit.id)+'/cast').catch(()=>[]);
     const photos=Object.fromEntries((Array.isArray(credits)?credits:[]).map(c=>c.person).filter(p=>p?.name&&/^https?:\/\/static\.tvmaze\.com\//.test(p.image?.medium||'')).map(p=>[p.name,{url:p.image.medium.replace(/^http:/,'https:'),credit:'TVmaze',link:'https://www.tvmaze.com/people/'+Number(p.id)}]));
-    return {cast:castNames(Array.isArray(credits)?credits:[]),photos,plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
+    return {cast:castNames(Array.isArray(credits)?credits:[]),photos,genre:(Array.isArray(hit.genres)?hit.genres:[]).map(strip).filter(Boolean).slice(0,3),minutes:Number(hit.runtime||hit.averageRuntime)||0,year:yearOf(hit.premiered),plot:strip(hit.summary),credit:'TVmaze',url:'https://www.tvmaze.com/shows/'+Number(hit.id),sources:score>0&&score<=10?[{name:'TVmaze',rating:score}]:[]};
   }
   async function lookup({title,year,type,lang='ar',imdb=''}){
     await loaded;
@@ -95,7 +96,8 @@ export function publicMetadata({fetchImpl=fetch,file,resolveIdentity}={}){
       const descriptions=values.filter(x=>x.plot);
       const matchesLanguage=x=>lang==='ar' ? /[\u0600-\u06ff]/.test(x.plot) : lang==='en' && !/[\u0600-\u06ff]/.test(x.plot);
       const described=descriptions.filter(matchesLanguage).sort((a,b)=>b.plot.length-a.plot.length)[0] || descriptions[0];
-      const data={cast:castNames(values.flatMap(x=>x.cast||[])),photos:Object.assign({},...values.map(x=>x.photos||{})),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
+      const first=(k,none)=>values.map(x=>x[k]).find(x=>Array.isArray(x)?x.length:x)??none;
+      const data={director:first('director',''),genre:first('genre',[]),minutes:first('minutes',0),year:first('year',''),wide:first('wide',''),cast:castNames(values.flatMap(x=>x.cast||[])),photos:Object.assign({},...values.map(x=>x.photos||{})),plot:described?.plot||'',credit:described?.credit||'',url:described?.url||'',sources:[...new Map(values.flatMap(x=>x.sources||[]).map(x=>[x.name,x])).values()]};
       if(!data.plot&&!data.sources.length&&!data.cast.length)return old?.value||{};
       cache.set(key,{at:Date.now(),value:data});if(cache.size>1500)cache.delete(cache.keys().next().value);
       if(file){writes=writes.catch(()=>{}).then(async()=>{await writeFile(file+'.tmp',JSON.stringify([...cache]),{mode:0o600});await rename(file+'.tmp',file);});await writes.catch(()=>{});}

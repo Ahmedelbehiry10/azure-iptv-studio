@@ -63,6 +63,16 @@ abstract class Block extends ViewGroup {
 
     abstract void rest();
 
+    /** The arrow was let go: what flowed comes to rest where the light is. */
+    void calm() {
+        if (has) light(true, true);
+    }
+
+    /** How long one step takes while an arrow is held. */
+    float pace(int way) {
+        return 0.11f;
+    }
+
     Item now() {
         return lit < 0 ? null : item(lit);
     }
@@ -113,6 +123,11 @@ abstract class Block extends ViewGroup {
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
         }
 
+        /** One more thing without the whole screen being laid out again for it. */
+        void join(View v) {
+            addViewInLayout(v, -1, new LayoutParams(0, 0), true);
+        }
+
         @Override
         public boolean hasOverlappingRendering() {
             return false;
@@ -122,9 +137,9 @@ abstract class Block extends ViewGroup {
     /** Things that have no place any more, kept for the next ones that come. */
     final class Pool {
         private final ArrayList<Cell> free = new ArrayList<>();
-        private final ViewGroup pad;
+        private final Pad pad;
 
-        Pool(ViewGroup pad) {
+        Pool(Pad pad) {
             this.pad = pad;
         }
 
@@ -134,7 +149,7 @@ abstract class Block extends ViewGroup {
                 c = new Cell(getContext(), pics);
                 Cell made = c;
                 c.setOnClickListener(v -> stage.tapped(Block.this, made));
-                pad.addView(c);
+                pad.join(c);
             } else c = free.remove(free.size() - 1);
             c.setVisibility(VISIBLE);
             return c;

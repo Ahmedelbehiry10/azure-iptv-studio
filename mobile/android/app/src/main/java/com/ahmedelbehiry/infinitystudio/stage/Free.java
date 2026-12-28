@@ -81,7 +81,7 @@ final class Free extends Block {
         if (it.y - lead < to) to = it.y - lead;
         if (it.y + it.h + lead > to + of.h) to = it.y + it.h + lead - of.h;
         to = Math.max(0, Math.min(room(), to));
-        if (soft) down.go(to);
+        if (soft) down.to(to, stage.pace);
         else down.jump(to);
     }
 
@@ -209,6 +209,17 @@ final class Free extends Block {
         if (c != null) c.light(on, soft);
         ringed();
         if (on) seen(soft);
+    }
+
+    @Override
+    void calm() {
+        super.calm();
+        if (down.to != down.at) down.go(down.to);
+    }
+
+    @Override
+    float pace(int way) {
+        return 0.13f;
     }
 
     @Override

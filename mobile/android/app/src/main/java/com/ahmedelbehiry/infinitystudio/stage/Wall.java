@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.RectF;
 
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 
 /** Thousands of things of one size, in rows, of which only those in sight are there. With one in each row it is a list. */
@@ -12,6 +13,7 @@ final class Wall extends Block {
     private final Pool pool;
     private final Frame ring;
     private final TreeMap<Integer, Cell> cells = new TreeMap<>();
+    private final Runnable rest = this::slid;
     private final Glide down = new Glide(19, this::slid), spotX = new Glide(24, this::slid), spotY = new Glide(19, this::slid);
 
     Wall(Context c, Stage stage) {
@@ -87,9 +89,9 @@ final class Wall extends Block {
         int row = lit / of.cols;
         float y = Math.max(0, Math.min(row - of.keep, rows() - seen())) * (of.ch + of.gy), x = (lit % of.cols) * (of.cw + of.gx), z = row * (of.ch + of.gy) - y;
         if (soft) {
-            down.go(y);
-            spotX.go(x);
-            spotY.go(z);
+            down.to(y, stage.pace);
+            spotX.to(x, stage.pace);
+            spotY.to(z, stage.pace);
         } else {
             spotX.at = spotX.to = x;
             spotY.at = spotY.to = z;
@@ -121,15 +123,34 @@ final class Wall extends Block {
             ring.setTranslationY(spotY.at - it.h * (it.zoom - 1) / 2);
         }
         float step = of.ch + of.gy;
-        int a = Math.max(0, (int) Math.floor((down.at - of.pad * stage.u) / step)) * of.cols, b = Math.min(of.total, ((int) Math.floor((down.at + of.h + of.pad * stage.u) / step) + 1) * of.cols);
+        int a0 = Math.max(0, (int) Math.floor((down.at - of.pad * stage.u) / step)) * of.cols, b0 = Math.min(of.total, ((int) Math.floor((down.at + of.h + of.pad * stage.u) / step) + 1) * of.cols);
+        // One more row on each side is made ready before it is seen.
+        int a = Math.max(0, a0 - of.cols), b = Math.min(of.total, b0 + of.cols), most = Math.max(2, (of.cols + 2) / 3);
         while (!cells.isEmpty() && (cells.firstKey() < a || a >= b)) pool.give(cells.pollFirstEntry().getValue());
         while (!cells.isEmpty() && cells.lastKey() >= b) pool.give(cells.pollLastEntry().getValue());
-        for (int i = a; i < b; i++)
-            if (!cells.containsKey(i)) {
-                Cell c = pool.take();
-                cells.put(i, c);
-                put(c, i);
+        boolean left = false, back = down.to < down.at;
+        for (int k = a; k < b; k++) {
+            int i = back ? b - 1 - (k - a) : k;
+            if (cells.containsKey(i)) continue;
+            if ((i < a0 || i >= b0) && most-- <= 0) {
+                left = true;
+                continue;
             }
+            Cell c = pool.take();
+            cells.put(i, c);
+            put(c, i);
+        }
+        if (left) {
+            removeCallbacks(rest);
+            postOnAnimation(rest);
+        }
+        if (has && stage.pace > 0) {
+            float lx = spotX.at / (of.cw + of.gx), ly = (spotY.at + down.at) / step;
+            for (Map.Entry<Integer, Cell> e : cells.entrySet()) {
+                int i = e.getKey();
+                e.getValue().near(1 - (float) Math.hypot(lx - i % of.cols, ly - i / of.cols));
+            }
+        }
         if (of.items.size() < of.total && b + of.cols * 6 > of.items.size()) stage.more(of.id, of.items.size());
     }
 
@@ -168,13 +189,26 @@ final class Wall extends Block {
 
     private void set(int to, boolean soft) {
         Cell was = cells.get(lit);
-        if (was != null) was.light(false, soft);
+        boolean flows = soft && stage.pace > 0 && has;
+        if (was != null) if (flows) was.mark(false);
+        else was.light(false, soft);
         lit = to;
         reach(soft);
         Cell c = cells.get(lit);
-        if (c != null) {
-            c.light(has, soft);
-        }
+        if (c != null) if (flows) c.mark(true);
+        else c.light(has, soft);
+    }
+
+    @Override
+    void calm() {
+        if (lit < 0) return;
+        for (Map.Entry<Integer, Cell> e : cells.entrySet()) e.getValue().light(has && e.getKey() == lit, true);
+        reach(true);
+    }
+
+    @Override
+    float pace(int way) {
+        return Belt.pace((way == UP || way == DOWN ? of.ch : of.cw) / stage.u);
     }
 
     @Override
@@ -234,6 +268,7 @@ final class Wall extends Block {
 
     @Override
     void rest() {
+        removeCallbacks(rest);
         down.stop();
         spotX.stop();
         spotY.stop();

@@ -11,7 +11,7 @@ const OPEN=new Set((await readFile(new URL('./android/app/src/main/java/com/ahme
 export async function serveMobile(port=0){
  let cloud=null,deck=null,given=false;const accounts=[],shown=({id,kind,name,until,lines})=>({id,kind,name,until,lines}),api=(a,action='')=>a.url+'/player_api.php?'+new URLSearchParams({username:a.user,password:a.pass,...(action&&{action})});
  // What the page is told of a newer version. A trial writes into it.
- const news={now:'2.0.0',version:'',state:'none',part:0};
+ const news={now:'2.0.1',version:'',state:'none',part:0};
  const shell={
   async signal({base,seat,body}){if(!/^http:\/\/(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+:\d+$/.test(base))throw Error('address');const r=await fetch(base+'/signal',{method:'POST',headers:{Origin:base,'Content-Type':'application/json','X-Seat':seat},body});return {status:r.status,text:await r.text()};},
   accounts:m=>({list:m.tv&&!given?[]:accounts.map(shown)}),

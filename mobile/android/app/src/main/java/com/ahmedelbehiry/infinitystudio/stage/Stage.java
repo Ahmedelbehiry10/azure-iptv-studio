@@ -103,6 +103,8 @@ public final class Stage extends FrameLayout {
     Skin skin = Skin.NIGHT;
     float u = 1, wide = 1920;
     boolean rtl = true;
+    /** How long a step takes while an arrow is held, or nothing when none is. */
+    float pace;
 
     private final Ear ear;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -408,12 +410,18 @@ public final class Stage extends FrameLayout {
         invalidate();
         if (!same) {
             base.before = null;
-            // The page comes in from the side that the words go to, a little way and at once.
+            // The page comes in from the side that the words go to, a little way and at once. Its first picture takes the longest to draw,
+            // so the way begins with the one after it: otherwise a slow box shows only the end of the motion.
+            List<Block> come = new ArrayList<>();
             for (Block b : base.parts) {
                 if (chrome.contains(b)) continue;
+                b.animate().cancel();
                 b.setTranslationX((rtl ? -44 : 44) * u);
-                b.animate().translationX(0).setDuration(240).setInterpolator(new DecelerateInterpolator(2.2f)).start();
+                come.add(b);
             }
+            postOnAnimation(() -> postOnAnimation(() -> {
+                for (Block b : come) b.animate().translationX(0).setDuration(260).setInterpolator(new DecelerateInterpolator(2.2f)).start();
+            }));
         }
         if (!p.focus.isEmpty() && (!same || p.enter)) first(base, p.focus);
         else if (base.lit == null || nothing(base.lit)) first(base, p.focus);
@@ -663,13 +671,122 @@ public final class Stage extends FrameLayout {
 
     /* ---- the keys ---- */
 
+    private String held = "";
+    private long heardAt;
+    private float wait;
+    private long frameAt;
+    private int steps;
+    private final android.view.Choreographer.FrameCallback runs = this::run;
+    private final Runnable again = this::again;
+
+    /**
+     * An arrow that is held. The remote says so ten to thirty times in a second, and not evenly, so its words only say that it is still down:
+     * the steps are taken here, by the clock of the screen, and what moves flows on at one pace from the first to the last.
+     */
+    public boolean hold(String name) {
+        Layer in = top();
+        if (!up || in.plan == null || in.plan.raw || in.lit == null || in.lit.now() == null || !in.lit.now().own.isEmpty()) return false;
+        heardAt = android.os.SystemClock.uptimeMillis();
+        if (name.equals(held)) return true;
+        free();
+        held = name;
+        steps = 0;
+        wait = 0;
+        frameAt = 0;
+        android.view.Choreographer.getInstance().postFrameCallback(runs);
+        return true;
+    }
+
+    /** It was let go. */
+    public void free() {
+        if (held.isEmpty()) return;
+        held = "";
+        pace = 0;
+        android.view.Choreographer.getInstance().removeFrameCallback(runs);
+        main.removeCallbacks(again);
+        Layer in = top();
+        if (in.lit != null) in.lit.calm();
+        pics.hurry(false);
+        lit();
+    }
+
+    private void run(long now) {
+        if (held.isEmpty()) return;
+        // Some remotes lose the word that the key went up.
+        if (android.os.SystemClock.uptimeMillis() - heardAt > 420) {
+            free();
+            return;
+        }
+        float past = frameAt == 0 ? 0 : Math.min(0.1f, (now - frameAt) / 1e9f);
+        frameAt = now;
+        wait -= past;
+        if (wait <= 0) {
+            Layer in = top();
+            if (in.lit == null || in.lit.now() == null || !in.lit.now().own.isEmpty()) {
+                free();
+                return;
+            }
+            Block on = in.lit;
+            int way = way(held);
+            // It begins slowly and is at its full pace after four steps.
+            pace = on.pace(way) * (1 + 0.5f * Math.max(0, 4 - steps) / 4);
+            wait = Math.max(0, wait + pace);
+            steps++;
+            if (steps == 2) pics.hurry(true);
+            int was = placeOf(on);
+            String row = partOf(on);
+            key(held + "+");
+            if (held.isEmpty()) return;
+            // At the end there is nothing more to flow to.
+            if (in != top() || in.lit != on) {
+                float full = pace;
+                pace = 0;
+                on.calm();
+                pace = full;
+                if (in == top()) wait = Math.max(wait, 0.2f);
+            } else if (placeOf(on) == was && partOf(on).equals(row)) {
+                String end = held;
+                free();
+                held = end;
+                heardAt = android.os.SystemClock.uptimeMillis();
+                ends();
+                return;
+            }
+        }
+        android.view.Choreographer.getInstance().postFrameCallback(runs);
+    }
+
+    /** The key is still down at the end of the row: it is only listened to, until it goes up. More of the row may come. */
+    private void ends() {
+        main.removeCallbacks(again);
+        main.postDelayed(again, 200);
+    }
+
+    private void again() {
+        if (held.isEmpty()) return;
+        if (android.os.SystemClock.uptimeMillis() - heardAt > 420) {
+            held = "";
+            return;
+        }
+        steps = 2;
+        wait = 0;
+        frameAt = 0;
+        android.view.Choreographer.getInstance().postFrameCallback(runs);
+    }
+
+    private int way(String k) {
+        return k.equals("up") ? Block.UP : k.equals("down") ? Block.DOWN : k.equals(rtl ? "right" : "left") ? Block.START : k.equals(rtl ? "left" : "right") ? Block.END : -1;
+    }
+
     /** Takes the arrows and the round key. What it does not take is for the program. */
     public boolean key(String name) {
         boolean held = name.endsWith("+");
+        // Another key, or the same one anew, ends what was held.
+        if (!held) free();
         String k = held ? name.substring(0, name.length() - 1) : name;
         Layer in = top();
         if (!up || in.plan == null || in.plan.raw) return false;
-        int way = k.equals("up") ? Block.UP : k.equals("down") ? Block.DOWN : k.equals(rtl ? "right" : "left") ? Block.START : k.equals(rtl ? "left" : "right") ? Block.END : -1;
+        int way = way(k);
         if (way < 0) {
             if (!k.equals("ok") && !k.equals("hold")) return false;
             if (in.lit == null || nothing(in.lit)) return false;
@@ -843,6 +960,7 @@ public final class Stage extends FrameLayout {
 
     /** The program behind the page has gone and comes again: nothing here may be pressed until then. */
     public void rest() {
+        free();
         up = false;
         setVisibility(INVISIBLE);
         base.plan = null;

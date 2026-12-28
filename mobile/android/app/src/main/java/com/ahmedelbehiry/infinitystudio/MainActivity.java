@@ -846,13 +846,18 @@ public final class MainActivity extends Activity {
             }
             return true;
         }
-        if (press.getAction() != android.view.KeyEvent.ACTION_DOWN) return true;
+        boolean arrow = name.matches("up|down|left|right");
+        if (press.getAction() != android.view.KeyEvent.ACTION_DOWN) {
+            if (arrow && stage != null) stage.free();
+            return true;
+        }
+        if (arrow && press.getRepeatCount() > 0 && stage != null && stage.hold(name)) return true;
         boolean way = name.matches("up|down|left|right|forward|rewind|channel_up|channel_down");
         // A box may send forty of them in a second. The page takes ten, and the views take what the eye can follow.
         if (press.getRepeatCount() > 0 && (!way || press.getEventTime() - pressed < (stage != null && stage.up() ? 72 : 95))) return true;
         pressed = way ? press.getEventTime() : 0;
         // A key that is held says so: a slow page then leaves out what it cannot draw.
-        key(press.getRepeatCount() > 0 && name.matches("up|down|left|right") ? name + "+" : name);
+        key(press.getRepeatCount() > 0 && arrow ? name + "+" : name);
         return true;
     }
 

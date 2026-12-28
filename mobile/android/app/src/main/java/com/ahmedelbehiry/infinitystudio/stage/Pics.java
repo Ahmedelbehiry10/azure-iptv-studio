@@ -55,7 +55,14 @@ final class Pics {
         public boolean offer(Runnable r) {
             return offerFirst(r);
         }
-    });
+    }, go -> new Thread(() -> {
+        // The screen comes first: on a box with four slow cores the pictures must not take its time.
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        go.run();
+    }, "pics"));
+    private final java.util.ArrayDeque<Runnable> ready = new java.util.ArrayDeque<>();
+    private boolean hands;
+    private volatile boolean hurry;
 
     Pics(Source source) {
         this.source = source;
@@ -102,12 +109,31 @@ final class Pics {
                 b = null;
             }
             Bitmap got = b;
-            main.post(() -> {
+            main.post(() -> give(() -> {
                 // Somebody wants it again, after it was passed over.
                 if (mine.passed && wanted(mine)) begin(mine, address, w, h, how, day);
                 else came(mine, got);
-            });
+            }));
         });
+    }
+
+    /** Two pictures in one frame, and the others in the next ones. */
+    private void give(Runnable one) {
+        ready.add(one);
+        if (hands) return;
+        hands = true;
+        android.view.Choreographer.getInstance().postFrameCallback(this::hand);
+    }
+
+    private void hand(long now) {
+        for (int i = hurry ? 1 : 2; i > 0 && !ready.isEmpty(); i--) ready.poll().run();
+        hands = !ready.isEmpty();
+        if (hands) android.view.Choreographer.getInstance().postFrameCallback(this::hand);
+    }
+
+    /** While the light runs along a row, what comes is given one by one. */
+    void hurry(boolean on) {
+        hurry = on;
     }
 
     private static boolean wanted(Shot s) {

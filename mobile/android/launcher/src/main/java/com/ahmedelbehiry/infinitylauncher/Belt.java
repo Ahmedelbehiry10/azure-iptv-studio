@@ -2,6 +2,8 @@ package com.ahmedelbehiry.infinitylauncher;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 
@@ -17,7 +19,13 @@ final class Belt extends FrameLayout {
     private int count, at;
     private float stands, up;
     private ValueAnimator rising;
-    private ValueAnimator going;
+    /** How many apps go by in a second while an arrow is held, and how quickly the belt comes to rest. */
+    private static final float PACE = 7.5f, QUICK = 19;
+    private final Choreographer.FrameCallback step = this::step;
+    private float speed;
+    private int held;
+    private long heard, last;
+    private boolean runs;
     Runnable lit, open;
 
     Belt(Context app, float u, boolean rtl) {
@@ -98,16 +106,83 @@ final class Belt extends FrameLayout {
     /** The person reads towards `by`. */
     void turn(int by) {
         at += by;
-        if (going != null) going.cancel();
-        going = ValueAnimator.ofFloat(stands, at).setDuration(240);
-        going.setInterpolator(Tile.EASE);
-        going.addUpdateListener(a -> {
-            stands = (float) a.getAnimatedValue();
-            place();
-        });
-        going.start();
+        held = 0;
+        go();
         light();
         if (lit != null) lit.run();
+    }
+
+    /** An arrow that is held: the belt runs at one even pace, whatever pace the remote speaks at. */
+    void hold(int by) {
+        heard = SystemClock.uptimeMillis();
+        if (held == by) return;
+        held = by;
+        go();
+    }
+
+    boolean held() {
+        return held != 0;
+    }
+
+    /** It was let go, and comes softly to rest at the next app. */
+    void free() {
+        if (held == 0) return;
+        at = (int) (held > 0 ? Math.ceil(stands + 0.15f) : Math.floor(stands - 0.15f));
+        held = 0;
+        light();
+        go();
+        if (lit != null) lit.run();
+    }
+
+    private void go() {
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            if (held != 0) at += held;
+            held = 0;
+            stands = at;
+            light();
+            place();
+            return;
+        }
+        if (runs) return;
+        runs = true;
+        last = 0;
+        Choreographer.getInstance().postFrameCallback(step);
+    }
+
+    private void step(long now) {
+        if (!runs) return;
+        float real = last == 0 ? 1 / 60f : (now - last) / 1e9f;
+        last = now;
+        // Some remotes lose the word that the key went up.
+        if (held != 0 && SystemClock.uptimeMillis() - heard > 420) free();
+        if (held != 0) {
+            float past = Math.min(0.1f, real);
+            speed += (held * PACE - speed) * (1 - (float) Math.exp(-7 * past));
+            stands += speed * past;
+            int by = Math.round(stands);
+            if (by != at) {
+                at = by;
+                light();
+            }
+        } else {
+            float past = Math.min(0.034f, real), far = stands - at, e = (float) Math.exp(-QUICK * past), c = (speed + QUICK * far) * past;
+            stands = at + (far + c) * e;
+            speed = (speed - QUICK * c) * e;
+            if (Math.abs(stands - at) < 0.002f && Math.abs(speed) < 0.05f) {
+                stands = at;
+                speed = 0;
+                runs = false;
+            }
+        }
+        place();
+        if (runs) Choreographer.getInstance().postFrameCallback(step);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        Choreographer.getInstance().removeFrameCallback(step);
+        runs = false;
     }
 
     /** The one in the middle is carried on by the hand, and its neighbour takes its place. */

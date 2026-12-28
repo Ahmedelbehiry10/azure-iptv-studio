@@ -14,7 +14,7 @@ const arabic=s=>/[\u0600-\u06ff]/.test(s);
 /** Tells each thing as soon as it is known. `cast` are the names that the seller gave. */
 export async function know({title,year='',type},cast,each){
  const ask={title,year:String(year||''),type,lang:'ar'},about=meta.lookup(ask).catch(()=>({}));
- const names=about.then(async m=>{const all=(cast.length?cast:m.cast||[]).slice(0,16);each({cast:all,scores:m.sources||[],plot:m.plot||'',credit:m.credit||'',faces:m.photos||{}});return all;});
+ const names=about.then(async m=>{const all=(cast.length?cast:m.cast||[]).slice(0,16);each({cast:all,scores:m.sources||[],plot:m.plot||'',credit:m.credit||'',faces:m.photos||{},director:m.director||'',genre:m.genre||[],minutes:m.minutes||0,year:m.year||'',wide:m.wide||''});return all;});
  // Arab actors in Arabic, the others in Latin letters.
  const spelled=names.then(async all=>{const shown=all.length?await written(all,{arab:arabic(title)}):{};if(Object.keys(shown).length)each({names:shown});});
  const pictures=names.then(async all=>{if(!all.length)return;const had=(await about).photos||{},known={...(all.some(n=>!had[n])?await faces.fromWork(all.filter(n=>!had[n]),ask).catch(()=>({})):{}),...had};if(Object.keys(known).length)each({faces:known});const left=all.filter(n=>!known[n]);// The first ones in sight come first.

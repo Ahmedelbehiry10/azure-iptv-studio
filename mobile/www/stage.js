@@ -9,6 +9,8 @@ let big=1,base=null,over=null,cover=null,under=null,chrome=[],sent={},lit=null,p
 export const rtl=()=>document.documentElement.dir!=='ltr';
 /** Larger words for who asked for them. Titles are large already. */
 export const larger=on=>{big=on?1.13:1;};
+/** How tall a line of words is, for who asked for larger ones too. */
+export const tall=(s,lh)=>S(s)*lh;
 const S=s=>Math.round(s*(s<50?big:1)*10)/10;
 
 /* ---- the letters ---- */

@@ -11,5 +11,10 @@ function drawing(file){
  }
  return `<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="${w}dp" android:height="${h}dp" android:viewportWidth="${w}" android:viewportHeight="${h}">\n${out}</vector>\n`;
 }
+/** The mark over the name, for the small tile of the app: the line below the name would be too small to be read there. */
+function tile(xml){
+ const g=[...xml.matchAll(/    <group [^>]*>\n([\s\S]*?)    <\/group>\n/g)].map(m=>m[1]),put=(x,y,k,body)=>`    <group android:translateX="${x}" android:translateY="${y}" android:scaleX="${k}" android:scaleY="${k}">\n${body}    </group>\n`;
+ return `<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="236dp" android:height="133dp" android:viewportWidth="236" android:viewportHeight="133">\n${put(102.4,12,.12,g[0])}${put(19,110,.318,g[1])}</vector>\n`;
+}
 const night=drawing('mobile/www/logo.svg'),day=drawing('mobile/www/logo-day.svg');
-fs.writeFileSync(at(APP+'logo.xml'),night);fs.writeFileSync(at(HOME+'logo.xml'),night);fs.writeFileSync(at(HOME+'logo_day.xml'),day);
+fs.writeFileSync(at(APP+'logo.xml'),night);fs.writeFileSync(at(HOME+'logo.xml'),night);fs.writeFileSync(at(HOME+'logo_day.xml'),day);fs.writeFileSync(at(HOME+'logo_tile.xml'),tile(night));

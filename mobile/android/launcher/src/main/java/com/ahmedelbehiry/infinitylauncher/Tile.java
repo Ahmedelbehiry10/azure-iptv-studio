@@ -326,9 +326,7 @@ final class Tile extends FrameLayout {
         sign = logo;
         ImageView v = new ImageView(getContext());
         v.setImageDrawable(logo);
-        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int gap = Math.round(24 * u);
-        v.setPadding(gap, 0, gap, 0);
+        v.setScaleType(ImageView.ScaleType.FIT_XY);
         face.addView(v, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         words.setVisibility(GONE);
     }

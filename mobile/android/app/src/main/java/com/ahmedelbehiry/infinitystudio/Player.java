@@ -271,7 +271,7 @@ final class Player implements androidx.media3.common.Player.Listener {
                     if (one.getType() != kind(name)) continue;
                     for (int t = 0; t < one.length; t++) {
                         Format f = one.getTrackFormat(t);
-                        list.put(new JSONObject().put("k", g + ":" + t).put("lang", f.language == null ? "" : new Locale(f.language).getDisplayLanguage(new Locale("ar"))).put("name", f.label == null ? "" : f.label).put("codec", f.sampleMimeType == null ? "" : f.sampleMimeType.substring(f.sampleMimeType.indexOf('/') + 1)).put("ch", Math.max(0, f.channelCount)).put("h", Math.max(0, f.height)).put("on", one.isTrackSelected(t)).put("can", one.isTrackSupported(t)));
+                        list.put(new JSONObject().put("k", g + ":" + t).put("lang", f.language == null ? "" : new Locale(f.language).getDisplayLanguage(new Locale("ar"))).put("name", f.label == null ? "" : f.label).put("codec", f.sampleMimeType == null ? "" : f.sampleMimeType.substring(f.sampleMimeType.indexOf('/') + 1)).put("ch", Math.max(0, f.channelCount)).put("h", Math.max(0, f.height)).put("on", one.isTrackSelected(t)).put("can", one.isTrackSupported(t, true)));
                     }
                 }
                 out.put(name, list);

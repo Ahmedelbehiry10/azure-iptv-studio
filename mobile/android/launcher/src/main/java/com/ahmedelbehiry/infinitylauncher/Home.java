@@ -743,10 +743,10 @@ public final class Home extends Activity {
         bar = new Row();
         String[] names = {"home", "apps", "studio"};
         ImageView logo = new ImageView(this);
-        logo.setImageResource(look.pale() ? R.drawable.logo_day : R.drawable.logo);
-        put(stage, logo, EDGE, 48, 255, 60);
+        logo.setImageDrawable(crisp(look.pale() ? R.drawable.logo_day : R.drawable.logo, 298, 70, 1));
+        put(stage, logo, EDGE, 43, 298, 70);
         Runnable[] does = {this::toTop, () -> every(0), () -> studio(null)};
-        float x = EDGE + 255 + 46;
+        float x = EDGE + 298 + 40;
         for (int i = 0; i < 3; i++) {
             String n = say(names[i]);
             float w = wide(n, bold, 28) + 56;
@@ -917,6 +917,26 @@ public final class Home extends Activity {
         }
     }
 
+    private final Map<String, Bitmap> drawn = new HashMap<>();
+
+    /** A sign drawn once, dot for dot, at the largest size at which it is shown. A drawing that Android keeps small and then enlarges shows its dots. */
+    Drawable crisp(int id, float w, float h, float most) {
+        int pw = Math.round(w * u * most), ph = Math.round(h * u * most);
+        Bitmap b = drawn.computeIfAbsent(id + " " + pw, x -> {
+            Drawable d = getDrawable(id);
+            Bitmap large = Bitmap.createBitmap(pw * 2, ph * 2, Bitmap.Config.ARGB_8888);
+            float k = Math.min(large.getWidth() / (float) d.getIntrinsicWidth(), large.getHeight() / (float) d.getIntrinsicHeight());
+            int dw = Math.round(d.getIntrinsicWidth() * k), dh = Math.round(d.getIntrinsicHeight() * k), dx = (large.getWidth() - dw) / 2, dy = (large.getHeight() - dh) / 2;
+            d.setBounds(dx, dy, dx + dw, dy + dh);
+            d.draw(new android.graphics.Canvas(large));
+            return Bitmap.createScaledBitmap(large, pw, ph, true);
+        });
+        android.graphics.drawable.BitmapDrawable out = new android.graphics.drawable.BitmapDrawable(getResources(), b);
+        out.setFilterBitmap(true);
+        out.setTargetDensity(b.getDensity());
+        return out;
+    }
+
     private void belt(int at) {
         belt = new Belt(this, u, rtl());
         List<Tile> t = new ArrayList<>();
@@ -927,7 +947,7 @@ public final class Home extends Activity {
                 fly(mine[0], null);
                 studio(null);
             });
-            mine[0].own(getDrawable(R.drawable.logo), u);
+            mine[0].own(crisp(R.drawable.logo_tile, Belt.width(), Belt.height(), 1.08f), u);
             t.add(mine[0]);
             for (App a : all) t.add(hung(a));
         }
@@ -1315,8 +1335,24 @@ public final class Home extends Activity {
             }
             return true;
         }
+        if (k.equals("left") || k.equals("right")) {
+            if (it.getAction() != KeyEvent.ACTION_DOWN) ease();
+            else if (it.getRepeatCount() > 0 && belt != null && layers.isEmpty() && moving < 0 && getCurrentFocus() == belt) {
+                if (!belt.held() && hero != null) hero.run(false);
+                touched = SystemClock.uptimeMillis();
+                belt.hold(k.equals("right") != rtl() ? 1 : -1);
+                return true;
+            }
+        }
         if (it.getAction() == KeyEvent.ACTION_DOWN && (it.getRepeatCount() == 0 || !k.matches("ok|back|menu") && it.getRepeatCount() % 2 == 0)) press(k);
         return true;
+    }
+
+    /** The arrow was let go. While it was held the display stood still, so that the belt has all of the graphics processor. */
+    private void ease() {
+        if (belt == null || !belt.held()) return;
+        belt.free();
+        run();
     }
 
     private float downX, downY;
@@ -1791,8 +1827,8 @@ public final class Home extends Activity {
         face.getLocationInWindow(at);
         float grown = from.getScaleX(), w = face.getWidth() * grown, h = face.getHeight() * grown;
         android.graphics.RectF one = new android.graphics.RectF(at[0], at[1], at[0] + w, at[1] + h), box = new android.graphics.RectF(one);
-        Drawable sign = a == null ? getDrawable(R.drawable.logo) : a.sign.getConstantState() == null ? a.sign : a.sign.getConstantState().newDrawable().mutate();
-        boolean whole = a != null && a.banner;
+        Drawable sign = a == null ? crisp(R.drawable.logo_tile, Belt.width(), Belt.height(), 2) : a.sign.getConstantState() == null ? a.sign : a.sign.getConstantState().newDrawable().mutate();
+        boolean whole = a == null || a.banner;
         int colour = from.coat() != 0 ? from.coat() : edge(sign);
         float sw = Math.max(1, sign.getIntrinsicWidth()), sh = Math.max(1, sign.getIntrinsicHeight());
         android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);

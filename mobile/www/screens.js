@@ -50,10 +50,17 @@ export const forget=id=>kept.delete(id);
 export function facts(list,x,y,most,s=26){const out=[];for(const f of list.filter(Boolean)){const t=say(String(f)),w=Math.ceil(wide(t,s,600))+4;if(x+w>most)break;out.push(N(x,y,w,t,s,600,{h:36,c:/^★/.test(t)?'gold':'soft'}));x+=w+20;}return out;}
 export const factsOf=(r,a)=>[star(r.r||a?.rating||0),r.y||a?.year,...((a?.genre?.length?a.genre:r.g?[r.g.split(/[,،/]/)[0].trim()]:[]).slice(0,2)),a?.minutes?`${num(a.minutes)} دقيقة`:'',a?.seasons?.length>1?`${num(a.seasons.length)} مواسم`:''];
 /** The words over the picture: the name, the facts, the story, and the keys. */
-export function hero(r,a,keys,{y=189,w=700,plot='',more=[],id='hero',n=3}={}){
- let s=67;if(lines(r.t,s,800,w)>1)s=52;const k=Math.min(2,lines(r.t,s,800,w)),h1=Math.round(k*s*1.22),p=[N(0,0,w,r.t,s,800,{h:h1,n:k,lh:1.22,bal:1}),...facts([...factsOf(r,a),...more],0,h1+12,w)];let h=h1+60;
- if(plot){const l=Math.min(n,lines(plot,26,500,656)+(n>2?1:0)),t=l*41;p.push(N(0,h,656,plot,26,500,{h:t,n:l,lh:1.55}));h+=t;}
- return {id,k:'free',x:L,y,w,h:h+110,items:[words(0,0,w,h,...p),...line(keys,0,h+27)]};
+/** What others think of it: the name of each, and its mark, on a ground of its own. */
+export function scores(list,x,y,most,s=24){const out=[],h=Math.round(st.tall(s,1.7));for(const [n,v] of list){const a=Math.ceil(wide(n,s,500))+4,b=Math.ceil(wide(v,s,800))+4,w=a+b+44;if(x+w>most)break;out.push(B(x,y,w,h,'card2',h/2),N(x+18,y,b,v,s,800,{h,c:'gold'}),N(x+26+b,y,a,n,s,500,{h}));x+=w+12;}return out;}
+/** `low` is where the next part begins: the story takes the lines that are left above it, and nothing ever stands on another thing. */
+export function hero(r,a,keys,{y=189,w=700,plot='',more=[],rates=[],by='',id='hero',n=3,low=0}={}){
+ const lh=1.3,two=lines(r.t,67,800,w)>1,s=two?52:67,k=two?2:1,h1=Math.ceil(k*st.tall(s,lh)),p=[N(0,0,w,r.t,s,800,{h:h1,n:k,lh,bal:1})],f=facts([...factsOf(r,a),...more],0,h1+8,w);let h=h1+8;
+ if(f.length){p.push(...f);h+=Math.max(36,st.tall(26,1.35))+10;}
+ if(rates.length){const m=scores(rates,0,h+4,w);if(m.length){p.push(...m);h+=st.tall(24,1.7)+16;}}
+ const one=st.tall(26,1.55),end=(by?st.tall(24,1.5)+10:0)+24+64,room=low?Math.max(1,Math.floor((low-y-h-end)/one)):n;
+ if(plot){const l=Math.max(1,Math.min(n,room,lines(plot,26,500,w-60)+(n>2?1:0))),t=Math.ceil(l*one);p.push(N(0,h,w-44,plot,26,500,{h:t,n:l,lh:1.55}));h+=t;}
+ if(by){h+=6;p.push(N(0,h+4,w-44,by,24,500,{h:Math.ceil(st.tall(24,1.5)),c:'soft'}));h+=st.tall(24,1.5)+4;}
+ h=Math.ceil(h);return {id,k:'free',x:L,y,w,h:h+110,items:[words(0,0,w,h,...p),...line(keys,0,h+24)]};
 }
 const heart=r=>key('heart','heart','',()=>{const on=lib.love(r);note(on?'أضيف إلى قائمتك':'أزيل من قائمتك');tv.again?.();},{say:'في قائمتك',sel:false,c:lib.loves(r)?'hot':'ink'});
 const row=(id,name,items,{h=245,gap=22,below=84,extra='',go=null}={})=>({id,k:'belt',h:75+h+below,tall:75,gx:gap,items,head:{x:0,y:0,w:W,h:50,p:[N(0,0,W*.7,say(name),34,700,{h:50}),...(extra?[N(Math.ceil(wide(say(name),34,700))+24,0,500,extra,24,600,{h:50,c:'soft'})]:[])]}});
@@ -131,7 +138,7 @@ function title(x){
   keys.push(key('go','play',main,()=>x.play()),heart(r),key('list','list','',()=>putAway(r),{say:'إضافة إلى قائمة'}));
   if(series)keys.push(key('bell','bell','',()=>x.follow(),{say:'متابعة المسلسل',c:lib.follows(r)?'gold':'ink'}));if(!app.hosting)keys.push(key('seat','seat','',()=>x.evening(),{say:'المشاهدة مع الأصدقاء'}));
   if(!series&&at)keys.push(key('again','again','',()=>watch.open(r,{at:0}),{say:'من البداية'}));if(x.copies?.length>1)keys.push(key('copies','copies','',()=>x.copySheet(),{say:'النسخ'}));
-  const scores=[...(more.scores||[]).map(s=>`${s.name.split(' · ')[0]} ${s.rating.toFixed(1)}`),...(more.tomato?[`Rotten Tomatoes ${more.tomato.display}`]:[])],rows=[];
+  const rates=[...(more.scores||[]).map(s=>[s.name.split(' · ')[0],s.rating.toFixed(1)]),...(more.tomato?[['Rotten Tomatoes',more.tomato.display]]:[])],rows=[],all={...a,genre:a?.genre?.length?a.genre:more.genre||[],minutes:a?.minutes||more.minutes||0,year:a?.year||more.year||''},made=a?.director||more.director||'';
   if(series&&a?.seasons?.length){
    const now=a.seasons.find(s=>s.n===x.season)||a.seasons[0],eps=seen?.eps||{};
    if(a.seasons.length>1)rows.push({id:'seasons',k:'belt',h:83,gx:11,still:1,items:a.seasons.map(s=>chip('n'+s.n,`الموسم ${num(s.n)}`,s===now,()=>{x.season=s.n;x.chosen=true;drawTitle();}))});
@@ -140,9 +147,9 @@ function title(x){
   }
   const names=(a?.cast?.length?a.cast:more.cast||[]).slice(0,20);
   if(names.length)rows.push(row('cast','التمثيل',names.map(n=>{const s=more.names?.[n]||n,ph=more.faces?.[n];return {id:'p:'+n,w:150,h:200,r:24,lit:2,z:1.04,say:s,go:()=>x.person(s,ph),p:[P(15,8,120,120,ph?.url,60),B(15,8,120,120,'card2',60,{e:1}),N(15,8,120,Array.from(s)[0]||'',44,700,{h:120,a:'c',c:'gold',e:1}),N(4,136,142,s,20,600,{h:56,n:2,a:'c',lh:1.35,bal:1})]};}),{h:200,gap:14}));
-  const extra=[a?.director?`${say('إخراج')} ${a.director}`:''].filter(Boolean),bad=a?.failed&&series||a&&series&&!a.seasons?.length;
+  const bad=a?.failed&&series||a&&series&&!a.seasons?.length;
   if(bad)keys.push(key('retry','again','إعادة تحميل الحلقات',()=>x.retry()));
-  page('title',[hero(r,a,keys,{plot:plot||(bad?say('لم تصل حلقات من الخادم'):''),more:[...scores.slice(0,2),...extra],w:800,n:series?3:4}),{id:'rows',k:'stack',x:L,y:series?650:677,w:W,h:series?430:403,gy:0,rows}],{focus:'hero/go',art:{u:url(a?.wide||r.l),how:''}});
+  const top=series?656:682;page('title',[hero(r,all,keys,{y:157,plot:plot||(bad?say('لم تصل حلقات من الخادم'):''),rates,by:made?`${say('إخراج')} ${made}`:'',w:800,n:4,low:top-16}),{id:'rows',k:'stack',x:L,y:top,w:W,h:1080-top,gy:0,rows}],{focus:'hero/go',art:{u:url(a?.wide||more.wide||r.l),how:''}});
   if(x.fresh){x.fresh=false;st.focus('hero','go');}
  };drawTitle();
 }

@@ -105,8 +105,16 @@ final class Art extends ViewGroup {
         next.setAlpha(0);
         next.bringToFront();
         next.invalidate();
-        fade(next, 1);
-        fade(back, 0);
+        // The new picture comes over the one before it, which stays whole until it is covered: only one of the two is mixed, and nothing turns dark between them.
+        Plate old = back;
+        old.animate().cancel();
+        if (old.picture != null) old.setAlpha(1);
+        next.animate().alpha(1).setDuration(300).setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
+            if (old != front) {
+                old.setAlpha(0);
+                old.picture = null;
+            }
+        }).start();
     }
 
     private static void fade(View v, float to) {

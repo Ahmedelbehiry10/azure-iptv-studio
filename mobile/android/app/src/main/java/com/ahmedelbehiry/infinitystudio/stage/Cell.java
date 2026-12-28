@@ -74,18 +74,32 @@ final class Cell extends View {
     }
 
     void light(boolean on, boolean soft) {
-        if (lit != on) {
-            lit = on;
-            if (item != null && item.turns) invalidate();
-        }
         // What is chosen is drawn over its neighbours. Its place among them stays, so nothing has to be laid out again.
-        setTranslationZ(on ? 1 : 0);
+        mark(on);
         float to = on && item != null ? item.zoom : 1;
         if (!soft) {
             animate().cancel();
             setScaleX(to);
             setScaleY(to);
         } else if (getScaleX() != to) animate().scaleX(to).scaleY(to).setDuration(on ? 170 : 130).setInterpolator(SOFT).start();
+    }
+
+    /** While an arrow is held it grows as the light comes near, and nothing else is set in motion for it. */
+    void near(float by) {
+        float to = item == null ? 1 : 1 + (item.zoom - 1) * Math.max(0, Math.min(1, by));
+        if (getScaleX() == to) return;
+        animate().cancel();
+        setScaleX(to);
+        setScaleY(to);
+    }
+
+    /** Only says which one is chosen. */
+    void mark(boolean on) {
+        if (lit != on) {
+            lit = on;
+            if (item != null && item.turns) invalidate();
+        }
+        setTranslationZ(on ? 1 : 0);
     }
 
     /** A short dip under the finger. */

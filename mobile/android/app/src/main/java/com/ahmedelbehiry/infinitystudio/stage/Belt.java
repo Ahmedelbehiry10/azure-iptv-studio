@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.RectF;
 
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 
 /** A row that glides under the light. Only what is in sight, and a little on each side, is there at all. */
@@ -15,7 +16,8 @@ final class Belt extends Block {
     private final TreeMap<Integer, Cell> cells = new TreeMap<>();
     private final Glide along = new Glide(19, this::slid), spot = new Glide(19, this::slid);
     private float[] at = {0};
-    private boolean awake = true;
+    private boolean awake = true, urgent = true;
+    private final Runnable rest = this::slid;
     /** How far from the start of the screen the row begins, when it stands in a stack. */
     float home = -1;
 
@@ -73,6 +75,13 @@ final class Belt extends Block {
         slid();
     }
 
+    /** The row that the light is on has all of its things at once. The next ones get theirs one after the other. */
+    void urgent(boolean on) {
+        if (urgent == on) return;
+        urgent = on;
+        if (on) slid();
+    }
+
     /** Where the row stands so that the chosen one is under the light. A row that is short does not move. */
     private float want() {
         if (lit < 0) return 0;
@@ -89,8 +98,8 @@ final class Belt extends Block {
         }
         float to = want();
         if (soft) {
-            along.go(to);
-            spot.go(at[lit] - to);
+            along.to(to, stage.pace);
+            spot.to(at[lit] - to, stage.pace);
         } else {
             spot.at = spot.to = at[lit] - to;
             along.jump(to);
@@ -121,7 +130,7 @@ final class Belt extends Block {
         int n = of.items.size();
         float way = home < 0 ? of.x : home;
         // To the start there is the edge of the screen a little way off, and to the end there is the whole of it.
-        float from = along.at - way - 40 * stage.u, to = along.at + stage.wide - way + 120 * stage.u;
+        float from = along.at - way - 40 * stage.u, to = along.at + stage.wide - way + 420 * stage.u;
         int a = 0;
         while (a < n && at[a + 1] < from) a++;
         int b = a;
@@ -129,12 +138,31 @@ final class Belt extends Block {
         if (!awake) b = a = 0;
         while (!cells.isEmpty() && (cells.firstKey() < a || a == b)) pool.give(cells.pollFirstEntry().getValue());
         while (!cells.isEmpty() && cells.lastKey() >= b) pool.give(cells.pollLastEntry().getValue());
+        // What is in sight comes at once. What is not seen yet comes two at a time, so that no frame has much to do.
+        float edge = along.at + stage.wide - way;
+        int most = 2;
+        boolean left = false;
         for (int i = a; i < b; i++)
             if (!cells.containsKey(i)) {
+                if ((!urgent || at[i] > edge) && most-- <= 0) {
+                    left = true;
+                    break;
+                }
                 Cell c = pool.take();
                 cells.put(i, c);
                 put(c, i);
             }
+        if (left) {
+            removeCallbacks(rest);
+            postOnAnimation(rest);
+        }
+        if (has && stage.pace > 0) {
+            float light = along.at + spot.at;
+            for (Map.Entry<Integer, Cell> e : cells.entrySet()) {
+                int i = e.getKey();
+                e.getValue().near(1 - Math.abs(light - at[i]) / Math.max(1, at[i + 1] - at[i]));
+            }
+        }
         if (has && of.total > of.from + n && b > n - 12) stage.more(of.id, n);
     }
 
@@ -161,13 +189,32 @@ final class Belt extends Block {
 
     private void set(int to, boolean soft) {
         Cell was = cells.get(lit);
-        if (was != null) was.light(false, soft);
+        boolean flows = soft && stage.pace > 0 && has;
+        if (was != null) if (flows) was.mark(false);
+        else was.light(false, soft);
         lit = to;
         reach(soft);
         Cell c = cells.get(lit);
-        if (c != null) {
-            c.light(has, soft);
-        }
+        if (c != null) if (flows) c.mark(true);
+        else c.light(has, soft);
+    }
+
+    @Override
+    void calm() {
+        if (lit < 0) return;
+        for (Map.Entry<Integer, Cell> e : cells.entrySet()) e.getValue().light(has && e.getKey() == lit, true);
+        reach(true);
+    }
+
+    /** The wider the things, the longer the step: the eye must be able to follow. */
+    @Override
+    float pace(int way) {
+        Item it = now();
+        return it == null ? 0.12f : pace(it.w / stage.u);
+    }
+
+    static float pace(float wide) {
+        return Math.max(0.095f, Math.min(0.2f, 0.06f + wide / 2600));
     }
 
     @Override
@@ -222,6 +269,7 @@ final class Belt extends Block {
 
     @Override
     void rest() {
+        removeCallbacks(rest);
         along.stop();
         spot.stop();
         for (Cell c : cells.values()) c.drop();

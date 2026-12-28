@@ -28,7 +28,9 @@ test('a television starts on black with the name and a line that fills, and noth
 });
 test('an arrow that is held leaves out the steps that a slow box cannot draw, and a fresh key never',()=>{
  const tv=file('tv.js'),main=readFileSync(new URL('../mobile/android/app/src/main/java/com/ahmedelbehiry/infinitystudio/MainActivity.java',import.meta.url),'utf8');
- assert.match(main,/getRepeatCount\(\) > 0 && name\.matches\("up\|down\|left\|right"\) \? name \+ "\+" : name/);assert.match(java('stage/Stage'),/boolean held = name\.endsWith\("\+"\);/);
+ assert.match(main,/arrow = name\.matches\("up\|down\|left\|right"\)/);assert.match(main,/getRepeatCount\(\) > 0 && arrow \? name \+ "\+" : name/);
+ // The views take the steps by the clock of the screen, from the first word that the key is down until it goes up.
+ assert.match(main,/if \(arrow && stage != null\) stage\.free\(\);/);assert.match(main,/getRepeatCount\(\) > 0 && stage != null && stage\.hold\(name\)\) return true;/);assert.match(java('stage/Glide'),/void flow\(float where, float secs\)/);assert.match(java('stage/Stage'),/boolean held = name\.endsWith\("\+"\);/);
 });
 test('the key of the host stops a film that only waits for its next part',()=>{
  assert.match(file('host.js'),/get wants\(\)\{return shown&&\(deck\?deck\.state\.want/);assert.match(file('room.js'),/steer\(running\(\)\?'pause':'play'\)/);assert.match(file('room.js'),/running=\(\)=>boss\?\.shown\?boss\.wants:place\(\)\.playing/);

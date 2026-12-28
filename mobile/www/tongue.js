@@ -16,7 +16,10 @@ function learn(){
 }
 const memo=new Map();
 /** The words in the chosen language, or as they are when nobody wrote them down. */
-export function say(text,deep=0){
+export function say(text,deep=0){const to=said(text,deep);return big&&HERE.test(text)?to.replace(/الهاتف/g,'التلفاز').replace(/\bphone\b/g,'television').replace(/téléphone/g,'téléviseur').replace(/teléfono/g,'televisor').replace(/telefono/g,'televisore'):to;}
+/* Where the words mean the thing that they are read on, a television calls itself by its name. */
+const big=!!globalThis.navigator&&(/InfinityTV/.test(navigator.userAgent||'')||/[?&]tv=1/.test(globalThis.location?.search||'')),HERE=/(?:هذا|إعدادات|ملفات|مساحة|بصوت) الهاتف|(?:تنزيل|محفوظ|كافية|حفظ البيانات|حفظ الاشتراك|مدعوم) على الهاتف|على الهاتف، |(?:تشغيل|حذف|النوع) من الهاتف|اربط الهاتف بالشبكة نفسها/;
+function said(text,deep){
  text=String(text??'');if(now==='ar'||!arabic.test(text))return text;const had=memo.get(text);if(had!==undefined)return had;
  const [,a,core,z]=/^(\s*)([\s\S]*?)(\s*)$/.exec(text);let out=exact.get(core);
  if(out===undefined&&deep<4){
