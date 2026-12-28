@@ -1,6 +1,7 @@
 /* Infinity Studio in the hand: the invitation, the ticket, the seat and the room. One film surface goes through all of them. */
 import {read,enter} from './invite.js';
 import {room} from './room.js';
+import {pair} from './pair.js';
 import {ballot} from './ballot.js';
 import {hostRoom,cloudWhy} from './host.js';
 import {matrix} from './party/qr.js';
@@ -78,6 +79,8 @@ function dark(){scanning++;camera?.getTracks().forEach(t=>t.stop());camera=null;
 
 /* ---- the invitation ---- */
 let wished=null;
+/** The film of the room from the own subscription of a guest. */
+let both=null;
 async function openShared(w){
  // A link can start the app: the saved subscriptions are read first. Whoever has none adds one, and goes on to the same film.
  if(!lib.now){const n=wished=w;await ready;if(wished!==n)return;if(!lib.now)return go('join');}wished=null;for(let k=0;k<(lib.busy?360:40)&&!lib.sizes[w.type];k++)await new Promise(ok=>setTimeout(ok,500));
@@ -93,7 +96,7 @@ function open(text){
  paintInvite();go('invite');
  asked.peek().then(a=>{if(line!==asked)return;about=a;if(a.look)wear(a.look);if(a.art)poster('data:image/jpeg;base64,'+a.art);paintInvite();});return true;
 }
-function fresh(){const mine=line=enter(invite,{film:s=>mine===line&&show(s),lost:()=>mine===line&&lost()});}
+function fresh(){const mine=line=enter(invite,{film:s=>{if(mine!==line)return;if(both?.on)stream=s;else show(s);},lost:()=>mine===line&&lost()});}
 function paintInvite(){
  const s=S.invite,low=el('div','low'),a=about;s.replaceChildren(bar(logo(),round('scan','مسح رمز',()=>go('scan'))),low,dock('empty'));
  if(a.away){low.append(el('h1','','تعذر الوصول إلى السهرة'),el('p','soft',invite.kind==='home'?'هذه الدعوة على شبكة صاحبها. اربط الهاتف بالشبكة نفسها ثم أعد المحاولة':'تحقق من الإنترنت، ومن أن السهرة ما زالت مفتوحة'),button('main','أعد المحاولة','',()=>open(invite.link)));}
@@ -201,9 +204,10 @@ function dress(){const on=!!boss&&!['room','fill'].includes(now);body.classList.
 /* ---- the room ---- */
 function sitDown(){
  watch.stop(); tonight={at:Date.now(),title:about.title||'',place:about.place||'',host:about.host||'',art:'',link:invite.link};
- live=room({root:S.room,video,line,pref,boss,left:()=>leave(),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
+ const seat=line;both?.close();both=boss?null:pair({video,lib,shell,wanted:()=>pref.source!=='host',hold:on=>seat.hold(on),shown:()=>{video.muted=false;video.hidden=false;live?.middle();},back:()=>{video.hidden=true;live?.middle();if(stream?.active&&!seat.online)show(stream);else stream=null;}});
+ live=room({root:S.room,video,line,pref,boss,mine:()=>both?.on,left:()=>leave(),keep:(k,v)=>{pref[k]=v;save('pref',pref);fit();},change:(what,v)=>{
   if(what==='full')full();if(what==='tall'){const over=now!=='fill'||bare();if(bare())chat(true);go(over?'fill':'room');}if(what==='wanted')wanted(v);if(what==='small')shrink();if(what==='word')whisper(v);if(what==='invite')inviteSheet();if(what==='vote')vote.show();if(what==='queue')queueSheet();if(what==='tracks')tracksSheet();if(what==='chat')chat();if(what==='pick'){go(lib.now?'home':'join');if(lib.now)note('اختر ما ستشاهدونه');}
-  if(what==='state'){if(boss)dress();else if(v.look)wear(v.look);if(boss);else if(!v.film&&stream){video.hidden=true;}else if(v.film&&stream&&video.hidden&&video.videoWidth)video.hidden=false;for(const k of ['title','place'])if(v[k])tonight[k]=v[k];if(v.host?.name&&!boss)tonight.host=v.host.name;setTimeout(tellFloat);}
+  if(what==='state'){both?.take(v);if(boss)dress();else if(v.look)wear(v.look);if(boss);else if(!v.film&&stream){video.hidden=true;}else if(v.film&&stream&&video.hidden&&video.videoWidth)video.hidden=false;for(const k of ['title','place'])if(v[k])tonight[k]=v[k];if(v.host?.name&&!boss)tonight.host=v.host.name;setTimeout(tellFloat);}
  }});
  shell.awake(true);fit();go('room');
 }
@@ -259,7 +263,7 @@ function remember(){
 function snap(){if(!tonight||video.hidden||!video.videoWidth)return;if(boss){const l=boss.film?.row.l,own=tonight;if(l&&own.of!==l){own.of=l;drawn(pic(l,320),320).then(a=>{own.art=a;if(tonight===own)remember();}).catch(()=>{});}return;}const c=document.createElement('canvas');c.width=320;c.height=Math.round(320*video.videoHeight/video.videoWidth);try{const x=c.getContext('2d');x.drawImage(video,0,0,c.width,c.height);const p=x.getImageData(0,0,c.width,c.height).data;let sum=0;for(let i=0;i<p.length;i+=404)sum+=p[i]+p[i+1]+p[i+2];if(sum/(p.length/404*3)>22){tonight.art=c.toDataURL('image/jpeg',.6);remember();}}catch{}}
 setInterval(snap,15000);
 function out(tell){
- if(live){snap();remember();}live?.close();live=null;tonight=null;line?.close(tell);line=null;if(boss){boss=null;invite=null;about={};dress();}stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}tellFloat();
+ if(live){snap();remember();}both?.close();both=null;live?.close();live=null;tonight=null;line?.close(tell);line=null;if(boss){boss=null;invite=null;about={};dress();}stream=null;video.srcObject=null;video.hidden=true;body.classList.remove('is-bare');shell.awake(false);if(lying){lying=false;shell.turn(false);}tellFloat();
 }
 function leave(home=true){out(true);invite=null;about={};if(home){wear(pref.look);poster('');go('empty');}}
 /** The line is gone. The invitation stays, so one tap asks for the seat again. */

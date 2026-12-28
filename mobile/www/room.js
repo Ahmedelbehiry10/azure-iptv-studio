@@ -6,7 +6,7 @@ import {icon,el,button,round,face,tint,letter,choice,sheet,closeSheet,note} from
 import {say as tr,tongue} from './tongue.js';
 import {shell} from './shell.js';
 const MOODS=['❤️','😂','👏','🔥','😮'];
-export function room({root,video,line,pref,keep,change,left,boss=null}){
+export function room({root,video,line,pref,keep,change,left,boss=null,mine=()=>false}){
  root.replaceChildren();root.innerHTML=`<div class="bar"><span class="ends"></span><button type="button" class="head"><h2 dir="auto"></h2><small></small></button><span class="ends"></span></div>
  <div class="keys" dir="ltr"></div><div class="mid" role="status"><strong></strong><p></p><div></div></div>
  <div class="under"><div class="asks"></div><div class="line" dir="ltr"><span class="at"></span><div class="track"><div class="on"></div><input type="range" min="0" max="1000" value="0" aria-label="موضع الفيلم"><i></i></div><span class="end"></span></div>
@@ -31,7 +31,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
  }
  async function pulse(){
   const q=video.getVideoPlaybackQuality?.().totalVideoFrames||0,moving=!video.hidden&&!video.paused&&(document.hidden||q!==frames);frames=q;
-  await send({op:'view',moving,here:!video.hidden&&!video.paused});if(!over)timer=setTimeout(pulse,950);
+  await send({op:'view',moving,here:!video.hidden&&!video.paused,...(boss?{}:{own:!!mine()})});if(!over)timer=setTimeout(pulse,950);
  }
  const person=n=>n?state?.people.find(p=>p.number===n):{number:0,name:state?.host?.name||'',avatar:'h'},self=()=>boss?person(0):state?.people.find(p=>p.self),own=n=>boss?!n:!!person(n)?.self;
 
@@ -212,7 +212,7 @@ export function room({root,video,line,pref,keep,change,left,boss=null}){
   if(boss)box.append(button('row','تغيير الفيلم','',()=>{closeSheet();change('pick');}),button('row','قائمة التشغيل','',()=>change('queue')),...(boss.shown?[button('row','لغة الصوت والترجمة','',()=>change('tracks'))]:[]),button('row','التصويت على التالي','',polls),button('row',state.paused?'متابعة الفيلم':'بدء استراحة','',()=>{send({op:'break',paused:!state.paused});closeSheet();}),choice('من يتحكم بالفيلم؟',[[false,'أنا فقط'],[true,'الكل']],!!state.shared,v=>send({op:'share',all:v})),choice('باب الغرفة',[['ask','بموافقتي'],['open','مفتوح']],boss.door,v=>{boss.door=v;}),choice('جودة الفيلم لدى أصدقائك',[['low','توفير'],['mid','عالية'],['high','أعلى']],boss.level,v=>{boss.quality(v);keep('send',v);}));
   else box.append(button('row','قائمة التشغيل','',line_),button('row','طلب فيلم أو تصويت','',polls));
   if(innerHeight>innerWidth&&innerWidth<760)box.append(button('row',body.dataset.s==='fill'?'المحادثة تحت الفيلم':'المحادثة فوق الفيلم عموديا','',()=>{closeSheet();change('tall');}));
-  box.append(choice('مظهر المحادثة',[['clear','شفاف بالكامل'],['glass','زجاجي'],['dark','أوضح']],pref.chat,v=>keep('chat',v)),choice('الصورة',[['whole','كاملة بدون قص'],['crop','ملء الشاشة']],pref.fit,v=>keep('fit',v)),choice('حجم النص',[['normal','عادي'],['big','كبير']],pref.text,v=>keep('text',v)));
+  box.append(choice('مظهر المحادثة',[['clear','شفاف بالكامل'],['glass','زجاجي'],['dark','أوضح']],pref.chat,v=>keep('chat',v)),choice('الصورة',[['whole','كاملة بدون قص'],['crop','ملء الشاشة']],pref.fit,v=>keep('fit',v)),choice('حجم النص',[['normal','عادي'],['big','كبير']],pref.text,v=>keep('text',v)));if(!boss&&shell.native)box.append(choice('مصدر الفيلم',[['mine','اشتراكي'],['host','صاحب السهرة']],pref.source||'mine',v=>keep('source',v)));
  });
  function about(n){
   const p=person(n);if(!p)return;const rows=[];

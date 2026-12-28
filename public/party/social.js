@@ -44,7 +44,7 @@ export function socialRoom(guests,now=Date.now){
  /** Somebody whose picture stopped, or who went away, stays where they stopped until the picture moves again. */
  function follow(g,data){
   const t=at();if(typeof data.moving!=='boolean')return;
-  g.told=now();g.here=data.here===true;
+  g.told=now();g.here=data.here===true;g.own=data.own===true;
   if(t===null||!clock.length)return void (g.stop=null);
   if(!clock.playing){if(g.stop!=null&&t-g.stop<=LATE&&g.here)g.stop=null;return;}
   if(data.moving){if(g.stop!=null&&t-g.stop>LATE)g.missed={from:g.stop,until:t+90};g.stop=null;}
@@ -87,7 +87,7 @@ export function socialRoom(guests,now=Date.now){
    queue:queue.map(x=>({...x})),moderator,manager:!g||g.number===moderator,blocked:!!g?.blocked,paused,votes,order:ranking(self),result:result&&{...result,items:[...result.items]},wishes:wishes.map(w=>({...w})),
    phase,remaining:phase==='countdown'?Math.max(0,deadline-now()):0,
    ready:!!g?.ready,film,canStart:phase==='lobby'&&film&&people.length>0,
-   people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,country:p.country||'',blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,late:late(p)})),
+   people:people.map(p=>({number:p.number,name:p.name,avatar:p.avatar,country:p.country||'',blocked:!!p.blocked,ready:p.ready,self:p===g,here:!!p.here,own:!!p.own,late:late(p)})),
    erased:[...erased],messages:messages.filter(m=>m.seq>(g?.since||0))
   };
  }

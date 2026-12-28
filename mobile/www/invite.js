@@ -37,7 +37,7 @@ function home({base,token:door,seat:had},{film,lost,move=()=>{}}){
   }catch(e){if(!closed&&(e.status===403||++misses>4))return lost();}
   if(!closed)timer=setTimeout(look,1200);
  }
- return {online:false,call:()=>guestCall(send),
+ return {online:false,hold(){},call:()=>guestCall(send),
   peek:()=>send('peek').catch(e=>e.status?{}:{away:true}),
   async join(who){seat=door;const r=await send('join',who);seat=r.id;secure=r.secure||'';look();},
   /** The seat that this guest already has, on the secure page of the same room. */
@@ -49,17 +49,17 @@ function home({base,token:door,seat:had},{film,lost,move=()=>{}}){
 }
 
 function wide({base,token},{film,lost}){
- let line=wire(base,token),pc=null,seen=0,busy=false,again=0,misses=0,closed=false,seated=false;
+ let line=wire(base,token),pc=null,seen=0,busy=false,again=0,misses=0,closed=false,seated=false,off=false;
  async function watch(){
-  if(busy||closed||performance.now()<again)return;busy=true;
+  if(busy||closed||off||performance.now()<again)return;busy=true;
   try{
    const offer=await line.ask('watch'),mine=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}],bundlePolicy:'max-bundle'}),stream=new MediaStream(),old=pc;
    mine.ontrack=e=>{stream.addTrack(e.track);if(mine===pc)film(stream);};
    mine.onconnectionstatechange=()=>{if(mine===pc&&mine.connectionState==='failed'){seen=0;again=performance.now()+2000;}};
-   pc=mine;await line.ask('answer',{sdp:await description(mine,offer.sdp)});old?.close();seen=offer.gen;
+   pc=mine;await line.ask('answer',{sdp:await description(mine,offer.sdp)});old?.close();if(off){pc=null;mine.close();return;}seen=offer.gen;
   }catch{again=performance.now()+2500;}finally{busy=false;}
  }
- const self={online:true,call:()=>cloudCall({ask:(action,data)=>line.ask(action,data,10000),social:self.social}),
+ const self={online:true,/** The film of this guest comes from their own subscription, so the picture of the host is not fetched. */hold(on){off=on;seen=again=0;if(on){const old=pc;pc=null;old?.close();}},call:()=>cloudCall({ask:(action,data)=>line.ask(action,data,10000),social:self.social}),
   peek:()=>line.ask('peek',{},7000).catch(e=>e.status?{}:{away:true}),
   async join(who){const {id}=await line.ask('join',who,9000);line.seat(id);seated=true;},
   async social(data){

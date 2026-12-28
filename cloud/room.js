@@ -45,7 +45,7 @@ export function cloudRoom({sfu,store,hash,now=Date.now}){
   }
   if(action==='live'){if(r.cast?.gen===data.gen)r.cast.live=true;return {};}
   if(action==='poll'){
-   const watching=[...r.guests.values()].filter(g=>r.cast&&g.watching===r.cast.gen).length,sent=Number.isFinite(data.sent)&&data.sent>0?Math.min(data.sent,1e9):0;
+   const watching=[...r.guests.values()].filter(g=>!g.own&&r.cast&&g.watching===r.cast.gen).length,sent=Number.isFinite(data.sent)&&data.sent>0?Math.min(data.sent,1e9):0;
    const all=inside(r),speak=all.filter(p=>p.voice?.live).length,hear=all.filter(p=>p.ear).length;
    // A voice takes about 8 KB a second for everybody who hears it.
    const bytes=await count(sent*watching*1.1+speak*Math.max(0,hear-1)*8000);

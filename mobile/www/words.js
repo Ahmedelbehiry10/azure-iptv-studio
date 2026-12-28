@@ -1080,5 +1080,6 @@ HDMI والأجهزة المتصلة|HDMI and connected devices|HDMI et appareil
 مركز التحكم|Control center|Centre de contrôle|Centro di controllo|Centro de control
 التحديثات|Updates|Mises à jour|Aggiornamenti|Actualizaciones
 النسخة الحالية|Current version|Version actuelle|Versione attuale|Versión actual
+مصدر الفيلم|Source of the film|Source du film|Origine del film|Origen de la película
 جار التنزيل|Downloading|Téléchargement|Download in corso|Descargando
 `.trim().split('\n').map(line=>line.split('|'));
