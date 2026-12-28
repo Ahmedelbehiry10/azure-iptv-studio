@@ -279,7 +279,8 @@ final class Hero extends View {
         c.drawRect(0, 0, w, h, p);
         p.setShader(new LinearGradient(rtl ? w : 0, 0, rtl ? 0 : w, 0, pale ? new int[]{night(0.95f), night(0.95f), night(0.72f), night(0.12f), night(0.12f)} : new int[]{night(0.92f), night(0.92f), night(0.7f), night(0), night(0)}, new float[]{0, pale ? 0.34f : 0.26f, pale ? 0.54f : 0.48f, pale ? 0.84f : 0.78f, 1}, Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
-        p.setShader(new LinearGradient(0, 0, 0, h * 0.22f, night(pale ? 0.5f : 0.72f), night(0), Shader.TileMode.CLAMP));
+        // The clock and the signs beside it stand up here, and by day a dark picture would swallow them.
+        p.setShader(pale ? new LinearGradient(0, 0, 0, h * 0.32f, new int[]{night(0.88f), night(0.84f), night(0)}, new float[]{0, 0.42f, 1}, Shader.TileMode.CLAMP) : new LinearGradient(0, 0, 0, h * 0.22f, night(0.72f), night(0), Shader.TileMode.CLAMP));
         c.drawRect(0, 0, w, h, p);
         // The picture goes out into the ground of the page, with the light that lies in it.
         Bitmap floor = look.floor(rtl, 1900);
