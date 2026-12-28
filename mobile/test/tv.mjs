@@ -50,6 +50,9 @@ try{
  await until('the library',()=>stage().then(s=>s.page==='home'&&s.part!=='said'),90000);await sleep(6000);shot('home');report.home=await lit();
  // The remote of the television itself, and then the one on the phone.
  const places=[];for(const k of [DOWN,LEFT,LEFT,DOWN,UP,RIGHT]){await press(k);const l=await lit();places.push(l.name);if(!l.seen)throw Error('the light is lost after '+k);}report.places=places;shot('moved');report.smooth={home:await smooth(APP,[DOWN,LEFT,LEFT,LEFT,LEFT,LEFT,LEFT,LEFT,LEFT,DOWN,LEFT,LEFT,LEFT,UP,RIGHT,RIGHT])};
+ // The same keys on a ground without light, on the same machine: what the light costs.
+ {const ways=[DOWN,LEFT,LEFT,LEFT,LEFT,LEFT,LEFT,LEFT,LEFT,DOWN,LEFT,LEFT,LEFT,UP,RIGHT,RIGHT],lamp=on=>page.run(on=>Promise.all([import('./stage.js'),import('./tones.js')]).then(([m,t])=>{const of=day=>t.skin(document.documentElement.dataset.tone,day);m.dye(on?of:day=>{const s=of(day);return {...s,glow:s.bg,glow2:s.bg,top:s.card};});m.wear(false);}),on);
+  for(const [n,on] of [['plain',false],['light',true],['plain2',false],['light2',true]]){await lamp(on);say({op:'do',cmd:'go',page:'home'});await sleep(2500);report.smooth[n]=await smooth(APP,ways);}}
  for(const k of ['down','left']){say({op:'key',k});await sleep(700);const l=await lit();if(!l.seen)throw Error('the light is lost');}
  // A television has eight colours, each by night and by day. One that a phone asks for by another name is worn as the nearer of them.
  for(const [look,worn] of [['gallery','day'],['stark','gold'],['day','day'],['gold','gold']]){say({op:'set',k:'look',v:look});await told('the look '+look,s=>s.look===worn);await sleep(2500);shot('look-'+look);}

@@ -40,6 +40,7 @@ final class Art extends ViewGroup {
     private final Handler main = new Handler(Looper.getMainLooper());
     private Plate front, back;
     private String shown = "";
+    private boolean firm;
     private int turn;
 
     Art(Context c, Stage stage) {
@@ -60,12 +61,26 @@ final class Art extends ViewGroup {
         return false;
     }
 
+    /** Whether a picture lies here that nothing under it is seen through. By day it is a card with round corners. */
+    boolean covers(RectF where) {
+        if (stage.skin.day || !firm || front.picture == null) return false;
+        where.set(front.getLeft(), front.getTop(), front.getRight(), front.getBottom());
+        return true;
+    }
+
+    private void firm(boolean yes) {
+        if (firm == yes) return;
+        firm = yes;
+        stage.invalidate();
+    }
+
     void show(String address, String how) {
         String key = address + how + stage.skin.day + stage.skin.bg + stage.rtl;
         if (shown.equals(key)) return;
         shown = key;
         int mine = ++turn;
         if (address.isEmpty()) {
+            firm(false);
             fade(front, 0);
             fade(back, 0);
             return;
@@ -87,6 +102,7 @@ final class Art extends ViewGroup {
             main.post(() -> {
                 if (mine != turn) return;
                 if (got == null) {
+                    firm(false);
                     fade(front, 0);
                     fade(back, 0);
                 } else came(got, skin);
@@ -95,6 +111,7 @@ final class Art extends ViewGroup {
     }
 
     private void came(Bitmap b, Skin skin) {
+        firm(false);
         Plate next = back;
         back = front;
         front = next;
@@ -111,6 +128,7 @@ final class Art extends ViewGroup {
         old.animate().cancel();
         if (old.picture != null) old.setAlpha(1);
         next.animate().alpha(1).setDuration(300).setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
+            if (next == front && next.getAlpha() == 1) firm(true);
             if (old != front) {
                 old.setAlpha(0);
                 old.picture = null;

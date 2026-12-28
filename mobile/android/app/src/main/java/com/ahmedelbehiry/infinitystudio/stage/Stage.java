@@ -197,6 +197,12 @@ public final class Stage extends FrameLayout {
         if (p != null && p.film.equals("full")) return;
         Bitmap floor = floor();
         if (p == null || p.hole == null) {
+            // What a picture hides is not painted under it.
+            if (art.getVisibility() == VISIBLE && art.getAlpha() == 1 && art.covers(whole)) c.clipOutRect(whole);
+            if (skin.plain()) {
+                c.drawColor(skin.bg);
+                return;
+            }
             whole.set(0, 0, getWidth(), getHeight());
             c.drawBitmap(floor, null, whole, smooth);
             return;

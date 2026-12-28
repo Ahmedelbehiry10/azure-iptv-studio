@@ -57,6 +57,10 @@ final class Skin {
         }
     }
 
+    boolean plain() {
+        return glow == bg && glow2 == bg;
+    }
+
     /** What lies under every page: the ground, with the light of the look in two of its corners. It is painted once, small, and stands still. */
     Bitmap floor(int w, int h, boolean rtl) {
         Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
