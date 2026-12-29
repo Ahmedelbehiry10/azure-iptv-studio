@@ -139,11 +139,13 @@ final class Studio implements androidx.media3.common.Player.Listener {
         exo.setPlayWhenReady(true);
         ExoPlayer mine = exo;
         painter.begin(surface -> main.post(() -> {
-            if (exo == mine) mine.setVideoSurface(surface);
+            if (exo != mine) return;
+            // The film begins on the glass where it stays: some devices show nothing more after a film was moved to another one.
+            mine.setVideoSurface(surface);
+            load(ways.get(0));
         }), why -> main.post(() -> {
             if (exo == mine) fail("format");
         }));
-        load(ways.get(0));
         main.post(this::beat);
     }
 
@@ -158,14 +160,17 @@ final class Studio implements androidx.media3.common.Player.Listener {
     void act(String what, double t) {
         if (exo == null) return;
         if ("play".equals(what)) {
-            if (exo.getPlaybackState() == ExoPlayer.STATE_IDLE) {
+            if (exo.getPlaybackState() == ExoPlayer.STATE_IDLE && exo.getMediaItemCount() > 0) {
                 error = "";
                 exo.prepare();
             }
             exo.play();
         }
         if ("pause".equals(what)) exo.pause();
-        if ("seek".equals(what)) exo.seekTo(Math.max(0, Math.round(t * 1000)));
+        if ("seek".equals(what)) {
+            if (exo.getMediaItemCount() > 0) exo.seekTo(Math.max(0, Math.round(t * 1000)));
+            else from = Math.max(0, Math.round(t * 1000));
+        }
         tell();
     }
 
