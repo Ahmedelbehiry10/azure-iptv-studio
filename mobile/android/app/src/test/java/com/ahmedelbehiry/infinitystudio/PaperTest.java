@@ -33,8 +33,8 @@ public class PaperTest {
         }
         Studio.yuv(rgba, w, h, light, blue, red);
         assertEquals(235, light[0] & 255);
-        assertEquals(82, light[15] & 255);
-        assertArrayEquals(new byte[]{(byte) 128, (byte) 128, 90, 90}, blue);
+        assertEquals(63, light[15] & 255);
+        assertArrayEquals(new byte[]{(byte) 128, (byte) 128, 102, 102}, blue);
         assertArrayEquals(new byte[]{(byte) 128, (byte) 128, (byte) 240, (byte) 240}, red);
         ByteBuffer to = ByteBuffer.allocate(11);
         Studio.lay(new byte[]{1, 2, 3, 4}, 2, 2, to, 8, 2);

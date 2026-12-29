@@ -467,17 +467,17 @@ final class Studio implements androidx.media3.common.Player.Listener {
         void take(T what);
     }
 
-    /** Dots as the screen has them, from the lowest row up, to light and two colours as H.264 has them, from the highest row down. */
+    /** Dots as the screen has them, from the lowest row up, to light and two colours as H.264 has them, from the highest row down. The colours are those of BT.709, which the page takes for granted. */
     static void yuv(byte[] rgba, int w, int h, byte[] light, byte[] blue, byte[] red) {
         for (int y = 0; y < h; y++) {
             int from = (h - 1 - y) * w * 4, to = y * w;
             for (int x = 0; x < w; x++, from += 4) {
                 int r = rgba[from] & 255, g = rgba[from + 1] & 255, b = rgba[from + 2] & 255;
-                light[to + x] = (byte) ((66 * r + 129 * g + 25 * b + 128 >> 8) + 16);
+                light[to + x] = (byte) ((47 * r + 157 * g + 16 * b + 128 >> 8) + 16);
                 if ((x & 1) == 0 && (y & 1) == 0) {
                     int c = y / 2 * (w / 2) + x / 2;
-                    blue[c] = (byte) ((-38 * r - 74 * g + 112 * b + 128 >> 8) + 128);
-                    red[c] = (byte) ((112 * r - 94 * g - 18 * b + 128 >> 8) + 128);
+                    blue[c] = (byte) ((-26 * r - 86 * g + 112 * b + 128 >> 8) + 128);
+                    red[c] = (byte) ((112 * r - 102 * g - 10 * b + 128 >> 8) + 128);
                 }
             }
         }
@@ -588,7 +588,7 @@ final class Studio implements androidx.media3.common.Player.Listener {
                 MediaFormat how = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
                 how.setInteger(MediaFormat.KEY_COLOR_FORMAT, byHand ? MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible : MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
                 if (byHand) {
-                    how.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_NTSC);
+                    how.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
                     how.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
                     how.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
                 }
