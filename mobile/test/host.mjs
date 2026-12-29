@@ -26,11 +26,20 @@ const watchSteps=()=>{
 };
 /** The player of the app is asked for from the start, and what its picture looks like when it has come into the page is written down. */
 const watchEye=()=>{
- localStorage.setItem('host-by','studio');const all=globalThis.__eye={out:0,errors:[],asked:[],first:[]},Real=VideoDecoder,c=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d',{willReadFrequently:true});
+ localStorage.setItem('host-by','studio');const all=globalThis.__eye={out:0,errors:[],asked:[],first:[],sent:[]},Real=VideoDecoder,c=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d',{willReadFrequently:true});
  globalThis.VideoDecoder=class extends Real{
   constructor({output,error}){super({error:e=>{all.errors.push(e.message);error(e);},output:f=>{all.out++;if(all.out===1||all.out%60===0&&all.first.length<8){let n=-1;try{c.drawImage(f,0,0,16,9);const d=c.getImageData(0,0,16,9).data;n=0;for(let i=0;i<d.length;i+=4)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;}catch(e){n=e.message;}all.first.push([all.out,f.format,f.codedWidth+'x'+f.codedHeight,f.visibleRect?.width+'x'+f.visibleRect?.height,'colours '+n]);}output(f);}});}
   configure(x){all.asked.push(x.codec);for(const hardwareAcceleration of ['prefer-software','prefer-hardware'])Real.isConfigSupported({...x,hardwareAcceleration}).then(r=>all.asked.push(hardwareAcceleration+' '+r.supported),()=>{});super.configure(x);}
+  decode(k){if(all.sent.length<60){const b=new Uint8Array(k.byteLength);k.copyTo(b);all.sent.push(btoa(Array.from(b,x=>String.fromCharCode(x)).join('')));}super.decode(k);}
  };
+};
+/** Is it the maker of the picture or the eye of the page? What was sent is opened here, and the eye gets a picture that is known to be right. */
+const whose=async()=>{
+ const strong=d=>{let n=0;for(let i=0;i<d.length;i+=3)if(Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>110)n++;return n;},sent=await until('sixty parcels',()=>phone.run(()=>globalThis.__eye.sent.length>=60&&globalThis.__eye.sent),40000);
+ const raw=Buffer.concat(sent.map(s=>Buffer.from(s,'base64')));writeFileSync(path.join(out,'sent.h264'),raw);
+ report.sent=strong(execFileSync('ffmpeg',['-loglevel','error','-f','h264','-i','-','-vf',"select='eq(n,40)',scale=16:9",'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-'],{input:raw}));
+ const good=execFileSync('ffmpeg',['-loglevel','error','-f','lavfi','-i','testsrc=s=848x480:r=1','-frames:v','1','-pix_fmt','yuv420p','-c:v','libx264','-profile:v','baseline','-f','h264','-']).toString('base64');
+ report.known=await phone.run(good=>new Promise(ok=>{const seen=[],d=new VideoDecoder({output:f=>{const c=Object.assign(document.createElement('canvas'),{width:16,height:9}).getContext('2d');c.drawImage(f,0,0,16,9);const x=c.getImageData(0,0,16,9).data;let n=0;for(let i=0;i<x.length;i+=4)if(Math.max(x[i],x[i+1],x[i+2])-Math.min(x[i],x[i+1],x[i+2])>110)n++;seen.push(n);f.close();},error:e=>ok(e.message)});d.configure({codec:'avc1.42E01F',optimizeForLatency:true});const data=Uint8Array.from(atob(good),c=>c.charCodeAt(0));for(let k=0;k<4;k++)d.decode(new EncodedVideoChunk({type:'key',timestamp:k*40000,data}));setTimeout(()=>ok(seen),6000);d.flush().then(()=>ok(seen),e=>ok(e.message));}),good).catch(e=>e.message);
 };
 const own=()=>phone.run(()=>{const v=document.querySelector('#film video');return {t:v.currentTime,size:v.videoWidth+'x'+v.videoHeight,paused:v.paused,said:document.querySelector('.s-room .mid')?.textContent||'',note:document.querySelector('#note').textContent};});
 /** Tells what happened to the film of the phone, and who stopped it. */
@@ -77,7 +86,7 @@ try{
  report.kept=await phone.run(k=>document.body.innerHTML.includes(k)||JSON.stringify(localStorage).includes(k)||[...document.querySelectorAll('input')].some(i=>i.value===k),cloud.key);
  await click('.s-server .bar .round');await at('empty');await tab('movies');await until('the films',()=>phone.run(()=>document.querySelectorAll('.s-movies .poster').length>5));await phone.run(()=>document.querySelectorAll('.s-movies .poster')[1].click());await at('title');await sleep(1500);
  await click('.s-title [aria-label="المشاهدة مع الأصدقاء"]');await at('host');await fill('.s-host input','كريم');await sleep(2500);shot('setup');await click('.s-host form .main');await at('room');
- report.film=await until('the film on the phone',async()=>{const f=await own();report.last=f;return !f.paused&&f.t>2&&f;},45000);await sleep(1500);shot('room');
+ report.film=await until('the film on the phone',async()=>{const f=await own();report.last=f;return !f.paused&&f.t>2&&f;},45000);await sleep(1500);shot('room');if(BY==='studio')await whose().catch(e=>{report.whose=e.message;});
  await click('.s-room [aria-label="دعوة صديق"]');await sleep(1500);shot('invite');
  report.code=await phone.run(()=>document.querySelector('.sheet .code')?.width>200);
  const url=cloud.invitation();await phone.run(()=>document.querySelector('.sheet header .round').click());
@@ -86,15 +95,10 @@ try{
   await guest.run(text=>{InfinityShell.onmessage({data:JSON.stringify({event:'link',text})});},url);await sleep(2500);await guest.run(()=>document.querySelector('.s-invite .low .main').click());await sleep(800);await guest.run(()=>{const i=document.querySelector('.s-seat input');i.value='ليلى';i.form.requestSubmit();});
  await until('the guest at the door',()=>phone.run(()=>/ليلى/.test(document.querySelector('.s-room .ask')?.textContent||'')));await sleep(800);shot('door');await click('.s-room .ask button:not(.no)');
  await phone.run(listen);const let_in=Date.now();report.guest=await moves('the film at the guest');report.guestAfter=Date.now()-let_in;report.glass=(await glass())?.colours;shot('together');report.steps=[];
- // What runs in the page while the film is stopped and moved, and what held it.
  const names=BY;
- await phone.ask('Profiler.enable');await phone.ask('Profiler.setSamplingInterval',{interval:20000});await phone.ask('Profiler.start');
  // The film of the trial is short: it goes back before it could end.
  const early=()=>phone.run(()=>{const s=document.querySelector('.s-room input[type=range]');s.value=60;s.dispatchEvent(new Event('change',{bubbles:true}));}).then(()=>sleep(2500));
  await evening(names);await early();await talks(names);await early();await talks(names,true);shot('talk');
- const {result:{profile}}=await phone.ask('Profiler.stop');const nodes=new Map(profile.nodes.map(n=>[n.id,n]));let run=null,when=0;report.held=[];
- profile.samples.forEach((id,k)=>{when+=profile.timeDeltas[k];if(run&&run.id===id){run.ms+=profile.timeDeltas[k]/1000;return;}run={id,ms:profile.timeDeltas[k]/1000,at:Math.round(when/1000)};report.held.push(run);});
- report.held=report.held.filter(r=>r.ms>300&&!['(idle)','(root)'].includes(nodes.get(r.id).callFrame.functionName)).sort((a,b)=>b.ms-a.ms).slice(0,25).map(r=>({...r,ms:Math.round(r.ms),what:nodes.get(r.id).callFrame.functionName+' '+nodes.get(r.id).callFrame.url.split('/').pop()+':'+nodes.get(r.id).callFrame.lineNumber}));
  report.film_said=await phone.run(()=>globalThis.__film);report.copied=await phone.run(()=>globalThis.__copied);if(!PAGE&&report.copied)throw Error('the phone copied its film for nobody');
  // The player of the page is only there for a film that the other one cannot begin, and it stands on a slow machine: its steps are told, not judged.
  const wrong=PAGE?[]:report.steps.filter(s=>s.wrong);if(wrong.length)throw Error(wrong.map(s=>s.what+': '+s.wrong).join('; '));
@@ -107,6 +111,6 @@ try{
  report.problems=[...phone.problems,...guest.problems];if(report.problems.length||report.kept||!report.code||report.guest.moved<1||report.guestChannel.moved<1||!report.guest.sound)throw Error('not right');report.result='PASSED';
 }catch(e){report.result='FAILED: '+e.message;process.exitCode=1;try{shot('failed');report.page=await phone.run(()=>document.body.dataset.s+' '+document.querySelector('#note').textContent);report.problems=phone.problems;}catch{}}
 report.film_said??=await phone?.run(()=>globalThis.__film).catch(()=>null);
-report.eye=await phone?.run(()=>globalThis.__eye).catch(()=>null);
+report.eye=await phone?.run(()=>globalThis.__eye&&{...globalThis.__eye,sent:0}).catch(()=>null);
 report.slow=await phone?.run(()=>globalThis.__slow).catch(e=>e.message);
 talk?.kill();writeFileSync(path.join(out,'report.json'),JSON.stringify(report,null,1));console.log(report);phone?.close();cloud?.close();for(const p of pages)p.kill();seller.close();shop?.close();home?.close();setTimeout(()=>process.exit(),500);
