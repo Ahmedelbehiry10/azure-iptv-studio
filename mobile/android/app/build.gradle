@@ -44,7 +44,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = (System.getenv('BUILD_NUMBER') ?: '1').toInteger()
-        versionName = '2.1.0'
+        versionName = '2.1.1'
     }
     // One app in two files. Each takes the place of the other on a device, since the name and the key are the same.
     flavorDimensions = ['place']
