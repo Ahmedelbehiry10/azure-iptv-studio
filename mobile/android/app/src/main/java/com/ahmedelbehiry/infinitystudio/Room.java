@@ -47,14 +47,19 @@ final class Room {
 
     private Room() {}
 
+    /** Whether it is a part of the device, and not a program that the processor runs. */
+    static boolean hard(MediaCodecInfo one) {
+        String name = one.getName().toLowerCase(Locale.ROOT);
+        return Build.VERSION.SDK_INT >= 29 ? one.isHardwareAccelerated() : !name.startsWith("omx.google.") && !name.startsWith("c2.android.");
+    }
+
     /** Whether this device has a part of its own that makes H.264. */
     static boolean card() {
         for (MediaCodecInfo one : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
             if (!one.isEncoder()) continue;
             for (String kind : one.getSupportedTypes()) {
                 if (!kind.equalsIgnoreCase(MediaFormat.MIMETYPE_VIDEO_AVC)) continue;
-                String name = one.getName().toLowerCase(Locale.ROOT);
-                if (Build.VERSION.SDK_INT >= 29 ? one.isHardwareAccelerated() : !name.startsWith("omx.google.") && !name.startsWith("c2.android.")) return true;
+                if (hard(one)) return true;
             }
         }
         return false;

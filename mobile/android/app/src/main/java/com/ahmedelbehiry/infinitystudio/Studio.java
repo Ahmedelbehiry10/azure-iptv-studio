@@ -2,6 +2,7 @@ package com.ahmedelbehiry.infinitystudio;
 
 import android.content.Context;
 import android.graphics.SurfaceTexture;
+import android.media.Image;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
@@ -50,6 +51,7 @@ import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -465,6 +467,33 @@ final class Studio implements androidx.media3.common.Player.Listener {
         void take(T what);
     }
 
+    /** Dots as the screen has them, from the lowest row up, to light and two colours as H.264 has them, from the highest row down. */
+    static void yuv(byte[] rgba, int w, int h, byte[] light, byte[] blue, byte[] red) {
+        for (int y = 0; y < h; y++) {
+            int from = (h - 1 - y) * w * 4, to = y * w;
+            for (int x = 0; x < w; x++, from += 4) {
+                int r = rgba[from] & 255, g = rgba[from + 1] & 255, b = rgba[from + 2] & 255;
+                light[to + x] = (byte) ((66 * r + 129 * g + 25 * b + 128 >> 8) + 16);
+                if ((x & 1) == 0 && (y & 1) == 0) {
+                    int c = y / 2 * (w / 2) + x / 2;
+                    blue[c] = (byte) ((-38 * r - 74 * g + 112 * b + 128 >> 8) + 128);
+                    red[c] = (byte) ((112 * r - 94 * g - 18 * b + 128 >> 8) + 128);
+                }
+            }
+        }
+    }
+
+    /** Lays rows into a plane whose rows, and whose dots, may stand apart. */
+    static void lay(byte[] from, int w, int h, ByteBuffer to, int row, int step) {
+        int start = to.position();
+        for (int y = 0; y < h; y++) {
+            if (step == 1) {
+                to.position(start + y * row);
+                to.put(from, y * w, w);
+            } else for (int x = 0; x < w; x++) to.put(start + y * row + x * step, from[y * w + x]);
+        }
+    }
+
     /** The size that travels. H.264 is made of squares of 16 dots, and some phones show stripes or nothing for a side that ends inside one. */
     static int[] paper(float shape, int height) {
         int near = Math.round(Math.min(Math.min(720, 1280 / shape), Math.max(240, height)) / 16) * 16;
@@ -497,6 +526,11 @@ final class Studio implements androidx.media3.common.Player.Listener {
         private SurfaceTexture film;
         private Surface door, paper;
         private MediaCodec pen;
+        /** A pen that is a program and not a part of the device may write a black film when the picture comes over the glass. It gets the dots themselves. */
+        private boolean byHand;
+        private final ArrayDeque<Integer> free = new ArrayDeque<>();
+        private ByteBuffer dots;
+        private byte[] rgba, light, blue, red;
         private byte[] front = new byte[0];
         private int program, texture, w, h;
         private long drawn;
@@ -546,19 +580,25 @@ final class Studio implements androidx.media3.common.Player.Listener {
         void size(float shape, int height) {
             run(() -> {
                 if (pen != null) return;
-                int[] cut = paper(shape, height);
+                pen = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+                byHand = !Room.hard(pen.getCodecInfo());
+                int[] cut = paper(shape, byHand ? Math.min(480, height) : height);
                 w = cut[0];
                 h = cut[1];
                 MediaFormat how = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h);
-                how.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                how.setInteger(MediaFormat.KEY_COLOR_FORMAT, byHand ? MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible : MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                if (byHand) {
+                    how.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_NTSC);
+                    how.setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED);
+                    how.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
+                }
                 how.setInteger(MediaFormat.KEY_BIT_RATE, h > 500 ? 5_000_000 : 2_500_000);
                 how.setInteger(MediaFormat.KEY_FRAME_RATE, 30);
                 how.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
-                pen = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
                 pen.setCallback(new MediaCodec.Callback() {
                     @Override
                     public void onInputBufferAvailable(MediaCodec c, int k) {
-                        // The picture comes over the surface.
+                        if (byHand) free.add(k);
                     }
 
                     @Override
@@ -592,8 +632,17 @@ final class Studio implements androidx.media3.common.Player.Listener {
                     }
                 }, hand);
                 pen.configure(how, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-                paper = pen.createInputSurface();
-                wide = EGL14.eglCreateWindowSurface(display, config, paper, new int[]{EGL14.EGL_NONE}, 0);
+                if (byHand) {
+                    wide = EGL14.eglCreatePbufferSurface(display, config, new int[]{EGL14.EGL_WIDTH, w, EGL14.EGL_HEIGHT, h, EGL14.EGL_NONE}, 0);
+                    dots = ByteBuffer.allocateDirect(w * h * 4);
+                    rgba = new byte[w * h * 4];
+                    light = new byte[w * h];
+                    blue = new byte[w * h / 4];
+                    red = new byte[w * h / 4];
+                } else {
+                    paper = pen.createInputSurface();
+                    wide = EGL14.eglCreateWindowSurface(display, config, paper, new int[]{EGL14.EGL_NONE}, 0);
+                }
                 pen.start();
             });
         }
@@ -641,8 +690,29 @@ final class Studio implements androidx.media3.common.Player.Listener {
                 }
                 android.util.Log.i("studio", w + "x" + h + dots + " error " + GLES20.glGetError());
             }
+            if (byHand) {
+                give(now);
+                return;
+            }
             EGLExt.eglPresentationTimeANDROID(display, wide, now);
             EGL14.eglSwapBuffers(display, wide);
+        }
+
+        /** Hands the dots over. A pen that is still busy with the ones before misses this picture. */
+        private void give(long now) {
+            Integer k = free.poll();
+            if (k == null) return;
+            dots.clear();
+            GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, dots);
+            dots.get(rgba);
+            yuv(rgba, w, h, light, blue, red);
+            Image to = pen.getInputImage(k);
+            if (to == null) throw new IllegalStateException("image");
+            Image.Plane[] p = to.getPlanes();
+            lay(light, w, h, p[0].getBuffer(), p[0].getRowStride(), p[0].getPixelStride());
+            lay(blue, w / 2, h / 2, p[1].getBuffer(), p[1].getRowStride(), p[1].getPixelStride());
+            lay(red, w / 2, h / 2, p[2].getBuffer(), p[2].getRowStride(), p[2].getPixelStride());
+            pen.queueInputBuffer(k, 0, w * h * 3 / 2, now / 1000, 0);
         }
 
         /** The next picture stands alone. */
