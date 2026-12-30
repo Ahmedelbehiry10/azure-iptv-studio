@@ -4708,7 +4708,8 @@ document.addEventListener('click',async ev=>{
     const metadataReady=workData.hydrate().catch(()=>toast('تعذر تحميل بعض بيانات المكتبة. احتفظنا بالبيانات القديمة.',true));
     await hydratePlaybackProgress(); await refreshProfiles();
     await metadataReady;
-    await setView('home'); }
+    // A section that was opened while the lists were still coming stays open.
+    await setView(app.view); }
   catch (err) { toast(err.message, true); renderNoProfile(); }
 })();
 

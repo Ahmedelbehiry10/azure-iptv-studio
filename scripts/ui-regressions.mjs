@@ -99,7 +99,7 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   await page.locator('#seasonSelect').selectOption('2');await page.getByText('Next Season Episode',{exact:false}).first().waitFor();
   const episode=page.locator('[data-action=episode]').first();
   if(await episode.count()){await episode.click();await miniRoundTrip(page);await page.locator('#watchBack').evaluate(el=>el.click());await page.locator('.catalog-shell[data-type=series] .media-card').first().click();await page.locator('#seasonSelect').waitFor();}
-  assert.equal((await page.locator('[data-action=detail-to-list]').innerText()).trim(),'للقائمة');
+  assert.equal((await page.locator('[data-action=detail-to-list]').innerText()).trim(),'إلى القائمة');
   await page.locator('#closeDetails').click();
   const input=page.locator('#searchInput');await input.fill('هاتلي فيلم لعادل إمام');
   await page.locator('#globalResults .discovery-card').filter({hasText:'النوم في العسل'}).first().waitFor();
@@ -277,6 +277,8 @@ export async function verifyCatalogAndPlayer(page,provider,snap=async()=>{}){
   });
   assert.ok(readable,'Queue title fills the space between the selection and action controls');
   const initialKey=await queueRows.first().getAttribute('data-queue-key');
+  // Both rows are in view first: a list that scrolls while the grip is held loses the drag.
+  await queueRows.nth(1).scrollIntoViewIfNeeded();
   await queueRows.first().locator('[data-queue-grip]').dragTo(queueRows.nth(1));
   assert.equal(await queueRows.nth(1).getAttribute('data-queue-key'),initialKey);
   await queueRows.first().locator('[data-queue-check]').check();
