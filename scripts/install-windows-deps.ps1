@@ -98,7 +98,7 @@ function Install-OfflineElectron {
             # The official installer normally writes this marker post-extraction.
             Set-Content -LiteralPath $archiveVersionPath -Value $v -NoNewline -Encoding Ascii
         }
-        # Only dependency artifacts are replaced, never Azure/user data.
+        # Only dependency artifacts are replaced, never app/user data.
         if (Test-Path -LiteralPath $electronDist) { Remove-Item -LiteralPath $electronDist -Force -Recurse }
         Move-Item -LiteralPath $staging -Destination $electronDist
         Set-Content -LiteralPath (Join-Path $moduleDir 'path.txt') -Value 'electron.exe' -NoNewline -Encoding Ascii
@@ -229,7 +229,7 @@ if (Test-Dependencies) {
                 if (Test-Path -LiteralPath $electronDist) {
                     try { Remove-Item -LiteralPath $electronDist -Recurse -Force -ErrorAction Stop }
                     catch {
-                        Write-Host '[ERROR] Electron runtime directory is locked by another process. Close Azure/Electron and try again.' -ForegroundColor Red
+                        Write-Host '[ERROR] Electron runtime directory is locked by another process. Close Infinity Studio/Electron and try again.' -ForegroundColor Red
                         exit 1
                     }
                 }

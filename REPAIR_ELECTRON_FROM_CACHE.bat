@@ -4,7 +4,7 @@ cd /d "%~dp0"
 title Infinity Studio - Repair Electron from downloaded ZIP
 
 echo ==============================================================
-echo  AZURE 5.5 - REPAIR CACHED ELECTRON WITHOUT RE-DOWNLOADING
+echo  INFINITY STUDIO - REPAIR CACHED ELECTRON WITHOUT RE-DOWNLOADING
  echo ==============================================================
 echo.
 where powershell >nul 2>&1 || (echo [ERROR] Windows PowerShell not found. & goto failed)

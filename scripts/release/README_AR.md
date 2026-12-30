@@ -27,7 +27,7 @@ node scripts/release/publish.mjs --phone phone.apk --tv tv.apk --home home.apk -
 ## نسخة ويندوز لوحدها
 
 1. **ارفع رقم النسخة** في `package.json` (مثلًا `6.5.6`). لازم يكون أكبر من النسخة اللي عند الناس، وخلي `azureChannel` و`azureUpdate` زي ما هما.
-2. **ابني الـ ZIP** زي العادة. جوّاه لازم يبقى `Infinity Studio.exe` و`resources\app.asar` في أول مستوى، من غير فولدر فوقهم. لو لسه فيه ناس على 6.5.5 أو أقدم، حط كمان نسخة من نفس البرنامج باسم `Azure IPTV Studio.exe`، لأن التحديث عندهم بيدوّر على الاسم القديم.
+2. **ابني الـ ZIP** زي العادة. جوّاه لازم يبقى `Infinity Studio.exe` و`resources\app.asar` في أول مستوى، من غير فولدر فوقهم. الاسم المعتمد `Infinity Studio` بس: اللي على 6.5.5 أو أقدم ينزّل النسخة الجديدة بإيده مرة واحدة، وبعدها بيتحدّث لوحده.
 3. **وقّع الإصدار**:
 
    ```powershell

@@ -3,18 +3,18 @@ setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 title Infinity Studio 6.7.1 - Clean Windows Build
 set "AZURE_VERSION=6.7.1"
-set "AZURE_OUT=dist\AZURE_6.7.1_PORTABLE"
+set "AZURE_OUT=dist\INFINITY_6.7.1_PORTABLE"
 
 echo ================================================
 echo Infinity Studio 6.7.1 - CLEAN / PRO PLAYER BUILD
 echo ================================================
 echo.
-rem An older Azure instance retains the single-instance lock and may re-open
+rem An older instance retains the single-instance lock and may re-open
 rem its own UI when you start a newer executable. Never silently proceed.
 tasklist /FI "IMAGENAME eq Infinity Studio.exe" /FO CSV /NH 2>nul | find /I "Infinity Studio.exe" >nul
 if not errorlevel 1 (
   echo [STOP] Infinity Studio is already running.
-  echo Close ALL running Azure windows and exit the app from Task Manager.
+  echo Close ALL running Infinity Studio windows and exit the app from Task Manager.
   echo Re-run this build only after the process has fully exited.
   goto failed
 )
@@ -36,7 +36,7 @@ if errorlevel 1 goto failed
 
 echo [5/8] Clearing previous OUTPUT ONLY, not settings or subscriptions...
 if exist "dist\win-unpacked" rmdir /s /q "dist\win-unpacked"
-if exist "dist\win-unpacked" (echo [ERROR] Close Azure or Explorer and unlock dist\win-unpacked & goto failed)
+if exist "dist\win-unpacked" (echo [ERROR] Close Infinity Studio or Explorer and unlock dist\win-unpacked & goto failed)
 if exist "%AZURE_OUT%" rmdir /s /q "%AZURE_OUT%"
 if exist "%AZURE_OUT%" (echo [ERROR] Release output is still locked & goto failed)
 
@@ -44,7 +44,7 @@ echo [6/8] Packaging the NEW app into a clean Windows folder...
 call npm run build:win:dir
 if errorlevel 1 goto failed
 if not exist "dist\win-unpacked\Infinity Studio.exe" (echo [ERROR] EXE missing & goto failed)
-rename "dist\win-unpacked" "AZURE_6.7.1_PORTABLE"
+rename "dist\win-unpacked" "INFINITY_6.7.1_PORTABLE"
 if errorlevel 1 goto failed
 
 echo [7/8] Verifying that packaged app contains the new UI version...
@@ -62,7 +62,7 @@ call npm run build:win
 if errorlevel 1 echo [WARNING] Setup failed. The versioned portable folder and ZIP are SAFE and ready.
 :success
 echo.
-echo [SUCCESS] AZURE 6.7.1 WITH THE UPDATED UI IS READY
+echo [SUCCESS] INFINITY STUDIO 6.7.1 IS READY
  echo New EXE: %CD%\%AZURE_OUT%\Infinity Studio.exe
  echo Portable ZIP: %CD%\dist\Infinity Studio 6.7.1 PORTABLE.zip
  echo Open More to view the application version.

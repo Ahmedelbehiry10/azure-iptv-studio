@@ -31,7 +31,7 @@ npm run desktop
 إذا كان لديك ملف التوزيع، يمكنك استعادة الأدوات من `resources\app\tools` في النسخة المفكوكة (أو `resources\tools` في الحزم المبنية بـelectron-builder).
 
 ```powershell
-.\scripts\restore-media-tools.ps1 -PortableTools 'D:\Azure\resources\app\tools'
+.\scripts\restore-media-tools.ps1 -PortableTools 'D:\Infinity Studio\resources\app\tools'
 npm run build:win:dir
 ```
 

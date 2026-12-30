@@ -1,4 +1,4 @@
-# Azure IPTV Studio 5.5 — إصلاح استخراج Electron من الكاش
+# Infinity Studio — إصلاح استخراج Electron من الكاش
 
 ## لماذا كان التحميل ينجح لكن Electron يظل غير موجود؟
 
@@ -6,7 +6,7 @@
 
 ## التشغيل — مرة واحدة، بلا تنزيل جديد
 
-1. اقفل كل عمليات Azure/Electron.
+1. اقفل كل عمليات Infinity Studio/Electron.
 2. انسخ ملفات التصحيح إلى مجلد المشروع الحالي (مع الاحتفاظ ببنية `scripts`). لا تمسح `node_modules` ولا مجلد المستخدم.
 3. افتح `REPAIR_ELECTRON_FROM_CACHE.bat`؛ يبحث في `%LOCALAPPDATA%\electron\Cache` عن أرشيف `electron-v45.5.0-win32-x64.zip` الذي نُزّل سابقًا.
 4. إذا ظهر `[SUCCESS]` شغّل `BUILD_AZURE_PORTABLE_ONLY.bat`.

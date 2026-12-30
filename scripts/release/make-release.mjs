@@ -41,7 +41,6 @@ if (args[0] === 'keygen') {
   // The updater of 6.5.5 and earlier looks for the program under its earlier name.
   let inside = []; try { inside = execFileSync('tar', ['-tf', zip], { encoding: 'utf8', maxBuffer: 1 << 26 }).split(/\r?\n/); } catch { die('مش قادر أقرا الـ ZIP'); }
   if (!inside.includes('Infinity Studio.exe')) die('الـ ZIP لازم يكون جواه Infinity Studio.exe في أول مستوى');
-  if (!inside.includes('Azure IPTV Studio.exe')) console.warn('! تنبيه: النسخ القديمة (6.5.5 وقبلها) مش هتقدر تتحدث من الـ ZIP ده. حط جواه كمان نسخة من البرنامج باسم Azure IPTV Studio.exe.');
   const version = flag('version').replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version)) die('اكتب رقم النسخة: --version 6.5.6');
   const channel = flag('channel', 'preview');
