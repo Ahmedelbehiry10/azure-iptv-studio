@@ -58,7 +58,7 @@ for (const name of required) {
   }
 }
 if (failed) {
-  console.error('[FIX] Close Azure/Electron, then run npm rebuild electron. If that fails, use BUILD_AZURE_WINDOWS_MIRROR.bat.');
+  console.error('[FIX] Close Azure/Electron, then run npm rebuild electron. If that fails, use REPAIR_ELECTRON_FROM_CACHE.bat.');
   process.exit(1);
 }
 console.log('[OK] Windows x64 Electron runtime is installed. electron-builder will reuse node_modules\\electron\\dist.');

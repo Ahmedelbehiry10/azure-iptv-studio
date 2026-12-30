@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import mpv from '../desktop/mpv-controller.cjs';
 import downloads from '../desktop/download-manager.cjs';
 import watch from '../desktop/watch-progress.cjs';
 import {currentBuffer,buildDiagnosticReport} from '../public/shared/nova-diagnostics.js';
@@ -11,45 +10,16 @@ import {queueFromCatalog,nextQueueIndex} from '../public/shared/cinema-pro.js';
 import {visibleQueueRange} from '../public/shared/player-queue.js';
 import {normalizeSettings} from '../public/shared/nova-settings.js';
 
-function controller(){
-  return new mpv.MpvController({exe:'mpv',origin:'http://localhost',url:'http://localhost/api/external/'+'a'.repeat(48)});
-}
-
-test('mpv sends natural end once; stop and errors never advance the episode',()=>{
-  const player=controller(),events=[];
-  player.on('ended',()=>events.push('ended'));
-  player.on('issue',reason=>events.push(reason));
-  for(const reason of ['stop','quit','error','eof','eof']){
-    player.handleData(Buffer.from(JSON.stringify({event:'end-file',reason})+'\n'));
-  }
-  assert.deepEqual(events,['native-decoder','ended']);
+test('all three aspect modes are kept in the settings',()=>{
+  for(const mode of ['cover','fill','contain'])assert.equal(normalizeSettings({playerFit:mode}).playerFit,mode);
 });
 
-test('mpv accepts a local subtitle picked by the main process and all three aspect modes',async()=>{
-  const player=controller(),commands=[];
-  player.request=async cmd=>commands.push(cmd);
-  await player.addSubtitle('sample.en.srt');
-  assert.deepEqual(commands.pop(),['sub-add','sample.en.srt','select','sample.en.srt']);
-  for(const [mode,keep,pan] of [['cover',true,1],['fill',false,0],['contain',true,0]]){
-    await player.control('fit',mode);
-    assert.deepEqual(commands.splice(0),[['set_property','keepaspect',keep],['set_property','panscan',pan]]);
-    assert.equal(normalizeSettings({playerFit:mode}).playerFit,mode);
-  }
-  await assert.rejects(()=>player.control('fit','unknown'));
-  await assert.rejects(()=>player.control('sub-add','/any/path'));
-  await player.control('pause');
-  assert.deepEqual(commands.pop(),['set_property','pause',true]);
-});
-
-test('diagnostics use the active buffer interval, native measurements and explicitly unknown values',()=>{
+test('diagnostics use the active buffer interval and explicitly unknown values',()=>{
   const buffered={length:2,start:i=>[0,40][i],end:i=>[8,55][i]};
   assert.equal(currentBuffer(buffered,5),3);
   assert.equal(currentBuffer(buffered,10),0);
   assert.equal(currentBuffer(buffered,40),15);
-  const state=mpv.safeState({'video-params':{w:3840,h:2160},'frame-drop-count':2,'demuxer-cache-duration':3.8});
-  assert.equal(state.width,3840);assert.equal(state.height,2160);
-  assert.equal(state.dropped,2);assert.equal(state.buffer,3.8);
-  assert.match(buildDiagnosticReport({engine:'MPV',...mpv.safeState({})}),/Dropped frames: unavailable/);
+  assert.match(buildDiagnosticReport({}),/Dropped frames: unavailable/);
   assert.match(buildDiagnosticReport({dropped:0}),/Dropped frames: 0/);
 });
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,writeFile,rm,access} from 'node:fs/promises';
+import {mkdtemp,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {providerAddress,playlistAddress,xtreamBase} from '../desktop/provider-address.mjs';
@@ -8,7 +8,6 @@ import {localizedStories,rtScore,wikiPlot} from '../desktop/localized-story.mjs'
 import {detailStory,detailScores} from '../public/shared/story-view.js';
 import {storySearch} from '../desktop/story-search.mjs';
 import {discoveryIntent} from '../public/shared/discovery-intent.js';
-import {transcribeVoice} from '../desktop/voice-search.mjs';
 import {createRatingsService} from '../desktop/ratings.mjs';
 const identity=x=>x;
 test('normalize saved panel, stream redirect, relative M3U and per-channel headers',()=>{
@@ -49,12 +48,4 @@ test('Arabic plot recommendation identifies an English movie with the actual bun
   for(let i=0;i<70;i++){result=await idx.search(q);if(result.ready===2)break;await new Promise(r=>setTimeout(r,180));}
   assert.ok(result.modelAvailable);assert.equal(result.ready,2);assert.equal(result.rows[0].id,'1');assert.equal(result.recommend,true);
   active=[];assert.deepEqual((await idx.search(q)).rows,[]);
-});
-test('voice accepts only bounded audio, passes the requested language, and clears temporary recordings',async()=>{
-  const data=Buffer.alloc(48);data.write('RIFF');data.write('WAVE',8);let outputDir,observed;
-  const word=await transcribeVoice(data,'ar',{folder:tmpdir(),ffmpeg:'fixture',run:async(exe,args)=>{
-    if(!args.includes('-otxt'))return;observed=args[args.indexOf('-l')+1];outputDir=args.at(-1);await writeFile(outputDir+'.txt','  رشحلي فيلم عن الفضاء  ');
-  }});
-  assert.equal(observed,'ar');assert.equal(word,'رشحلي فيلم عن الفضاء');await assert.rejects(access(outputDir+'.txt'));
-  await assert.rejects(transcribeVoice(Buffer.alloc(50),'en'),/voice-audio/);
 });

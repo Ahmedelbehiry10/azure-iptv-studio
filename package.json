@@ -34,8 +34,6 @@
     },
     "files": [
       "desktop/**/*",
-      "!desktop/mpv*.cjs",
-      "!desktop/native-embed.cjs",
       "server.mjs",
       "public/**/*",
       "cloud/watch.{html,js}",
