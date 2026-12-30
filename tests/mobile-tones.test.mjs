@@ -16,6 +16,6 @@ test('an old choice stays, and automatic follows the phone',()=>{
 });
 test('a colour is changed by a word',()=>{for(const [t,w] of Object.entries({'غير لون التطبيق للنعناعي':'mint','خلي الثيم بنفسجي':'violet','الثيم الذهبي':'gold','make the theme coral':'coral','خلي التطبيق سماوي':'sky'})){const o=[orders(t)].flat(2).find(x=>x?.tool==='theme');assert.equal(o?.tone,w,t);}});
 test('the dot goes into the side only when it is pushed there',async()=>{
- const src=fs.readFileSync(new URL('../mobile/www/dot.js',import.meta.url),'utf8'),within=(v,a,b)=>Math.max(a,Math.min(b,v)),body=/export function letGo\(([^)]*)\)\{(.*?)\}\n/s.exec(src),letGo=new Function('within','return function('+body[1]+'){'+body[2]+'}')(within);
+ const src=fs.readFileSync(new URL('../mobile/www/dot.js',import.meta.url),'utf8'),within=(v,a,b)=>Math.max(a,Math.min(b,v)),body=/export function letGo\(([^)]*)\)\{(.*?)\}\r?\n/s.exec(src),letGo=new Function('within','return function('+body[1]+'){'+body[2]+'}')(within);
  assert.equal(letGo(-30,0,300),'l');assert.equal(letGo(330,0,300),'r');assert.equal(letGo(2,0,300),'');assert.equal(letGo(150,1,300),'');assert.equal(letGo(10,-2,300),'l');assert.equal(letGo(295,2,300),'r');
 });

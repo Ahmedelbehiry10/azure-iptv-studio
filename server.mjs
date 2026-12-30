@@ -1303,7 +1303,7 @@ async function route(req, res) {
     if(title)return json(res,{photos:await faces.fromWork(names,{title,type,elcinema:work?.elcinema||'',year:work?.year||String(`${reqUrl.searchParams.get('year')||''} ${reqUrl.searchParams.get('title')||''}`).match(/\b(?:19|20)\d{2}\b/)?.[0]||''})});
     return json(res,{photos:await faces.lookup(names)});
   }
-  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Infinity Studio', version: '6.7.0-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
+  if (req.method === 'GET' && path === '/api/status') return json(res, { name: 'Infinity Studio', version: '6.7.1-windows', providers: profiles.length, platform: 'node', indexedCatalog:Boolean(catalogIndex) });
   if(req.method==='POST' && path==='/api/catalog/index/clear'){
     const body=await readJson(req);
     const ids=body.profile ? [findProfile(body.profile).id] : profiles.map(p=>p.id);

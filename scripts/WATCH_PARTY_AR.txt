@@ -1,4 +1,4 @@
-Infinity Studio 6.7.0 — Watch Party Preview
+Infinity Studio 6.7.1 — Watch Party Preview
 نسخة تجريبية لويندوز 64 بت
 
 فك ضغط الملف بالكامل في مجلد منفصل. افتح Infinity Studio.exe من داخل المجلد.

@@ -1,7 +1,7 @@
 {
   "name": "infinity-studio",
   "productName": "Infinity Studio",
-  "version": "6.7.0",
+  "version": "6.7.1",
   "azureChannel": "preview",
   "azureUpdate": {
     "repo": "Ahmedelbehiry10/azure-iptv-studio",
@@ -17,7 +17,7 @@
     "desktop": "electron .",
     "build:win": "electron-builder --win nsis --x64",
     "build:win:portable": "electron-builder --win portable --x64",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.*js\" \"tests/*.test.mjs\"",
     "postinstall": "node scripts/vendor-hls.mjs",
     "verify:release": "node scripts/verify-release.mjs",
     "build:win:dir": "electron-builder --win dir --x64"

@@ -1,7 +1,9 @@
-import test from 'node:test';import assert from 'node:assert/strict';
+import test,{after} from 'node:test';import assert from 'node:assert/strict';
 const kept=new Map();globalThis.localStorage={getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,String(v))};
 globalThis.window??=globalThis;globalThis.document??={querySelector:()=>null};
 const {net}=await import('../mobile/www/net.js'),{shelf}=await import('../mobile/www/catalog.js').catch(()=>({}));
+// The pauses of the board do not hold the process open, so the tests do.
+const alive=setInterval(()=>{},1000);after(()=>clearInterval(alive));
 test('a page of the internet comes through the shell with its status, in whatever parts it arrives',async()=>{
  const parts=['{"sta','tus":200,"wait":0}\nسل','ام'].map(s=>new TextEncoder().encode(s)),old=globalThis.fetch;let asked='';
  globalThis.fetch=async u=>{asked=u;return new Response(new ReadableStream({start(c){for(const p of parts)c.enqueue(p);c.close();}}));};
