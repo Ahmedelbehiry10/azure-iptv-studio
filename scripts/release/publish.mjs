@@ -11,7 +11,7 @@
 import {createHash,createPrivateKey,createPublicKey,createSign,createVerify} from 'node:crypto';
 import {execFileSync} from 'node:child_process';import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';import {homedir} from 'node:os';import {basename,dirname,extname,join,resolve} from 'node:path';import {inflateRawSync} from 'node:zlib';
 import {who} from '../sign-apk.mjs';
-export const REPO='Ahmedelbehiry10/azure-iptv-studio',TAG='tv',LETTER='infinity-update.json',CERT='c648ba9db074010b5095250f0b1a133d24d4668aa36576e6e73568705376da69';
+export const REPO='Ahmedelbehiry10/azure-iptv-studio',TAG='tv',PHONE='phone',LETTER='infinity-update.json',CERT='c648ba9db074010b5095250f0b1a133d24d4668aa36576e6e73568705376da69';
 export const APPS={phone:{file:'Infinity_Phone.apk',id:'com.ahmedelbehiry.infinitystudio',name:'Infinity Studio للهاتف والتابلت'},tv:{file:'Infinity_TV.apk',id:'com.ahmedelbehiry.infinitystudio',name:'Infinity Studio للتلفاز',code:'5609635'},home:{file:'Infinity_Home.apk',id:'com.ahmedelbehiry.infinitylauncher',name:'Infinity Home، الواجهة الرئيسية للتلفاز',code:'1604714'}};
 /** One file out of a package. */
 function entry(zip,name){
@@ -55,12 +55,14 @@ if(me?.replaceAll('\\','/').endsWith('/publish.mjs')){
    apps[k]={...told(apk,news),file:want.file};copyFileSync(flag(k),join(dir,want.file));send.push(join(dir,want.file));console.log(`✓ ${want.name}  ${a.version}  (${a.code})`);
   }
   writeFileSync(join(dir,LETTER),letter(apps,key));
-  const link=f=>`https://github.com/${REPO}/releases/download/${TAG}/${f}`;
-  writeFileSync(join(dir,'notes.md'),['أحدث نسخ تطبيقات Infinity لأجهزة Android (Android 8 أو أحدث).','',...Object.keys(APPS).filter(k=>apps[k]).flatMap(k=>[`**${APPS[k].name}** (النسخة ${apps[k].version}):`,`\`${link(APPS[k].file)}\``,...(APPS[k].code?[`الرمز في تطبيق Downloader: **${APPS[k].code}**`]:[]),'']),'الروابط ثابتة، وتحمل أحدث نسخة دائما. تثبت النسخة الجديدة تحديثا فوق القديمة، وتبلغك التطبيقات بكل نسخة جديدة.'].join('\n'));
+  // The phone app is shown in a release of its own. Its file is in "tv" as well, because the installed apps look for every update there.
+  const link=(tag,f)=>`https://github.com/${REPO}/releases/download/${tag}/${f}`;
+  const notes=(name,tag,keys,more=[])=>writeFileSync(join(dir,name),['أحدث نسخ تطبيقات Infinity لأجهزة Android (Android 8 أو أحدث).','',...keys.filter(k=>apps[k]).flatMap(k=>[`**${APPS[k].name}** (النسخة ${apps[k].version}):`,`\`${link(tag,APPS[k].file)}\``,...(APPS[k].code?[`الرمز في تطبيق Downloader: **${APPS[k].code}**`]:[]),'']),'الروابط ثابتة، وتحمل أحدث نسخة دائما. تثبت النسخة الجديدة تحديثا فوق القديمة، وتبلغك التطبيقات بكل نسخة جديدة.',...more].join('\n'));
+  notes('notes.md',TAG,['tv','home'],['','الملفان Infinity_Phone.apk وinfinity-update.json هنا للتحديث التلقائي فقط. تطبيق الهاتف في إصداره الخاص.']);notes('phone.md',PHONE,['phone']);
  }
  let version='';if(zip){version=flag('version')||JSON.parse(readFileSync('package.json','utf8')).version;const txt=join(dir,'windows.txt');writeFileSync(txt,news.ar+'\n');process.stdout.write(execFileSync(process.execPath,[join(import.meta.dirname,'make-release.mjs'),'sign',zip,'--version',version,'--channel','preview','--notes',txt],{encoding:'utf8'}).split('\nارفع')[0]);}
  if(!go){console.log(`\nNothing was sent. The files are in ${dir}. Add --go to publish.`);process.exit();}
  // The packages go first and the letter last, so that nobody is told of what is not there yet.
- if(given.length){for(const f of send){console.log('↑ '+basename(f));gh('release','upload',TAG,f,'--clobber');}gh('release','upload',TAG,join(dir,LETTER),'--clobber');gh('release','edit',TAG,'--notes-file',join(dir,'notes.md'));console.log('✓ Android');}
+ if(given.length){for(const f of send){console.log('↑ '+basename(f));gh('release','upload',TAG,f,'--clobber');}if(flag('phone')){gh('release','upload',PHONE,join(dir,APPS.phone.file),'--clobber');gh('release','edit',PHONE,'--notes-file',join(dir,'phone.md'));}gh('release','upload',TAG,join(dir,LETTER),'--clobber');gh('release','edit',TAG,'--notes-file',join(dir,'notes.md'));console.log('✓ Android');}
  if(zip){const at=dirname(resolve(zip));gh('release','create','v'+version,zip,join(at,'azure-update.json'),join(at,'azure-update.json.sig'),'--target',execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(),'--title','Infinity Studio '+version,'--notes-file',join(dir,'windows.txt'),'--prerelease');console.log('✓ Windows '+version);}
 }
